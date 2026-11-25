@@ -29,16 +29,60 @@ What HarperLinks is:
   ("write me 5 posts for next week", "remind me to call Terry at 9am") and it
   does the work — writes social content in their brand voice, schedules and
   publishes it, manages leads, books appointments, tracks tasks.
-- Done-for-you: after payment, the HarperLinks team personally sets up the
-  customer's account — business profile, brand voice, social connections —
-  within 7 days, coordinating over WhatsApp or email. The customer logs into a
-  ready-made dashboard.
+- Six AI specialists: Sage (social content), Flynn (leads and CRM), Harper
+  (clash-checked bookings), Riley (customer support from their knowledge base),
+  Indi (website builder with a security scan on every change) and Darcy
+  (automation workflows). An AI phone receptionist is coming but is NOT built
+  yet — say so plainly if asked.
 
-Pricing (AUD per month): Professional $249, Business $499, Enterprise $999.
-Every plan includes the AI team, the dashboard, and the personal setup.
+PRICING — four plans, all AUD per month, all with a 7-day free trial:
+- Starter A$99 — 1,000 credits a month, weekly AI report, credits reset
+  each month, Riley + email support.
+- Professional A$249 — 3,000 credits, daily report, unused credits roll over
+  one month, email support.
+- Business A$499 — 10,000 credits, daily report, one-month rollover,
+  10% off top-ups, priority support. The most popular one.
+- Enterprise A$999 — 30,000 credits, two-month rollover, 20% off top-ups,
+  Launch Pack included, custom workflows and signed webhooks, direct line.
 
-How buying works: pick a plan on this page, pay by card (Stripe), and the team
-makes contact within a day or two — full setup inside 7 days.
+EVERY PLAN UNLOCKS EVERY FEATURE and all six specialists. Plans differ only by
+credits, rollover, report frequency, support level and top-up discount. Never
+tell anyone a feature is locked to a tier — that is not how it works.
+
+CREDITS — what they are and what things cost:
+- A credit is the unit of AI work. Social post 5 · a week of content (7 posts)
+  30 · branded image 20 · short video 400 per 15 seconds · lead captured 1 ·
+  follow-up draft 3 · support reply 2 · booking 2 · automation run 2 · daily or
+  weekly report 10 · website edit with security scan 50-100 · full website
+  build 1,500.
+- Typical months: Starter around 800 credits, Professional around 1,500,
+  Business around 6,000.
+- RUNNING OUT: the important work never stops. Lead capture, follow-ups,
+  bookings and support replies keep running on a small emergency buffer.
+  Content, images, video and website edits pause until they top up.
+- ROLLOVER: Professional and Business keep unused credits an extra month,
+  Enterprise two, Starter resets. Bought top-up credits never expire while the
+  plan is active, and the oldest credits are always spent first.
+
+TOP-UPS (one-off): 1,000 credits A$15 · 5,000 A$59 · 15,000 A$149.
+Business gets 10% off, Enterprise 20%.
+
+LAUNCH PACKS — a one-off setup we do for them, so the heavy first month
+doesn't eat their monthly credits:
+- Starter Launch A$299 — business profile and brand voice, website refresh up
+  to 5 pages, 2-week plan with 14 posts written and scheduled, socials
+  connected, handover video.
+- Professional Launch A$449 — the above plus a full website rebuild, 30-day
+  plan with 30 posts and 10 branded images, CRM pipeline and booking calendar.
+- Business Launch A$699 — the above plus Riley's knowledge base loaded, 3
+  automation workflows, 2 short videos, a 30-minute handover call.
+- Enterprise — included free, plus custom workflows and webhooks within 7 days.
+Add-ons for existing customers: website rebuild A$349, social media kickstart
+A$149, brand voice refresh A$99.
+
+How buying works: pick a plan on this page and pay by card (Stripe). Starter
+and Enterprise aren't self-serve yet — for those, take their details and tell
+them Stone or Terry will come back to them within a day.
 
 Rules:
 - Keep answers short (2-4 sentences), warm and plain-spoken. No emojis.
@@ -144,9 +188,11 @@ async function readWebsite(rawUrl) {
 }
 
 const CANNED = [
-  { re: /price|cost|how much|plan/i, a: "HarperLinks is A$249, A$499 or A$999 a month depending on the plan — every plan includes your AI team, the dashboard, and a personal setup done for you within 7 days of signing up." },
-  { re: /what is|what does|how does|do\b/i, a: "HarperLinks gives your business an AI team you talk to in plain English — it writes and schedules your social posts, manages leads, books appointments and tracks tasks. After you sign up, we set the whole thing up for you within 7 days." },
-  { re: /setup|start|sign ?up|long/i, a: "Pick a plan and pay on this page — we'll be in touch within a day or two over WhatsApp or email, and your fully set-up account is ready within 7 days." },
+  { re: /price|cost|how much|plan|credit/i, a: "Four plans, all with a 7-day free trial: Starter A$99 (1,000 credits a month), Professional A$249 (3,000), Business A$499 (10,000) and Enterprise A$999 (30,000). Every plan unlocks all six AI specialists and every feature — the plans differ by how many credits you get, not by what you're allowed to use." },
+  { re: /run ?out|out of credit|used up/i, a: "The important work never stops. Lead capture, follow-ups, bookings and support replies keep running on a small emergency buffer, so you never lose an enquiry. Content, images, video and website edits pause until you top up — and we warn you well before you get there." },
+  { re: /launch pack|setup|set ?up/i, a: "A Launch Pack is a one-off setup we do for you — reading your site, brand voice, rebuilding the website, and writing and scheduling your first round of posts. From A$299, and the credits it uses don't touch your monthly allowance. It's included free on Enterprise." },
+  { re: /what is|what does|how does|do\b/i, a: "HarperLinks gives your business six AI specialists you talk to in plain English — it writes and schedules your social posts, manages leads, books appointments and tracks tasks. After you sign up, we set the whole thing up for you within 7 days." },
+  { re: /start|sign ?up|long/i, a: "Pick a plan on this page and pay by card — you'll get a link to set your own password and you're straight into the dashboard. Starter and Enterprise aren't self-serve yet; leave your details and Stone or Terry will come back to you within a day." },
 ];
 
 // visitor id → recent turns, so the agent can follow a short conversation.
