@@ -950,6 +950,7 @@
     });
 
     HL.navigate();
+    if (HL.mountCreditBar) HL.mountCreditBar();
     if (HL.mountAssistant) HL.mountAssistant();
   }
 })();

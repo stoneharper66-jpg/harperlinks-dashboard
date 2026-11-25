@@ -1606,6 +1606,94 @@
     },
   };
 
+  /* ================= USAGE HISTORY ================= */
+  /* Every credit, line by line. Reached by clicking the per-employee split in
+     the credit bar — "where did my credits go?" should always have an answer. */
+  HL.pages.usage = {
+    title: "Credit usage",
+    render: function () {
+      var EMP = { social: "Sage", sales: "Flynn", receptionist: "Harper",
+                  support: "Riley", web: "Indi", manager: "Darcy", system: "Reports" };
+      var TYPE_LABEL = {
+        plan_grant: "Monthly credits", topup: "Top-up", bonus: "Bonus",
+        launch_pack: "Launch Pack", usage: "Used", reserve: "Used",
+        refund: "Refunded", expiry: "Expired", adjustment: "Adjustment", rollover: "Rolled over",
+      };
+      var filters = { type: "", employee: "" };
+
+      return Promise.all([HL.api("/api/credits"), HL.api("/api/credits/history?limit=300")])
+        .then(function (res) {
+          var c = res[0], root = HL.el("div");
+
+          var stats = HL.el("div", "grid cols-4");
+          stats.appendChild(HL.stat("Left", Number(c.balance).toLocaleString("en-AU"),
+            "of " + Number(c.allowance).toLocaleString("en-AU") + " this cycle"));
+          stats.appendChild(HL.stat("Used", Number(c.used).toLocaleString("en-AU"), c.percentUsed + "% of the allowance"));
+          stats.appendChild(HL.stat("Resets", c.resetsAt
+            ? new Date(c.resetsAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : "—",
+            c.plan ? "on " + c.plan.name : ""));
+          stats.appendChild(HL.stat("Runs out", c.runOutAt
+            ? "~" + new Date(c.runOutAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })
+            : "Not yet", c.runOutAt ? "at your current rate" : "nothing to project from"));
+          stats.style.marginBottom = "16px";
+          root.appendChild(stats);
+
+          var panel = HL.panel("Every credit", "Newest first");
+          var body = HL.el("div", "panel-body");
+          panel.appendChild(body);
+
+          var bar = HL.el("div", "frow");
+          var tSel = HL.select([{ value: "", label: "Everything" }].concat(
+            Object.keys(TYPE_LABEL).map(function (k) { return { value: k, label: TYPE_LABEL[k] }; })), "");
+          var eSel = HL.select([{ value: "", label: "Everyone" }].concat(
+            Object.keys(EMP).map(function (k) { return { value: k, label: EMP[k] }; })), "");
+          bar.appendChild(HL.field("Show", tSel));
+          bar.appendChild(HL.field("Who", eSel));
+          body.appendChild(bar);
+
+          var list = HL.el("div", "rowlist");
+          body.appendChild(list);
+
+          function draw(entries) {
+            list.innerHTML = "";
+            if (!entries.length) {
+              list.appendChild(HL.el("div", "lsub", "Nothing here yet."));
+              return;
+            }
+            entries.forEach(function (e) {
+              var row = HL.el("div", "lrow");
+              var sign = e.delta > 0 ? "credit" : "debit";
+              var amt = HL.el("div", "use-amt " + sign,
+                (e.delta > 0 ? "+" : "") + Number(e.delta).toLocaleString("en-AU"));
+              row.appendChild(amt);
+              var main = HL.el("div", "lmain");
+              main.appendChild(HL.el("div", "lname", e.note || TYPE_LABEL[e.type] || e.type));
+              var meta = [TYPE_LABEL[e.type] || e.type];
+              if (e.employee) meta.push(EMP[e.employee] || e.employee);
+              meta.push(HL.fmtWhen(e.created_at));
+              main.appendChild(HL.el("div", "lsub", meta.join(" · ")));
+              row.appendChild(main);
+              list.appendChild(row);
+            });
+          }
+          draw(res[1].entries || []);
+
+          function refilter() {
+            var q = [];
+            if (filters.type) q.push("type=" + filters.type);
+            if (filters.employee) q.push("employee=" + filters.employee);
+            HL.api("/api/credits/history?limit=300" + (q.length ? "&" + q.join("&") : ""))
+              .then(function (o) { draw(o.entries || []); });
+          }
+          tSel.addEventListener("change", function () { filters.type = tSel.value; refilter(); });
+          eSel.addEventListener("change", function () { filters.employee = eSel.value; refilter(); });
+
+          root.appendChild(panel);
+          return root;
+        });
+    },
+  };
+
   /* ================= SETTINGS & KNOWLEDGE ================= */
   HL.pages.settings = {
     title: "Settings & Knowledge",

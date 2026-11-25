@@ -1,0 +1,187 @@
+/* The credit bar — always visible, on every page.
+ *
+ *   6,240 / 10,000 credits · resets 1 Dec · at this rate you'll run out ~26 Nov   [Top up]
+ *   [██████████████████░░░░░░░░░░]
+ *   Sage 41% · Riley 30% · Flynn 12% · Harper 9% · Indi 5% · Darcy 3%
+ *
+ * It lives between the topbar and the view, outside the element the router
+ * wipes, so it survives navigation without re-mounting.
+ *
+ * Accessibility: the state is never carried by colour alone — the percentage
+ * and a word ("Plenty left" / "Getting low" / "Nearly out") are always in the
+ * text, the bar is a real progressbar with aria-valuenow, and the whole thing
+ * collapses to a readable two-line layout at phone width.
+ */
+(function () {
+  "use strict";
+  var HL = window.HL;
+
+  var EMP_NAMES = {
+    social: "Sage", sales: "Flynn", receptionist: "Harper",
+    support: "Riley", web: "Indi", manager: "Darcy", system: "Reports",
+  };
+
+  var data = null;
+  var bar = null;
+
+  function fmt(n) { return Number(n || 0).toLocaleString("en-AU"); }
+  function day(iso) {
+    if (!iso) return null;
+    return new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+  }
+
+  /* Three states. Each has a colour AND a word, so colour is never the only
+     signal — that matters for anyone who can't distinguish the greens. */
+  function statusFor(pct) {
+    if (pct >= 90) return { key: "red", word: "Nearly out" };
+    if (pct >= 75) return { key: "amber", word: "Getting low" };
+    return { key: "green", word: "Plenty left" };
+  }
+
+  HL.mountCreditBar = function () {
+    if (document.getElementById("creditBar")) return;
+    var host = document.querySelector(".os-main");
+    var view = HL.$("view");
+    if (!host || !view) return;
+
+    bar = HL.el("div", "credit-bar");
+    bar.id = "creditBar";
+    bar.hidden = true;
+    host.insertBefore(bar, view);
+
+    load();
+    // refresh after anything that might have spent credits
+    window.addEventListener("hashchange", function () { setTimeout(load, 1200); });
+    setInterval(load, 60000);
+  };
+
+  function load() {
+    return HL.api("/api/credits").then(render).catch(function () {
+      if (bar) bar.hidden = true;
+    });
+  }
+  HL.refreshCredits = load;
+
+  function render(d) {
+    data = d;
+    if (!d || !d.ok) { bar.hidden = true; return; }
+    // The team's own account isn't metered, and there's nothing to show before
+    // the first grant lands.
+    if (HL.user && HL.user.role === "admin") { bar.hidden = true; return; }
+
+    var pct = d.allowance ? Math.min(100, Math.round((d.used / d.allowance) * 100)) : 0;
+    var st = statusFor(pct);
+    bar.hidden = false;
+    bar.className = "credit-bar " + st.key;
+    bar.innerHTML = "";
+
+    /* ---- the line of facts ---- */
+    var top = HL.el("div", "cb-top");
+
+    var nums = HL.el("div", "cb-nums");
+    nums.innerHTML = "<b>" + fmt(Math.max(0, d.balance)) + "</b> / " + fmt(d.allowance) + " credits";
+    top.appendChild(nums);
+
+    var facts = HL.el("div", "cb-facts");
+    var bits = [];
+    if (d.resetsAt) bits.push("resets " + day(d.resetsAt));
+    if (d.runOutAt) bits.push("at this rate you'll run out ~" + day(d.runOutAt));
+    // the word, so the colour isn't doing the work on its own
+    bits.push(st.word.toLowerCase() + " (" + pct + "% used)");
+    facts.textContent = bits.join(" · ");
+    top.appendChild(facts);
+
+    var topup = HL.el("button", "cb-topup", "Top up");
+    topup.addEventListener("click", openTopup);
+    top.appendChild(topup);
+    bar.appendChild(top);
+
+    /* ---- the bar itself ---- */
+    var track = HL.el("div", "cb-track");
+    track.setAttribute("role", "progressbar");
+    track.setAttribute("aria-valuemin", "0");
+    track.setAttribute("aria-valuemax", "100");
+    track.setAttribute("aria-valuenow", String(pct));
+    track.setAttribute("aria-label",
+      fmt(Math.max(0, d.balance)) + " of " + fmt(d.allowance) + " credits left — " + st.word);
+    var fill = HL.el("i");
+    fill.style.width = pct + "%";
+    track.appendChild(fill);
+    bar.appendChild(track);
+
+    /* ---- where the credits went ---- */
+    var used = d.used || 0;
+    var rows = Object.entries(d.byEmployee || {})
+      .filter(function (e) { return e[1] > 0; })
+      .sort(function (a, b) { return b[1] - a[1]; });
+    if (rows.length && used > 0) {
+      var split = HL.el("button", "cb-split");
+      split.title = "See every credit, line by line";
+      split.innerHTML = rows.map(function (e) {
+        return "<span>" + HL.esc(EMP_NAMES[e[0]] || e[0]) + " " +
+               Math.round((e[1] / used) * 100) + "%</span>";
+      }).join('<i aria-hidden="true">·</i>');
+      split.addEventListener("click", function () { location.hash = "#/usage"; });
+      bar.appendChild(split);
+    }
+
+    /* ---- out of credits ---- */
+    if (d.balance <= 0) {
+      var msg = HL.el("div", "cb-empty");
+      msg.textContent = d.overdraft > 0
+        ? "You're out of credits. Leads, bookings and support replies are still running on your emergency buffer — content and website edits are paused until you top up."
+        : "You're out of credits. Leads, bookings and support replies keep running; content, images and website edits are paused until you top up.";
+      bar.appendChild(msg);
+    }
+
+    maybeAlert(pct, d);
+  }
+
+  /* ---- 75% and 90% nudges, once per cycle ---- */
+  function maybeAlert(pct, d) {
+    if (!d.resetsAt) return;
+    var key = "hl-credit-alert-" + d.resetsAt;
+    var seen;
+    try { seen = JSON.parse(localStorage.getItem(key) || "{}"); } catch (e) { seen = {}; }
+    var level = pct >= 90 ? "90" : pct >= 75 ? "75" : null;
+    if (!level || seen[level]) return;
+    seen[level] = true;
+    try { localStorage.setItem(key, JSON.stringify(seen)); } catch (e) { /* fine */ }
+    HL.toast(level === "90"
+      ? "You've used 90% of this month's credits — top up so nothing pauses."
+      : "You've used 75% of this month's credits.", level === "90");
+  }
+
+  /* ---- buying more ---- */
+  function openTopup() {
+    var body = HL.el("div");
+    var lede = HL.el("p", "sec-intro",
+      "One-off. Top-up credits never expire while your plan is active, and your oldest credits are always spent first.");
+    body.appendChild(lede);
+    var grid = HL.el("div", "cb-packs");
+    (data.topups || []).forEach(function (t) {
+      var b = HL.el("button", "cb-pack");
+      var saved = t.yourPrice < t.priceAUD;
+      b.innerHTML = "<b>" + fmt(t.credits) + "</b><span>A$" + t.yourPrice.toFixed(2) + "</span>" +
+        (saved ? '<i class="cb-save">your ' + data.plan.name + " discount applied</i>" : "");
+      b.addEventListener("click", function () {
+        HL.closeModal();
+        HL.toast("Top-ups aren't switched on yet — message us and we'll add the credits straight away.", true);
+      });
+      grid.appendChild(b);
+    });
+    body.appendChild(grid);
+    HL.modal("Top up credits", body);
+  }
+
+  /* ---- the confirm before anything expensive ---- */
+  HL.confirmCost = function (action, units) {
+    return HL.api("/api/credits/preview?action=" + encodeURIComponent(action) +
+                  (units ? "&units=" + units : ""))
+      .then(function (out) {
+        if (!out.preview) return true;          // cheap enough to just do
+        return window.confirm(out.preview.message);
+      })
+      .catch(function () { return true; });     // never block on a failed check
+  };
+})();

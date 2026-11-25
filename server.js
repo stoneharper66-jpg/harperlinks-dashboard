@@ -1345,6 +1345,96 @@ app.delete("/api/layout/:page", (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- credits -----------------------------------------------------------------
+// Everything the credit bar needs in one call, so the bar can sit on every
+// page without making the dashboard chatty.
+app.get("/api/credits", (req, res) => {
+  const ledger = require("./src/credits/ledger");
+  const catalog = require("./src/credits/catalog");
+  const planId = req.user.plan || catalog.DEFAULT_PLAN;
+  const s = ledger.summary(planId);
+
+  // Projected run-out: balance ÷ average daily spend over the last 7 days.
+  // Hidden when there isn't enough history to mean anything, or when the
+  // projection lands past the reset date — a guess dressed as a date is worse
+  // than no date.
+  const since = new Date(Date.now() - 7 * 864e5);
+  const recent = ledger.history({ limit: 2000, since: since.toISOString() })
+    .filter((e) => e.delta < 0 && (e.type === "usage" || e.type === "reserve"));
+  const days = new Set(recent.map((e) => e.created_at.slice(0, 10))).size;
+  let runOut = null;
+  if (days >= 3 && s.balance > 0) {
+    const perDay = recent.reduce((a, e) => a + -e.delta, 0) / days;
+    if (perDay > 0) {
+      const d = new Date(Date.now() + (s.balance / perDay) * 864e5);
+      if (!s.resetsAt || d < new Date(s.resetsAt)) runOut = d.toISOString();
+    }
+  }
+
+  res.json({
+    ok: true,
+    enforcing: catalog.FLAGS.enforceCredits,
+    plan: catalog.plan(planId),
+    balance: s.balance,
+    allowance: s.allowance,
+    used: s.used,
+    percentUsed: s.percentUsed,
+    resetsAt: s.resetsAt,
+    byEmployee: s.byEmployee,
+    overdraft: s.overdraft,
+    runOutAt: runOut,
+    topups: Object.values(catalog.TOPUP_PACKS).map((t) => Object.assign({}, t,
+      { yourPrice: catalog.topupPriceAUD(t.id, planId) })),
+  });
+});
+
+// The ledger itself, for the usage history page.
+app.get("/api/credits/history", (req, res) => {
+  const ledger = require("./src/credits/ledger");
+  res.json({
+    ok: true,
+    entries: ledger.history({
+      limit: Math.min(500, Number(req.query.limit) || 200),
+      type: req.query.type || undefined,
+      employee: req.query.employee || undefined,
+    }),
+  });
+});
+
+// A quote before anything expensive, for the confirm dialog.
+app.get("/api/credits/preview", (req, res) => {
+  const charge = require("./src/credits/charge");
+  const p = charge.preview(String(req.query.action || ""), {
+    planId: req.user.plan, units: Number(req.query.units) || undefined,
+  });
+  res.json({ ok: true, preview: p });
+});
+
+// The owner's own settings: auto top-up and per-employee ceilings.
+app.get("/api/credits/settings", (_req, res) => {
+  res.json({ ok: true, settings: store.getCol("credit-settings", {
+    autoTopup: { on: false, thresholdPercent: 20, pack: "small", monthlyCapAUD: 60 },
+    employeeLimits: {},
+  }) });
+});
+app.put("/api/credits/settings", (req, res) => {
+  const body = req.body || {};
+  const cur = store.getCol("credit-settings", {});
+  const at = Object.assign({ on: false, thresholdPercent: 20, pack: "small", monthlyCapAUD: 60 },
+    cur.autoTopup, body.autoTopup || {});
+  at.on = !!at.on;
+  at.thresholdPercent = Math.min(90, Math.max(5, Number(at.thresholdPercent) || 20));
+  at.monthlyCapAUD = Math.max(0, Number(at.monthlyCapAUD) || 0);
+  const limits = {};
+  Object.entries(body.employeeLimits || cur.employeeLimits || {}).forEach(([k, v]) => {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) limits[String(k).slice(0, 20)] = Math.round(n);
+  });
+  const next = { autoTopup: at, employeeLimits: limits };
+  store.saveCol("credit-settings", next);
+  res.json({ ok: true, settings: next });
+});
+
 // ---- setup checklist ---------------------------------------------------------
 // Every step's "done" is read from real account state, never from a flag we
 // set when someone clicked something. A step can't be ticked by pretending.
