@@ -1090,6 +1090,10 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 .work-pill .wp-page{flex:none;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
   color:#9ECBFF;background:rgba(10,109,216,.25);padding:3px 9px;border-radius:99px;cursor:pointer}
 .work-pill .wp-page:empty{display:none}
+/* `hidden` has to win over display:flex, or the pill never leaves the screen */
+.work-pill[hidden],.work-done[hidden]{display:none}
+/* a toast lands above the pill, never on top of it */
+body:has(.work-pill:not([hidden])) .toast-wrap{bottom:76px}
 .work-done{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:1301;
   display:flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;
   background:#0E5C3F;color:#D9F7EA;font-size:13.5px;font-family:var(--head);font-weight:600;
@@ -2040,43 +2044,6 @@ body{overflow-x:hidden}
 .skel-card { padding: 16px; background: var(--card); border-radius: 16px; }
 .skel-card .skel-row { margin-bottom: 14px; }
 
-/* ---- better toast feedback -------------------------------- */
-.toast { position: fixed; bottom: 20px; right: 20px; z-index: 110;
-  background: var(--text); color: white; padding: 12px 16px; border-radius: 8px;
-  font-size: 13px; font-weight: 500; box-shadow: 0 8px 24px rgba(14,17,22,.2);
-  animation: toastIn .3s var(--ease-out);
-}
-.toast.err { background: var(--bad); }
-.toast.ok { background: var(--ok); }
-.toast.out { animation: toastOut .3s var(--ease-out) forwards; }
-@keyframes toastIn { from { opacity: 0; transform: translateY(12px) scale(.95); } to { opacity: 1; transform: none; } }
-@keyframes toastOut { to { opacity: 0; transform: translateY(12px) scale(.95); } }
-
-/* ---- work progress indicators -------------------------------- */
-.work-pill { position: fixed; bottom: 20px; left: 20px; z-index: 100;
-  background: var(--text); color: white; padding: 10px 14px; border-radius: 8px;
-  font-size: 12px; display: flex; gap: 8px; align-items: center;
-  box-shadow: 0 8px 24px rgba(14,17,22,.2);
-  animation: toastIn .3s var(--ease-out);
-}
-.work-pill.done { animation: toastOut .3s var(--ease-out) forwards; }
-.wp-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3);
-  border-top-color: white; animation: spin .8s linear infinite; flex: 0 0 auto; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.wp-text { flex: 1; }
-.wp-page { font-size: 10px; color: rgba(255,255,255,.6); cursor: pointer; margin-left: 4px; }
-
-/* ---- work completion popup -------------------------------- */
-.work-done { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100;
-  background: var(--ok); color: white; padding: 10px 16px; border-radius: 8px;
-  font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px;
-  box-shadow: 0 8px 24px rgba(23,166,115,.2);
-  animation: popIn .4s var(--ease-out);
-}
-.work-done.bad { background: var(--bad); box-shadow: 0 8px 24px rgba(214,69,69,.2); }
-.work-done span { flex: 1; }
-.work-done.out { animation: toastOut .3s var(--ease-out) forwards; }
-@keyframes popIn { from { opacity: 0; transform: translateX(-50%) scale(.85); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
 
 /* ---- setup progress panel -------------------------------- */
 .setup-status { background: var(--card); border: 1px solid var(--border); border-radius: 14px;
