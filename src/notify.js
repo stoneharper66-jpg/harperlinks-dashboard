@@ -30,6 +30,12 @@ function transport() {
     port: c.port,
     secure: c.port === 465,
     auth: { user: c.user, pass: c.pass },
+    // Without these, a mail server that simply never answers — a blocked
+    // outbound port, a wrong host — leaves the caller hanging for minutes.
+    // The Connections window sat on "Testing…" forever because of it.
+    connectionTimeout: 12000,
+    greetingTimeout: 12000,
+    socketTimeout: 20000,
   });
 }
 
@@ -86,7 +92,10 @@ function friendly(e) {
     return "Gmail rejected the login. The password has to be a 16-letter App Password (not your normal Gmail password), and 2-Step Verification must be on.";
   }
   if (/ENOTFOUND|EAI_AGAIN/i.test(m)) return "Couldn't find that mail server — check the address.";
-  if (/ETIMEDOUT|ECONNREFUSED|ESOCKET/i.test(m)) return "Couldn't reach the mail server. Check the port (465 for Gmail).";
+  if (/Greeting never received|Connection timeout|ETIMEDOUT/i.test(m)) {
+    return "The mail server never answered. Port 465 is the one Gmail wants — and some hosts block outbound mail entirely, which looks exactly like this.";
+  }
+  if (/ECONNREFUSED|ESOCKET/i.test(m)) return "Couldn't reach the mail server. Check the host and port (smtp.gmail.com, 465 for Gmail).";
   if (/self signed|certificate/i.test(m)) return "The mail server's security certificate didn't check out.";
   return m;
 }
