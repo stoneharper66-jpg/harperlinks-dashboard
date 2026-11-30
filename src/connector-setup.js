@@ -82,6 +82,11 @@ function status(id) {
     fields: publicFields(id),
     configured: isConnected(id),
     missing: def.setupMethod === "oauth" ? [] : credentials.missing(id),
+    // An optional field that's worth chasing anyway: the thing still counts
+    // as connected, but something it could do isn't happening.
+    warnings: (def.fields || [])
+      .filter((f) => f.warnWhenEmpty && !credentials.get(id)[f.name])
+      .map((f) => f.warnWhenEmpty),
     source: def.setupMethod === "oauth" ? (isConnected(id) ? "saved" : "none") : credentials.source(id),
     savedAt: credentials.savedAt(id),
     blockedBy: blocked,

@@ -168,9 +168,19 @@ const CONNECTORS = {
     scope: "global",
     description: "HarperLinks' own payment processing",
     setupMethod: "api-key",
-    instructions: "Stripe Dashboard → Developers → API keys. A restricted key is enough; it never needs the sensitive scopes.",
+    instructions:
+      "Secret key: Stripe → Developers → API keys (a restricted key is enough). " +
+      "Signing secret: Stripe → Developers → Webhooks → Add endpoint, URL " +
+      "https://harperlinks-dashboard-production.up.railway.app/api/stripe/webhook, " +
+      "event checkout.session.completed — then copy the whsec_ it shows.",
     fields: [
       { name: "secretKey", label: "Secret key", type: "password", env: "STRIPE_SECRET_KEY", secret: true, placeholder: "sk_live_… or rk_live_…" },
+      // Without this, a payment doesn't create the customer's account — the
+      // handler is built and signature-verified, it just has nothing to
+      // verify against. Optional so Stripe still counts as connected on the
+      // key alone, which is what billing itself needs.
+      { name: "webhookSecret", label: "Webhook signing secret", type: "password", env: "STRIPE_WEBHOOK_SECRET", secret: true, optional: true, placeholder: "whsec_…",
+        warnWhenEmpty: "Payments work, but a new customer's account won't be created automatically until this is set." },
     ],
   },
 

@@ -2553,3 +2553,4 @@ body.customising .view > * { transition: transform .18s var(--ease-out); }
 .conn-msg.bad  { background: rgba(214,69,69,.09);  color: #B33A3A; }
 .conn-foot { display: flex; gap: 9px; justify-content: flex-end; margin-top: 18px; }
 .conn-detail { font-size: 11.5px; line-height: 1.5; opacity: .72; margin-top: 5px; word-break: break-word; }
+.conn-msg.warn { background: rgba(183,121,31,.11); color: #8A5B12; }

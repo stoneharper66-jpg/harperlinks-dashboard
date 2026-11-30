@@ -58,6 +58,8 @@
           ? "Connected — these details are set on the server, not here."
           : "Connected.", "good");
       }
+      // Connected, but something it could be doing isn't switched on.
+      (app.warnings || []).forEach(function (w) { msg.appendChild(line(w, "warn")); });
 
       // Something else has to happen first. Say what, and stop.
       if (app.blockedBy) {
@@ -199,6 +201,7 @@
     // optimistic: blocked says what's in the way, unconnected says what's
     // missing, and a .env-provided credential says where it came from.
     var detail = app.blockedBy ? app.blockedReason
+      : app.configured && (app.warnings || []).length ? app.warnings[0]
       : app.configured ? (app.source === "env" ? "Connected · set on the server" : "Connected")
       : app.missing.length ? "Needs " + app.missing.join(", ")
       : "Not connected";

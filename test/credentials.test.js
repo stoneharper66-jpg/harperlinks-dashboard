@@ -232,3 +232,20 @@ test("GoHighLevel: still reads and writes its own file, and env is HQ-only", () 
     delete process.env.GHL_LOCATION_ID;
   }
 });
+
+// The Stripe webhook secret is the switch for auto-provisioning: without it a
+// payment arrives and nobody's account gets built. It's optional so billing
+// still counts as connected, which is exactly why it needs to nag.
+test("Stripe stays connected without the webhook secret, but says what's off", () => {
+  as(tenant.MAIN, () => {
+    credentials.set("stripe", { secretKey: "rk_test_hq" });
+    const st = setup.status("stripe");
+    assert.equal(st.configured, true);
+    assert.deepEqual(st.missing, [], "an optional field is not 'missing'");
+    assert.match(st.warnings[0], /won't be created automatically/);
+
+    credentials.set("stripe", { webhookSecret: "whsec_test" });
+    assert.deepEqual(setup.status("stripe").warnings, []);
+    assert.equal(credentials.get("stripe").secretKey, "rk_test_hq", "the key survives");
+  });
+});
