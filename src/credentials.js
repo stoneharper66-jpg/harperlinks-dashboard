@@ -22,6 +22,7 @@ const path = require("path");
 const { AsyncLocalStorage } = require("async_hooks");
 
 const store = require("./store");
+const tenant = require("./tenant");
 const { CONNECTORS, isSecretField, requiredFields } = require("./connector-defs");
 
 const COL = "connector-configs";
@@ -81,6 +82,9 @@ function def(id) {
 function readSaved(id) {
   const d = def(id);
   if (d.storage === "smtp-global") return store.getGlobal("smtp", {}) || {};
+  // GoHighLevel predates this registry and its file is read by the publishing
+  // path on every scheduled post. Map onto it rather than migrating live data.
+  if (d.storage === "ghl-legacy") return store.getCol("ghl-config", {}) || {};
   const all = d.scope === "global" ? store.getGlobal(COL, {}) : store.getCol(COL, {});
   const row = all && all[id];
   return (row && row.config) || {};
@@ -92,6 +96,10 @@ function writeSaved(id, values) {
     store.saveGlobal("smtp", values);
     return;
   }
+  if (d.storage === "ghl-legacy") {
+    store.saveCol("ghl-config", values);
+    return;
+  }
   const all = (d.scope === "global" ? store.getGlobal(COL, {}) : store.getCol(COL, {})) || {};
   all[id] = { config: values, savedAt: new Date().toISOString() };
   if (d.scope === "global") store.saveGlobal(COL, all); else store.saveCol(COL, all);
@@ -100,6 +108,7 @@ function writeSaved(id, values) {
 function dropSaved(id) {
   const d = def(id);
   if (d.storage === "smtp-global") { store.saveGlobal("smtp", {}); return; }
+  if (d.storage === "ghl-legacy") { store.saveCol("ghl-config", {}); return; }
   const all = (d.scope === "global" ? store.getGlobal(COL, {}) : store.getCol(COL, {})) || {};
   delete all[id];
   if (d.scope === "global") store.saveGlobal(COL, all); else store.saveCol(COL, all);
@@ -138,7 +147,7 @@ function get(id) {
       const plain = decrypt(v);
       v = plain === null ? "" : plain;
     }
-    if (!v && f.env) v = process.env[f.env];
+    if (!v && f.env && !(d.envMainOnly && tenant.current() !== tenant.MAIN)) v = process.env[f.env];
     if (!v && f.default) v = f.default;
     out[f.name] = String(v == null ? "" : v).trim();
   }

@@ -25,19 +25,17 @@ const tenant = require("./tenant");
 // admin during white-glove setup). The founding account can still fall back
 // to .env so Stone's original single-tenant config keeps working.
 function config() {
-  const saved = store.getCol("ghl-config", {});
-  const isMain = tenant.current() === tenant.MAIN;
-  return {
-    token: String(saved.token || (isMain ? process.env.GHL_TOKEN : "") || "").trim(),
-    locationId: String(saved.locationId || (isMain ? process.env.GHL_LOCATION_ID : "") || "").trim(),
-  };
+  // Through the credential store like every other integration: this account's
+  // saved values, and .env only for the founding account (envMainOnly), so a
+  // customer can never inherit HQ's token.
+  return require("./credentials").get("ghl");
 }
 
 function saveConfig({ token, locationId }) {
-  const cfg = store.getCol("ghl-config", {});
-  if (token !== undefined) cfg.token = String(token || "").trim();
-  if (locationId !== undefined) cfg.locationId = String(locationId || "").trim();
-  store.saveCol("ghl-config", cfg);
+  const patch = {};
+  if (token !== undefined) patch.token = String(token || "").trim();
+  if (locationId !== undefined) patch.locationId = String(locationId || "").trim();
+  require("./credentials").set("ghl", patch);
 }
 
 function isConfigured() {

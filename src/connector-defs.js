@@ -137,6 +137,30 @@ const CONNECTORS = {
     ],
   },
 
+  ghl: {
+    name: "Publishing engine (GoHighLevel)",
+    category: "publishing",
+    // HQ-only on purpose: the white-label rule is that a customer never sees
+    // GoHighLevel. They see Instagram and Facebook; this is what makes those
+    // work, and the HarperLinks team sets it up during handover.
+    group: "hq",
+    scope: "account",
+    storage: "ghl-legacy",
+    // The founding account may fall back to .env — a customer account must
+    // never inherit HQ's token, which is what a plain env fallback would do.
+    envMainOnly: true,
+    description: "What actually posts to Instagram, Facebook, TikTok and the rest",
+    setupMethod: "api-key",
+    instructions:
+      "GoHighLevel → Settings → Private Integrations → create a token with socialplanner/post.write and " +
+      "socialplanner/account.readonly. The location id is in the dashboard URL: " +
+      "app.gohighlevel.com/v2/location/<THIS>/dashboard. Connect this and the social cards above come alive.",
+    fields: [
+      { name: "token", label: "Private integration token", type: "password", env: "GHL_TOKEN", secret: true, placeholder: "pit-…" },
+      { name: "locationId", label: "Location ID", type: "text", env: "GHL_LOCATION_ID" },
+    ],
+  },
+
   stripe: {
     name: "Stripe (HQ)",
     category: "billing",

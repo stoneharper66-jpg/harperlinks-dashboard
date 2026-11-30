@@ -199,3 +199,33 @@ test("WordPress: a wrong application password is rejected, a right one saves", a
     server.close();
   }
 });
+
+// GoHighLevel is the publishing engine behind every social card, and it has
+// held its credentials in ghl-config.json since before this registry existed.
+// Reading it through credentials must not change where it lives, and must not
+// hand HQ's token to a customer account.
+test("GoHighLevel: still reads and writes its own file, and env is HQ-only", () => {
+  process.env.GHL_TOKEN = "pit-hq-only";
+  process.env.GHL_LOCATION_ID = "loc-hq";
+  const ghl = require("../src/ghl");
+  try {
+    as(tenant.MAIN, () => {
+      assert.equal(credentials.get("ghl").token, "pit-hq-only", "the founding account may fall back to .env");
+    });
+    as("acme", () => {
+      assert.equal(credentials.get("ghl").token, "", "a customer must never inherit HQ's token");
+      assert.equal(ghl.isConfigured(), false);
+
+      ghl.saveConfig({ token: "pit-acme", locationId: "loc-acme" });
+      assert.equal(credentials.get("ghl").token, "pit-acme");
+      assert.ok(ghl.isConfigured());
+    });
+    // the file the publishing path has always read
+    const raw = JSON.parse(fs.readFileSync(path.join(TMP, "accounts", "acme", "ghl-config.json"), "utf8"));
+    assert.ok(raw.token.startsWith("v2:"), "the token is encrypted now");
+    assert.equal(raw.locationId, "loc-acme");
+  } finally {
+    delete process.env.GHL_TOKEN;
+    delete process.env.GHL_LOCATION_ID;
+  }
+});
