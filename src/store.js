@@ -35,7 +35,12 @@ const ACCOUNTS_DIR = path.join(ROOT_DIR, "accounts");
   // password resets and customer welcome emails stopped sending with nothing
   // in the UI to explain why. password-resets.json had the same problem,
   // which would invalidate every outstanding reset link on a restart.
-  const GLOBAL = new Set(["users.json", "smtp.json", "password-resets.json", "email-log.json", "claims.json"]);
+  const GLOBAL = new Set(["users.json", "smtp.json", "password-resets.json", "email-log.json", "claims.json",
+    // HarperLinks' own integration credentials — our Stripe key, the Google
+    // app every customer signs in through. Left off this list they were
+    // swept into accounts/main/ on the next boot and read back empty, which
+    // is the bug the paragraph above describes, happening a second time.
+    "connector-configs.json"]);
   const legacy = entries.filter((f) => !GLOBAL.has(f));
   if (!legacy.length) return;
   const mainDir = path.join(ACCOUNTS_DIR, tenant.MAIN);

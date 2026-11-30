@@ -114,6 +114,30 @@ function dropSaved(id) {
   if (d.scope === "global") store.saveGlobal(COL, all); else store.saveCol(COL, all);
 }
 
+// ---- putting back what the sweep took --------------------------------------
+// Before connector-configs.json was named in store.js's GLOBAL list, every
+// restart moved it into accounts/main/. Anyone who saved an HQ credential
+// between then and now has it sitting in the wrong file, reading as empty.
+// Lift those entries back out; a customer's own connectors in that same file
+// are account-scoped and stay exactly where they are.
+(function repairSweptGlobals() {
+  const globalIds = Object.keys(CONNECTORS).filter((id) => CONNECTORS[id].scope === "global" && !CONNECTORS[id].storage);
+  let stray;
+  try { stray = tenant.run(tenant.MAIN, () => store.getCol(COL, {})) || {}; } catch { return; }
+
+  const moving = globalIds.filter((id) => stray[id]);
+  if (!moving.length) return;
+
+  const root = store.getGlobal(COL, {}) || {};
+  for (const id of moving) {
+    if (!root[id]) root[id] = stray[id];   // never clobber a newer save
+    delete stray[id];
+  }
+  store.saveGlobal(COL, root);
+  tenant.run(tenant.MAIN, () => store.saveCol(COL, stray));
+  console.log(`Credentials: recovered ${moving.length} HQ credential(s) displaced by the old data sweep`);
+})();
+
 // ---- probing an unsaved config ---------------------------------------------
 // "Verify before you save" only means something if the verification runs
 // against the values being offered. A probe puts them in front of get() for
