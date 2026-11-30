@@ -70,7 +70,14 @@ async function resendCall(path, { method = "GET", body } = {}) {
   const text = await res.text();
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch { /* keep the raw text */ }
-  if (!res.ok) throw new Error((json && (json.message || json.error)) || text.slice(0, 200) || `HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = new Error((json && (json.message || json.error)) || text.slice(0, 200) || `HTTP ${res.status}`);
+    // Resend names its errors, and the names matter: restricted_api_key is a
+    // working key with narrow permissions, not a wrong one.
+    err.name_ = (json && json.name) || "";
+    err.status = res.status;
+    throw err;
+  }
   return json;
 }
 
@@ -124,6 +131,12 @@ async function verify() {
       await resendCall("/domains");
       return { ok: true, via: "resend" };
     } catch (e) {
+      // A sending-only key — which is what Resend's quick-start hands you —
+      // is refused here and still sends mail perfectly. Calling that "wrong
+      // key" would send someone hunting for a problem they don't have.
+      if (isSendOnly(e)) {
+        return { ok: true, via: "resend", note: "This key can send but not read your account, so that's as far as the check goes. The first email will prove the rest." };
+      }
       return { ok: false, reason: friendlyResend(e), via: "resend" };
     }
   }
@@ -136,9 +149,16 @@ async function verify() {
   }
 }
 
+// A key that may only send. Valid, just narrow.
+function isSendOnly(e) {
+  const name = String((e && e.name_) || "");
+  const m = String((e && e.message) || e);
+  return name === "restricted_api_key" || /restricted to only send|only send emails/i.test(m);
+}
+
 function friendlyResend(e) {
   const m = String((e && e.message) || e);
-  if (/API key is invalid|restricted|401|403|unauthor/i.test(m)) {
+  if (/API key is invalid|401|403|unauthor/i.test(m)) {
     return "Resend rejected that key. Copy it again from resend.com → API Keys — it's only shown in full once.";
   }
   if (/domain is not verified|not verified/i.test(m)) {
@@ -223,7 +243,7 @@ function sendToTeam(subject, text) {
 // email the same as the rest.
 async function health() {
   const v = await verify();
-  return { connected: v.ok, reason: v.reason };
+  return { connected: v.ok, reason: v.reason, note: v.note };
 }
 
 module.exports = { sendTo, sendToTeam, configured, smtpConfig, smtpReady, resendReady, wrapHtml, verify, health, recentSends, NOTIFY_EMAIL };

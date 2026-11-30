@@ -144,7 +144,11 @@ async function testConnectorConfig(id, config) {
       const said = friendly(def.name, raw);
       return { ok: false, error: said, detail: said === raw ? null : raw };
     }
-    return { ok: true, message: `Connected — we reached ${def.name} with those details.` };
+    return {
+      ok: true,
+      message: `Connected — we reached ${def.name} with those details.`,
+      detail: (result && result.note) || null,
+    };
   } catch (e) {
     const said = friendly(def.name, e.message);
     return { ok: false, error: said, detail: said === e.message ? null : e.message };

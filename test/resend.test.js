@@ -138,3 +138,32 @@ test("without Resend, SMTP still carries the mail", async () => {
 });
 
 test("teardown", () => { global.fetch = realFetch; });
+
+// Resend's quick-start hands out a key that may only send. It can't read
+// /domains, which is what the check calls — so the check used to report a
+// perfectly good key as rejected, and send someone hunting for a problem
+// they didn't have.
+test("a send-only key passes, with the limit of the check stated", async () => {
+  global.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (!u.startsWith("https://api.resend.com")) return realFetch(url, opts);
+    if (u.endsWith("/domains")) {
+      return new Response(JSON.stringify({
+        statusCode: 401, name: "restricted_api_key",
+        message: "This API key is restricted to only send emails",
+      }), { status: 401 });
+    }
+    if (u.endsWith("/emails")) return new Response(JSON.stringify({ id: "email_ok" }), { status: 200 });
+    return new Response("{}", { status: 404 });
+  };
+  await as(tenant.MAIN, async () => {
+    credentials.set("resend", { apiKey: "re_sendonly", from: "HarperLinks <onboarding@resend.dev>" });
+    const v = await notify.verify();
+    assert.equal(v.ok, true, "a narrow key is a working key");
+    assert.match(v.note, /send but not read/);
+
+    const out = await notify.sendTo("c@example.com", "s", "t");
+    assert.equal(out.sent, true, "and it really does send");
+  });
+  global.fetch = realFetch;
+});
