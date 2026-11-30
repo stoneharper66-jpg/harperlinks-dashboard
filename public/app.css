@@ -2444,37 +2444,6 @@ body[data-page="billing"]      { --pg-a: rgba(23,166,115,.13); --pg-b: rgba(10,1
 }
 .fts-alt:hover { color: var(--accent); }
 
-/* ---- customise mode: the owner arranges their own pages ------------------ */
-.tb-custom {
-  background: none; border: 1px solid var(--surface-line); border-radius: 99px;
-  padding: 5px 13px; font: inherit; font-size: 12.5px; font-weight: 550; color: var(--muted);
-  cursor: pointer; transition: all var(--t-fast);
-}
-.tb-custom:hover { color: var(--text); border-color: var(--surface-line-strong); background: var(--card); }
-.tb-custom.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-
-/* blocks only look different while you're arranging them */
-body.customising .blk { position: relative; outline: 1.5px dashed var(--accent-border); outline-offset: 4px; border-radius: 18px; }
-body.customising .blk-off { opacity: .4; }
-.blk-off { display: none; }
-body.customising .blk-off { display: block; }
-
-.blk-bar {
-  position: absolute; top: -13px; right: 12px; z-index: 5;
-  display: flex; gap: 4px; padding: 3px;
-  background: var(--panel); border: 1px solid var(--surface-line);
-  border-radius: 99px; box-shadow: var(--lift-2);
-}
-.blk-grip, .blk-btn {
-  background: none; border: none; cursor: pointer; font: inherit; font-size: 11.5px;
-  color: var(--muted); padding: 3px 8px; border-radius: 99px; line-height: 1;
-}
-.blk-grip { cursor: grab; font-size: 13px; }
-.blk-grip:active { cursor: grabbing; }
-.blk-btn:hover, .blk-grip:hover { background: var(--accent-tint); color: var(--accent); }
-.blk-dragging { opacity: .6; transform: scale(.99); }
-body.customising .view > * { transition: transform .18s var(--ease-out); }
-
 /* ---- the credit bar ------------------------------------------------------ */
 /* Sits between the topbar and the view, so it survives navigation. Status is
    carried by text as well as colour — never colour alone. */
@@ -2554,3 +2523,111 @@ body.customising .view > * { transition: transform .18s var(--ease-out); }
 .conn-foot { display: flex; gap: 9px; justify-content: flex-end; margin-top: 18px; }
 .conn-detail { font-size: 11.5px; line-height: 1.5; opacity: .72; margin-top: 5px; word-break: break-word; }
 .conn-msg.warn { background: rgba(183,121,31,.11); color: #8A5B12; }
+
+/* ===========================================================================
+   Minimal pass
+   ---------------------------------------------------------------------------
+   Three design passes had accumulated here, each adding a layer: a dot grid
+   and two colour blooms behind everything, deep shadows under every card,
+   a lift-and-glow on every hover, a gradient fill with a coloured shadow on
+   every button. Individually each is nice. Together they read as busy, and
+   busy reads as cheap — which is the opposite of what a $249/month dashboard
+   should look like over someone's shoulder at a seminar.
+
+   This pass takes decoration away rather than adding more. The rules: one
+   accent, used sparingly; hairlines instead of shadows; nothing moves on
+   hover except colour; and the page's content is the only thing with weight.
+   =========================================================================== */
+
+/* The gradient hairline across the top of every stat tile: four of them in a
+   row, above four zeros, is decoration competing with the number. */
+.stat::before, .stat:hover::before { display: none; }
+.stat:hover { transform: none; box-shadow: none; border-color: var(--border); }
+
+/* The ground is flat. The dot grid and the blue/pink blooms behind every
+   page were doing nothing except making white boxes necessary to sit on. */
+.os-main::before, .os-main::after { display: none; }
+body { background: var(--bg); }
+
+/* Surfaces are defined by a hairline, not by a shadow. */
+.panel {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+.panel:hover { border-color: var(--border); box-shadow: none; }
+
+.stat {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: none;
+  padding: 15px 17px;
+}
+.stat:hover { transform: none; border-color: var(--border); box-shadow: none; }
+/* The gradient-filled number was the loudest thing on a page of zeros. */
+.stat.accent .s-value {
+  background: none; -webkit-background-clip: initial; background-clip: initial;
+  color: var(--text); -webkit-text-fill-color: currentColor;
+}
+.stat .s-label { letter-spacing: .03em; color: var(--muted); font-weight: 600; }
+
+/* One accent. A gradient on every button means none of them is the one to
+   press — and three gradients in a row is a toy, not a tool. */
+/* A five-stop gradient that animates across every primary button was added
+   in an earlier pass. One flat accent instead: the button you should press is
+   the one that's filled in, and nothing else is competing for the eye. */
+.btn, .btn:not(.ghost):not(.danger) {
+  background: var(--accent);
+  background-size: auto;
+  animation: none;
+  box-shadow: none;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.btn:hover, .btn:not(.ghost):not(.danger):hover {
+  background: #0A5FC0; transform: none; box-shadow: none; animation: none;
+}
+.btn:active { transform: none; }
+.btn.ghost { background: var(--panel); box-shadow: none; }
+.btn.ghost:hover { background: var(--ink-soft); border-color: var(--border); box-shadow: none; }
+
+/* The top-up button sits beside the balance, not in competition with it. */
+.cb-topup { background: var(--accent); box-shadow: none; animation: none; }
+.cb-topup:hover { background: #0A5FC0; box-shadow: none; }
+
+/* Rows and cards hold still. Sliding sideways under the cursor is movement
+   for its own sake, and it makes a long list feel unstable. */
+.lrow:hover, .q-item:hover, .app-card:hover, .kcard:hover {
+  transform: none;
+  box-shadow: none;
+}
+.app-card { border-radius: 14px; box-shadow: none; }
+.app-card:hover { border-color: var(--surface-line-strong, rgba(14,17,22,.16)); }
+
+/* The board reads as columns, not as seven boxes. */
+.kanban .kcol, .kcol {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 10px 0 0;
+  box-shadow: none;
+  outline: none;
+}
+.kcol-head { padding-left: 0; padding-right: 0; }
+.kcard { border-radius: 12px; box-shadow: none; }
+
+/* Entrances: present, but not a performance. */
+.view > *, .grid > *, .rowlist .lrow { animation-duration: .18s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .view > *, .grid > *, .rowlist .lrow { animation: none; }
+}
+
+/* The Command Centre keeps its hero — it's the first thing anyone sees and
+   it should feel alive. What it doesn't need is a coloured cloud breathing
+   behind the input while someone reads the page. The ring stays, calmer; the
+   halo stops pulsing and sits back. */
+.cc-compose::before { animation: none; background-position: 0 0; }
+.cc-compose::after { animation: none; opacity: .3; filter: blur(34px); transform: none; }
+.cc-compose:focus-within::after { opacity: .5; }
