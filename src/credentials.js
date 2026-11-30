@@ -163,13 +163,23 @@ function clean(id, values) {
 function get(id) {
   const d = def(id);
   const override = (probes.getStore() || {})[id];
-  const saved = override || readSaved(id);
+  const saved = readSaved(id);
   const out = {};
   for (const f of d.fields || []) {
-    let v = saved[f.name];
-    if (v && isSecretField(f) && !override) {
-      const plain = decrypt(v);
-      v = plain === null ? "" : plain;
+    let v;
+    // A probe LAYERS over what's stored, it doesn't replace it. Testing a
+    // connected app means leaving the password box alone — and reading that
+    // blank box as "no password" made Test fail on every app that was
+    // already working, which is exactly when people press it.
+    const offered = override && override[f.name];
+    if (offered) {
+      v = offered;                     // as typed, never encrypted
+    } else {
+      v = saved[f.name];
+      if (v && isSecretField(f)) {
+        const plain = decrypt(v);
+        v = plain === null ? "" : plain;
+      }
     }
     if (!v && f.env && !(d.envMainOnly && tenant.current() !== tenant.MAIN)) v = process.env[f.env];
     if (!v && f.default) v = f.default;

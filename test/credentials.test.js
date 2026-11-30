@@ -249,3 +249,19 @@ test("Stripe stays connected without the webhook secret, but says what's off", (
     assert.equal(credentials.get("stripe").secretKey, "rk_test_hq", "the key survives");
   });
 });
+
+// Pressing Test on an app that's already connected is the common case — you
+// changed one field and want to check it. The password box is deliberately
+// left blank there, and reading that as "no password" made the check fail on
+// every working app.
+test("a probe layers over what's stored instead of replacing it", async () => {
+  await as("acme", async () => {
+    credentials.set("wordpress", { siteUrl: "https://a.com", username: "u", apiToken: "secret-token" });
+    await credentials.probe("wordpress", { siteUrl: "https://b.com" }, () => {
+      const seen = credentials.get("wordpress");
+      assert.equal(seen.siteUrl, "https://b.com", "the changed field is the new one");
+      assert.equal(seen.apiToken, "secret-token", "the untouched secret is still there");
+      assert.equal(seen.username, "u");
+    });
+  });
+});
