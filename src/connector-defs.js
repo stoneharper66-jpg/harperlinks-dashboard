@@ -1,0 +1,188 @@
+// Every integration HarperLinks can hold credentials for, declared once.
+//
+// This file is data, not behaviour, so both the credential store
+// (src/credentials.js) and the setup API (src/connector-setup.js) can read it
+// without requiring each other. Each client (src/twilio.js, src/shopify.js, …)
+// asks credentials.get("<id>") and gets back exactly the fields named here.
+//
+// Field shape:
+//   name         the key the client reads, and the key we store
+//   label        what the person setting it up sees
+//   type         text | password | url | tel | select — drives the input
+//   env          the .env variable that fills this field when nothing is saved
+//   secret       true  ⇒ encrypted at rest, never sent back to the browser
+//   optional     true  ⇒ the connector counts as configured without it
+//
+// scope:
+//   account   each customer holds their own (the normal case)
+//   global    one setting for all of HarperLinks — our own plumbing
+//
+// `needs` names another connector that has to be set up first. Google Calendar
+// is the live example: a customer can't authorise anything until HarperLinks
+// has registered a Google app, so the card says that instead of showing a
+// button that cannot work.
+
+const CONNECTORS = {
+  gcal: {
+    name: "Google Calendar",
+    category: "calendar",
+    group: "customer",
+    scope: "account",
+    description: "Two-way appointment sync",
+    setupMethod: "oauth",
+    oauth: { provider: "google", scopes: ["https://www.googleapis.com/auth/calendar"] },
+    needs: "google-app",
+    instructions: "Click Connect and approve it on Google's own screen. We never see your password.",
+    fields: [],
+  },
+
+  "google-app": {
+    name: "Google app (HQ)",
+    category: "calendar",
+    group: "hq",
+    scope: "global",
+    description: "The Google Cloud app every customer's calendar sign-in runs through",
+    setupMethod: "api-key",
+    instructions:
+      "Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID (Web application). " +
+      "Add the redirect URI below to the client's Authorised redirect URIs, then paste the ID and secret here. " +
+      "Set this up once and every customer can connect their calendar in one click.",
+    fields: [
+      { name: "clientId", label: "Client ID", type: "text", env: "GOOGLE_CLIENT_ID", placeholder: "…apps.googleusercontent.com" },
+      { name: "clientSecret", label: "Client secret", type: "password", env: "GOOGLE_CLIENT_SECRET", secret: true },
+      { name: "redirectUri", label: "Redirect URI", type: "url", env: "GOOGLE_REDIRECT_URI", placeholder: "https://…/api/gcal/callback" },
+    ],
+  },
+
+  twilio: {
+    name: "Twilio",
+    category: "communication",
+    group: "customer",
+    scope: "account",
+    description: "Phone calls and SMS — what Harper answers on",
+    setupMethod: "api-key",
+    instructions:
+      "Twilio Console → Account Info: copy the Account SID and Auth Token. The number must be one you own in Twilio, in +61… form.",
+    fields: [
+      { name: "accountSid", label: "Account SID", type: "text", env: "TWILIO_ACCOUNT_SID", placeholder: "AC…" },
+      { name: "authToken", label: "Auth token", type: "password", env: "TWILIO_AUTH_TOKEN", secret: true },
+      { name: "fromNumber", label: "Twilio number", type: "tel", env: "TWILIO_FROM_NUMBER", placeholder: "+61…" },
+    ],
+  },
+
+  whatsapp: {
+    name: "WhatsApp Business",
+    category: "communication",
+    group: "customer",
+    scope: "account",
+    description: "Customer messaging over WhatsApp",
+    setupMethod: "api-key",
+    instructions:
+      "Meta for Developers → your app → WhatsApp → API Setup. The phone number ID and business account ID are on that page; " +
+      "generate a permanent token under System Users rather than using the temporary one.",
+    fields: [
+      { name: "businessAccountId", label: "Business account ID", type: "text", env: "WHATSAPP_BUSINESS_ACCOUNT_ID" },
+      { name: "phoneNumberId", label: "Phone number ID", type: "text", env: "WHATSAPP_PHONE_NUMBER_ID" },
+      { name: "apiToken", label: "Permanent token", type: "password", env: "WHATSAPP_BUSINESS_API_TOKEN", secret: true },
+    ],
+  },
+
+  shopify: {
+    name: "Shopify",
+    category: "ecommerce",
+    group: "customer",
+    scope: "account",
+    description: "Products, orders and customers from your store",
+    setupMethod: "api-key",
+    instructions:
+      "Shopify Admin → Settings → Apps and sales channels → Develop apps → Create an app. " +
+      "Give it read access to products, orders and customers, install it, then copy the Admin API access token (shpat_…).",
+    fields: [
+      { name: "storeUrl", label: "Store URL", type: "url", env: "SHOPIFY_STORE_URL", placeholder: "https://yourshop.myshopify.com" },
+      { name: "accessToken", label: "Admin API access token", type: "password", env: "SHOPIFY_ACCESS_TOKEN", secret: true, placeholder: "shpat_…" },
+    ],
+  },
+
+  wordpress: {
+    name: "WordPress",
+    category: "website",
+    group: "customer",
+    scope: "account",
+    description: "Publishing posts and pages to your site",
+    setupMethod: "api-key",
+    instructions:
+      "In WordPress: Users → Profile → Application Passwords. Add one called HarperLinks and copy the password it shows " +
+      "(it is shown once). Use your normal WordPress username.",
+    fields: [
+      { name: "siteUrl", label: "Site URL", type: "url", env: "WORDPRESS_SITE_URL", placeholder: "https://yoursite.com" },
+      { name: "username", label: "Username", type: "text", env: "WORDPRESS_USERNAME" },
+      { name: "apiToken", label: "Application password", type: "password", env: "WORDPRESS_API_TOKEN", secret: true },
+    ],
+  },
+
+  videoai: {
+    name: "Video AI",
+    category: "media",
+    group: "customer",
+    scope: "account",
+    description: "Turning scripts into finished video",
+    setupMethod: "api-key",
+    instructions: "Paste the API key from whichever video provider you use. Nothing renders until this is set.",
+    fields: [
+      { name: "apiKey", label: "API key", type: "password", env: "VIDEO_AI_API_KEY", secret: true },
+      {
+        name: "provider", label: "Provider", type: "select",
+        options: ["synthesia", "runway", "elevenlabs"], default: "synthesia", env: "VIDEO_AI_PROVIDER",
+      },
+    ],
+  },
+
+  stripe: {
+    name: "Stripe (HQ)",
+    category: "billing",
+    group: "hq",
+    scope: "global",
+    description: "HarperLinks' own payment processing",
+    setupMethod: "api-key",
+    instructions: "Stripe Dashboard → Developers → API keys. A restricted key is enough; it never needs the sensitive scopes.",
+    fields: [
+      { name: "secretKey", label: "Secret key", type: "password", env: "STRIPE_SECRET_KEY", secret: true, placeholder: "sk_live_… or rk_live_…" },
+    ],
+  },
+
+  smtp: {
+    name: "Email (SMTP)",
+    category: "communication",
+    group: "hq",
+    scope: "global",
+    description: "The address password resets and welcome emails come from",
+    setupMethod: "api-key",
+    // Email predates this registry and keeps its own storage (data/smtp.json),
+    // because password resets read it before any account context exists.
+    // credentials.js maps this id onto that file rather than copying it.
+    storage: "smtp-global",
+    instructions:
+      "Gmail: turn on 2-Step Verification, then myaccount.google.com/apppasswords → create one for Mail. " +
+      "Host smtp.gmail.com, port 465, your full address as the user, the 16-character app password as the pass.",
+    fields: [
+      { name: "host", label: "SMTP host", type: "text", env: "SMTP_HOST", placeholder: "smtp.gmail.com" },
+      { name: "port", label: "Port", type: "text", env: "SMTP_PORT", placeholder: "465" },
+      { name: "user", label: "Username", type: "text", env: "SMTP_USER", placeholder: "you@yourbusiness.com" },
+      { name: "pass", label: "Password", type: "password", env: "SMTP_PASS", secret: true },
+    ],
+  },
+};
+
+// A field counts as secret if it says so, or if its name gives it away. The
+// name check is the safety net: a new field called "apiToken" is encrypted
+// even if whoever added it forgot the flag.
+function isSecretField(field) {
+  if (field.secret) return true;
+  return /token|key|secret|pass/i.test(field.name);
+}
+
+function requiredFields(def) {
+  return (def.fields || []).filter((f) => !f.optional);
+}
+
+module.exports = { CONNECTORS, isSecretField, requiredFields };

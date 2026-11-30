@@ -7,7 +7,8 @@
 // - Call recording and transcription
 // - Integration with Harper (AI receptionist) and Riley (support agent)
 //
-// Setup: Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER in .env
+// Credentials come from src/credentials.js: what the account saved in
+// Connections first, then TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_FROM_NUMBER in .env.
 
 const store = require("./store");
 const tenant = require("./tenant");
@@ -17,11 +18,7 @@ const TWILIO_API = "https://api.twilio.com";
 const TIMEOUT_MS = 10000;
 
 function config() {
-  return {
-    accountSid: String(process.env.TWILIO_ACCOUNT_SID || "").trim(),
-    authToken: String(process.env.TWILIO_AUTH_TOKEN || "").trim(),
-    fromNumber: String(process.env.TWILIO_FROM_NUMBER || "").trim(),
-  };
+  return require("./credentials").get("twilio");
 }
 
 function isConfigured() {
@@ -189,24 +186,6 @@ async function getCallRecording(callSid) {
   }
 }
 
-// Save Twilio configuration
-function saveConfig({ accountSid, authToken, fromNumber }) {
-  const cfg = store.getCol("twilio-config", {});
-  if (accountSid !== undefined) cfg.accountSid = String(accountSid || "").trim();
-  if (authToken !== undefined) cfg.authToken = String(authToken || "").trim();
-  if (fromNumber !== undefined) cfg.fromNumber = String(fromNumber || "").trim();
-  store.saveCol("twilio-config", cfg);
-}
-
-// Get stored configuration (falls back to env vars)
-function getStoredConfig() {
-  const stored = store.getCol("twilio-config", {});
-  return {
-    accountSid: stored.accountSid || process.env.TWILIO_ACCOUNT_SID,
-    fromNumber: stored.fromNumber || process.env.TWILIO_FROM_NUMBER,
-  };
-}
-
 // Health check for integrations page
 async function health() {
   if (!isConfigured()) return { connected: false, reason: "Twilio is not configured." };
@@ -251,13 +230,11 @@ async function handleCallWebhook(body) {
 module.exports = {
   isConfigured,
   config,
-  getStoredConfig,
   listPhoneNumbers,
   sendSMS,
   listMessages,
   makeCall,
   getCallRecording,
-  saveConfig,
   health,
   handleSmsWebhook,
   handleCallWebhook,

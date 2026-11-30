@@ -17,11 +17,7 @@ const tenant = require("./tenant");
 const TIMEOUT_MS = 10000;
 
 function config() {
-  return {
-    siteUrl: String(process.env.WORDPRESS_SITE_URL || "").trim(),
-    username: String(process.env.WORDPRESS_USERNAME || "").trim(),
-    apiToken: String(process.env.WORDPRESS_API_TOKEN || "").trim(),
-  };
+  return require("./credentials").get("wordpress");
 }
 
 function isConfigured() {
@@ -268,8 +264,13 @@ async function getTags() {
 async function health() {
   if (!isConfigured()) return { connected: false, reason: "WordPress is not configured." };
   try {
-    const site = await getSite();
-    return { connected: true, site: site.name };
+    // /users/me needs the application password. getSite() used to be the
+    // check here, and it fetches /wp-json with no credentials at all — so any
+    // URL that returned JSON passed, wrong password included.
+    const me = await call("/users/me?context=edit");
+    let site = null;
+    try { site = await getSite(); } catch { /* the login is what matters */ }
+    return { connected: true, user: me && me.name, site: site && site.name };
   } catch (e) {
     return { connected: false, reason: e.message };
   }

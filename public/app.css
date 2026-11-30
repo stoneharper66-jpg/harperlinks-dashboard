@@ -2538,3 +2538,18 @@ body.customising .view > * { transition: transform .18s var(--ease-out); }
 .use-amt { flex: 0 0 auto; min-width: 66px; text-align: right; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
 .use-amt.credit { color: var(--ok); }
 .use-amt.debit { color: var(--muted); }
+
+/* ---- connecting an app ------------------------------------------------- */
+/* The setup window. One column, the result of the last real check sitting
+   right above the buttons that caused it. */
+.conn-body { max-width: 440px; }
+.conn-how { font-size: 13px; line-height: 1.6; color: var(--muted); margin: 0 0 16px; }
+.conn-msgs:not(:empty) { margin: 4px 0 2px; }
+.conn-msg {
+  font-size: 13px; line-height: 1.55; padding: 10px 13px; border-radius: 11px;
+  background: var(--ink-soft); color: var(--muted);
+}
+.conn-msg.good { background: rgba(23,166,115,.10); color: #0E7A55; }
+.conn-msg.bad  { background: rgba(214,69,69,.09);  color: #B33A3A; }
+.conn-foot { display: flex; gap: 9px; justify-content: flex-end; margin-top: 18px; }
+.conn-detail { font-size: 11.5px; line-height: 1.5; opacity: .72; margin-top: 5px; word-break: break-word; }

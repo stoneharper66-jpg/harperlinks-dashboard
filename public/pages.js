@@ -1334,9 +1334,12 @@
     render: function () {
       var isAdmin = HL.user && HL.user.role === "admin";
       var reqs = [HL.api("/api/integrations")];
+      // Webhooks (admin plumbing) and the apps we hold credentials for. Both
+      // are allowed to fail without taking the page down with them.
       reqs.push(isAdmin ? HL.api("/api/connectors").catch(function () { return []; }) : Promise.resolve([]));
+      reqs.push(HL.api("/api/apps").catch(function () { return []; }));
       return Promise.all(reqs).then(function (out) {
-        var ints = out[0], conns = out[1];
+        var ints = out[0], conns = out[1], apps = out[2] || [];
         var root = HL.el("div");
 
         var live = ints.filter(function (i) { return i.connected; }).length;
@@ -1533,6 +1536,27 @@
           ints.filter(function (i) { return i.group === "engine"; }));
         section("Not yet", "Honest list — these have no working connection behind them",
           ints.filter(function (i) { return i.group === "other"; }));
+
+        /* ---------- apps you hold credentials for ----------
+           Calendar, phone, store, site. Each card asks the server what its
+           real state is; none of them turn green on hope. */
+        function appSection(title, hint, items) {
+          if (!items.length) return;
+          var h = HL.el("div", "app-sec");
+          h.appendChild(HL.el("h3", null, title));
+          if (hint) h.appendChild(HL.el("span", null, hint));
+          root.appendChild(h);
+          var grid = HL.el("div", "app-grid");
+          items.forEach(function (a) {
+            grid.appendChild(HL.ConnectorSetup.card(a, function () { HL.navigate(); }));
+          });
+          root.appendChild(grid);
+        }
+
+        appSection("Your apps", "Your own accounts — we check the details really work before saving them",
+          apps.filter(function (a) { return a.group !== "hq"; }));
+        appSection("HarperLinks HQ", "Ours, not the customer's — these cover every account",
+          apps.filter(function (a) { return a.group === "hq"; }));
 
         /* ---- raw webhook connectors (admin only — this is plumbing) ---- */
         if (!isAdmin) return root;

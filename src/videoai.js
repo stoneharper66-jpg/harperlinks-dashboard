@@ -18,9 +18,9 @@ const tenant = require("./tenant");
 const TIMEOUT_MS = 30000; // longer timeout for video processing
 
 function config() {
+  const saved = require("./credentials").get("videoai");
   return {
-    apiKey: String(process.env.VIDEO_AI_API_KEY || "").trim(),
-    provider: String(process.env.VIDEO_AI_PROVIDER || "synthesia").trim(),
+    ...saved,
     webhookUrl: `${process.env.PUBLIC_BASE_URL || "https://harperlinks-dashboard-production.up.railway.app"}/api/webhooks/videoai/status`,
   };
 }
@@ -218,11 +218,28 @@ async function handleStatusWebhook(body) {
 }
 
 // Health check
+// Where each provider will tell us whether a key is real. A GET that lists
+// nothing much is enough — we only need the 200 or the 401.
+const PROVIDER_PING = {
+  synthesia: (k) => ["https://api.synthesia.io/v2/videos?limit=1", { Authorization: k }],
+  runway: (k) => ["https://api.runwayml.com/v1/videos?limit=1", { Authorization: `Bearer ${k}` }],
+  elevenlabs: (k) => ["https://api.elevenlabs.io/v1/user", { "xi-api-key": k }],
+};
+
 async function health() {
   if (!isConfigured()) return { connected: false, reason: "Video AI is not configured." };
+  const { apiKey, provider } = config();
+  const ping = PROVIDER_PING[provider];
+  // The old check counted finished jobs in our own database, so every key
+  // ever typed came back "connected". If we don't know how to ask a provider,
+  // say that rather than inventing a yes.
+  if (!ping) return { connected: false, reason: `No way to check a ${provider} key yet — pick another provider.` };
+  const [url, headers] = ping(apiKey);
   try {
-    const jobs = listJobs("done");
-    return { connected: true, completedVideos: jobs.length };
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (res.ok) return { connected: true, provider };
+    const body = await res.text();
+    return { connected: false, reason: `${provider} ${res.status}: ${body.slice(0, 160)}` };
   } catch (e) {
     return { connected: false, reason: e.message };
   }

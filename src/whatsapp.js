@@ -17,11 +17,7 @@ const WHATSAPP_API = "https://graph.instagram.com/v18.0";
 const TIMEOUT_MS = 10000;
 
 function config() {
-  return {
-    businessAccountId: String(process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || "").trim(),
-    phoneNumberId: String(process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim(),
-    apiToken: String(process.env.WHATSAPP_BUSINESS_API_TOKEN || "").trim(),
-  };
+  return require("./credentials").get("whatsapp");
 }
 
 function isConfigured() {
@@ -205,8 +201,12 @@ async function handleMessageWebhook(body) {
 async function health() {
   if (!isConfigured()) return { connected: false, reason: "WhatsApp Business is not configured." };
   try {
-    const templates = await listTemplates();
-    return { connected: true, templates: templates.length };
+    // Straight to the API rather than through listTemplates(), which catches
+    // its own errors and returns [] — so a dead token used to read as
+    // "connected, 0 templates".
+    const { businessAccountId } = config();
+    await call(`/${businessAccountId}/message_templates?limit=1`);
+    return { connected: true };
   } catch (e) {
     return { connected: false, reason: e.message };
   }

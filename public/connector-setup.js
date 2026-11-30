@@ -1,166 +1,217 @@
-// Simple connector setup UI - makes connecting services trivial
+/* Connecting an app, in one small window.
+ *
+ * The rule here is that nothing on screen is a guess. "Connected" appears
+ * only after the server reached the service with those exact details, and a
+ * failure shows what the service itself said, not "Test failed". The old
+ * version of this file was never wired to a page at all, which is the real
+ * reason none of the API-key connectors ever worked.
+ */
+(function () {
+  var CS = {};
 
-HL.ConnectorSetup = {
-  // Show setup modal for a connector
-  async showSetup(connectorId) {
-    const res = await HL.api(`/api/connectors/${connectorId}`);
-    if (!res) return HL.toast("Connector not found", true);
+  /* A saved secret is never sent to the browser, so the box shows that one is
+     held and leaving it alone keeps it. */
+  function fieldInput(f) {
+    var el;
+    if (f.type === "select") {
+      el = HL.select(f.options || [], f.value || f.default || "");
+    } else {
+      el = HL.input(f.placeholder || f.label, f.value || "");
+      if (f.type === "password") el.type = "password";
+      if (f.type === "url") el.type = "url";
+      if (f.type === "tel") el.type = "tel";
+      if (f.secret && f.isSet) el.placeholder = "•••••••• — saved, leave blank to keep";
+    }
+    el.autocomplete = "off";
+    return el;
+  }
 
-    const modal = HL.el("div");
-    modal.style.cssText = "max-width:500px";
+  function line(text, kind) {
+    var el = HL.el("div", "conn-msg" + (kind ? " " + kind : ""), text);
+    return el;
+  }
 
-    // Title + description
-    const title = HL.el("h3", null, res.name);
-    title.style.cssText = "margin:0 0 10px;font-size:20px";
-    modal.appendChild(title);
+  /**
+   * The setup window for one app.
+   * onDone runs after anything that changed the app's state, so the page
+   * behind can repaint from the server rather than from what we hoped.
+   */
+  CS.open = function (id, onDone) {
+    return HL.api("/api/apps/" + id).then(function (app) {
+      var body = HL.el("div", "conn-body");
 
-    const desc = HL.el("p", "sec-intro", res.instructions);
-    desc.style.cssText = "font-size:13px;margin:0 0 20px";
-    modal.appendChild(desc);
+      if (app.instructions) body.appendChild(HL.el("p", "conn-how", app.instructions));
 
-    // Setup method: OAuth or API key form
-    if (res.setupMethod === "oauth") {
-      const connectBtn = HL.el("button", "btn", "Sign in with " + res.name);
-      connectBtn.addEventListener("click", async () => {
-        try {
-          const urlRes = await HL.api(`/api/connectors/${connectorId}/oauth-url`);
-          window.open(urlRes.url, "connector_oauth", "width=600,height=800");
-          // Poll for completion
-          setTimeout(() => HL.navigate(), 3000);
-        } catch (e) {
-          HL.toast(e.message, true);
+      var msg = HL.el("div", "conn-msgs");
+      body.appendChild(msg);
+      function say(text, kind, detail) {
+        msg.innerHTML = "";
+        var el = line(text, kind);
+        // What the service literally said, kept but played down — it's the
+        // thing that makes a support message useful.
+        if (detail) el.appendChild(HL.el("div", "conn-detail", detail));
+        msg.appendChild(el);
+      }
+
+      if (app.configured) {
+        say(app.source === "env"
+          ? "Connected — these details are set on the server, not here."
+          : "Connected.", "good");
+      }
+
+      // Something else has to happen first. Say what, and stop.
+      if (app.blockedBy) {
+        say(app.blockedReason, "bad");
+        HL.modal(app.name, body);
+        return;
+      }
+
+      var foot = HL.el("div", "conn-foot");
+
+      if (app.setupMethod === "oauth") {
+        var go = HL.el("button", "btn", app.configured ? "Reconnect " + app.name : "Connect " + app.name);
+        go.addEventListener("click", function () {
+          // Open the window inside the click or Safari blocks it, then send
+          // it to the consent URL once we have one.
+          var pop = window.open("about:blank", "hl_oauth_" + id, "width=620,height=760");
+          if (!pop) return say("Your browser blocked the sign-in window — allow popups and try again.", "bad");
+          go.disabled = true;
+          HL.api("/api/apps/" + id + "/oauth-url").then(function (o) {
+            pop.location.href = o.url;
+            say("Finish signing in on " + app.name + "'s window, then come back.", "");
+            // The popup lands on our callback, which closes it. Re-ask the
+            // server what actually happened rather than assuming it worked.
+            var watch = setInterval(function () {
+              if (!pop.closed) return;
+              clearInterval(watch);
+              go.disabled = false;
+              HL.api("/api/apps/" + id).then(function (fresh) {
+                say(fresh.configured ? "Connected." : "Not connected — the sign-in didn't complete.", fresh.configured ? "good" : "bad");
+                if (onDone) onDone();
+              });
+            }, 700);
+          }).catch(function (e) {
+            try { pop.close(); } catch (err) { /* already gone */ }
+            go.disabled = false;
+            say(e.message, "bad");
+          });
+        });
+        foot.appendChild(go);
+      } else {
+        var inputs = {};
+        (app.fields || []).forEach(function (f) {
+          var el = fieldInput(f);
+          inputs[f.name] = el;
+          body.insertBefore(HL.field(f.label, el), msg);
+        });
+
+        function values() {
+          var out = {};
+          (app.fields || []).forEach(function (f) {
+            var v = inputs[f.name].value.trim();
+            if (v) out[f.name] = v;
+          });
+          return out;
         }
-      });
-      modal.appendChild(connectBtn);
-    } else if (res.setupMethod === "api-key") {
-      // Simple form for API keys
-      const form = HL.el("div");
-      const inputs = {};
 
-      (res.fields || []).forEach((field) => {
-        const inp = HL.el(field.type === "select" ? "select" : "input");
-        inp.placeholder = field.placeholder || field.label;
-        if (field.type === "password") inp.type = "password";
-        if (field.type === "url") inp.type = "url";
-        if (field.type === "tel") inp.type = "tel";
-        if (field.type === "select") {
-          (field.options || []).forEach((opt) => {
-            const optEl = HL.el("option", null, opt);
-            optEl.value = opt;
-            if (opt === (field.default || "")) optEl.selected = true;
-            inp.appendChild(optEl);
+        // Everything a required field needs is either typed now or already
+        // held. Checking here saves a round trip and a vague error.
+        function ready() {
+          return (app.fields || []).every(function (f) {
+            return f.optional || inputs[f.name].value.trim() || f.isSet;
           });
         }
 
-        inputs[field.name] = inp;
-        form.appendChild(HL.field(field.label, inp));
-      });
-
-      const connectBtn = HL.el("button", "btn", "Connect " + res.name);
-      connectBtn.addEventListener("click", async () => {
-        const config = {};
-        (res.fields || []).forEach((field) => {
-          config[field.name] = inputs[field.name].value;
+        var test = HL.el("button", "btn ghost", "Test");
+        test.addEventListener("click", function () {
+          if (!ready()) return say("Fill in the empty boxes first.", "bad");
+          test.disabled = true; test.textContent = "Testing…";
+          say("Asking " + app.name + "…", "");
+          HL.post("/api/apps/" + id + "/test", { config: values() }).then(function (o) {
+            say(o.ok ? o.message : o.error, o.ok ? "good" : "bad", o.detail);
+          }).catch(function (e) {
+            say(e.message, "bad");
+          }).then(function () {
+            test.disabled = false; test.textContent = "Test";
+          });
         });
+        foot.appendChild(test);
 
-        if (Object.values(config).some((v) => !v)) {
-          return HL.toast("Fill in all fields", true);
-        }
+        var save = HL.el("button", "btn", app.configured ? "Save changes" : "Connect");
+        save.addEventListener("click", function () {
+          if (!ready()) return say("Fill in the empty boxes first.", "bad");
+          save.disabled = true; save.textContent = "Checking…";
+          say("Checking those details with " + app.name + "…", "");
+          HL.post("/api/apps/" + id + "/setup", { config: values() }).then(function (o) {
+            say(o.message || "Connected.", "good");
+            HL.toast(app.name + " connected");
+            if (onDone) onDone();
+            setTimeout(HL.closeModal, 700);
+          }).catch(function (e) {
+            // Nothing was stored — the details never passed the check.
+            say(e.message, "bad", e.detail);
+            save.disabled = false;
+            save.textContent = app.configured ? "Save changes" : "Connect";
+          });
+        });
+        foot.appendChild(save);
+      }
 
-        try {
-          connectBtn.disabled = true;
-          connectBtn.textContent = "Verifying...";
+      if (app.configured && app.source === "saved") {
+        var off = HL.el("button", "btn ghost danger", "Disconnect");
+        off.style.marginRight = "auto";
+        off.addEventListener("click", function () {
+          if (!confirm("Disconnect " + app.name + "?")) return;
+          off.disabled = true;
+          HL.api("/api/apps/" + id, { method: "DELETE" }).then(function (o) {
+            HL.toast(o.stillSetByEnv
+              ? app.name + " disconnected here — a server setting still covers it"
+              : app.name + " disconnected");
+            if (onDone) onDone();
+            HL.closeModal();
+          }).catch(function (e) { say(e.message, "bad"); off.disabled = false; });
+        });
+        foot.insertBefore(off, foot.firstChild);
+      }
 
-          const result = await HL.post(`/api/connectors/${connectorId}/setup`, { config });
-          HL.toast(result.message || "Connected! 🎉");
-          HL.navigate();
-        } catch (e) {
-          HL.toast(e.message, true);
-        } finally {
-          connectBtn.disabled = false;
-          connectBtn.textContent = "Connect " + res.name;
-        }
-      });
-
-      form.appendChild(connectBtn);
-      modal.appendChild(form);
-    }
-
-    HL.modal(`Connect ${res.name}`, modal, null, "");
-  },
-
-  // Show all available connectors
-  async showAll() {
-    const root = HL.el("div");
-
-    const connectors = await HL.api("/api/connectors");
-    if (!connectors) return HL.emptyState("⚠️", "Could not load connectors");
-
-    // Group by category
-    const byCategory = {};
-    connectors.forEach((c) => {
-      byCategory[c.category] = byCategory[c.category] || [];
-      byCategory[c.category].push(c);
+      body.appendChild(foot);
+      HL.modal(app.name, body);
+    }).catch(function (e) {
+      HL.toast(e.message, true);
     });
+  };
 
-    // Render each category
-    Object.entries(byCategory).forEach(([category, items]) => {
-      const section = HL.el("div");
-      section.style.cssText = "margin:0 0 30px";
+  /* One app, as a card in the grid on Connections. */
+  CS.card = function (app, onDone) {
+    var c = HL.el("div", "app-card" + (app.configured ? " on" : ""));
 
-      const categoryTitle = HL.el("h4", null, HL.titleCase(category));
-      categoryTitle.style.cssText = "margin:0 0 10px;text-transform:uppercase;font-size:12px;color:var(--muted);letter-spacing:0.5px";
-      section.appendChild(categoryTitle);
+    var ic = HL.el("div", "app-ic");
+    if (HL.BRAND_ICONS && HL.BRAND_ICONS[app.id]) ic.innerHTML = HL.BRAND_ICONS[app.id];
+    else { ic.classList.add("mono"); ic.textContent = app.name.charAt(0); }
+    c.appendChild(ic);
 
-      const grid = HL.el("div", "grid cols-2");
-      grid.style.gap = "10px";
+    var nameRow = HL.el("div", "app-name", app.name);
+    if (app.configured) nameRow.appendChild(HL.el("span", "app-tick", "✓"));
+    c.appendChild(nameRow);
+    c.appendChild(HL.el("div", "app-desc", app.description));
 
-      items.forEach((c) => {
-        const card = HL.el("div");
-        card.style.cssText =
-          "padding:12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:all 150ms;" +
-          "display:flex;align-items:center;gap:10px";
-        card.addEventListener("mouseenter", () => (card.style.borderColor = "var(--accent-border)"));
-        card.addEventListener("mouseleave", () => (card.style.borderColor = "var(--border)"));
+    // The one line under the name is the whole status, and it is never
+    // optimistic: blocked says what's in the way, unconnected says what's
+    // missing, and a .env-provided credential says where it came from.
+    var detail = app.blockedBy ? app.blockedReason
+      : app.configured ? (app.source === "env" ? "Connected · set on the server" : "Connected")
+      : app.missing.length ? "Needs " + app.missing.join(", ")
+      : "Not connected";
+    c.appendChild(HL.el("div", "app-detail", detail));
 
-        // Icon
-        if (HL.BRAND_ICONS && HL.BRAND_ICONS[c.icon]) {
-          const icon = HL.el("div");
-          icon.innerHTML = HL.BRAND_ICONS[c.icon];
-          icon.style.cssText = "width:28px;height:28px;flex-shrink:0";
-          card.appendChild(icon);
-        }
+    var foot = HL.el("div", "app-foot");
+    var label = app.blockedBy ? "Why not?" : app.configured ? "Manage" : "Connect";
+    var b = HL.el("button", app.blockedBy || app.configured ? "btn ghost sm" : "btn sm", label);
+    b.addEventListener("click", function () { CS.open(app.id, onDone); });
+    foot.appendChild(b);
+    c.appendChild(foot);
+    return c;
+  };
 
-        // Text
-        const text = HL.el("div");
-        text.style.cssText = "flex:1;min-width:0";
-
-        const name = HL.el("div");
-        name.style.cssText = "font-size:13px;font-weight:600;margin:0";
-        name.textContent = c.name;
-        text.appendChild(name);
-
-        const status = HL.el("div");
-        status.style.cssText = "font-size:11px;color:var(--muted);margin:2px 0 0";
-        status.textContent = c.configured ? "✓ Connected" : "Not connected";
-        text.appendChild(status);
-
-        card.appendChild(text);
-
-        card.addEventListener("click", () => HL.ConnectorSetup.showSetup(c.id));
-
-        grid.appendChild(card);
-      });
-
-      section.appendChild(grid);
-      root.appendChild(section);
-    });
-
-    return root;
-  },
-};
-
-// Helper to title-case strings
-HL.titleCase = function (str) {
-  return str.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-};
+  HL.ConnectorSetup = CS;
+})();

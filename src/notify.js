@@ -14,14 +14,8 @@ const store = require("./store");
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || "harperlinksteam@gmail.com";
 
 function smtpConfig() {
-  const saved = store.getGlobal("smtp", {});
-  const cfg = {
-    host: saved.host || process.env.SMTP_HOST || "",
-    port: parseInt(saved.port || process.env.SMTP_PORT || "465", 10),
-    user: saved.user || process.env.SMTP_USER || "",
-    pass: saved.pass || process.env.SMTP_PASS || "",
-  };
-  return cfg;
+  const c = require("./credentials").get("smtp");
+  return { host: c.host, port: parseInt(c.port || "465", 10), user: c.user, pass: c.pass };
 }
 
 function configured() {
@@ -138,4 +132,11 @@ function sendToTeam(subject, text) {
   return sendTo(NOTIFY_EMAIL, subject, text);
 }
 
-module.exports = { sendTo, sendToTeam, configured, smtpConfig, wrapHtml, verify, recentSends, NOTIFY_EMAIL };
+// The shape every connector's health check returns, so Connections can treat
+// email the same as the rest.
+async function health() {
+  const v = await verify();
+  return { connected: v.ok, reason: v.reason };
+}
+
+module.exports = { sendTo, sendToTeam, configured, smtpConfig, wrapHtml, verify, health, recentSends, NOTIFY_EMAIL };

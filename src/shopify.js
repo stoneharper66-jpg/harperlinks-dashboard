@@ -17,10 +17,7 @@ const tenant = require("./tenant");
 const TIMEOUT_MS = 10000;
 
 function config() {
-  return {
-    storeUrl: String(process.env.SHOPIFY_STORE_URL || "").trim(),
-    accessToken: String(process.env.SHOPIFY_ACCESS_TOKEN || "").trim(),
-  };
+  return require("./credentials").get("shopify");
 }
 
 function isConfigured() {

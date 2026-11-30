@@ -29,6 +29,7 @@ const whatsapp = require("./src/whatsapp");
 const shopify = require("./src/shopify");
 const wordpress = require("./src/wordpress");
 const connectorSetup = require("./src/connector-setup");
+const credentials = require("./src/credentials");
 const website = require("./src/website");
 const { resolveWhen, formatWhen } = require("./src/tools");
 
@@ -450,15 +451,15 @@ app.get("/api/settings/email", adminOnly, (_req, res) => {
 
 app.post("/api/settings/email", adminOnly, async (req, res) => {
   const { host, port, user, pass } = req.body || {};
-  const saved = store.getGlobal("smtp", {});
+  const current = credentials.get("smtp");
   const next = {
-    host: String(host || saved.host || "").trim(),
-    port: String(port || saved.port || "465").trim(),
-    user: String(user || saved.user || "").trim(),
-    pass: pass ? String(pass) : saved.pass || "", // blank = keep the old one
+    host: String(host || current.host || "").trim(),
+    port: String(port || current.port || "465").trim(),
+    user: String(user || current.user || "").trim(),
   };
+  if (pass) next.pass = String(pass);   // blank = keep the password already stored
   if (!next.host || !next.user) return res.status(400).json({ error: "Host and email are both needed." });
-  store.saveGlobal("smtp", next);
+  credentials.set("smtp", next);
   tenant.run(tenant.MAIN, () => store.logActivity("system", "Email (SMTP) settings updated"));
 
   // Actually log in to the mail server before calling it saved. Catching a
@@ -586,61 +587,72 @@ app.post("/api/accounts/:accountId/ghl", adminOnly, async (req, res) => {
   });
 });
 
-// ---- Unified Connector Setup (simple + secure) ----------------------------
-// One-click setup for all integrations with encryption and validation
-app.get("/api/connectors", (req, res) => {
-  const list = connectorSetup.list().map((c) => ({
-    id: c.id,
-    name: c.name,
-    icon: c.icon,
-    category: c.category,
-    description: c.description,
-    setupMethod: c.setupMethod,
-    instructions: c.instructions,
-    configured: connectorSetup.isConfigured(c.id),
-  }));
-  res.json(list);
+// ---- Apps you connect ------------------------------------------------------
+// Everything HarperLinks can hold credentials for. These used to live at
+// /api/connectors, which the webhook connectors below also claimed — the
+// registry won, so the webhook list rendered rows of "Stripe · undefined".
+// Apps are /api/apps now and webhooks kept their own name.
+//
+// A customer manages their own apps (group "customer"); the HQ ones — our
+// Stripe key, our mail login, the Google app every customer signs in through
+// — are ours, so those need admin.
+function appOr403(req, res) {
+  const app_ = connectorSetup.getConnector(req.params.id);
+  if (!app_) { res.status(404).json({ error: "Unknown app" }); return null; }
+  if (app_.group === "hq" && (!req.user || req.user.role !== "admin")) {
+    res.status(403).json({ error: "That one is managed by HarperLinks." });
+    return null;
+  }
+  return app_;
+}
+
+app.get("/api/apps", (req, res) => {
+  const isAdmin = req.user && req.user.role === "admin";
+  res.json(connectorSetup.list().filter((c) => isAdmin || c.group !== "hq"));
 });
 
-app.get("/api/connectors/:id", (req, res) => {
-  const connector = connectorSetup.getConnector(req.params.id);
-  if (!connector) return res.status(404).json({ error: "Unknown connector" });
-  res.json({
-    ...connector,
-    configured: connectorSetup.isConfigured(req.params.id),
-  });
+app.get("/api/apps/:id", (req, res) => {
+  if (!appOr403(req, res)) return;
+  res.json(connectorSetup.status(req.params.id));
 });
 
-app.post("/api/connectors/:id/setup", async (req, res) => {
+app.post("/api/apps/:id/setup", async (req, res) => {
+  if (!appOr403(req, res)) return;
   try {
-    const { config } = req.body || {};
-    if (!config) return res.status(400).json({ error: "config required" });
-
-    // Test before saving
-    const test = await connectorSetup.testConnectorConfig(req.params.id, config);
-    if (!test.ok) return res.status(400).json({ error: test.error || "Test failed" });
-
-    // Save securely (encrypted)
-    connectorSetup.saveConnectorConfig(req.params.id, config);
-    res.json({ ok: true, message: "Connected successfully" });
+    const config = (req.body || {}).config;
+    if (!config || typeof config !== "object") return res.status(400).json({ error: "No details were sent." });
+    const out = await connectorSetup.setup(req.params.id, config);
+    if (!out.ok) return res.status(400).json({ error: out.error, detail: out.detail });
+    res.json(out);
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
 });
 
-app.delete("/api/connectors/:id", (req, res) => {
+// Check without saving — "does this key work?" on its own.
+app.post("/api/apps/:id/test", async (req, res) => {
+  if (!appOr403(req, res)) return;
   try {
-    connectorSetup.removeConnectorConfig(req.params.id);
-    res.json({ ok: true });
+    const config = (req.body || {}).config || {};
+    res.json(await connectorSetup.testConnectorConfig(req.params.id, config));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
 });
 
-app.get("/api/connectors/:id/oauth-url", (req, res) => {
+app.delete("/api/apps/:id", (req, res) => {
+  if (!appOr403(req, res)) return;
   try {
-    const url = connectorSetup.getOAuthUrl(req.params.id, req.user?.id);
-    res.json({ url });
+    res.json(connectorSetup.removeConnectorConfig(req.params.id));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.get("/api/apps/:id/oauth-url", (req, res) => {
+  if (!appOr403(req, res)) return;
+  try {
+    res.json({ url: connectorSetup.getOAuthUrl(req.params.id, req.user?.id) });
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
@@ -1759,12 +1771,12 @@ app.get("/api/workflow-options", (_req, res) => {
 
 // ---- custom connectors (webhooks) -------------------------------------------
 const connectorsMod = require("./src/connectors");
-app.get("/api/webhook-connectors", (_req, res) => res.json(connectorsMod.listPublic()));
+app.get("/api/connectors", (_req, res) => res.json(connectorsMod.listPublic()));
 app.post("/api/connectors", async (req, res) => {
   try { res.json(await connectorsMod.create(req.body || {})); }
   catch (e) { res.status(400).json({ error: e.message }); }
 });
-app.delete("/api/webhook-connectors/:id", (req, res) => {
+app.delete("/api/connectors/:id", (req, res) => {
   try { connectorsMod.remove(req.params.id); res.json({ ok: true }); }
   catch (e) { res.status(400).json({ error: e.message }); }
 });

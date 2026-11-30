@@ -16,9 +16,7 @@ const STRIPE_API = "https://api.stripe.com/v1";
 const TIMEOUT_MS = 10000;
 
 function config() {
-  return {
-    secretKey: String(process.env.STRIPE_SECRET_KEY || "").trim(),
-  };
+  return require("./credentials").get("stripe");
 }
 
 function isConfigured() {

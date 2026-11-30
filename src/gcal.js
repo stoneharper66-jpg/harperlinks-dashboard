@@ -16,11 +16,13 @@ const GOOGLE_API = "https://www.googleapis.com";
 const TIMEOUT_MS = 10000;
 
 function config() {
-  return {
-    clientId: String(process.env.GOOGLE_CLIENT_ID || "").trim(),
-    clientSecret: String(process.env.GOOGLE_CLIENT_SECRET || "").trim(),
-    redirectUri: String(process.env.GOOGLE_REDIRECT_URI || "").trim(),
-  };
+  const c = require("./credentials").get("google-app");
+  // One sensible default: the callback this server already serves. Without it
+  // every install has to hand-write the same URL into .env.
+  if (!c.redirectUri && process.env.PUBLIC_BASE_URL) {
+    c.redirectUri = `${process.env.PUBLIC_BASE_URL.replace(/\/$/, "")}/api/gcal/callback`;
+  }
+  return c;
 }
 
 function isConfigured() {
@@ -255,6 +257,19 @@ async function exchangeCode(code) {
   }
 }
 
+// Is the Google app itself registered? That's HQ's job, and it's a different
+// question from whether this customer has authorised their calendar.
+async function appHealth() {
+  const c = config();
+  if (!c.clientId || !c.clientSecret) return { connected: false, reason: "Client ID and secret are both needed." };
+  if (!c.redirectUri) return { connected: false, reason: "No redirect URI — add the /api/gcal/callback URL." };
+  if (!/^https?:\/\//.test(c.redirectUri)) return { connected: false, reason: "The redirect URI must be a full https:// address." };
+  // Google won't confirm a client id and secret outside a real sign-in, so
+  // this is a format check and says so. The first customer who connects is
+  // the real test, and that one fails loudly if the app is wrong.
+  return { connected: true, reason: "Saved. Google only confirms these during a real sign-in." };
+}
+
 // Health check for integrations page
 async function health() {
   if (!isConfigured()) return { connected: false, reason: "Google Calendar OAuth not configured." };
@@ -270,6 +285,7 @@ async function health() {
 
 module.exports = {
   isConfigured,
+  appHealth,
   config,
   getToken,
   saveToken,

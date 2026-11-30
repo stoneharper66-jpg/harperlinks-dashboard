@@ -1,173 +1,139 @@
-# Connector Setup Guide
+# Connectors
 
-**Everything takes seconds. Everything is secure.**
+How HarperLinks holds a customer's keys, and how to add another service.
 
-## How to Connect Any Service
+## The one rule
 
-### For Users (Business Owners)
+**A credential is only ever read through `src/credentials.js`.** Nothing else
+reads `process.env` for a service key, and nothing else writes a store of its
+own. Three parallel half-systems is how this got broken the first time: the
+setup screen encrypted keys into a collection nobody read, each client read
+`.env` instead, and so a customer could paste a perfectly good Twilio token,
+see "Connected", and be told "Twilio is not configured" a second later.
 
-1. Go to **Settings → Apps & Connections**
-2. Click on any app you want to use
-3. For OAuth services (Google Calendar, Stripe, etc.):
-   - Click the app → "Sign in with [Service]"
-   - Authorize on their domain (we never see your password)
-   - Done! ✓
+Resolution order for every field:
 
-4. For API key services (Twilio, WordPress, etc.):
-   - Click the app → Enter your credentials
-   - We verify it works before saving
-   - Your keys are encrypted and never logged
-   - Done! ✓
+1. what this account saved in **Connections**
+2. the `.env` variable named in `src/connector-defs.js`
+3. the field's default, or empty
 
-### For Developers
-
-Adding a new connector takes 10 minutes:
-
-```javascript
-// 1. Create src/newservice.js with your API client
-const call = async (path, options) => { /* ... */ };
-const isConfigured = () => { /* ... */ };
-const health = async () => { /* ... */ };
-module.exports = { call, isConfigured, health };
-
-// 2. Register in src/connector-setup.js
-const CONNECTORS = {
-  newservice: {
-    name: "New Service",
-    icon: "newservice",
-    category: "category",
-    setupMethod: "api-key", // or "oauth"
-    fields: [
-      { name: "apiKey", label: "API Key", type: "password" },
-    ],
-    instructions: "Get your key from...",
-    testMethod: async (config) => {
-      // Validate config works
-      return await newservice.health();
-    },
-  },
-};
-
-// 3. Add endpoints in server.js
-app.get("/api/newservice/health", async (req, res) => {
-  res.json(await newservice.health());
-});
-```
-
-That's it. The UI, encryption, validation, and dashboard integration all work automatically.
-
-## Security Principles
-
-✓ **No passwords ever sent to us** — OAuth services authorize on their own domain
-
-✓ **API keys encrypted at rest** — using AES-256-CBC
-
-✓ **No keys in logs or console** — sensitive fields are stripped from activity logs
-
-✓ **Health checks before saving** — we verify credentials work before storing them
-
-✓ **Tokens isolated per account** — each HarperLinks account has its own encrypted store
-
-✓ **No third-party API integrations** — no Firebase, no Auth0, no external services
-
-## Current Connectors
-
-| Service | Method | Status |
-|---------|--------|--------|
-| **Stripe** | API Key | ✓ Ready |
-| **Twilio** | API Key | ✓ Ready |
-| **Google Calendar** | OAuth | ✓ Ready |
-| **Video AI** | API Key | ✓ Ready |
-| **WhatsApp Business** | API Key | ✓ Ready |
-| **Shopify** | API Key | ✓ Ready |
-| **WordPress** | API Key | ✓ Ready |
-| **GoHighLevel** | API Key | ✓ Ready |
-| **Email (SMTP)** | API Key | ✓ Ready |
-| **Custom Webhooks** | Config | ✓ Ready |
-
-## Configuration Files
+## The files
 
 ```
-src/
-  connector-setup.js    ← Central connector registry (add new ones here)
-  stripe.js            ← Stripe API client
-  twilio.js            ← Twilio API client
-  gcal.js              ← Google Calendar API client
-  videoai.js           ← Video AI provider
-  whatsapp.js          ← WhatsApp Business API
-  shopify.js           ← Shopify API client
-  wordpress.js         ← WordPress REST API
-  
-public/
-  connector-setup.js    ← UI component (loads in all pages)
-  pages.js             ← Integrations page (uses ConnectorSetup UI)
+src/connector-defs.js    every connector declared once — fields, env names, scope
+src/credentials.js       the store: encrypt, decrypt, merge with env, probe
+src/connector-setup.js   the API: list, test, save, remove, OAuth URLs
+public/connector-setup.js the setup window and the cards on Connections
 ```
 
-## Environment Variables for Connectors
+A client (`src/twilio.js`, `src/shopify.js`, …) does exactly one thing:
 
-You can optionally set defaults in `.env` (useful for single-tenant deployments):
-
-```bash
-# Stripe
-STRIPE_SECRET_KEY=sk_live_...
-
-# Twilio
-TWILIO_ACCOUNT_SID=AC...
-TWILIO_AUTH_TOKEN=...
-TWILIO_FROM_NUMBER=+1234567890
-
-# Google Calendar (for OAuth)
-GOOGLE_CLIENT_ID=...
-GOOGLE_CLIENT_SECRET=...
-GOOGLE_REDIRECT_URI=http://localhost:4700/api/gcal/callback
-
-# GoHighLevel
-GHL_TOKEN=pit-...
-GHL_LOCATION_ID=...
-
-# Encryption (required)
-ENCRYPTION_KEY=32-character-key-here-no-spaces
+```js
+function config() {
+  return require("./credentials").get("twilio");
+}
 ```
 
-## Testing a Connector
+## Scope
 
-```bash
-# Check if Stripe is configured
-curl http://localhost:4700/api/stripe/health
+| scope     | lives in                              | used for                          |
+|-----------|---------------------------------------|-----------------------------------|
+| `account` | `data/accounts/<id>/connector-configs.json` | the customer's own Twilio, Shopify, WordPress … |
+| `global`  | `data/connector-configs.json`         | our Stripe key, our SMTP login, the Google app  |
 
-# Check if Google Calendar is configured
-curl http://localhost:4700/api/gcal/health
+Account-scoped means one customer's token is unreachable from another
+customer's session — the store picks the folder from the authenticated
+request's tenant context, so there is no code path that crosses accounts.
 
-# See all available connectors
-curl http://localhost:4700/api/connectors
-```
+## Who can touch what
+
+- `group: "customer"` — the customer connects it themselves, and you can too.
+- `group: "hq"` — HarperLinks' own plumbing. Admin only, enforced server-side
+  in `appOr403`, and filtered out of `GET /api/apps` for everyone else.
+
+## Testing before saving
+
+`POST /api/apps/:id/setup` never writes first. It runs the connector's real
+health check against the credentials being offered — `credentials.probe()`
+puts them in front of `get()` for the length of that one call — and only
+stores them if the service answered. A failure returns what the service
+actually said, with a plain-English line in front of it.
+
+**A health check must use the credentials.** Three of them didn't:
+
+- WordPress fetched `/wp-json` with no auth and ignored the status code, so
+  any URL returning JSON passed. It calls `/users/me?context=edit` now.
+- Video AI counted finished jobs in our own database. It pings the provider.
+- WhatsApp went through `listTemplates()`, which swallows its own errors and
+  returns `[]`, so a dead token read as "connected, 0 templates".
+
+If you can't check a credential for real, say so (see `gcal.appHealth`) rather
+than returning `connected: true`.
+
+## Encryption
+
+Secret fields are AES-256-CBC encrypted at rest and never sent back to the
+browser — the UI gets `isSet: true` and nothing else. The key is
+`ENCRYPTION_KEY` if set, otherwise 32 bytes generated once into
+`data/credential-key` (mode 0600).
+
+The old code fell back to `crypto.randomBytes()` **per boot**, which silently
+made every saved credential undecryptable on the next restart — on Railway,
+that's every deploy. A value that won't decrypt now reads as "not set" instead
+of throwing.
+
+## Adding a connector
+
+1. Declare it in `src/connector-defs.js` — name, scope, group, fields, the
+   `.env` variable each field falls back to, and `secret: true` on anything
+   sensitive (the name is also checked, so `apiToken` is encrypted either way).
+2. Point `CLIENTS` in `src/connector-setup.js` at a module with an
+   `async health()` returning `{ connected, reason }`. Make it use the
+   credentials.
+3. Have the client's `config()` call `credentials.get("<id>")`.
+
+That's the whole job. The card, the form, encryption, the test-before-save and
+the honest status all follow from the declaration.
+
+## API
+
+| route | who | does |
+|---|---|---|
+| `GET /api/apps` | anyone signed in | every app they may manage, with real status |
+| `GET /api/apps/:id` | ″ | one app, fields included, secrets never |
+| `POST /api/apps/:id/test` | ″ | check these details, save nothing |
+| `POST /api/apps/:id/setup` | ″ | check, then save only if it answered |
+| `DELETE /api/apps/:id` | ″ | forget the saved copy (an `.env` value survives, and it says so) |
+| `GET /api/apps/:id/oauth-url` | ″ | consent URL for an OAuth connector |
+| `GET/POST/DELETE /api/connectors` | admin | outgoing webhooks (Zapier, Make, n8n) |
+
+`/api/connectors` is webhooks, not apps. They used to share the path, and the
+app registry won — which is why the webhook list rendered rows of
+"Stripe · undefined · never fired yet" and its delete button 400'd.
+
+## Google Calendar
+
+A customer can't authorise anything until HarperLinks has registered a Google
+Cloud app, so `gcal` declares `needs: "google-app"` and its card says so
+instead of showing a button that cannot work. Set the HQ one up once:
+
+1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client
+   ID → Web application
+2. Authorised redirect URI:
+   `https://harperlinks-dashboard-production.up.railway.app/api/gcal/callback`
+3. Paste the client ID and secret into **Connections → HarperLinks HQ →
+   Google app**
+
+Google won't confirm a client ID and secret outside a real sign-in, so that
+save is a format check and says so. The first real connect is the true test.
 
 ## Troubleshooting
 
-**"Configuration saved but test failed"**
-- Double-check your credentials in the service's dashboard
-- Make sure the token/key hasn't expired
-- If using OAuth, re-authorize and try again
+**"Connected · set on the server"** — the value came from `.env`, not from the
+dashboard. Disconnect won't clear it; change the environment variable.
 
-**"Connector shows 'Not connected' in the dashboard"**
-- Refresh the page (the UI caches the status)
-- Check that the connector's health endpoint is returning `connected: true`
+**Everything disconnected after a deploy** — `ENCRYPTION_KEY` changed, or the
+data volume holding `credential-key` was replaced. Credentials read as missing
+rather than erroring; they have to be re-entered.
 
-**"Can't connect via OAuth"**
-- Make sure popups are allowed for this site
-- Check that PUBLIC_BASE_URL in .env matches your actual domain
-- Clear browser cookies for the OAuth provider
-
-## Adding a Connector with OAuth
-
-For OAuth services (like Google), you'll need to:
-
-1. Register your app on the service's developer dashboard
-2. Get your Client ID and Secret
-3. Set the redirect URI to `https://yourdomain/api/[service]/callback`
-4. Add to connector-setup.js:
-   ```javascript
-   setupMethod: "oauth",
-   oauthConfig: { provider: "google", scopes: [...] }
-   ```
-5. The UI will show "Sign in with [Service]" button automatically
+**A customer sees no HQ cards** — that's correct. They're admin-only.

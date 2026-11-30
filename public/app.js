@@ -30,7 +30,11 @@
           if (msg.includes("API key")) msg = "Invalid API key. Check it and try again.";
           if (msg.includes("network")) msg = "Network error. Check your connection and try again.";
           if (msg.includes("timeout")) msg = "That took too long. Please try again.";
-          throw new Error(msg);
+          var err = new Error(msg);
+          // Extra context the server chose to send — e.g. exactly what a
+          // service replied when a connection test failed.
+          if (d.detail) err.detail = d.detail;
+          throw err;
         }
         return d;
       }).catch(function (e) {
@@ -569,7 +573,9 @@
     { id: "appointments", label: "Appointments", icon: IC.appointments },
     { id: "analytics", label: "Analytics", icon: IC.analytics },
     { sep: "Account" },
-    { id: "integrations", label: "Connections", icon: IC.integrations, admin: true },
+    // Customers connect their own calendar, phone and store here; the HQ
+    // cards on that page are filtered out server-side for them.
+    { id: "integrations", label: "Connections", icon: IC.integrations },
     { id: "team", label: "My Team", icon: IC.team },
     { id: "settings", label: "Settings", icon: IC.settings },
     { id: "billing", label: "Billing", icon: IC.billing },
