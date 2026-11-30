@@ -134,7 +134,7 @@ function slugFor(business, fallback) {
  *
  * Returns { ok, user } or { ok:false, reason }.
  */
-function redeem({ token, sessionId, name, password, business }) {
+async function redeem({ token, sessionId, name, password, business }) {
   const auth = require("./auth");
   const found = find({ token, sessionId });
   if (!found.ok) return found;
@@ -160,6 +160,15 @@ function redeem({ token, sessionId, name, password, business }) {
     return { ok: false, reason: e.message };   // e.g. the password is too short
   }
   auth.setPlan(user.id, { plan: c.plan, planStatus: c.trialing ? "trial" : "active" });
+
+  // Their credits, now. A 7-day trial invoices $0, and a $0 invoice grants
+  // nothing — so a trial customer used to claim their account and find
+  // content, images and website edits already paused. Idempotent per
+  // account, so the first real invoice still grants its own month.
+  const tenant = require("./tenant");
+  await tenant.run(accountId, () =>
+    require("./credits/ledger").grantWelcomeCredits({ planId: c.plan, accountId }));
+
   markUsed(c.id, user.id, accountId);
   // Re-read: createUser handed back the record as it was BEFORE the plan was
   // attached, so returning that object told the caller "professional" for a

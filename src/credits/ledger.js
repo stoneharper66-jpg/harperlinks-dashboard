@@ -294,6 +294,32 @@ function grantLaunchPack({ packId, sessionId, credits }, opts = {}) {
   }, opts);
 }
 
+/**
+ * The credits a customer starts with, the day their account is made.
+ *
+ * Until this existed, credits only arrived with a paid Stripe invoice — so an
+ * account set up by hand at a seminar, and every 7-day trial (whose first
+ * invoice is $0), opened to "you're out of credits" with content, images and
+ * website edits already paused. The product didn't work until someone had
+ * paid for a second month.
+ *
+ * Idempotent per account, so re-running setup can't hand out a second month.
+ */
+function grantWelcomeCredits({ planId, accountId }, opts = {}) {
+  const plan = catalog.plan(planId);
+  const at = now(opts.clock);
+  const expires = new Date(at);
+  expires.setMonth(expires.getMonth() + 1 + (plan.rolloverMonths || 0));
+
+  return append({
+    delta: plan.monthlyCredits,
+    type: "plan_grant",
+    expires_at: expires.toISOString(),
+    idempotency_key: `welcome:${accountId}`,
+    note: `${plan.name} credits — welcome to HarperLinks`,
+  }, opts);
+}
+
 function grantBonus({ credits, reason, key }, opts = {}) {
   return append({
     delta: credits,
@@ -435,6 +461,7 @@ function history({ limit = 200, type, employee, since } = {}) {
 
 module.exports = {
   append, balance, summary, replay, history, check, reserve, charge, hasEverBeenGranted,
-  grantPlanCredits, grantTopup, grantLaunchPack, grantBonus,
+  grantPlanCredits,
+  grantWelcomeCredits, grantTopup, grantLaunchPack, grantBonus,
   cycleWindow, TYPES,
 };

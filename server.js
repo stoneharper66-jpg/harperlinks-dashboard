@@ -233,9 +233,9 @@ app.get("/api/claim", (req, res) => {
   res.json({ ok: true, claim: claims.publicView(out.claim) });
 });
 
-app.post("/api/claim", (req, res) => {
+app.post("/api/claim", async (req, res) => {
   const { token, session, name, password, business } = req.body || {};
-  const out = claims.redeem({ token, sessionId: session, name, password, business });
+  const out = await claims.redeem({ token, sessionId: session, name, password, business });
   if (!out.ok) return res.status(400).json({ error: out.reason, claimed: !!out.claimed });
 
   // Sign them straight in — they just proved who they are by paying, and
@@ -539,7 +539,7 @@ app.post("/api/auth/return", (req, res) => {
   res.json({ ok: true, user: auth.publicUser(req.impersonator) });
 });
 
-app.post("/api/accounts", adminOnly, (req, res) => {
+app.post("/api/accounts", adminOnly, async (req, res) => {
   try {
     const { name, email, password, business } = req.body || {};
     // the account id comes from the business name: "Bella's Cafe" → bellas-cafe
@@ -549,8 +549,14 @@ app.post("/api/accounts", adminOnly, (req, res) => {
     let id = slug, n = 2;
     while (taken.has(id)) id = `${slug}-${n++}`;
     const user = auth.createUser({ name, email, password, role: "customer", accountId: id });
-    // touch the account folder so the scheduler picks it up straight away
-    tenant.run(id, () => store.logActivity("auth", `Account created for ${business || user.name} by the HarperLinks team`));
+    // Credits up front. Without this the customer signs in to a dashboard
+    // with content, images and website edits already paused, because credits
+    // used to arrive only with a paid invoice.
+    const planId = user.plan || require("./src/credits/catalog").DEFAULT_PLAN;
+    await tenant.run(id, () =>
+      require("./src/credits/ledger").grantWelcomeCredits({ planId, accountId: id }));
+    tenant.run(id, () => store.logActivity("auth",
+      `Account created for ${business || user.name} by the HarperLinks team — ${planId} credits granted`));
     res.json({ ok: true, user });
   } catch (e) {
     res.status(400).json({ error: e.message });

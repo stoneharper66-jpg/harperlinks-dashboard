@@ -32,9 +32,14 @@
 
   /* Three states. Each has a colour AND a word, so colour is never the only
      signal — that matters for anyone who can't distinguish the greens. */
-  function statusFor(pct) {
-    if (pct >= 90) return { key: "red", word: "Nearly out" };
-    if (pct >= 75) return { key: "amber", word: "Getting low" };
+  // Judged on what's LEFT, which is the number the headline shows and the
+  // number the "you're out of credits" notice reads. Judging it on what had
+  // been *used* meant a brand-new account — nothing used, nothing granted —
+  // read "plenty left (0% used)" directly above "you're out of credits".
+  function statusFor(pctLeft) {
+    if (pctLeft <= 0) return { key: "red", word: "Empty" };
+    if (pctLeft <= 10) return { key: "red", word: "Nearly out" };
+    if (pctLeft <= 25) return { key: "amber", word: "Getting low" };
     return { key: "green", word: "Plenty left" };
   }
 
@@ -69,7 +74,8 @@
     // the first grant lands.
     if (HL.user && HL.user.role === "admin") { bar.hidden = true; return; }
 
-    var pct = d.allowance ? Math.min(100, Math.round((d.used / d.allowance) * 100)) : 0;
+    var left = Math.max(0, d.balance || 0);
+    var pct = d.allowance ? Math.min(100, Math.round((left / d.allowance) * 100)) : 0;
     var st = statusFor(pct);
     bar.hidden = false;
     bar.className = "credit-bar " + st.key;
@@ -79,7 +85,7 @@
     var top = HL.el("div", "cb-top");
 
     var nums = HL.el("div", "cb-nums");
-    nums.innerHTML = "<b>" + fmt(Math.max(0, d.balance)) + "</b> / " + fmt(d.allowance) + " credits";
+    nums.innerHTML = "<b>" + fmt(left) + "</b> / " + fmt(d.allowance) + " credits left";
     top.appendChild(nums);
 
     var facts = HL.el("div", "cb-facts");
@@ -87,7 +93,7 @@
     if (d.resetsAt) bits.push("resets " + day(d.resetsAt));
     if (d.runOutAt) bits.push("at this rate you'll run out ~" + day(d.runOutAt));
     // the word, so the colour isn't doing the work on its own
-    bits.push(st.word.toLowerCase() + " (" + pct + "% used)");
+    bits.push(st.word.toLowerCase() + " (" + pct + "% left)");
     facts.textContent = bits.join(" · ");
     top.appendChild(facts);
 
@@ -103,7 +109,7 @@
     track.setAttribute("aria-valuemax", "100");
     track.setAttribute("aria-valuenow", String(pct));
     track.setAttribute("aria-label",
-      fmt(Math.max(0, d.balance)) + " of " + fmt(d.allowance) + " credits left — " + st.word);
+      fmt(left) + " of " + fmt(d.allowance) + " credits left — " + st.word);
     var fill = HL.el("i");
     fill.style.width = pct + "%";
     track.appendChild(fill);
