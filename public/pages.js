@@ -1459,7 +1459,7 @@
               // o.connected is re-read from the engine, not assumed from the POST
               HL.toast(o.connected
                 ? it.name + " connected — " + page.name + " is live."
-                : "Authorised, but " + it.name + " didn't attach. Try once more, or tell us and we'll look.", !o.connected);
+                : o.reason || "Authorised, but " + it.name + " didn't attach. Try once more, or tell us and we'll look.", !o.connected);
               HL.navigate();
             })
             .catch(function (e) { HL.toast(e.message, true); });

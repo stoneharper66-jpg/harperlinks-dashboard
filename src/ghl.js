@@ -15,7 +15,9 @@
 // Until those exist this module reports "not configured" and the scheduler
 // falls back to preview mode. It never pretends a post went out.
 
-const API = "https://services.leadconnectorhq.com";
+// GHL_API only moves for tests, which stand up a stub location so the
+// sharing rules can be proven without touching the real account.
+const API = process.env.GHL_API || "https://services.leadconnectorhq.com";
 const TIMEOUT_MS = 20000;
 
 const store = require("./store");
@@ -24,11 +26,62 @@ const tenant = require("./tenant");
 // Each customer account carries its own GHL token + location (set by the
 // admin during white-glove setup). The founding account can still fall back
 // to .env so Stone's original single-tenant config keeps working.
-function config() {
-  // Through the credential store like every other integration: this account's
-  // saved values, and .env only for the founding account (envMainOnly), so a
-  // customer can never inherit HQ's token.
+/* ---- one engine, shared, with the wall drawn here ------------------------
+   GoHighLevel sells isolation by location, and a location per customer needs
+   the paid agency tier. Until that's worth paying for, every customer runs on
+   HarperLinks' one location — which means nothing but the code below keeps
+   one customer's Instagram out of another's dashboard.
+
+   So: every social account in that shared location has exactly one owner,
+   recorded the moment it's attached, and every read, post and disconnect goes
+   through that list. A customer sees what they connected. Nothing else. */
+
+function ownConfig() {
   return require("./credentials").get("ghl");
+}
+
+function config() {
+  const own = ownConfig();
+  if (own.token && own.locationId) return { ...own, shared: false };
+  // Nothing of their own: run on HarperLinks' engine. This is what lets a
+  // customer connect Instagram the minute they sign up, with no setup call.
+  const hq = tenant.run(tenant.MAIN, () => require("./credentials").get("ghl"));
+  if (hq.token && hq.locationId) return { ...hq, shared: true };
+  return { token: "", locationId: "", shared: false };
+}
+
+// ---- who owns which social account --------------------------------------
+const OWNED = "ghl-owned";
+
+// null means this account has never looked, which is different from owning
+// nothing — the first look is where a grandfather claim can happen.
+function ownedIds() {
+  const row = store.getCol(OWNED, null);
+  return row && Array.isArray(row.ids) ? row.ids : null;
+}
+
+function writeOwned(ids) {
+  store.saveCol(OWNED, { ids: [...new Set(ids)], updatedAt: new Date().toISOString() });
+}
+
+function claim(ids) {
+  if (!ids.length) return;
+  writeOwned([...(ownedIds() || []), ...ids]);
+}
+
+function release(id) {
+  writeOwned((ownedIds() || []).filter((x) => x !== id));
+}
+
+function owns(id) {
+  return (ownedIds() || []).includes(id);
+}
+
+function saveConfig({ token, locationId }) {
+  const patch = {};
+  if (token !== undefined) patch.token = String(token || "").trim();
+  if (locationId !== undefined) patch.locationId = String(locationId || "").trim();
+  require("./credentials").set("ghl", patch);
 }
 
 function saveConfig({ token, locationId }) {
@@ -73,15 +126,34 @@ async function call(path, { method = "GET", body } = {}) {
 }
 
 /** Social accounts connected inside GHL's Social Planner. */
-async function listAccounts() {
+// Everything in the location, whoever it belongs to. Only the attach and
+// disconnect paths need this; nothing user-facing may use it.
+async function listAllAccounts() {
   const { locationId } = config();
   const out = await call(`/social-media-posting/${locationId}/accounts`);
   const accounts = (out && out.results && out.results.accounts) || [];
-  const mapped = accounts.map((a) => ({ id: a.id, name: a.name, platform: a.platform }));
+  return accounts.map((a) => ({ id: a.id, name: a.name, platform: a.platform }));
+}
+
+/** This account's social accounts — never anybody else's. */
+async function listAccounts() {
+  const all = await listAllAccounts();
+
+  let ids = ownedIds();
+  if (ids === null) {
+    // First look. An account running its own engine owns what's already in
+    // its location — that's the world before sharing existed, and it's how
+    // HQ keeps the channels it connected. A customer on the shared engine
+    // starts owning nothing and claims as it connects.
+    ids = config().shared ? [] : all.map((a) => a.id);
+    writeOwned(ids);
+  }
+  const mine = all.filter((a) => ids.includes(a.id));
+
   // Remembered so chat and the home page can tell the truth about what's
   // connected without a network round-trip on every turn.
-  store.saveCol("linked-accounts", { accounts: mapped, checkedAt: new Date().toISOString() });
-  return mapped;
+  store.saveCol("linked-accounts", { accounts: mine, checkedAt: new Date().toISOString() });
+  return mine;
 }
 
 /** Last-known connection state — cheap, honest about its age. */
@@ -116,7 +188,7 @@ function matchAccounts(accounts, platform) {
  */
 async function publishPost(post, { scheduleAt } = {}) {
   if (!isConfigured()) {
-    return { ok: false, reason: "GoHighLevel isn't connected (missing GHL_TOKEN / GHL_LOCATION_ID)." };
+    return { ok: false, reason: "The publishing engine isn't switched on, so this stayed in preview." };
   }
   const { locationId } = config();
 
@@ -206,7 +278,7 @@ function oauthPlatforms() {
  */
 async function oauthStart(platform, userId) {
   if (!OAUTH_PLATFORMS[platform]) throw new Error(`${platform} can't be connected this way.`);
-  if (!isConfigured()) throw new Error("The publishing engine isn't set up for this account yet.");
+  if (!isConfigured()) throw new Error("HarperLinks' publishing engine isn't switched on yet — we're on it.");
   const { token, locationId } = config();
   const url = `${API}/social-media-posting/oauth/${platform}/start` +
     `?locationId=${encodeURIComponent(locationId)}&userId=${encodeURIComponent(userId || locationId)}`;
@@ -259,10 +331,33 @@ async function oauthAttach(platform, accountId, page) {
     name: page.name,
   };
   if (page.avatar) body.avatar = page.avatar;
+
+  // Snapshot first. On a shared location the only reliable way to know which
+  // account is this customer's is to see which one wasn't there before.
+  let before = [];
+  try { before = (await listAllAccounts()).map((a) => a.id); } catch { /* the attach is still worth trying */ }
+
   await call(`/social-media-posting/oauth/${locationId}/${platform}/accounts/${encodeURIComponent(accountId)}`, {
     method: "POST",
     body,
   });
+
+  const seen = new Set(before);
+  const fresh = (await listAllAccounts()).filter((a) => !seen.has(a.id));
+  claim(fresh.map((a) => a.id));
+
+  // Nothing new, and we don't already own a matching one: that page is
+  // attached to HarperLinks under somebody else. Say so instead of quietly
+  // handing over an account that isn't theirs.
+  if (!fresh.length && !matchAccounts(await listAccounts(), platform).length) {
+    return {
+      ok: false,
+      connected: false,
+      reason: `That ${OAUTH_PLATFORMS[platform].label} page is already connected to HarperLinks under another business. Get in touch and we'll move it across.`,
+      accounts: await listAccounts(),
+    };
+  }
+
   // Re-read from GHL so what we report is what GHL actually holds, not what
   // we hoped the POST did.
   const accounts = await listAccounts();
@@ -279,7 +374,11 @@ async function oauthAttach(platform, accountId, page) {
 /** Disconnect a connected account. */
 async function removeAccount(id) {
   const { locationId } = config();
+  // The id arrives from the browser. On a shared location an unchecked id is
+  // a button that disconnects another customer's Instagram.
+  if (!owns(id)) throw new Error("That account isn't connected to this business.");
   await call(`/social-media-posting/${locationId}/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
+  release(id);
   const accounts = await listAccounts();
   store.logActivity("integration", "A social account was disconnected");
   return accounts;
@@ -303,6 +402,6 @@ function connectInfo() {
 }
 
 module.exports = {
-  isConfigured, saveConfig, listAccounts, linkedPlatforms, publishPost, health, connectInfo,
+  isConfigured, saveConfig, listAccounts, listAllAccounts, owns, linkedPlatforms, publishPost, health, connectInfo,
   oauthPlatforms, oauthStart, oauthAccounts, oauthAttach, removeAccount,
 };

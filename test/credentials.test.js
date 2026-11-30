@@ -213,8 +213,11 @@ test("GoHighLevel: still reads and writes its own file, and env is HQ-only", () 
       assert.equal(credentials.get("ghl").token, "pit-hq-only", "the founding account may fall back to .env");
     });
     as("acme", () => {
-      assert.equal(credentials.get("ghl").token, "", "a customer must never inherit HQ's token");
-      assert.equal(ghl.isConfigured(), false);
+      assert.equal(credentials.get("ghl").token, "",
+        "the credential store hands a customer nothing of HQ's");
+      // ghl.config() does deliberately fall back to HQ's engine so a customer
+      // can connect socials with no setup call — who may see which account is
+      // enforced by ownership, and that's covered in ghl-sharing.test.js.
 
       ghl.saveConfig({ token: "pit-acme", locationId: "loc-acme" });
       assert.equal(credentials.get("ghl").token, "pit-acme");
