@@ -45,10 +45,14 @@ const HAS_KEY = !!process.env.ANTHROPIC_API_KEY;
 app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "1mb" }), async (req, res) => {
   const stripeHook = require("./src/stripe-hook");
   try {
+    // Pasted into Connections → Stripe (HQ), or set as an env var. Read at
+    // request time, so switching auto-provisioning on is a save in the
+    // dashboard rather than a redeploy.
+    const signingSecret = tenant.run(tenant.MAIN, () => credentials.get("stripe").webhookSecret);
     const out = await stripeHook.handle(
       req.body.toString("utf8"),
       req.headers["stripe-signature"],
-      process.env.STRIPE_WEBHOOK_SECRET
+      signingSecret
     );
     res.status(out.status).json(out.body);
   } catch (e) {
@@ -1907,7 +1911,7 @@ app.get("/api/integrations", async (_req, res) => {
         : platforms[id] && platforms[id].note,
       how: engineStatus.connected
         ? "Click Connect, sign in, tap Authorise. No passwords are shared with HarperLinks and no API keys are needed."
-        : "Your publishing engine isn't set up yet — the HarperLinks team switches it on during setup.",
+        : "Our publishing engine is between keys right now — nothing for you to do, we're fixing it.",
     };
   };
 
