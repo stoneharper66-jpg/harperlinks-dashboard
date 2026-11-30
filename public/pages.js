@@ -87,18 +87,21 @@
         root.appendChild(main);
 
         var sugs = HL.el("div", "cc-sugs");
+        // Once the team knows the business, the suggestions are its trade's
+        // own — "chase every quote I haven't heard back on" for a builder,
+        // "fill next week's quiet slots" for a salon. Generic prompts are
+        // what make software feel like it was written for somebody else.
+        var ICONS = ["pen", "film", "cal", "bell"];
         var items = profile.configured
-          ? [
-              ["pen", "Plan my week's content"],
-              ["film", "Make me a TikTok video"],
-              ["cal", "What's my day look like?"],
-              ["bell", "Remind me to follow up new leads tomorrow 9am"],
-            ]
+          ? (HL.niche.suggestions || []).slice(0, 4).map(function (text, i) {
+              return [ICONS[i] || "pen", text];
+            })
           : [
               ["globe", "Learn my business from my website"],
               ["film", "Make me a TikTok video"],
-              ["bell", "Remind me to call Terry tomorrow 9am"],
+              ["bell", "Remind me to follow up tomorrow 9am"],
             ];
+        if (!items.length) items = [["pen", "Plan my week's content"], ["cal", "What's my day look like?"]];
         items.forEach(function (it) {
           var b = HL.el("button", "cc-sug");
           b.innerHTML = SUG_ICONS[it[0]] + "<span>" + HL.esc(it[1]) + "</span>";
@@ -492,17 +495,22 @@
   };
 
   /* ================= CRM ================= */
+  // The stored status ids. These never change with the business type — only
+  // what they're called on screen does, so switching trade re-labels the
+  // board without touching a single record.
   var LEAD_STAGES = ["new", "contacted", "qualified", "proposal", "negotiation", "won", "lost"];
   HL.pages.crm = {
-    title: "CRM & Leads",
+    title: function () { return HL.word("customers", "Customers"); },
     render: function () {
       return HL.api("/api/leads").then(function (leads) {
         var root = HL.el("div");
 
         var stats = HL.el("div", "grid cols-4");
-        stats.appendChild(HL.stat("Total leads", leads.length, "all time"));
-        stats.appendChild(HL.stat("Open pipeline", leads.filter(function (l) { return !["won", "lost"].includes(l.status); }).length, "being worked"));
-        stats.appendChild(HL.stat("Won", leads.filter(function (l) { return l.status === "won"; }).length, "customers"));
+        // Named after the trade too, or the tiles argue with the board right
+        // underneath them — "Total leads" above a column called Enquiry.
+        stats.appendChild(HL.stat("Total " + HL.word("leads", "Enquiries").toLowerCase(), leads.length, "all time"));
+        stats.appendChild(HL.stat("Open", leads.filter(function (l) { return !["won", "lost"].includes(l.status); }).length, "being worked"));
+        stats.appendChild(HL.stat(HL.stageLabel("won"), leads.filter(function (l) { return l.status === "won"; }).length, HL.word("customers", "Customers").toLowerCase()));
         var overdue = leads.reduce(function (n, l) { return n + (l.followUps || []).filter(function (f) { return !f.done && new Date(f.due) < new Date(); }).length; }, 0);
         stats.appendChild(HL.stat("Overdue follow-ups", overdue, overdue ? "needs attention" : "all clear"));
         stats.style.marginBottom = "16px";
@@ -547,7 +555,7 @@
 
         var bar = HL.el("div");
         bar.style.cssText = "display:flex;justify-content:flex-end;margin-bottom:12px";
-        var add = HL.el("button", "btn", "+ New lead");
+        var add = HL.el("button", "btn", "+ " + HL.word("newLead", "New lead"));
         add.addEventListener("click", function () { leadModal(null); });
         bar.appendChild(add);
         root.appendChild(bar);
@@ -556,7 +564,7 @@
         LEAD_STAGES.forEach(function (stage) {
           var col = HL.el("div", "kcol");
           var head = HL.el("div", "kcol-head");
-          head.appendChild(HL.el("span", null, stage));
+          head.appendChild(HL.el("span", null, HL.stageLabel(stage)));
           var inStage = leads.filter(function (l) { return l.status === stage; });
           head.appendChild(HL.el("i", null, String(inStage.length)));
           col.appendChild(head);
@@ -611,7 +619,7 @@
 
   /* ================= APPOINTMENTS ================= */
   HL.pages.appointments = {
-    title: "Appointments",
+    title: function () { return HL.word("appointments", "Appointments"); },
     render: function () {
       return HL.api("/api/appointments").then(function (appts) {
         var root = HL.el("div");
@@ -1728,6 +1736,38 @@
         var intro = HL.el("p", "sec-intro");
         intro.innerHTML = "Your AI team answers customers only from what's in here.";
         root.appendChild(intro);
+
+        /* ---- what this business calls things ----
+           One choice that renames the board, the sidebar and the prompts, so
+           a builder sees Jobs and Quoted where a salon sees Bookings and
+           Consultation. Stored statuses don't move, so changing your mind
+           costs nothing. */
+        var np = HL.panel("Your trade", "What we should call things across the dashboard");
+        var nb = HL.el("div", "panel-body");
+        HL.api("/api/niches").then(function (opts) {
+          var sel = HL.select(opts.map(function (o) { return o.id; }), HL.niche.id);
+          // show the human label, not the id
+          [].forEach.call(sel.options, function (op) {
+            var o = opts.filter(function (x) { return x.id === op.value; })[0];
+            if (o) op.textContent = o.label + (o.hint ? " — " + o.hint : "");
+          });
+          var hint = HL.el("div", "lsub");
+          hint.style.marginTop = "8px";
+          hint.textContent = "Right now: " + HL.niche.words.customers + " · " +
+            HL.niche.words.appointments + " · stages like \u201c" + HL.stageLabel("proposal") + "\u201d";
+          sel.addEventListener("change", function () {
+            sel.disabled = true;
+            HL.post("/api/niche", { niche: sel.value }).then(function (o) {
+              HL.niche = o.niche;
+              HL.toast("Renamed for " + o.niche.label);
+              location.reload();   // the sidebar is built once, at boot
+            }).catch(function (e) { HL.toast(e.message, true); sel.disabled = false; });
+          });
+          nb.appendChild(HL.field("Business type", sel));
+          nb.appendChild(hint);
+        });
+        np.appendChild(nb);
+        root.appendChild(np);
 
         /* ---- email setup (admin only) ---- */
         if (HL.user && HL.user.role === "admin") {

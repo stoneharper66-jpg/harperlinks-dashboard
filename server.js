@@ -137,6 +137,11 @@ app.get("/api/auth/me", (req, res) => {
   if (!ctx) return res.status(401).json({ error: "Not signed in.", needsSetup: !auth.hasAdmin() });
   const out = { user: auth.publicUser(ctx.user) };
   if (ctx.impersonator) out.impersonating = { admin: ctx.impersonator.name };
+  // What this business calls things. Sent once at boot so every page can
+  // label itself in the customer's own words rather than ours.
+  const niches = require("./src/niches");
+  const profile = tenant.run(ctx.user.accountId, () => store.getProfile());
+  out.niche = niches.niche(profile && profile.niche);
   res.json(out);
 });
 
@@ -419,6 +424,23 @@ app.use("/api", (req, res, next) => {
   req.user = ctx.user;
   req.impersonator = ctx.impersonator;
   tenant.run(ctx.user.accountId, next);
+});
+
+// ---- what this business calls things ---------------------------------------
+// Behind the gate on purpose: saving writes into the signed-in account's own
+// folder. Registered in the public section, it wrote every customer's choice
+// into HarperLinks' own account instead.
+app.get("/api/niches", (_req, res) => res.json(require("./src/niches").list()));
+
+app.post("/api/niche", (req, res) => {
+  const niches = require("./src/niches");
+  const id = String((req.body || {}).niche || "").trim();
+  if (!niches.NICHES.some((n) => n.id === id)) return res.status(400).json({ error: "Unknown business type." });
+  const profile = store.getProfile() || {};
+  profile.niche = id;
+  store.saveProfile(profile);
+  store.logActivity("system", `Business type set to ${niches.niche(id).label}`);
+  res.json({ ok: true, niche: niches.niche(id) });
 });
 
 function adminOnly(req, res, next) {

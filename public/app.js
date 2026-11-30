@@ -19,6 +19,18 @@
   };
   HL.sessionId = "web-" + Math.random().toString(36).slice(2, 10);
 
+  /* What this business calls things. Filled from /api/auth/me at boot; the
+     generic words stand in until then so nothing renders blank. A missing
+     key returns the key itself rather than "undefined" — a new label added
+     to a page should degrade to something readable, not to a bug on screen. */
+  HL.niche = { id: "generic", words: {}, stages: {}, suggestions: [] };
+  HL.word = function (key, fallback) {
+    return (HL.niche.words && HL.niche.words[key]) || fallback || key;
+  };
+  HL.stageLabel = function (id) {
+    return (HL.niche.stages && HL.niche.stages[id]) || (id.charAt(0).toUpperCase() + id.slice(1));
+  };
+
   HL.api = function (path, opts) {
     return fetch(path, opts).then(function (r) {
       return r.json().then(function (d) {
@@ -560,6 +572,15 @@
     billing: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>',
   };
 
+  // The two pages every trade names differently. Done once, before the
+  // sidebar draws, so nothing flickers from "Customers" to "Jobs".
+  function applyNicheToNav() {
+    HL.NAV.forEach(function (n) {
+      if (n.id === "crm") n.label = HL.word("customers", "Customers");
+      if (n.id === "appointments") n.label = HL.word("appointments", "Appointments");
+    });
+  }
+
   /* Three plain groups. Pages that still need an integration live in a
      collapsed "Coming soon" drawer so the everyday sidebar stays short. */
   HL.NAV = [
@@ -644,7 +665,9 @@
       a.classList.toggle("active", a.dataset.page === id);
     });
     var titleEl = HL.$("pageTitle");
-    titleEl.textContent = page.title;
+    // A page can name itself after the trade — "Jobs" for a builder, "Clients"
+    // for a salon — by giving a function instead of a string.
+    titleEl.textContent = typeof page.title === "function" ? page.title() : page.title;
     titleEl.classList.remove("tswap");
     void titleEl.offsetWidth;
     titleEl.classList.add("tswap");
@@ -835,6 +858,8 @@
     // Who's signed in decides what renders — nothing draws until we know.
     HL.api("/api/auth/me").then(function (me) {
       HL.user = me.user;
+      if (me.niche) HL.niche = me.niche;
+      applyNicheToNav();
 
       // Admin working inside a customer's account: unmissable banner + way out
       if (me.impersonating) {
