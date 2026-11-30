@@ -18,9 +18,14 @@ function smtpConfig() {
   return { host: c.host, port: parseInt(c.port || "465", 10), user: c.user, pass: c.pass };
 }
 
-function configured() {
+function smtpReady() {
   const c = smtpConfig();
   return !!(c.host && c.user && c.pass);
+}
+
+// Email is "set up" if either route can carry it.
+function configured() {
+  return resendReady() || smtpReady();
 }
 
 function transport() {
@@ -37,6 +42,42 @@ function transport() {
     greetingTimeout: 12000,
     socketTimeout: 20000,
   });
+}
+
+/* ---- Resend: the route that actually leaves Railway ------------------------
+   Railway blocks outbound SMTP, so a perfectly correct Gmail App Password
+   still times out on the deployed app — we proved that on both 465 and 587.
+   Resend goes out over HTTPS, which nothing blocks. SMTP stays supported for
+   anyone running this somewhere that allows it. */
+
+function resendConfig() {
+  return require("./credentials").get("resend");
+}
+
+function resendReady() {
+  const c = resendConfig();
+  return !!(c.apiKey && c.from);
+}
+
+async function resendCall(path, { method = "GET", body } = {}) {
+  const { apiKey } = resendConfig();
+  const res = await fetch(`https://api.resend.com${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000),
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { /* keep the raw text */ }
+  if (!res.ok) throw new Error((json && (json.message || json.error)) || text.slice(0, 200) || `HTTP ${res.status}`);
+  return json;
+}
+
+async function resendSend(to, subject, text, html) {
+  const { from } = resendConfig();
+  const out = await resendCall("/emails", { method: "POST", body: { from, to, subject, text, html: html || undefined } });
+  return out && out.id;
 }
 
 // ---- the look ----------------------------------------------------------------
@@ -76,13 +117,35 @@ function wrapHtml({ title, bodyHtml, buttonText, buttonUrl }) {
  * never got their welcome email.
  */
 async function verify() {
-  if (!configured()) return { ok: false, reason: "No email settings saved yet." };
+  if (resendReady()) {
+    try {
+      // Lists the domains on the account: proves the key is real without
+      // sending anything to anybody.
+      await resendCall("/domains");
+      return { ok: true, via: "resend" };
+    } catch (e) {
+      return { ok: false, reason: friendlyResend(e), via: "resend" };
+    }
+  }
+  if (!smtpReady()) return { ok: false, reason: "No email settings saved yet." };
   try {
     await transport().verify();
-    return { ok: true };
+    return { ok: true, via: "smtp" };
   } catch (e) {
-    return { ok: false, reason: friendly(e) };
+    return { ok: false, reason: friendly(e), via: "smtp" };
   }
+}
+
+function friendlyResend(e) {
+  const m = String((e && e.message) || e);
+  if (/API key is invalid|restricted|401|403|unauthor/i.test(m)) {
+    return "Resend rejected that key. Copy it again from resend.com → API Keys — it's only shown in full once.";
+  }
+  if (/domain is not verified|not verified/i.test(m)) {
+    return "That From address uses a domain Resend hasn't verified yet. Use onboarding@resend.dev until the DNS records are in.";
+  }
+  if (/timed out|abort/i.test(m)) return "Resend didn't answer in time. Try again in a moment.";
+  return m;
 }
 
 // SMTP errors are written for sysadmins. Stone is not a sysadmin.
@@ -115,10 +178,25 @@ function recentSends() {
 
 async function sendTo(to, subject, text, html) {
   if (!configured()) {
-    const reason = "email isn't set up yet (Settings → Email, or SMTP_* in .env)";
+    const reason = "email isn't set up yet (Connections → Email)";
     logSend({ to, subject, ok: false, reason });
     return { sent: false, reason };
   }
+
+  if (resendReady()) {
+    try {
+      const id = await resendSend(to, subject, text, html);
+      logSend({ to, subject, ok: true, via: "resend", id });
+      return { sent: true, to, via: "resend" };
+    } catch (e) {
+      const reason = friendlyResend(e);
+      logSend({ to, subject, ok: false, reason, via: "resend" });
+      // No silent fall-through to SMTP: on Railway that just hangs, and the
+      // real failure is the one worth reporting.
+      return { sent: false, reason };
+    }
+  }
+
   try {
     const c = smtpConfig();
     await transport().sendMail({
@@ -128,8 +206,8 @@ async function sendTo(to, subject, text, html) {
       text,                      // the plain version — always included
       html: html || undefined,   // the pretty version — when provided
     });
-    logSend({ to, subject, ok: true });
-    return { sent: true, to };
+    logSend({ to, subject, ok: true, via: "smtp" });
+    return { sent: true, to, via: "smtp" };
   } catch (e) {
     const reason = friendly(e);
     logSend({ to, subject, ok: false, reason });
@@ -148,4 +226,4 @@ async function health() {
   return { connected: v.ok, reason: v.reason };
 }
 
-module.exports = { sendTo, sendToTeam, configured, smtpConfig, wrapHtml, verify, health, recentSends, NOTIFY_EMAIL };
+module.exports = { sendTo, sendToTeam, configured, smtpConfig, smtpReady, resendReady, wrapHtml, verify, health, recentSends, NOTIFY_EMAIL };

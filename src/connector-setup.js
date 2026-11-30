@@ -23,6 +23,7 @@ const CLIENTS = {
   shopify: () => require("./shopify"),
   wordpress: () => require("./wordpress"),
   smtp: () => require("./notify"),
+  resend: () => require("./notify"),
   ghl: () => require("./ghl"),
 };
 

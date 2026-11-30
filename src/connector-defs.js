@@ -184,20 +184,43 @@ const CONNECTORS = {
     ],
   },
 
+  resend: {
+    name: "Email (Resend)",
+    category: "communication",
+    group: "hq",
+    scope: "global",
+    description: "How HarperLinks' emails actually leave the building",
+    setupMethod: "api-key",
+    // Railway blocks outbound SMTP, so Gmail can never be reached from the
+    // deployed app however correct the password is. Resend goes out over
+    // HTTPS, which nothing blocks, and sends from our own domain.
+    instructions:
+      "resend.com → sign up free → API Keys → Create. Then Domains → Add harperlinks.com and put the " +
+      "three records it gives you into Namecheap's Advanced DNS. Until the domain is verified, leave " +
+      "the From address as onboarding@resend.dev — it only reaches your own address, which is enough to test.",
+    fields: [
+      { name: "apiKey", label: "API key", type: "password", env: "RESEND_API_KEY", secret: true, placeholder: "re_…" },
+      { name: "from", label: "From address", type: "text", env: "RESEND_FROM",
+        default: "HarperLinks <onboarding@resend.dev>", placeholder: "HarperLinks <hello@harperlinks.com>" },
+    ],
+  },
+
   smtp: {
     name: "Email (SMTP)",
     category: "communication",
     group: "hq",
     scope: "global",
-    description: "The address password resets and welcome emails come from",
+    description: "A mail server login, if you'd rather not use Resend",
     setupMethod: "api-key",
     // Email predates this registry and keeps its own storage (data/smtp.json),
     // because password resets read it before any account context exists.
     // credentials.js maps this id onto that file rather than copying it.
     storage: "smtp-global",
     instructions:
-      "Gmail: turn on 2-Step Verification, then myaccount.google.com/apppasswords → create one for Mail. " +
-      "Host smtp.gmail.com, port 465, your full address as the user, the 16-character app password as the pass.",
+      "Gmail: 2-Step Verification on, then myaccount.google.com/apppasswords → one for Mail. Host " +
+      "smtp.gmail.com, port 465, your full address as the user, the 16-character app password as the pass. " +
+      "Note: Railway blocks outbound SMTP, so this times out on the live dashboard however right the details are — " +
+      "Resend is the one that works there.",
     fields: [
       { name: "host", label: "SMTP host", type: "text", env: "SMTP_HOST", placeholder: "smtp.gmail.com" },
       { name: "port", label: "Port", type: "text", env: "SMTP_PORT", placeholder: "465" },
