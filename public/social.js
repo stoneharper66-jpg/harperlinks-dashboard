@@ -618,7 +618,18 @@
     panel.querySelector(".hint").textContent = visible.filter(function (p) { return p.status === "scheduled"; }).length + " scheduled · " +
       visible.filter(function (p) { return p.status === "draft"; }).length + " drafts";
     if (!visible.length) {
-      body.appendChild(HL.emptyState("", "No posts yet. Ask Sage to write some, or create one yourself.", "+ New post", function () { postEditor(null, refresh); }));
+      body.appendChild(HL.blank({
+        icon: HL.ICON_SOCIAL,
+        title: "No posts yet",
+        body: "Everything Sage writes waits here so you can read it before it goes out. Nothing publishes without your say-so.",
+        action: "Ask Sage for a week of posts",
+        onAction: function () { location.hash = "#/overview"; setTimeout(function () {
+          var i = document.querySelector(".cc-compose input, .cc-compose textarea");
+          if (i) { i.value = "Write me 5 posts for next week"; i.focus(); }
+        }, 400); },
+        aside: "Or write one myself",
+        onAside: function () { postEditor(null, refresh); },
+      }));
       return panel;
     }
     visible.forEach(function (p) {
@@ -675,7 +686,7 @@
   }
 
   HL.pages.social = {
-    title: "Social Media",
+    title: "Social",
     render: function () {
       return Promise.all([HL.api("/api/posts"), HL.api("/api/profile")]).then(function (res) {
         postsCache = res[0];

@@ -486,6 +486,50 @@
     return d;
   };
 
+  /* An empty page that teaches.
+   *
+   * A blank page is honest and useless. Day one, every list here is empty —
+   * and what a customer saw was seven blank columns and four zeros, with
+   * nothing saying what the page is for or what to do about it.
+   *
+   * Three parts, in this order, and never more:
+   *   what this page is   one line, their words
+   *   why it's empty      the real reason, not an apology
+   *   the one next thing  a single button, or none at all
+   */
+  /* The icons the empty pages use. Same line weight as the sidebar, so a
+     blank page looks like part of the product rather than a placeholder. */
+  var ST = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
+  HL.ICON_CRM    = '<svg viewBox="0 0 24 24" ' + ST + '><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c0-3.6 3.4-5.6 7.5-5.6s7.5 2 7.5 5.6"/></svg>';
+  HL.ICON_CAL    = '<svg viewBox="0 0 24 24" ' + ST + '><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+  HL.ICON_BOLT   = '<svg viewBox="0 0 24 24" ' + ST + '><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></svg>';
+  HL.ICON_TEAM   = '<svg viewBox="0 0 24 24" ' + ST + '><circle cx="9" cy="9" r="3"/><path d="M3 19c0-3 2.7-4.6 6-4.6S15 16 15 19M16 14.5c2.6.3 5 2 5 4.5M15.5 9.5a3 3 0 0 0 0-5"/></svg>';
+  HL.ICON_SOCIAL = '<svg viewBox="0 0 24 24" ' + ST + '><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.2-.6L3 21l1.8-5a8.3 8.3 0 0 1-.8-3.6A8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg>';
+
+  HL.blank = function (opts) {
+    var d = HL.el("div", "blank");
+
+    var ico = HL.el("div", "blank-ic");
+    ico.innerHTML = opts.icon || "";
+    if (opts.icon) d.appendChild(ico);
+
+    d.appendChild(HL.el("h2", "blank-t", opts.title));
+    d.appendChild(HL.el("p", "blank-b", opts.body));
+
+    if (opts.action) {
+      var b = HL.el("button", "btn", opts.action);
+      b.addEventListener("click", opts.onAction);
+      d.appendChild(b);
+    }
+    // A quieter second way out — "ask the team to do it" rather than a form.
+    if (opts.aside) {
+      var a = HL.el("button", "blank-aside", opts.aside);
+      a.addEventListener("click", opts.onAside || function () { location.hash = "#/overview"; });
+      d.appendChild(a);
+    }
+    return d;
+  };
+
   HL.panel = function (title, hint) {
     var p = HL.el("section", "panel");
     var h = HL.el("div", "panel-head");
@@ -584,42 +628,52 @@
   /* Three plain groups. Pages that still need an integration live in a
      collapsed "Coming soon" drawer so the everyday sidebar stays short. */
   HL.NAV = [
+    // Four things a one-person business touches on a Tuesday, then a drawer
+    // for the rest. Twelve items in a flat list made every page feel equally
+    // important, which is the same as none of them being important.
     { id: "overview", label: "Home", icon: IC.overview },
     { id: "employees", label: "AI Team", icon: IC.employees },
-    { id: "automations", label: "Automations", icon: IC.automations },
     { sep: "Your business" },
     { id: "social", label: "Social", icon: IC.social },
-    { id: "website", label: "Website", icon: IC.website },
     { id: "crm", label: "Customers", icon: IC.crm },
     { id: "appointments", label: "Appointments", icon: IC.appointments },
-    { id: "analytics", label: "Analytics", icon: IC.analytics },
+    // Collapsed by default. Real pages, just not daily ones — and the drawer
+    // opens itself when you're on one, so nothing ever hides the page you're
+    // looking at.
+    { sep: "More", drawer: true },
+    { id: "website", label: "Website", icon: IC.website, drawer: true },
+    { id: "automations", label: "Automations", icon: IC.automations, drawer: true },
+    { id: "analytics", label: "Analytics", icon: IC.analytics, drawer: true },
     { sep: "Account" },
     // Customers connect their own calendar, phone and store here; the HQ
     // cards on that page are filtered out server-side for them.
     { id: "integrations", label: "Connections", icon: IC.integrations },
-    { id: "team", label: "My Team", icon: IC.team },
     { id: "settings", label: "Settings", icon: IC.settings },
     { id: "billing", label: "Billing", icon: IC.billing },
-    { sep: "Coming soon", soon: true },
-    { id: "inbox", label: "Unified Inbox", icon: IC.inbox, badge: "setup", soon: true },
-    { id: "phone", label: "AI Phone", icon: IC.phone, badge: "setup", soon: true },
-    { id: "email", label: "Email & SMS", icon: IC.email, badge: "setup", soon: true },
     { sep: "HarperLinks HQ", admin: true },
     { id: "accounts", label: "Customer Accounts", icon: IC.team, admin: true },
   ];
+
+  // Reachable, just not in the sidebar. My Team is linked from Settings; the
+  // three "coming soon" pages were three nav items advertising things that
+  // don't work yet, which is an odd thing to show someone paying you.
+  HL.OFF_NAV = ["team", "inbox", "phone", "email", "usage", "employee"];
 
   function renderNav() {
     var nav = HL.$("sideNav");
     nav.innerHTML = "";
     var isAdmin = HL.user && HL.user.role === "admin";
     var soonOpen = false;
-    try { soonOpen = localStorage.getItem("hl-nav-soon") === "1"; } catch (e) { /* ignore */ }
+    try { soonOpen = localStorage.getItem("hl-nav-more") === "1"; } catch (e) { /* ignore */ }
+    // Never collapse the drawer over the page being viewed.
+    var here = (location.hash || "").replace(/^#\//, "").split("?")[0];
+    if (HL.NAV.some(function (n) { return n.drawer && n.id === here; })) soonOpen = true;
     var soonWrap = null;
 
     HL.NAV.forEach(function (item) {
       if (item.admin && !isAdmin) return; // customers never see HQ pages
 
-      if (item.sep && item.soon) {
+      if (item.sep && item.drawer) {
         // the "Coming soon" drawer: a toggle plus a collapsible container
         var tog = HL.el("button", "side-sep side-soon" + (soonOpen ? " open" : ""));
         tog.type = "button";
@@ -632,7 +686,7 @@
           var open = !thisWrap.classList.contains("open");
           thisWrap.classList.toggle("open", open);
           tog.classList.toggle("open", open);
-          try { localStorage.setItem("hl-nav-soon", open ? "1" : "0"); } catch (e) { /* ignore */ }
+          try { localStorage.setItem("hl-nav-more", open ? "1" : "0"); } catch (e) { /* ignore */ }
         });
         nav.appendChild(tog);
         nav.appendChild(soonWrap);
@@ -648,7 +702,7 @@
       a.href = "#/" + item.id;
       a.dataset.page = item.id;
       a.innerHTML = item.icon + "<span>" + item.label + "</span>" + (item.badge ? '<span class="nbadge">' + item.badge + "</span>" : "");
-      (item.soon && soonWrap ? soonWrap : nav).appendChild(a);
+      (item.drawer && soonWrap ? soonWrap : nav).appendChild(a);
     });
   }
 

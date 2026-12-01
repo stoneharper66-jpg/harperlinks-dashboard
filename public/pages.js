@@ -31,7 +31,7 @@
      The framing matters: this page reports what the team DID, rather
      than asking the owner what to do. The owner supervises; the AI works. */
   HL.pages.overview = {
-    title: "Command Centre",
+    title: "Home",
     render: function () {
       var q = (location.hash.split("?")[1] || "");
       var emp = (q.match(/emp=([a-z]+)/) || [])[1] || null;
@@ -203,7 +203,7 @@
 
   /* ================= AI EMPLOYEES — boxless roster ================= */
   HL.pages.employees = {
-    title: "AI Employees",
+    title: "AI Team",
     render: function () {
       return HL.api("/api/employees").then(function (emps) {
         var root = HL.el("div");
@@ -435,7 +435,14 @@
 
         if (!workflows.length) {
           var empty = HL.panel("No workflows yet", "");
-          empty.appendChild(HL.emptyState("", "Try: \"New lead captured → add a follow-up + AI-draft an outreach message.\"", "+ Create it", function () { builder(null); }));
+          empty.appendChild(HL.blank({
+            icon: HL.ICON_BOLT,
+            title: "No automations yet",
+            body: "An automation is one sentence: when something happens, do this. " +
+                  "The common first one is \u201cwhen a new " + HL.word("lead", "enquiry") + " comes in, draft a reply and remind me to call\u201d.",
+            action: "+ Build that one",
+            onAction: function () { builder(null); },
+          }));
           root.appendChild(empty);
           return root;
         }
@@ -504,6 +511,22 @@
     render: function () {
       return HL.api("/api/leads").then(function (leads) {
         var root = HL.el("div");
+
+        // Nothing here yet: say what the page is for instead of showing a
+        // board of seven empty columns under four zeros.
+        if (!leads.length) {
+          var blank = HL.blank({
+            icon: HL.ICON_CRM,
+            title: "No " + HL.word("leads", "enquiries").toLowerCase() + " yet",
+            body: "Everyone who contacts you lands here, and your AI team moves them along as they reply, book and pay. " +
+                  "They arrive on their own once your website and socials are connected.",
+            action: "+ " + HL.word("newLead", "Add one manually"),
+            onAction: function () { leadModal(null); },
+            aside: "Or ask your team to find some",
+          });
+          root.appendChild(blank);
+          return root;
+        }
 
         var stats = HL.el("div", "grid cols-4");
         // Named after the trade too, or the tiles argue with the board right
@@ -718,7 +741,14 @@
         var tb = document.createElement("tbody");
         var sorted = appts.slice().sort(function (a, b) { return new Date(b.startsAt) - new Date(a.startsAt); });
         if (!sorted.length) {
-          up.appendChild(HL.emptyState("", "No appointments yet — book one or ask the bot: \"book Jane for a consult Tuesday 2pm\".", "+ Book one", function () { bookModal(null); }));
+          up.appendChild(HL.blank({
+            icon: HL.ICON_CAL,
+            title: "Nothing booked yet",
+            body: "Your " + HL.word("appointments", "appointments").toLowerCase() + " live here. Harper can take bookings over the phone and put them straight on this page — " +
+                  "or type it in plain English, like \u201cbook Jane for a consult Tuesday 2pm\u201d.",
+            action: "+ Book one",
+            onAction: function () { bookModal(null); },
+          }));
         } else {
           sorted.slice(0, 15).forEach(function (a) {
             var tr = document.createElement("tr");
@@ -749,7 +779,7 @@
 
   /* ================= WEBSITE MANAGER ================= */
   HL.pages.website = {
-    title: "Website Manager",
+    title: "Website",
     render: function () {
       return Promise.all([HL.api("/api/website"), HL.api("/api/profile")]).then(function (res) {
         var site = res[0], profile = res[1];
@@ -1338,7 +1368,7 @@
 
   /* ================= INTEGRATIONS — boxless list ================= */
   HL.pages.integrations = {
-    title: "Apps & Connections",
+    title: "Connections",
     render: function () {
       var isAdmin = HL.user && HL.user.role === "admin";
       var reqs = [HL.api("/api/integrations")];
@@ -1728,7 +1758,7 @@
 
   /* ================= SETTINGS & KNOWLEDGE ================= */
   HL.pages.settings = {
-    title: "Settings & Knowledge",
+    title: "Settings",
     render: function () {
       return Promise.all([HL.api("/api/knowledge"), HL.api("/api/budget")]).then(function (res) {
         var kb = res[0], bud = res[1];
@@ -1736,6 +1766,18 @@
         var intro = HL.el("p", "sec-intro");
         intro.innerHTML = "Your AI team answers customers only from what's in here.";
         root.appendChild(intro);
+
+        /* ---- the people, not the robots ----
+           My Team left the sidebar: it's a page you visit twice a year, and
+           it was sitting at the same weight as Customers. It lives here now,
+           one line, where someone goes looking when they need it. */
+        var tp = HL.panel("Your people", "Who else can sign in to this account");
+        var tb = HL.el("div", "panel-body");
+        var tgo = HL.el("button", "btn ghost sm", "Manage my team");
+        tgo.addEventListener("click", function () { location.hash = "#/team"; });
+        tb.appendChild(tgo);
+        tp.appendChild(tb);
+        root.appendChild(tp);
 
         /* ---- what this business calls things ----
            One choice that renames the board, the sidebar and the prompts, so
@@ -2030,7 +2072,7 @@
 
   /* ================= TEAM ================= */
   HL.pages.team = {
-    title: "Team",
+    title: "My Team",
     render: function () {
       return HL.api("/api/team").then(function (team) {
         var root = HL.el("div");
@@ -2060,7 +2102,13 @@
 
         var panel = HL.panel("Roster", team.length + " member" + (team.length === 1 ? "" : "s"));
         if (!team.length) {
-          panel.appendChild(HL.emptyState("", "Just you so far. Add Terry so the roles are ready when logins arrive.", "+ Add member", function () { add.click(); }));
+          panel.appendChild(HL.blank({
+            icon: HL.ICON_TEAM,
+            title: "Just you so far",
+            body: "Add the people who work with you and they get their own login. Nothing is shared until you add them.",
+            action: "+ Add someone",
+            onAction: function () { add.click(); },
+          }));
         } else {
           var tbl = document.createElement("table");
           tbl.className = "tbl";
@@ -2138,7 +2186,7 @@
   };
 
   HL.pages.phone = {
-    title: "AI Phone System",
+    title: "AI Phone",
     render: function () {
       return HL.api("/api/knowledge").then(function (kb) {
         var root = HL.el("div");

@@ -43,6 +43,25 @@
     return { key: "green", word: "Plenty left" };
   }
 
+  /* The quiet form: a number beside the date, clickable, no colour unless
+     something is wrong. */
+  function showChip(left, allowance, pct, visible) {
+    var host = document.querySelector(".topbar-right");
+    if (!host) return;
+    var chip = document.getElementById("creditChip");
+    if (!visible) { if (chip) chip.hidden = true; return; }
+    if (!chip) {
+      chip = HL.el("button", "credit-chip");
+      chip.id = "creditChip";
+      chip.type = "button";
+      chip.title = "See where your credits went";
+      chip.addEventListener("click", function () { location.hash = "#/usage"; });
+      host.insertBefore(chip, host.firstChild);
+    }
+    chip.hidden = false;
+    chip.textContent = fmt(left) + " credits";
+  }
+
   HL.mountCreditBar = function () {
     if (document.getElementById("creditBar")) return;
     var host = document.querySelector(".os-main");
@@ -77,6 +96,14 @@
     var left = Math.max(0, d.balance || 0);
     var pct = d.allowance ? Math.min(100, Math.round((left / d.allowance) * 100)) : 0;
     var st = statusFor(pct);
+
+    /* A full-width band on every page, for a number that matters about twice
+       a month. While there's plenty left it's one quiet figure in the top
+       bar; it only grows into the banner when it's worth interrupting for. */
+    var quiet = pct > 25;
+    showChip(left, d.allowance, pct, quiet);
+    if (quiet) { bar.hidden = true; return; }
+
     bar.hidden = false;
     bar.className = "credit-bar " + st.key;
     bar.innerHTML = "";

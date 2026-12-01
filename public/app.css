@@ -2631,3 +2631,45 @@ body { background: var(--bg); }
 .cc-compose::before { animation: none; background-position: 0 0; }
 .cc-compose::after { animation: none; opacity: .3; filter: blur(34px); transform: none; }
 .cc-compose:focus-within::after { opacity: .5; }
+
+/* The quiet form of the credit bar: one figure in the top bar while there's
+   plenty left. The banner is for when it actually matters. */
+.credit-chip {
+  border: 1px solid var(--border); background: none; color: var(--muted);
+  border-radius: 999px; padding: 5px 11px; font: 600 12px/1 var(--head);
+  cursor: pointer; transition: color .15s, border-color .15s;
+}
+.credit-chip:hover { color: var(--text); border-color: var(--surface-line-strong, rgba(14,17,22,.18)); }
+.credit-chip[hidden] { display: none; }
+
+/* ---- an empty page that teaches ----------------------------------------- */
+/* Centred, generous, and deliberately not a card — an empty list shouldn't
+   look like a broken component, it should look like a page waiting. */
+.blank {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 54px 24px 60px; max-width: 420px; margin: 0 auto;
+}
+.blank-ic {
+  width: 46px; height: 46px; border-radius: 14px; margin-bottom: 18px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent-tint); color: var(--accent);
+}
+.blank-ic svg { width: 22px; height: 22px; }
+.blank-t { font: 600 17px/1.35 var(--head); color: var(--text); margin: 0 0 7px; }
+.blank-b { font: 400 14px/1.6 var(--body); color: var(--muted); margin: 0 0 20px; }
+.blank .btn { margin-bottom: 4px; }
+.blank-aside {
+  border: none; background: none; cursor: pointer; padding: 8px 4px;
+  font: 500 13px/1.4 var(--body); color: var(--muted); text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.blank-aside:hover { color: var(--accent); }
+
+/* The send buttons kept the old gradient and its coloured halo. One accent,
+   everywhere — including the one next to the thing you type in. */
+.send-btn, .cc-compose .send-btn {
+  background: var(--accent);
+  box-shadow: none;
+  animation: none;
+}
+.send-btn:hover, .cc-compose .send-btn:hover { background: #0A5FC0; box-shadow: none; }
