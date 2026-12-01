@@ -530,6 +530,63 @@
     return d;
   };
 
+  /* A list of two-column rows, instead of a textarea you have to type
+   * "Mon-Fri | 9:00 AM - 5:00 PM" into.
+   *
+   * The pipe format was the least friendly thing in the product: a plumber
+   * had to learn a syntax to tell us his opening hours, and one missing bar
+   * silently dropped the line. Same data, same payload — two boxes and an
+   * Add button.
+   */
+  HL.rowsField = function (opts) {
+    var wrap = HL.el("div", "rowsf");
+    wrap.appendChild(HL.el("label", "rowsf-label", opts.label));
+    if (opts.hint) wrap.appendChild(HL.el("div", "rowsf-hint", opts.hint));
+
+    var list = HL.el("div", "rowsf-list");
+    wrap.appendChild(list);
+
+    function addRow(a, b) {
+      var r = HL.el("div", "rowsf-row");
+      var left = HL.input(opts.aPlaceholder, a || "");
+      var right = HL.input(opts.bPlaceholder, b || "");
+      left.className = "input rowsf-a";
+      right.className = "input rowsf-b";
+      var del = HL.el("button", "rowsf-x", "\u00d7");
+      del.type = "button";
+      del.title = "Remove";
+      del.setAttribute("aria-label", "Remove this row");
+      del.addEventListener("click", function () {
+        r.remove();
+        // Never leave someone with no box to type in.
+        if (!list.children.length) addRow("", "");
+      });
+      r.appendChild(left); r.appendChild(right); r.appendChild(del);
+      list.appendChild(r);
+      return r;
+    }
+
+    (opts.rows && opts.rows.length ? opts.rows : [["", ""]])
+      .forEach(function (pair) { addRow(pair[0], pair[1]); });
+
+    var add = HL.el("button", "rowsf-add", "+ " + (opts.addLabel || "Add another"));
+    add.type = "button";
+    add.addEventListener("click", function () {
+      var r = addRow("", "");
+      var first = r.querySelector("input");
+      if (first) first.focus();
+    });
+    wrap.appendChild(add);
+
+    // What the caller reads back: [[a, b], …] with blank rows dropped.
+    wrap.rows = function () {
+      return [].slice.call(list.querySelectorAll(".rowsf-row")).map(function (r) {
+        return [r.querySelector(".rowsf-a").value.trim(), r.querySelector(".rowsf-b").value.trim()];
+      }).filter(function (pair) { return pair[0] || pair[1]; });
+    };
+    return wrap;
+  };
+
   HL.panel = function (title, hint) {
     var p = HL.el("section", "panel");
     var h = HL.el("div", "panel-head");

@@ -2802,3 +2802,47 @@ body { background: var(--bg); }
 .set-note { font: 400 13.5px/1.6 var(--body); color: var(--muted); margin: 0 0 12px; }
 .set-note.ok { color: #0E7A55; }
 .set-note.warn { color: #8A5B12; }
+
+/* ---- a list of rows, instead of pipe-separated text --------------------- */
+.rowsf { margin-bottom: 18px; }
+.rowsf-label { display: block; font: 600 12.5px/1.4 var(--head); color: var(--text); margin-bottom: 3px; }
+.rowsf-hint { font: 400 12px/1.5 var(--body); color: var(--dim); margin-bottom: 8px; }
+.rowsf-list { display: flex; flex-direction: column; gap: 7px; }
+.rowsf-row { display: flex; gap: 7px; align-items: center; }
+.rowsf-a { flex: 1.3; min-width: 0; }
+.rowsf-b { flex: 1; min-width: 0; }
+.rowsf-x {
+  flex: none; width: 30px; height: 30px; border: none; border-radius: 8px;
+  background: none; color: var(--dim); cursor: pointer; font-size: 17px; line-height: 1;
+}
+.rowsf-x:hover { background: var(--ink-soft); color: var(--bad); }
+.rowsf-add {
+  margin-top: 8px; border: none; background: none; cursor: pointer; padding: 4px 0;
+  font: 600 12.5px/1 var(--head); color: var(--accent);
+}
+.rowsf-add:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 620px) {
+  .rowsf-row { flex-wrap: wrap; }
+  .rowsf-a, .rowsf-b { flex: 1 1 100%; }
+}
+
+/* ---- the knowledge panel's shortcut ------------------------------------- */
+.kb-quick {
+  background: var(--accent-tint); border: 1px solid var(--accent-border);
+  border-radius: 13px; padding: 16px 18px; margin-bottom: 4px;
+}
+.kb-quick-t { font: 600 14px/1.35 var(--head); color: var(--text); }
+.kb-quick-b { font: 400 12.5px/1.55 var(--body); color: var(--muted); margin: 3px 0 12px; }
+.kb-quick-row { display: flex; gap: 8px; }
+.kb-quick-row .input { flex: 1; min-width: 0; background: var(--panel); }
+.kb-quick-row .btn { flex: none; }
+.kb-or {
+  display: flex; align-items: center; gap: 12px;
+  margin: 18px 0 16px;
+  font: 500 12px/1 var(--body); color: var(--dim);
+}
+.kb-or::before, .kb-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+@media (max-width: 620px) {
+  .kb-quick-row { flex-wrap: wrap; }
+  .kb-quick-row .btn { width: 100%; }
+}

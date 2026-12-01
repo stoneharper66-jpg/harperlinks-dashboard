@@ -1923,74 +1923,108 @@
 
         var panel = HL.panel("What your AI knows about your business",
           kb.updatedAt ? "Your team answers customers only from this. Updated " + HL.fmtWhen(kb.updatedAt)
-                       : "Your team answers customers only from this — and it\u2019s empty.");
+                       : "Your team answers customers only from this \u2014 and it\u2019s empty.");
         panel.dataset.sec = "knowledge";
         var body = HL.el("div", "panel-body");
 
+        /* ---- the shortcut, first ----
+           Eight empty boxes is homework, and the product's whole promise is
+           that it reads your website instead. Offer that before the form. */
+        var quick = HL.el("div", "kb-quick");
+        quick.appendChild(HL.el("div", "kb-quick-t", "Let your team read your website"));
+        quick.appendChild(HL.el("div", "kb-quick-b",
+          "They'll fill most of this in from it \u2014 services, hours, the way you talk. You fix anything they got wrong."));
+        var qrow = HL.el("div", "kb-quick-row");
+        var qurl = HL.input("yourbusiness.com.au", kb.sourceUrl || "");
+        var qgo = HL.el("button", "btn", "Read my website");
+        qgo.addEventListener("click", function () {
+          var v = qurl.value.trim();
+          if (!v) return HL.toast("Pop your web address in first", true);
+          if (!/^https?:\/\//i.test(v)) v = "https://" + v;
+          qgo.disabled = true; qgo.textContent = "Reading\u2026";
+          HL.post("/api/ingest", { url: v })
+            .then(function () { return HL.scanWatch(v, { onDone: function () { HL.navigate(); } }); })
+            .catch(function (e) { HL.toast(e.message, true); })
+            .then(function () { qgo.disabled = false; qgo.textContent = "Read my website"; });
+        });
+        qrow.appendChild(qurl); qrow.appendChild(qgo);
+        quick.appendChild(qrow);
+        body.appendChild(quick);
+
+        body.appendChild(HL.el("div", "kb-or", "or fill it in yourself"));
+
         var desc = document.createElement("textarea");
-        desc.className = "textarea"; desc.value = kb.description || ""; desc.placeholder = "What the business does, in a paragraph…";
-        body.appendChild(HL.field("Business description", desc));
+        desc.className = "textarea"; desc.value = kb.description || "";
+        desc.placeholder = "We're a family plumbing business in South Perth. Blocked drains, hot water, emergencies\u2026";
+        body.appendChild(HL.field("What the business does", desc));
 
-        var services = document.createElement("textarea");
-        services.className = "textarea";
-        services.value = (kb.services || []).map(function (s) { return s.price ? s.name + " | " + s.price : s.name; }).join("\n");
-        services.placeholder = "One per line: Service name | price\ne.g. Group ride coaching | $49";
-        body.appendChild(HL.field("Services & pricing", services));
+        // Two boxes per line beats a syntax. Same data, same payload.
+        var services = HL.rowsField({
+          label: "What you sell",
+          hint: "The things customers ask the price of.",
+          aPlaceholder: "Blocked drain callout", bPlaceholder: "$180",
+          addLabel: "Add a service",
+          rows: (kb.services || []).map(function (x) { return [x.name, x.price || ""]; }),
+        });
+        body.appendChild(services);
 
-        var hours = document.createElement("textarea");
-        hours.className = "textarea";
-        hours.value = Object.entries(kb.hours || {}).map(function (e) { return e[0] + " | " + e[1]; }).join("\n");
-        hours.placeholder = "One per line: Days | times\ne.g. Mon-Fri | 9:00 AM - 5:00 PM";
-        body.appendChild(HL.field("Opening hours", hours));
+        var hours = HL.rowsField({
+          label: "When you're open",
+          aPlaceholder: "Mon\u2013Fri", bPlaceholder: "7am \u2013 5pm",
+          addLabel: "Add hours",
+          rows: Object.entries(kb.hours || {}).map(function (e) { return [e[0], e[1]]; }),
+        });
+        body.appendChild(hours);
 
-        var faqs = document.createElement("textarea");
-        faqs.className = "textarea";
-        faqs.value = (kb.faqs || []).map(function (f) { return f.q + " | " + f.a; }).join("\n");
-        faqs.placeholder = "One per line: Question | Answer";
-        body.appendChild(HL.field("FAQs", faqs));
+        var faqs = HL.rowsField({
+          label: "Questions you get asked a lot",
+          hint: "Your team answers these word for word.",
+          aPlaceholder: "Do you charge a call-out fee?", bPlaceholder: "Not for same-day bookings.",
+          addLabel: "Add a question",
+          rows: (kb.faqs || []).map(function (f) { return [f.q, f.a]; }),
+        });
+        body.appendChild(faqs);
 
-        var policies = document.createElement("textarea");
-        policies.className = "textarea"; policies.value = kb.policies || ""; policies.placeholder = "Cancellations, refunds, guarantees…";
-        body.appendChild(HL.field("Policies", policies));
+        var staff = HL.rowsField({
+          label: "Who works with you",
+          aPlaceholder: "Terry", bPlaceholder: "Lead plumber",
+          addLabel: "Add someone",
+          rows: (kb.staff || []).map(function (x) { return [x.name, x.role || ""]; }),
+        });
+        body.appendChild(staff);
 
         var r = HL.el("div", "frow");
-        var locations = HL.input("Suburbs / areas served", kb.locations || "");
-        var voice = HL.input("e.g. friendly, Aussie-casual, no jargon", kb.brandVoice || "");
-        r.appendChild(HL.field("Service locations", locations));
-        r.appendChild(HL.field("Brand voice", voice));
+        var locations = HL.input("South Perth, Victoria Park, Como", kb.locations || "");
+        var voice = HL.input("friendly, Aussie, no jargon", kb.brandVoice || "");
+        r.appendChild(HL.field("Where you work", locations));
+        r.appendChild(HL.field("How you talk", voice));
         body.appendChild(r);
 
-        var staff = document.createElement("textarea");
-        staff.className = "textarea";
-        staff.value = (kb.staff || []).map(function (s) { return s.name + " | " + s.role; }).join("\n");
-        staff.placeholder = "One per line: Name | role";
-        body.appendChild(HL.field("Staff", staff));
+        var policies = document.createElement("textarea");
+        policies.className = "textarea"; policies.value = kb.policies || "";
+        policies.placeholder = "Cancellations, refunds, guarantees\u2026";
+        body.appendChild(HL.field("Anything else they should know", policies));
 
-        var save = HL.el("button", "btn", "Save knowledge base");
+        var save = HL.el("button", "btn", "Save");
         save.addEventListener("click", function () {
           var payload = {
             description: desc.value.trim(),
-            services: services.value.split("\n").map(function (l) {
-              var p = l.split("|").map(function (x) { return x.trim(); });
-              return p[0] ? { name: p[0], price: p[1] || "" } : null;
-            }).filter(Boolean),
-            hours: Object.fromEntries(hours.value.split("\n").map(function (l) {
-              var p = l.split("|").map(function (x) { return x.trim(); });
-              return p[0] && p[1] ? [p[0], p[1]] : null;
-            }).filter(Boolean)),
-            faqs: faqs.value.split("\n").map(function (l) {
-              var p = l.split("|").map(function (x) { return x.trim(); });
-              return p[0] && p[1] ? { q: p[0], a: p[1] } : null;
-            }).filter(Boolean),
+            services: services.rows().map(function (p) { return { name: p[0], price: p[1] }; })
+              .filter(function (x) { return x.name; }),
+            hours: Object.fromEntries(hours.rows().filter(function (p) { return p[0] && p[1]; })),
+            faqs: faqs.rows().filter(function (p) { return p[0] && p[1]; })
+              .map(function (p) { return { q: p[0], a: p[1] }; }),
             policies: policies.value.trim(),
             locations: locations.value.trim(),
             brandVoice: voice.value.trim(),
-            staff: staff.value.split("\n").map(function (l) {
-              var p = l.split("|").map(function (x) { return x.trim(); });
-              return p[0] ? { name: p[0], role: p[1] || "" } : null;
-            }).filter(Boolean),
+            staff: staff.rows().map(function (p) { return { name: p[0], role: p[1] }; })
+              .filter(function (x) { return x.name; }),
           };
-          HL.post("/api/knowledge", payload, "PUT").then(function () { HL.toast("Knowledge base saved — your AI team knows it now"); }).catch(function (e) { HL.toast(e.message, true); });
+          save.disabled = true;
+          HL.post("/api/knowledge", payload, "PUT")
+            .then(function () { HL.toast("Saved \u2014 your AI team knows it now"); })
+            .catch(function (e) { HL.toast(e.message, true); })
+            .then(function () { save.disabled = false; });
         });
         body.appendChild(save);
         panel.appendChild(body);
