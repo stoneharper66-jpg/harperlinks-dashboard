@@ -103,6 +103,26 @@ function setDisabled(userId, disabled) {
   return publicUser(u);
 }
 
+// Which Stripe customer this account is. Written once, when a paid claim
+// becomes an account, and it is how every later Stripe event finds its way
+// back here. Nothing wrote it before, so the one branch that needed it —
+// "this subscription was cancelled" — never matched anybody.
+function setStripeCustomer(userId, customerId) {
+  const id = String(customerId || "").trim();
+  if (!id) return null;
+  const users = getUsers();
+  const u = users.find((x) => x.id === userId);
+  if (!u) throw new Error("No such user.");
+  // An id belongs to one account. Overwriting would hand another customer's
+  // billing events to this account.
+  if (u.stripeCustomerId && u.stripeCustomerId !== id) {
+    throw new Error("That account is already linked to a different Stripe customer.");
+  }
+  u.stripeCustomerId = id;
+  saveUsers(users);
+  return publicUser(u);
+}
+
 // ---- forgotten passwords ---------------------------------------------------
 // A reset link carries a long random token. We only ever store its HASH, so a
 // leaked data file can't be used to reset anyone's password. Tokens are
@@ -262,7 +282,7 @@ function login(email, password) {
 
 module.exports = {
   COOKIE,
-  hasAdmin, createUser, setPassword, setDisabled, setPlan, publicUser,
+  hasAdmin, createUser, setPassword, setDisabled, setPlan, setStripeCustomer, publicUser,
   startReset, completeReset,
   getUsers, findByEmail,
   login, makeToken, cookieFor, clearCookie, userFromRequest, contextFromRequest,

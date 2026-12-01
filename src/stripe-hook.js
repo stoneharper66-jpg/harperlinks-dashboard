@@ -214,12 +214,23 @@ Once they're in:
 
 // ---- credits ----------------------------------------------------------------
 
-/** Which account does this Stripe customer belong to? */
+/**
+ * Which account does this Stripe customer belong to?
+ *
+ * The customer id first, and only then the email. The id is written by us at
+ * claim time from the session Stripe signed; the email is a field somebody
+ * typed into a checkout form, and treating that as identity first is what
+ * let the checkout takeover reach as far as it did. Email stays only as a
+ * fallback for an account that paid before we started recording the id.
+ */
 function accountForCustomer(customerId, email) {
   const users = auth.getUsers();
-  const byEmail = email && users.find((u) => u.email === String(email).toLowerCase());
-  if (byEmail) return byEmail;
-  return users.find((u) => u.stripeCustomerId === customerId) || null;
+  if (customerId) {
+    const byCustomer = users.find((u) => u.stripeCustomerId === customerId);
+    if (byCustomer) return byCustomer;
+  }
+  const e = email && String(email).trim().toLowerCase();
+  return (e && users.find((u) => u.email === e)) || null;
 }
 
 /**

@@ -31,6 +31,7 @@ const wordpress = require("./src/wordpress");
 const connectorSetup = require("./src/connector-setup");
 const credentials = require("./src/credentials");
 const website = require("./src/website");
+const baseUrl = require("./src/base-url");
 const { resolveWhen, formatWhen } = require("./src/tools");
 
 const app = express();
@@ -155,9 +156,19 @@ app.post("/api/auth/forgot", async (req, res) => {
   try {
     const started = auth.startReset(email);
     if (!started) return res.json(same); // no such account — identical answer
-    const base = process.env.PUBLIC_BASE_URL
-      || `${req.secure || req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`;
-    const link = `${base.replace(/\/$/, "")}/reset.html?token=${started.token}`;
+    // The link is built from OUR configuration only. This used to fall back
+    // to the request's Host header, which is whatever the caller typed: ask
+    // for a reset of someone else's email with a spoofed Host and we'd email
+    // them their own valid token pointed at an attacker's domain. No base
+    // URL configured now means no email at all — see src/base-url.js.
+    const base = baseUrl.publicBaseUrl();
+    if (!base) {
+      console.error("[password reset] PUBLIC_BASE_URL is not set — refusing to build a reset link from the Host header");
+      tenant.run(tenant.MAIN, () => store.logActivity("system",
+        `Password reset for ${started.user.email} was NOT sent: PUBLIC_BASE_URL isn't configured. Set it, then ask them to try again.`));
+      return res.json(same);
+    }
+    const link = `${base}/reset.html?token=${started.token}`;
 
       let out = { sent: false };
     if (notify.configured()) {

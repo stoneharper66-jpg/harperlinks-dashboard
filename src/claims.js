@@ -170,6 +170,23 @@ async function redeem({ token, sessionId, name, password, business }) {
   }
   auth.setPlan(user.id, { plan: c.plan, planStatus: c.trialing ? "trial" : "active" });
 
+  // Tie the account to the Stripe customer who paid for it. Every later
+  // billing event — a renewal invoice, a failed card, a cancellation —
+  // arrives knowing only this id. Nothing used to write it, so
+  // customer.subscription.deleted had nothing to match on and a cancellation
+  // was recorded nowhere at all.
+  if (c.customerId) {
+    try {
+      auth.setStripeCustomer(user.id, c.customerId);
+    } catch (e) {
+      // The id is already on another account. Don't fail a paid signup over
+      // it, but it needs a human: their billing events will land elsewhere.
+      const t = require("./tenant");
+      t.run(t.MAIN, () => store.logActivity("system",
+        `⚠️ Couldn't link ${c.email} to Stripe customer ${c.customerId} — ${e.message}`));
+    }
+  }
+
   // Their credits, now. A 7-day trial invoices $0, and a $0 invoice grants
   // nothing — so a trial customer used to claim their account and find
   // content, images and website edits already paused. Idempotent per
@@ -189,9 +206,8 @@ async function redeem({ token, sessionId, name, password, business }) {
 }
 
 function linkFor(token, base) {
-  const root = (base || process.env.PUBLIC_BASE_URL
-    || (process.env.RAILWAY_PUBLIC_DOMAIN && `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`)
-    || "").replace(/\/$/, "");
+  // One definition of our public origin, shared with the password-reset link.
+  const root = (base || require("./base-url").publicBaseUrl() || "").replace(/\/$/, "");
   return `${root}/claim.html?token=${encodeURIComponent(token)}`;
 }
 
