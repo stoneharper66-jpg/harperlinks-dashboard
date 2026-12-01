@@ -338,6 +338,25 @@ app.options("/api/public/signup", (_req, res) => {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   res.status(204).end();
 });
+// Buying a plan from the website, before you have an account. Built from the
+// catalog rather than a pre-made payment link, which is why Starter — the
+// entry price — can be bought at all: Stripe only ever had three products
+// while the site sold four.
+app.post("/api/public/checkout", async (req, res) => {
+  const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?";
+  if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
+  const billing = require("./src/billing");
+  const b = req.body || {};
+  // The price is looked up from the plan id, never read off the request —
+  // a browser claiming Enterprise costs a dollar gets Enterprise's price.
+  const out = await billing.checkoutPlan({
+    planId: String(b.plan || "").trim(),
+    email: typeof b.email === "string" ? b.email.trim() : "",
+    origin: process.env.SITE_URL || "https://harperlinks.com",
+  });
+  res.status(out.ok ? 200 : 400).json(out);
+});
+
 app.post("/api/public/signup", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();

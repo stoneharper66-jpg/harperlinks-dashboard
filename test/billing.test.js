@@ -133,3 +133,48 @@ test("a configured Stripe actually gets called, with the right metadata", async 
     stripe.isConfigured = realConfigured;
   }
 });
+
+// Buying a plan from the website. The website sold four plans while Stripe
+// had three products, so Starter — the entry price — could not be bought at
+// all. Pricing it from the catalog is what fixes that permanently.
+test("a plan is priced from the catalog, not from the request", async () => {
+  const stripe = require("../src/stripe");
+  const realCall = stripe.call, realCfg = stripe.isConfigured;
+  let seen = null;
+  stripe.isConfigured = () => true;
+  stripe.call = async (p, o) => { seen = o.body; return { id: "cs_1", url: "https://checkout.stripe.com/x" }; };
+  try {
+    const out = await billing.checkoutPlan({ planId: "starter", origin: "https://harperlinks.com" });
+    assert.equal(out.ok, true, out.error);
+    assert.equal(out.amountAUD, 99);
+    assert.equal(seen["line_items[0][price_data][unit_amount]"], "9900");
+    assert.equal(seen.mode, "subscription");
+    assert.equal(seen["line_items[0][price_data][recurring][interval]"], "month");
+    assert.equal(seen["subscription_data[trial_period_days]"], "7");
+    // A $0 trial has no amount for the webhook to map, so the plan has to
+    // ride along in metadata or the customer lands on the wrong one.
+    assert.equal(seen["metadata[plan]"], "starter");
+    assert.equal(seen["subscription_data[metadata][plan]"], "starter");
+    assert.equal(seen["line_items[0][price_data][product_data][tax_code]"], "txcd_10103001");
+  } finally { stripe.call = realCall; stripe.isConfigured = realCfg; }
+});
+
+test("every plan the website sells can be checked out", async () => {
+  const stripe = require("../src/stripe");
+  const realCall = stripe.call, realCfg = stripe.isConfigured;
+  stripe.isConfigured = () => true;
+  stripe.call = async () => ({ id: "cs_1", url: "https://checkout.stripe.com/x" });
+  try {
+    for (const id of catalog.PLAN_IDS) {
+      const out = await billing.checkoutPlan({ planId: id, origin: "https://harperlinks.com" });
+      assert.equal(out.ok, true, `${id}: ${out.error}`);
+      assert.equal(out.amountAUD, catalog.PLANS[id].priceAUD);
+    }
+  } finally { stripe.call = realCall; stripe.isConfigured = realCfg; }
+});
+
+test("a made-up plan is refused", async () => {
+  const out = await billing.checkoutPlan({ planId: "platinum", origin: "https://x" });
+  assert.equal(out.ok, false);
+  assert.match(out.error, /platinum/);
+});

@@ -152,4 +152,56 @@ function catalogFor(planId) {
   return { plan: plan && plan.id, discount: (plan && plan.topupDiscount) || 0, plans, topups, packs, addons };
 }
 
-module.exports = { checkout, catalogFor, amountCents, describe };
+/**
+ * Checkout for a plan, bought from the website by somebody who has no
+ * account yet.
+ *
+ * Built the same way as a top-up rather than as a pre-made payment link.
+ * A link means a Stripe product and price per plan, kept in step with the
+ * catalog by hand — which is how the website ended up selling four plans
+ * while Stripe had three, with Starter, the entry price, unbuyable.
+ *
+ * The amount never comes from the browser. It is looked up from the plan id,
+ * so a request claiming Enterprise costs A$1 gets Enterprise's real price.
+ */
+async function checkoutPlan({ planId, origin, email }) {
+  const plan = catalog.PLANS[planId];
+  if (!plan) return { ok: false, error: `There's no plan called "${planId}".` };
+  if (!stripe.isConfigured()) {
+    return { ok: false, error: "Payments aren't switched on just yet — message us and we'll set you up." };
+  }
+
+  const base = (origin || "").replace(/\/+$/, "");
+  const body = {
+    mode: "subscription",
+    "line_items[0][quantity]": "1",
+    "line_items[0][price_data][currency]": "aud",
+    "line_items[0][price_data][unit_amount]": String(Math.round(plan.priceAUD * 100)),
+    "line_items[0][price_data][tax_behavior]": "inclusive",
+    "line_items[0][price_data][recurring][interval]": "month",
+    "line_items[0][price_data][product_data][name]": `HarperLinks ${plan.name}`,
+    "line_items[0][price_data][product_data][tax_code]": TAX_CODE,
+    "automatic_tax[enabled]": "true",
+    "tax_id_collection[enabled]": "true",
+    // Seven days free, the same as the three existing payment links.
+    "subscription_data[trial_period_days]": "7",
+    // The webhook maps a payment to a plan by amount first; this is the
+    // belt to that braces, and it is what makes a $0 trial signup land on
+    // the right plan when there is no amount to map.
+    "metadata[plan]": planId,
+    "subscription_data[metadata][plan]": planId,
+    success_url: `${base}/?paid=1`,
+    cancel_url: `${base}/#pricing`,
+  };
+  if (email) body.customer_email = String(email).slice(0, 160);
+
+  try {
+    const session = await stripe.call("/checkout/sessions", { method: "POST", body });
+    if (!session || !session.url) return { ok: false, error: "Stripe did not return a checkout link." };
+    return { ok: true, url: session.url, sessionId: session.id, plan: planId, amountAUD: plan.priceAUD };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+}
+
+module.exports = { checkout, checkoutPlan, catalogFor, amountCents, describe };
