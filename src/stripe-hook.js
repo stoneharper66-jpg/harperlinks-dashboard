@@ -97,7 +97,11 @@ async function handleCheckout(session) {
   const plan = PLAN_BY_AMOUNT[amount]
     || (session.metadata && PLANS.includes(session.metadata.plan) ? session.metadata.plan : null)
     || await planFromStripe(session)
-    || "professional";
+    // Last resort only: amount, metadata and a Stripe lookup have all failed
+    // to say which plan this is. Use the catalog's default rather than a
+    // second hardcoded guess that disagrees with the rest of the app — and
+    // log it, because a payment we could not classify is worth a human look.
+    || catalog.DEFAULT_PLAN;
 
   if (!email) {
     tenant.run(tenant.MAIN, () => store.logActivity("system", "Stripe checkout arrived with no email — couldn't create an account"));

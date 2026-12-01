@@ -4,7 +4,9 @@ const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 
-process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "hl-billing-"));
+// HARPERLINKS_DATA_DIR, not DATA_DIR — the store reads the former, so the
+// wrong name here silently points the test at the real data directory.
+process.env.HARPERLINKS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "hl-billing-"));
 
 const billing = require("../src/billing");
 const catalog = require("../src/credits/catalog");

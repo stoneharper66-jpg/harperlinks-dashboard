@@ -349,7 +349,11 @@ app.post("/api/public/signup", async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "That email doesn't look right." });
   const phone = String(b.phone || "").trim().slice(0, 40);
   const business = String(b.business || "").trim().slice(0, 80);
-  const plan = ["professional", "business", "enterprise", "not sure"].includes(b.plan) ? b.plan : "not sure";
+  // Read from the catalog rather than typed out, so adding a plan there
+  // cannot silently turn into "not sure" here. Starter was missing from the
+  // hand-written list the moment the website started offering it.
+  const PLAN_CHOICES = require("./src/credits/catalog").PLAN_IDS.concat(["not sure"]);
+  const plan = PLAN_CHOICES.includes(b.plan) ? b.plan : "not sure";
   const message = String(b.message || "").trim().slice(0, 500);
 
   await tenant.run(tenant.MAIN, async () => {

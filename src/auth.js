@@ -150,7 +150,12 @@ function publicUser(u) {
   return {
     id: u.id, email: u.email, name: u.name, role: u.role, accountId: u.accountId,
     disabled: !!u.disabled, createdAt: u.createdAt,
-    plan: u.plan || "professional", planStatus: u.planStatus || "trial",
+    // The catalog's default, not a second opinion. These disagreed:
+    // publicUser said "professional" and every credit calculation said
+    // DEFAULT_PLAN, so an account created without a plan showed Professional
+    // in the UI while being allowanced and priced as Starter.
+    plan: u.plan || require("./credits/catalog").DEFAULT_PLAN,
+    planStatus: u.planStatus || "trial",
   };
 }
 
