@@ -1941,7 +1941,9 @@ app.delete("/api/team/:id", (req, res) => {
 
 // ---- integrations (honest status only) ------------------------------------------------------
 
-app.get("/api/integrations", async (_req, res) => {
+app.get("/api/integrations", async (req, res) => {
+  // HQ sees its suppliers by name; a customer sees what they bought.
+  const isAdmin = req.user && req.user.role === "admin";
   // White-label rule: customers see the apps they care about, never the
   // plumbing. GoHighLevel does the publishing and holds the platform
   // approvals, but it has no row of its own — the Instagram/Facebook/TikTok
@@ -1995,16 +1997,28 @@ app.get("/api/integrations", async (_req, res) => {
     social("threads", "Posts to Threads.", "threads"),
     social("google", "Google Business Profile posts.", "google"),
     {
-      id: "anthropic", name: "Claude (Anthropic)", desc: "Powers your AI team's writing and thinking.",
+      // Named for HQ, white-labelled for customers — the same rule that took
+      // "Claude" out of every customer's sidebar badge. A customer is buying
+      // an AI team from HarperLinks, not a reseller's view of our supplier.
+      id: "anthropic",
+      name: isAdmin ? "Claude (Anthropic)" : "AI engine",
+      desc: "Powers your AI team's writing and thinking.",
       group: "engine", connectable: false, connected: HAS_KEY,
       detail: HAS_KEY ? "Live — your AI team is thinking with it right now." : undefined,
-      how: "Connected and paid for by HarperLinks — nothing for you to set up.",
+      how: isAdmin
+        ? "Set ANTHROPIC_API_KEY in the environment. Every account's AI team runs on this one key."
+        : "Included in your plan and paid for by HarperLinks — nothing for you to set up.",
     },
     {
       id: "email", name: "Email", desc: "Password resets, welcomes and your daily handover.",
       group: "engine", connectable: false, connected: notify.configured(),
       detail: notify.configured() ? "Sending" : undefined,
-      how: "Set up in Settings → Email.",
+      // Settings → Email is an admin-only panel, so this sent every customer
+      // who clicked "Why not?" looking for a section that isn't on their
+      // Settings page. It's our email to fix, not theirs.
+      how: isAdmin
+        ? "Set up in Settings → Email."
+        : "Ours to run, and it's down right now — we're on it. Nothing for you to set up.",
     },
     soon("twitter", "X (Twitter)", "Posts to X.", "Not available at all — our publishing engine dropped X support in December 2024. We won't pretend otherwise."),
     {

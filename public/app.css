@@ -936,7 +936,7 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 .wt-reply.bad{color:var(--warn)}
 
 /* ---- lower tools ---- */
-.wtools{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:34px}
+.wtools{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:34px;align-items:start}
 .wver{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #FFFFFF}
 .wver:last-child{border-bottom:none}
 .wver-l{flex:1;min-width:0}
@@ -2491,6 +2491,8 @@ body[data-page="billing"]      { --pg-a: rgba(23,166,115,.13); --pg-b: rgba(10,1
 .cb-split:hover { color: var(--accent); }
 .cb-split i { opacity: .4; font-style: normal; }
 .cb-empty { margin-top: 7px; font-size: 12.5px; color: var(--bad); line-height: 1.45; }
+/* Nothing is actually blocked yet — a note, not an alarm. */
+.cb-empty.soft { color: var(--muted); }
 
 .cb-packs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; }
 .cb-pack {

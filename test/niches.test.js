@@ -64,6 +64,59 @@ test("every trade offers suggestions, and they read like a person wrote them", (
   }
 });
 
+// The Settings form's greyed-out examples were hardcoded plumbing for every
+// trade: a reiki practitioner cataloguing her card decks was shown "Blocked
+// drain callout", "$180", "Do you charge a call-out fee?" and a lead plumber
+// named Terry. Same failure the words above exist to prevent, one page in.
+const EXAMPLE_KEYS = ["description", "service", "hours", "faq", "staff", "locations", "voice"];
+const PAIRS = ["service", "hours", "faq"];
+
+test("every trade has a full set of form examples", () => {
+  for (const { id } of niches.list()) {
+    const ex = niches.niche(id).examples;
+    for (const key of EXAMPLE_KEYS) {
+      assert.ok(ex[key], `${id} has no example for "${key}"`);
+    }
+    // The two-column rows need both boxes filled or the second reads as broken.
+    for (const key of PAIRS) {
+      assert.ok(Array.isArray(ex[key]) && ex[key].length === 2 && ex[key].every(Boolean),
+        `${id}'s "${key}" example must be a filled pair`);
+    }
+  }
+});
+
+test("only trades & home services is shown a plumber's examples", () => {
+  const PLUMBING = /plumb|blocked drain|call-out fee|hot water/i;
+  for (const { id } of niches.list()) {
+    const blob = JSON.stringify(niches.niche(id).examples);
+    if (id === "trades") {
+      assert.match(blob, PLUMBING, "the trades examples should still be a plumber's");
+      continue;
+    }
+    assert.ok(!PLUMBING.test(blob),
+      `${id} is shown a plumber's examples — the bug this file exists to stop`);
+  }
+});
+
+test("no two trades show identical examples", () => {
+  const seen = new Map();
+  for (const { id } of niches.list()) {
+    const blob = JSON.stringify(niches.niche(id).examples);
+    const clash = seen.get(blob);
+    assert.ok(!clash, `${id} and ${clash} show the same examples — one is a copy-paste`);
+    seen.set(blob, id);
+  }
+});
+
+test("an unknown trade still gets usable examples, never blanks", () => {
+  for (const bad of [undefined, null, "", "not-a-trade", 42]) {
+    const ex = niches.niche(bad).examples;
+    for (const key of EXAMPLE_KEYS) {
+      assert.ok(ex[key], `a missing trade left "${key}" empty — the field would look broken`);
+    }
+  }
+});
+
 test("the picker gives a label for each trade", () => {
   const list = niches.list();
   assert.ok(list.length >= 5);

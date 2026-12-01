@@ -434,7 +434,12 @@
         root.appendChild(head);
 
         if (!workflows.length) {
-          var empty = HL.panel("No workflows yet", "");
+          // One empty state, not two. This was a panel headed "No workflows
+          // yet" wrapped around a blank slate headed "No automations yet" —
+          // the same sentence twice, in two different nouns for one thing.
+          // No panel head at all now, so there's no empty header strip left
+          // where the duplicate title used to be.
+          var empty = HL.el("section", "panel");
           empty.appendChild(HL.blank({
             icon: HL.ICON_BOLT,
             title: "No automations yet",
@@ -1972,16 +1977,26 @@
 
         body.appendChild(HL.el("div", "kb-or", "or fill it in yourself"));
 
+        /* Every example below used to be plumbing, for everyone. A reiki
+           practitioner was asked for a blocked drain callout and her lead
+           plumber's name, which is the one thing src/niches.js exists to
+           stop. The examples now come from the trade they picked. */
+        var egService = HL.eg("service", ["Your most-asked-about service", "$120"]);
+        var egHours = HL.eg("hours", ["Mon\u2013Fri", "9am \u2013 5pm"]);
+        var egFaq = HL.eg("faq", ["Do you offer a free quote?", "Yes \u2014 the first chat is always free."]);
+        var egStaff = HL.eg("staff", ["Sam", "Owner"]);
+
         var desc = document.createElement("textarea");
         desc.className = "textarea"; desc.value = kb.description || "";
-        desc.placeholder = "We're a family plumbing business in South Perth. Blocked drains, hot water, emergencies\u2026";
+        desc.placeholder = HL.eg("description",
+          "We're a family business in Perth. What we do, who we do it for, and what we're known for\u2026");
         body.appendChild(HL.field("What the business does", desc));
 
         // Two boxes per line beats a syntax. Same data, same payload.
         var services = HL.rowsField({
           label: "What you sell",
           hint: "The things customers ask the price of.",
-          aPlaceholder: "Blocked drain callout", bPlaceholder: "$180",
+          aPlaceholder: egService[0], bPlaceholder: egService[1],
           addLabel: "Add a service",
           rows: (kb.services || []).map(function (x) { return [x.name, x.price || ""]; }),
         });
@@ -1989,7 +2004,7 @@
 
         var hours = HL.rowsField({
           label: "When you're open",
-          aPlaceholder: "Mon\u2013Fri", bPlaceholder: "7am \u2013 5pm",
+          aPlaceholder: egHours[0], bPlaceholder: egHours[1],
           addLabel: "Add hours",
           rows: Object.entries(kb.hours || {}).map(function (e) { return [e[0], e[1]]; }),
         });
@@ -1998,7 +2013,7 @@
         var faqs = HL.rowsField({
           label: "Questions you get asked a lot",
           hint: "Your team answers these word for word.",
-          aPlaceholder: "Do you charge a call-out fee?", bPlaceholder: "Not for same-day bookings.",
+          aPlaceholder: egFaq[0], bPlaceholder: egFaq[1],
           addLabel: "Add a question",
           rows: (kb.faqs || []).map(function (f) { return [f.q, f.a]; }),
         });
@@ -2006,15 +2021,15 @@
 
         var staff = HL.rowsField({
           label: "Who works with you",
-          aPlaceholder: "Terry", bPlaceholder: "Lead plumber",
+          aPlaceholder: egStaff[0], bPlaceholder: egStaff[1],
           addLabel: "Add someone",
           rows: (kb.staff || []).map(function (x) { return [x.name, x.role || ""]; }),
         });
         body.appendChild(staff);
 
         var r = HL.el("div", "frow");
-        var locations = HL.input("South Perth, Victoria Park, Como", kb.locations || "");
-        var voice = HL.input("friendly, Aussie, no jargon", kb.brandVoice || "");
+        var locations = HL.input(HL.eg("locations", "Perth and the surrounding suburbs"), kb.locations || "");
+        var voice = HL.input(HL.eg("voice", "friendly, straightforward, no jargon"), kb.brandVoice || "");
         r.appendChild(HL.field("Where you work", locations));
         r.appendChild(HL.field("How you talk", voice));
         body.appendChild(r);

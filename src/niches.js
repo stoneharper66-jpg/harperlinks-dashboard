@@ -33,6 +33,20 @@ const GENERIC = {
     "Write me 5 posts for next week",
     "Who hasn't heard back from us?",
   ],
+  // The greyed-out examples on Settings → "What your AI knows about your
+  // business". Every one of these used to be hardcoded plumber copy, so a
+  // reiki practitioner filling in her card decks was shown a blocked drain
+  // callout, a call-out fee and a lead plumber named Terry. That is the
+  // exact mistake the words above exist to prevent, one page further in.
+  examples: {
+    description: "We're a family business in Perth. What we do, who we do it for, and what we're known for…",
+    service: ["Your most-asked-about service", "$120"],
+    hours: ["Mon–Fri", "9am – 5pm"],
+    faq: ["Do you offer a free quote?", "Yes — the first chat is always free."],
+    staff: ["Sam", "Owner"],
+    locations: "Perth and the surrounding suburbs",
+    voice: "friendly, straightforward, no jargon",
+  },
 };
 
 // Each trade overrides only what it actually says differently.
@@ -55,6 +69,15 @@ const NICHES = [
       "Chase every quote I haven't heard back on",
       "Write a post about why gutters matter before winter",
     ],
+    examples: {
+      description: "We're a family plumbing business in South Perth. Blocked drains, hot water, emergencies…",
+      service: ["Blocked drain callout", "$180"],
+      hours: ["Mon–Fri", "7am – 5pm"],
+      faq: ["Do you charge a call-out fee?", "Not for same-day bookings."],
+      staff: ["Terry", "Lead plumber"],
+      locations: "South Perth, Victoria Park, Como",
+      voice: "friendly, Aussie, no jargon",
+    },
   },
   {
     id: "beauty",
@@ -73,6 +96,15 @@ const NICHES = [
       "Message clients who haven't been in for 8 weeks",
       "Write a post about our most-booked treatment",
     ],
+    examples: {
+      description: "We're a small studio in Fremantle. Treatments, memberships and the occasional workshop…",
+      service: ["Cut and blow wave", "$85"],
+      hours: ["Tue–Sat", "9am – 6pm"],
+      faq: ["Do I need to book ahead?", "Walk-ins are welcome, but Saturdays fill up."],
+      staff: ["Mia", "Senior stylist"],
+      locations: "Fremantle, South Fremantle, White Gum Valley",
+      voice: "warm, welcoming, never pushy",
+    },
   },
   {
     id: "hospitality",
@@ -91,6 +123,15 @@ const NICHES = [
       "Write a post for the weekend rush",
       "Who enquired about functions and never heard back?",
     ],
+    examples: {
+      description: "We're a corner cafe in Mount Lawley. All-day breakfast, local roasters, dog friendly…",
+      service: ["Breakfast special", "$24"],
+      hours: ["Mon–Sun", "6:30am – 2pm"],
+      faq: ["Do you take bookings?", "For tables of six or more, yes."],
+      staff: ["Jo", "Head chef"],
+      locations: "Mount Lawley, Highgate, North Perth",
+      voice: "relaxed, local, a bit cheeky",
+    },
   },
   {
     id: "professional",
@@ -109,6 +150,15 @@ const NICHES = [
       "Write a post explaining what we actually do",
       "Draft this month's client update",
     ],
+    examples: {
+      description: "We're a small practice in West Perth. Tax, compliance and advice for owner-run businesses…",
+      service: ["Individual tax return", "$220"],
+      hours: ["Mon–Fri", "8:30am – 5pm"],
+      faq: ["What do I need to bring?", "Last year's return and your income summaries."],
+      staff: ["David", "Principal"],
+      locations: "West Perth, Subiaco, Leederville",
+      voice: "clear, professional, plain English",
+    },
   },
   {
     id: "property",
@@ -127,6 +177,15 @@ const NICHES = [
       "Remind everyone about Saturday's open home",
       "Who came through an inspection and never followed up?",
     ],
+    examples: {
+      description: "We're a boutique agency in Scarborough. Sales and property management along the coast…",
+      service: ["Rental appraisal", "Free"],
+      hours: ["Mon–Fri", "8:30am – 5:30pm"],
+      faq: ["What's your management fee?", "8.8% including GST, with no hidden extras."],
+      staff: ["Nicole", "Sales representative"],
+      locations: "Scarborough, Trigg, Karrinyup",
+      voice: "confident, local, straight-talking",
+    },
   },
   {
     id: "education",
@@ -145,6 +204,15 @@ const NICHES = [
       "Message everyone who asked about prices and never booked",
       "Write next term's enrolment post",
     ],
+    examples: {
+      description: "We're a tutoring service in Joondalup. Maths and English, primary through to ATAR…",
+      service: ["One-hour private lesson", "$75"],
+      hours: ["Mon–Thu", "3:30pm – 8pm"],
+      faq: ["Do you run group sessions?", "Yes — up to four students, $45 each."],
+      staff: ["Priya", "Maths tutor"],
+      locations: "Joondalup, Currambine, Edgewater",
+      voice: "encouraging, patient, parent-friendly",
+    },
   },
 ];
 
@@ -160,6 +228,7 @@ function niche(id) {
     words: { ...GENERIC.words, ...(found.words || {}) },
     stages: { ...GENERIC.stages, ...(found.stages || {}) },
     suggestions: found.suggestions || GENERIC.suggestions,
+    examples: { ...GENERIC.examples, ...(found.examples || {}) },
   };
 }
 

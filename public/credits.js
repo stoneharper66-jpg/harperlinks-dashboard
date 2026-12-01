@@ -158,12 +158,25 @@
       bar.appendChild(split);
     }
 
-    /* ---- out of credits ---- */
+    /* ---- out of credits ----
+       What this says has to match what the server actually does. While
+       catalog.FLAGS.enforceCredits is off, credits are counted and nothing
+       is ever refused — and this banner still told every customer their
+       content, images and website edits were "paused until you top up".
+       They weren't. Saying so in red, on every page, is the kind of thing a
+       customer finds out is untrue and then stops believing the rest.
+       `enforcing` already rides along on /api/credits, so the day that flag
+       flips this copy follows it with no second place to remember. */
     if (d.balance <= 0) {
-      var msg = HL.el("div", "cb-empty");
-      msg.textContent = d.overdraft > 0
-        ? "You're out of credits. Leads, bookings and support replies are still running on your emergency buffer — content and website edits are paused until you top up."
-        : "You're out of credits. Leads, bookings and support replies keep running; content, images and website edits are paused until you top up.";
+      var msg = HL.el("div", "cb-empty" + (d.enforcing ? "" : " soft"));
+      if (!d.enforcing) {
+        msg.textContent = "You've used this cycle's credits. Nothing has stopped — your team keeps working — "
+          + "and your allowance resets" + (d.resetsAt ? " on " + HL.fmtDay(d.resetsAt) : "") + ". Top up if you want more headroom.";
+      } else {
+        msg.textContent = d.overdraft > 0
+          ? "You're out of credits. Leads, bookings and support replies are still running on your emergency buffer — content and website edits are paused until you top up."
+          : "You're out of credits. Leads, bookings and support replies keep running; content, images and website edits are paused until you top up.";
+      }
       bar.appendChild(msg);
     }
 

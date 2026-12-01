@@ -24,6 +24,14 @@
      key returns the key itself rather than "undefined" — a new label added
      to a page should degrade to something readable, not to a bug on screen. */
   HL.niche = { id: "generic", words: {}, stages: {}, suggestions: [] };
+  // The greyed-out example in a form field, in this trade's own language.
+  // Always a pair [a, b] for the two-column rows, so callers can destructure
+  // without checking — a missing trade falls back to plain English, never to
+  // an empty box the customer has to guess at.
+  HL.eg = function (key, fallback) {
+    var ex = (HL.niche.examples && HL.niche.examples[key]) || fallback;
+    return ex || (Array.isArray(fallback) ? ["", ""] : "");
+  };
   HL.word = function (key, fallback) {
     return (HL.niche.words && HL.niche.words[key]) || fallback || key;
   };
