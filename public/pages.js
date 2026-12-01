@@ -1381,10 +1381,11 @@
         var root = HL.el("div");
 
         var live = ints.filter(function (i) { return i.connected; }).length;
-        var intro = HL.el("p", "sec-intro");
-        intro.innerHTML = live
-          ? "<b>" + live + " connected.</b> Click Connect on any app, sign in, tap Authorise — that's the whole job. Nothing shows green unless it really is."
-          : "Click Connect, sign in, tap Authorise. No API keys, no passwords given to us — you approve it on the platform's own screen.";
+        var intro = HL.el("p", "conn-intro");
+        // The section head below already explains the how. This says the state.
+        intro.textContent = live
+          ? live + " connected. Nothing here shows green unless it really is."
+          : "Nothing here shows green unless it really is.";
         root.appendChild(intro);
 
         /* ---------- the connect flow ----------
@@ -1503,25 +1504,36 @@
             .catch(function (e) { HL.toast(e.message, true); });
         }
 
-        /* ---------- the app grid ---------- */
-        function card(it) {
-          var c = HL.el("div", "app-card" + (it.connected ? " on" : "") + (it.soon ? " soon" : ""));
+        /* ---------- one row per app ----------
+           This was a gallery of tall cards: eight of them, each holding a
+           logo, two lines that said nearly the same thing, and a full-width
+           blue button. Seven identical blue bars means none of them is the
+           one to press, and it took three screens to show eight choices.
 
-          var ic = HL.el("div", "app-ic");
+           A row says the same thing in a quarter of the space, and the eye
+           can run down the left edge to find what it wants. Colour is spent
+           on what's connected, not on the invitation to connect. */
+        function row(it) {
+          var r = HL.el("div", "conn-row" + (it.connected ? " on" : "") + (it.soon ? " soon" : ""));
+
+          var ic = HL.el("div", "conn-ic");
           if (HL.BRAND_ICONS[it.id]) ic.innerHTML = HL.BRAND_ICONS[it.id];
           else { ic.classList.add("mono"); ic.textContent = it.name.charAt(0); }
-          c.appendChild(ic);
+          r.appendChild(ic);
 
-          var nameRow = HL.el("div", "app-name", it.name);
-          if (it.connected) nameRow.appendChild(HL.el("span", "app-tick", "✓"));
-          c.appendChild(nameRow);
-          c.appendChild(HL.el("div", "app-desc", it.desc));
+          var mid = HL.el("div", "conn-mid");
+          var nameRow = HL.el("div", "conn-name", it.name);
+          if (it.connected) nameRow.appendChild(HL.el("span", "conn-tick", "\u2713"));
+          mid.appendChild(nameRow);
+          // One line, not two. The detail when connected ("Posting to Harper
+          // Links") is worth more than the generic blurb, so it wins.
+          mid.appendChild(HL.el("div", "conn-sub" + (it.connected ? " live" : ""),
+            it.connected && it.detail ? it.detail : it.desc));
+          r.appendChild(mid);
 
-          if (it.detail) c.appendChild(HL.el("div", "app-detail", it.detail));
-
-          var foot = HL.el("div", "app-foot");
+          var act = HL.el("div", "conn-act");
           if (it.connected && it.accounts && it.accounts.length) {
-            var dis = HL.el("button", "btn ghost sm", "Disconnect");
+            var dis = HL.el("button", "conn-btn ghost", "Disconnect");
             dis.addEventListener("click", function () {
               if (!confirm("Disconnect " + it.accounts[0].name + " from " + it.name + "?\n\nScheduled posts to it will go back to preview mode.")) return;
               dis.disabled = true;
@@ -1529,32 +1541,30 @@
                 .then(function () { HL.toast(it.name + " disconnected"); HL.navigate(); })
                 .catch(function (e) { HL.toast(e.message, true); dis.disabled = false; });
             });
-            foot.appendChild(dis);
+            act.appendChild(dis);
           } else if (it.connectable) {
-            var b = HL.el("button", "btn sm app-connect", "Connect");
+            var b = HL.el("button", "conn-btn", "Connect");
             b.addEventListener("click", function () { connect(it); });
-            foot.appendChild(b);
+            act.appendChild(b);
           } else if (it.connected) {
-            foot.appendChild(HL.el("span", "pill-st connected", "on"));
+            act.appendChild(HL.el("span", "conn-state", "On"));
           } else if (it.soon) {
-            var s = HL.el("span", "pill-st grey", "soon");
-            s.title = it.how || "";
-            foot.appendChild(s);
+            var sp = HL.el("span", "conn-state", "Soon");
+            sp.title = it.how || "";
+            act.appendChild(sp);
           } else {
-            // Not connectable and not "soon" — something needs doing first,
-            // and the honest move is to say what, not show a dead button.
-            var w = HL.el("button", "btn ghost sm", "Why not?");
+            var w = HL.el("button", "conn-btn ghost", "Why not?");
             w.addEventListener("click", function () {
               var body = HL.el("div");
-              var p = HL.el("p", null, it.how);
-              p.style.cssText = "color:var(--muted);font-size:13.5px;line-height:1.6";
-              body.appendChild(p);
+              var pp = HL.el("p", null, it.how);
+              pp.style.cssText = "color:var(--muted);font-size:13.5px;line-height:1.6";
+              body.appendChild(pp);
               HL.modal(it.name, body);
             });
-            foot.appendChild(w);
+            act.appendChild(w);
           }
-          c.appendChild(foot);
-          return c;
+          r.appendChild(act);
+          return r;
         }
 
         function section(title, hint, items) {
@@ -1563,12 +1573,12 @@
           h.appendChild(HL.el("h3", null, title));
           if (hint) h.appendChild(HL.el("span", null, hint));
           root.appendChild(h);
-          var grid = HL.el("div", "app-grid");
-          items.forEach(function (it) { grid.appendChild(card(it)); });
-          root.appendChild(grid);
+          var list = HL.el("div", "conn-list");
+          items.forEach(function (it) { list.appendChild(row(it)); });
+          root.appendChild(list);
         }
 
-        section("Where your content goes", "One click each — you approve it on the platform's own screen",
+        section("Where your content goes", "You approve each one on the platform's own screen — no passwords given to us",
           ints.filter(function (i) { return i.group === "social"; }));
         section("Running underneath", "Managed by HarperLinks",
           ints.filter(function (i) { return i.group === "engine"; }));
@@ -1584,11 +1594,11 @@
           h.appendChild(HL.el("h3", null, title));
           if (hint) h.appendChild(HL.el("span", null, hint));
           root.appendChild(h);
-          var grid = HL.el("div", "app-grid");
+          var list = HL.el("div", "conn-list");
           items.forEach(function (a) {
-            grid.appendChild(HL.ConnectorSetup.card(a, function () { HL.navigate(); }));
+            list.appendChild(HL.ConnectorSetup.row(a, function () { HL.navigate(); }));
           });
-          root.appendChild(grid);
+          root.appendChild(list);
         }
 
         appSection("Your apps", "Your own accounts — we check the details really work before saving them",

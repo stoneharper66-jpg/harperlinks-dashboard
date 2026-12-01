@@ -183,37 +183,38 @@
     });
   };
 
-  /* One app, as a card in the grid on Connections. */
-  CS.card = function (app, onDone) {
-    var c = HL.el("div", "app-card" + (app.configured ? " on" : ""));
+  /* One app, as a row on Connections — the same shape the socials use, so
+     the page reads as one list rather than two designs stacked. */
+  CS.row = function (app, onDone) {
+    var r = HL.el("div", "conn-row" + (app.configured ? " on" : ""));
 
-    var ic = HL.el("div", "app-ic");
+    var ic = HL.el("div", "conn-ic");
     if (HL.BRAND_ICONS && HL.BRAND_ICONS[app.id]) ic.innerHTML = HL.BRAND_ICONS[app.id];
     else { ic.classList.add("mono"); ic.textContent = app.name.charAt(0); }
-    c.appendChild(ic);
+    r.appendChild(ic);
 
-    var nameRow = HL.el("div", "app-name", app.name);
-    if (app.configured) nameRow.appendChild(HL.el("span", "app-tick", "✓"));
-    c.appendChild(nameRow);
-    c.appendChild(HL.el("div", "app-desc", app.description));
+    var mid = HL.el("div", "conn-mid");
+    var nameRow = HL.el("div", "conn-name", app.name);
+    if (app.configured) nameRow.appendChild(HL.el("span", "conn-tick", "\u2713"));
+    mid.appendChild(nameRow);
 
-    // The one line under the name is the whole status, and it is never
-    // optimistic: blocked says what's in the way, unconnected says what's
-    // missing, and a .env-provided credential says where it came from.
+    // One line, and it's never optimistic: blocked says what's in the way,
+    // unconnected says what's missing, and a .env credential says so.
     var detail = app.blockedBy ? app.blockedReason
       : app.configured && (app.warnings || []).length ? app.warnings[0]
-      : app.configured ? (app.source === "env" ? "Connected · set on the server" : "Connected")
+      : app.configured ? (app.source === "env" ? "Connected \u00b7 set on the server" : "Connected")
       : app.missing.length ? "Needs " + app.missing.join(", ")
-      : "Not connected";
-    c.appendChild(HL.el("div", "app-detail", detail));
+      : app.description;
+    mid.appendChild(HL.el("div", "conn-sub" + (app.configured && !(app.warnings || []).length ? " live" : ""), detail));
+    r.appendChild(mid);
 
-    var foot = HL.el("div", "app-foot");
+    var act = HL.el("div", "conn-act");
     var label = app.blockedBy ? "Why not?" : app.configured ? "Manage" : "Connect";
-    var b = HL.el("button", app.blockedBy || app.configured ? "btn ghost sm" : "btn sm", label);
+    var b = HL.el("button", "conn-btn" + (app.blockedBy || app.configured ? " ghost" : ""), label);
     b.addEventListener("click", function () { CS.open(app.id, onDone); });
-    foot.appendChild(b);
-    c.appendChild(foot);
-    return c;
+    act.appendChild(b);
+    r.appendChild(act);
+    return r;
   };
 
   HL.ConnectorSetup = CS;

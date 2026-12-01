@@ -2673,3 +2673,77 @@ body { background: var(--bg); }
   animation: none;
 }
 .send-btn:hover, .cc-compose .send-btn:hover { background: #0A5FC0; box-shadow: none; }
+
+/* ---- Connections: a list, not a gallery --------------------------------- */
+/* Eight tall cards became eight rows. Everything the card held is still
+   here — logo, name, state, action — in a quarter of the height, and the
+   eye can run down the left edge instead of hunting across a grid. */
+.conn-list {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--panel);
+  margin-bottom: 26px;
+}
+.conn-row {
+  display: flex; align-items: center; gap: 14px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+  transition: background .15s;
+}
+.conn-row:last-child { border-bottom: none; }
+.conn-row:hover { background: var(--ink-soft, rgba(14,17,22,.025)); }
+.conn-row.soon { opacity: .58; }
+
+.conn-ic {
+  width: 32px; height: 32px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.conn-ic svg, .conn-ic img { width: 28px; height: 28px; display: block; }
+.conn-ic.mono {
+  border-radius: 9px; background: var(--ink-soft); color: var(--muted);
+  font: 700 13px/1 var(--head);
+}
+
+.conn-mid { flex: 1; min-width: 0; }
+.conn-name {
+  display: flex; align-items: center; gap: 6px;
+  font: 600 14px/1.3 var(--head); color: var(--text);
+}
+.conn-tick { color: var(--ok); font-size: 12px; }
+.conn-sub {
+  font: 400 12.5px/1.45 var(--body); color: var(--muted);
+  margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.conn-sub.live { color: var(--ok); }
+
+.conn-act { flex: none; }
+/* Eight rows each offering the same thing: no one of them is the action,
+   so none of them gets to be a solid bar. Outlined in the accent reads as
+   "you may press this" without eight blue blocks competing down the page.
+   Colour is spent on what's already connected. */
+.conn-btn {
+  border: 1px solid var(--accent-border); border-radius: 9px; cursor: pointer;
+  padding: 7px 15px; font: 600 12.5px/1 var(--head);
+  background: none; color: var(--accent);
+  transition: background .15s, border-color .15s, color .15s;
+}
+.conn-btn:hover { background: var(--accent-tint); border-color: var(--accent); }
+.conn-btn.ghost {
+  background: none; color: var(--muted);
+  border-color: var(--border);
+}
+.conn-btn.ghost:hover { background: var(--ink-soft); color: var(--text); }
+.conn-state {
+  font: 600 11.5px/1 var(--head); color: var(--muted);
+  text-transform: uppercase; letter-spacing: .06em;
+}
+
+/* section heads sit closer to their list now */
+.app-sec { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; }
+.app-sec h3 { font: 600 14px/1.3 var(--head); margin: 0; }
+.app-sec span { font: 400 12.5px/1.4 var(--body); color: var(--dim); }
+.conn-intro {
+  font: 400 13px/1.6 var(--body); color: var(--muted);
+  margin: 0 0 22px; max-width: 560px;
+}
