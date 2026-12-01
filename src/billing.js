@@ -94,7 +94,10 @@ async function checkout({ kind, packId, user, origin }) {
     // so a top-up is taxed the same way the subscription it tops up is.
     "line_items[0][price_data][product_data][tax_code]": TAX_CODE,
     "automatic_tax[enabled]": "true",
-    "payment_method_types[0]": "card",
+    // No payment_method_types here: Managed Payments is on for this account
+    // and Stripe 400s the parameter outright — it decides the methods. The
+    // protection against a method that settles later is the payment_status
+    // check in the webhook, which is the right place for it anyway.
     // The two strings the webhook reads. Without them the money arrives and
     // the credits do not.
     "metadata[credit_kind]": kind,
@@ -184,7 +187,6 @@ async function checkoutPlan({ planId, origin, email }) {
     "line_items[0][price_data][product_data][tax_code]": TAX_CODE,
     "automatic_tax[enabled]": "true",
     "tax_id_collection[enabled]": "true",
-    "payment_method_types[0]": "card",
     // Seven days free, the same as the three existing payment links.
     "subscription_data[trial_period_days]": "7",
     // The webhook maps a payment to a plan by amount first; this is the
