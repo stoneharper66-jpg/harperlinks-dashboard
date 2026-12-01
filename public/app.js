@@ -809,7 +809,15 @@
       var badge = HL.$("modeBadge"), label = HL.$("modeLabel");
       badge.classList.remove("live", "demo");
       badge.classList.add(h.mode === "live" ? "live" : "demo");
-      label.textContent = h.mode === "live" ? "Live · Claude" : "Demo mode";
+      // A customer is buying their AI team, not a Claude subscription, and
+      // the vendor's name in their sidebar invites "why not just use that
+      // instead". They still get the honest half — whether it is actually
+      // running — because that is the bit that matters to them. Admins keep
+      // the full label, where it is a diagnostic.
+      var isAdmin = HL.user && HL.user.role === "admin";
+      label.textContent = h.mode === "live"
+        ? (isAdmin ? "Live · Claude" : "Live")
+        : "Demo mode";
       HL.mode = h.mode;
     }).catch(function () { HL.$("modeLabel").textContent = "Offline"; });
   };

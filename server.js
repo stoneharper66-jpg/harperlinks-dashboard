@@ -581,6 +581,9 @@ app.post("/api/accounts", adminOnly, async (req, res) => {
     const planId = user.plan || require("./src/credits/catalog").DEFAULT_PLAN;
     await tenant.run(id, () =>
       require("./src/credits/ledger").grantWelcomeCredits({ planId, accountId: id }));
+    // And put the team on duty. Credits with nobody switched on is still a
+    // dashboard that does nothing on day one.
+    tenant.run(id, () => require("./src/employees").activateSafeDefaults());
     tenant.run(id, () => store.logActivity("auth",
       `Account created for ${business || user.name} by the HarperLinks team — ${planId} credits granted`));
     res.json({ ok: true, user });

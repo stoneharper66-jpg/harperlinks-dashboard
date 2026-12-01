@@ -78,6 +78,41 @@ function getEmployees() {
   });
 }
 
+/**
+ * Switch on the employees that can do useful work with nothing connected,
+ * in Assisted mode — they draft and ask, so nothing reaches a customer of
+ * theirs without a human saying yes.
+ *
+ * A new account used to open on "0 of 6 on duty": somebody paid, signed in,
+ * and the product did nothing until they found and flipped six toggles. The
+ * receptionist stays off because it genuinely cannot work without a phone
+ * number, and a switched-on employee that silently does nothing is worse
+ * than an honest paused one.
+ *
+ * Idempotent: it only ever touches employees with no saved state, so it
+ * cannot re-enable somebody a customer deliberately paused.
+ */
+function activateSafeDefaults() {
+  const state = store.getCol("employees", []);
+  const turnedOn = [];
+  for (const def of DEFINITIONS) {
+    // `ready` is the flag that already decides whether the UI shows an
+    // employee as workable or as "setup needed", so it decides this too.
+    // `needs` is the wrong test: Riley, Flynn and Indi all list something
+    // they would like, but each does real work in Assisted without it —
+    // only the receptionist genuinely cannot start without a phone number.
+    if (!def.ready) continue;
+    if (state.some((e) => e.id === def.id)) continue;   // already decided
+    state.push({ id: def.id, enabled: true, mode: "assisted", activatedAt: new Date().toISOString() });
+    turnedOn.push(def.name);
+  }
+  if (!turnedOn.length) return { turnedOn: [] };
+  store.saveCol("employees", state);
+  store.logActivity("employee",
+    `${turnedOn.join(", ")} switched on in Assisted mode — they draft and ask before anything goes out`);
+  return { turnedOn };
+}
+
 function updateEmployee(id, patch) {
   const def = DEFINITIONS.find((d) => d.id === id);
   if (!def) return null;
@@ -113,4 +148,5 @@ function getState(id) {
   };
 }
 
-module.exports = { getEmployees, updateEmployee, getState, DEFINITIONS };
+module.exports = {
+  activateSafeDefaults, getEmployees, updateEmployee, getState, DEFINITIONS };

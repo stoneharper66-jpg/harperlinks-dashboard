@@ -168,6 +168,8 @@ async function redeem({ token, sessionId, name, password, business }) {
   const tenant = require("./tenant");
   await tenant.run(accountId, () =>
     require("./credits/ledger").grantWelcomeCredits({ planId: c.plan, accountId }));
+  // Same for a self-claimed account: credits and a team that is actually on.
+  await tenant.run(accountId, () => require("./employees").activateSafeDefaults());
 
   markUsed(c.id, user.id, accountId);
   // Re-read: createUser handed back the record as it was BEFORE the plan was
