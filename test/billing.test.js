@@ -1,0 +1,87 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const path = require("node:path");
+const fs = require("node:fs");
+const os = require("node:os");
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "hl-billing-"));
+
+const billing = require("../src/billing");
+const catalog = require("../src/credits/catalog");
+
+// What a purchase costs is the thing most likely to drift away from the
+// catalog, because it is the one number stated in three places: the website,
+// the dashboard and Stripe.
+test("a top-up costs what the catalog says, before any discount", () => {
+  assert.equal(billing.amountCents("topup", "small", "starter"), 1500);
+  assert.equal(billing.amountCents("topup", "medium", "starter"), 5900);
+  assert.equal(billing.amountCents("topup", "large", "starter"), 14900);
+});
+
+test("Business and Enterprise get their standing discount", () => {
+  // 10% off and 20% off, which a flat payment link could never do.
+  assert.equal(billing.amountCents("topup", "large", "business"), 13410);
+  assert.equal(billing.amountCents("topup", "large", "enterprise"), 11920);
+  assert.ok(billing.amountCents("topup", "large", "business")
+    < billing.amountCents("topup", "large", "starter"));
+});
+
+test("Launch Packs and add-ons are not discounted by plan", () => {
+  for (const plan of catalog.PLAN_IDS) {
+    assert.equal(billing.amountCents("launch_pack", "business", plan), 69900);
+    assert.equal(billing.amountCents("addon", "website_rebuild", plan), 34900);
+  }
+});
+
+test("every pack in the catalog can be priced and named", () => {
+  const kinds = [
+    ["topup", Object.keys(catalog.TOPUP_PACKS)],
+    ["launch_pack", Object.keys(catalog.LAUNCH_PACKS)],
+    ["addon", Object.keys(catalog.ADDONS)],
+  ];
+  for (const [kind, ids] of kinds) {
+    for (const id of ids) {
+      assert.ok(billing.describe(kind, id), `${kind}/${id} has no name`);
+      assert.notEqual(billing.amountCents(kind, id, "starter"), null, `${kind}/${id} has no price`);
+    }
+  }
+});
+
+test("a made-up pack is refused rather than charged zero", async () => {
+  const out = await billing.checkout({ kind: "topup", packId: "enormous", user: { plan: "starter" }, origin: "https://x" });
+  assert.equal(out.ok, false);
+  assert.match(out.error, /enormous/);
+});
+
+test("an unknown purchase type is refused", async () => {
+  const out = await billing.checkout({ kind: "donation", packId: "small", user: {}, origin: "https://x" });
+  assert.equal(out.ok, false);
+  assert.match(out.error, /Unknown/);
+});
+
+test("the Enterprise Launch Pack is free, so it never reaches Stripe", async () => {
+  assert.equal(catalog.LAUNCH_PACKS.enterprise.priceAUD, 0);
+  const out = await billing.checkout({ kind: "launch_pack", packId: "enterprise", user: { plan: "enterprise" }, origin: "https://x" });
+  assert.equal(out.ok, false);
+  assert.match(out.error, /included/);
+});
+
+test("without Stripe connected it says so instead of failing silently", async () => {
+  const out = await billing.checkout({ kind: "topup", packId: "small", user: { plan: "starter" }, origin: "https://x" });
+  // No Stripe credentials in a test data dir, so this is the path a customer
+  // hits before Connections is filled in.
+  assert.equal(out.ok, false);
+  assert.match(out.error, /Stripe/);
+});
+
+test("the buy list carries the discount the plan actually gets", () => {
+  const starter = billing.catalogFor("starter");
+  const business = billing.catalogFor("business");
+  assert.equal(starter.discount, 0);
+  assert.equal(business.discount, 0.1);
+  const big = business.topups.find((t) => t.id === "large");
+  assert.equal(big.priceAUD, 134.1);
+  assert.equal(big.saved, 14.9);
+  // Enterprise's free Launch Pack is not something to put a Buy button on.
+  assert.ok(!business.packs.some((p) => p.id === "enterprise"));
+});

@@ -198,8 +198,24 @@
       b.innerHTML = "<b>" + fmt(t.credits) + "</b><span>A$" + t.yourPrice.toFixed(2) + "</span>" +
         (saved ? '<i class="cb-save">your ' + data.plan.name + " discount applied</i>" : "");
       b.addEventListener("click", function () {
-        HL.closeModal();
-        HL.toast("Top-ups aren't switched on yet — message us and we'll add the credits straight away.", true);
+        if (b.disabled) return;
+        // Stripe builds the page you pay on, so the button says it is
+        // working until the browser leaves. Without this it looks dead for
+        // the second or two the session takes to come back.
+        b.disabled = true;
+        var was = b.innerHTML;
+        b.innerHTML = "<b>Opening…</b>";
+        HL.post("/api/billing/checkout", { kind: "topup", packId: t.id })
+          .then(function (out) {
+            if (out && out.url) { window.location.href = out.url; return; }
+            throw new Error((out && out.error) || "Couldn't start the checkout.");
+          }).catch(function (err) {
+            b.disabled = false;
+            b.innerHTML = was;
+            // Say the real reason. "Something went wrong" sends whoever is
+            // helping them to the wrong place.
+            HL.toast(String((err && err.message) || err), true);
+          });
       });
       grid.appendChild(b);
     });

@@ -1408,6 +1408,29 @@ app.get("/api/credits", (req, res) => {
   });
 });
 
+/* ---- buying credits ------------------------------------------------------
+   The /api/credits route already tells the page what a top-up costs this
+   plan. These two let somebody actually buy one, which nothing did before. */
+
+// Everything buyable, priced for the signed-in plan.
+app.get("/api/billing/catalog", (req, res) => {
+  const billing = require("./src/billing");
+  const catalog = require("./src/credits/catalog");
+  res.json(Object.assign({ ok: true }, billing.catalogFor(req.user.plan || catalog.DEFAULT_PLAN)));
+});
+
+// Hand back a Stripe Checkout URL for one purchase.
+app.post("/api/billing/checkout", async (req, res) => {
+  const billing = require("./src/billing");
+  const { kind, packId } = req.body || {};
+  const origin = process.env.PUBLIC_BASE_URL
+    || `${req.protocol}://${req.get("host")}`;
+  const out = await billing.checkout({ kind, packId, user: req.user, origin });
+  // A refusal is a 400 with the reason in it, so the page can say what went
+  // wrong instead of "something went wrong".
+  res.status(out.ok ? 200 : 400).json(out);
+});
+
 // The ledger itself, for the usage history page.
 app.get("/api/credits/history", (req, res) => {
   const ledger = require("./src/credits/ledger");

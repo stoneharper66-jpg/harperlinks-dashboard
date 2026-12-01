@@ -1,0 +1,134 @@
+// Buying credits from inside the dashboard.
+//
+// Until now nothing sold a top-up. The webhook knew how to grant one, the
+// catalog knew what one cost, and there was no way for a customer to hand
+// over the money.
+//
+// This builds a Stripe Checkout Session per purchase rather than pointing at
+// a pre-made payment link, for two reasons:
+//
+//   1. A top-up's price depends on the buyer's plan — Business pays 10% less
+//      and Enterprise 20% less. A fixed payment link has one price, so a
+//      link-per-pack-per-plan would be twelve links to keep in step with the
+//      catalog. The amount is computed here instead, from the one catalog
+//      every other part of the app already reads.
+//
+//   2. The buyer is signed in, so the session can carry their Stripe customer
+//      id. The webhook matches a purchase to an account by that id, and a
+//      payment link bought by a logged-in customer would still make them
+//      retype the email it matches on.
+//
+// The session's metadata is the contract with src/stripe-hook.js: it reads
+// `credit_kind` to tell a credit purchase from a subscription, then `pack_id`
+// to decide how many credits to grant. Those two strings are why a purchase
+// turns into credits, so they are built from the catalog rather than typed.
+
+const stripe = require("./stripe");
+const catalog = require("./credits/catalog");
+
+const KINDS = {
+  topup: { table: catalog.TOPUP_PACKS, noun: "credit top-up" },
+  launch_pack: { table: catalog.LAUNCH_PACKS, noun: "Launch Pack" },
+  addon: { table: catalog.ADDONS, noun: "add-on" },
+};
+
+/** What this buyer pays for this pack, in cents. */
+function amountCents(kind, packId, planId) {
+  if (kind === "topup") {
+    const price = catalog.topupPriceAUD(packId, planId);
+    return price == null ? null : Math.round(price * 100);
+  }
+  const pack = KINDS[kind].table[packId];
+  if (!pack) return null;
+  return Math.round(pack.priceAUD * 100);
+}
+
+function describe(kind, packId) {
+  const pack = KINDS[kind] && KINDS[kind].table[packId];
+  if (!pack) return null;
+  if (kind === "topup") return `HarperLinks ${pack.label}`;
+  return `HarperLinks — ${pack.name}`;
+}
+
+/**
+ * Build the Stripe Checkout URL for one purchase.
+ * Returns { ok, url } or { ok:false, error } — never throws at the caller.
+ */
+async function checkout({ kind, packId, user, origin }) {
+  // The request is checked before the integration is. A nonsense pack id is
+  // nonsense whether or not Stripe is connected, and answering "Stripe isn't
+  // connected" to it sends whoever is debugging to the wrong place.
+  if (!KINDS[kind]) return { ok: false, error: `Unknown purchase type "${kind}"` };
+
+  const planId = (user && user.plan) || catalog.DEFAULT_PLAN;
+  const cents = amountCents(kind, packId, planId);
+  const name = describe(kind, packId);
+  if (cents == null || !name) {
+    return { ok: false, error: `There's no ${KINDS[kind].noun} called "${packId}".` };
+  }
+  // A free pack (Enterprise's included Launch Pack) must not reach Stripe —
+  // it has nothing to charge for.
+  if (cents <= 0) {
+    return { ok: false, error: "That one is already included in your plan." };
+  }
+
+  if (!stripe.isConfigured()) {
+    return { ok: false, error: "Stripe isn't connected yet — add it under Connections." };
+  }
+
+  const base = (origin || "").replace(/\/+$/, "");
+  const body = {
+    mode: "payment",
+    "line_items[0][quantity]": "1",
+    "line_items[0][price_data][currency]": "aud",
+    "line_items[0][price_data][unit_amount]": String(cents),
+    "line_items[0][price_data][tax_behavior]": "inclusive",
+    "line_items[0][price_data][product_data][name]": name,
+    "automatic_tax[enabled]": "true",
+    // The two strings the webhook reads. Without them the money arrives and
+    // the credits do not.
+    "metadata[credit_kind]": kind,
+    "metadata[pack_id]": packId,
+    "metadata[plan_at_purchase]": planId,
+    success_url: `${base}/?bought=${encodeURIComponent(kind)}`,
+    cancel_url: `${base}/?bought=cancelled`,
+  };
+
+  // Attach to the Stripe customer we already have, so the webhook can match
+  // the purchase to this account without asking them to retype anything.
+  if (user && user.stripeCustomerId) {
+    body.customer = user.stripeCustomerId;
+  } else if (user && user.email) {
+    body.customer_email = user.email;
+    body.customer_creation = "always";
+  } else {
+    body.customer_creation = "always";
+  }
+
+  try {
+    const session = await stripe.call("/checkout/sessions", { method: "POST", body });
+    if (!session || !session.url) return { ok: false, error: "Stripe did not return a checkout link." };
+    return { ok: true, url: session.url, sessionId: session.id, amountAUD: cents / 100 };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+}
+
+/** Everything buyable, priced for this plan — what the UI lists. */
+function catalogFor(planId) {
+  const plan = catalog.plan(planId) || catalog.plan(catalog.DEFAULT_PLAN);
+  const topups = Object.values(catalog.TOPUP_PACKS).map((p) => ({
+    kind: "topup", id: p.id, label: p.label, credits: p.credits,
+    priceAUD: catalog.topupPriceAUD(p.id, planId),
+    fullPriceAUD: p.priceAUD,
+    saved: Math.round((p.priceAUD - catalog.topupPriceAUD(p.id, planId)) * 100) / 100,
+  }));
+  const packs = Object.values(catalog.LAUNCH_PACKS)
+    .filter((p) => p.priceAUD > 0)
+    .map((p) => ({ kind: "launch_pack", id: p.id, label: p.name, credits: p.credits, priceAUD: p.priceAUD, includes: p.includes }));
+  const addons = Object.values(catalog.ADDONS)
+    .map((p) => ({ kind: "addon", id: p.id, label: p.name, credits: p.credits, priceAUD: p.priceAUD, includes: p.includes }));
+  return { plan: plan && plan.id, discount: (plan && plan.topupDiscount) || 0, topups, packs, addons };
+}
+
+module.exports = { checkout, catalogFor, amountCents, describe };
