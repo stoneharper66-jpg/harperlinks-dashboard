@@ -349,9 +349,11 @@ app.post("/api/public/checkout", async (req, res) => {
   const b = req.body || {};
   // The price is looked up from the plan id, never read off the request —
   // a browser claiming Enterprise costs a dollar gets Enterprise's price.
+  // No email from the caller. Whoever is paying types it on Stripe's page;
+  // accepting it here let an anonymous request decide whose account a
+  // completed checkout would create.
   const out = await billing.checkoutPlan({
     planId: String(b.plan || "").trim(),
-    email: typeof b.email === "string" ? b.email.trim() : "",
     origin: process.env.SITE_URL || "https://harperlinks.com",
   });
   res.status(out.ok ? 200 : 400).json(out);

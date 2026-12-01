@@ -16,6 +16,7 @@ const tenant = require("../src/tenant");
 const auth = require("../src/auth");
 const ledger = require("../src/credits/ledger");
 const hook = require("../src/stripe-hook");
+const catalog = require("../src/credits/catalog");
 
 const SECRET = "whsec_test_secret";
 
@@ -63,7 +64,7 @@ test("a replayed old delivery is refused on timestamp", async () => {
 
 test("invoice.paid grants that plan's monthly credits", async () => {
   const { email, accountId } = makeCustomer("business");
-  const body = evt("invoice.paid", { id: "in_aaa", customer: "cus_aaa", customer_email: email });
+  const body = evt("invoice.paid", { id: "in_aaa", customer: "cus_aaa", customer_email: email, amount_paid: 24900 });
   const out = await hook.handle(body, signed(body), SECRET);
   assert.equal(out.status, 200);
   assert.equal(out.body.result.granted, true);
@@ -74,7 +75,7 @@ test("invoice.paid grants that plan's monthly credits", async () => {
 
 test("a retried invoice.paid does NOT grant twice", async () => {
   const { email, accountId } = makeCustomer("professional");
-  const body = evt("invoice.paid", { id: "in_bbb", customer: "cus_bbb", customer_email: email });
+  const body = evt("invoice.paid", { id: "in_bbb", customer: "cus_bbb", customer_email: email, amount_paid: 24900 });
   await hook.handle(body, signed(body), SECRET);
   await hook.handle(body, signed(body), SECRET);
   const third = await hook.handle(body, signed(body), SECRET);
@@ -88,7 +89,7 @@ test("each plan grants its own allowance", async () => {
   const expected = { starter: 1000, professional: 3000, business: 10000, enterprise: 30000 };
   for (const [plan, credits] of Object.entries(expected)) {
     const { email, accountId } = makeCustomer(plan);
-    const body = evt("invoice.paid", { id: `in_${plan}`, customer: `cus_${plan}`, customer_email: email });
+    const body = evt("invoice.paid", { id: `in_${plan}`, customer: `cus_${plan}`, customer_email: email, amount_paid: catalog.PLANS[plan].priceAUD * 100 });
     await hook.handle(body, signed(body), SECRET);
     await tenant.run(accountId, async () => {
       assert.equal(ledger.balance(), credits, `${plan} should grant ${credits}`);
@@ -97,7 +98,7 @@ test("each plan grants its own allowance", async () => {
 });
 
 test("invoice.paid for an unknown customer grants nothing and says so", async () => {
-  const body = evt("invoice.paid", { id: "in_ghost", customer: "cus_ghost", customer_email: "nobody@example.test" });
+  const body = evt("invoice.paid", { id: "in_ghost", customer: "cus_ghost", customer_email: "nobody@example.test", amount_paid: 24900 });
   const out = await hook.handle(body, signed(body), SECRET);
   assert.equal(out.status, 200, "still acknowledged so Stripe stops retrying");
   assert.equal(out.body.result.ok, false);

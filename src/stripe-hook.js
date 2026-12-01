@@ -230,6 +230,16 @@ function accountForCustomer(customerId, email) {
  * Idempotent on the invoice id, so Stripe retrying costs nothing.
  */
 async function handleInvoicePaid(invoice) {
+  // A $0 invoice is a trial starting, not money arriving. Stripe finalises
+  // one as paid when a subscription with a trial is created, and granting on
+  // it meant every trial signup got two months — the welcome credits from
+  // claiming, plus a month from this — and that a new subscription could be
+  // started, cancelled and started again for another month each time.
+  const paidCents = invoice.amount_paid != null ? invoice.amount_paid : (invoice.amount_due || 0);
+  if (!(paidCents > 0)) {
+    return { ok: false, reason: "zero-amount invoice (trial starting) — nothing granted" };
+  }
+
   const customerId = typeof invoice.customer === "string" ? invoice.customer : (invoice.customer && invoice.customer.id);
   const email = invoice.customer_email || (invoice.customer_details && invoice.customer_details.email);
   const user = accountForCustomer(customerId, email);
@@ -261,6 +271,14 @@ async function handleOneOffPurchase(session) {
   const meta = session.metadata || {};
   const kind = meta.credit_kind;                    // "topup" | "launch_pack" | "addon"
   if (!kind) return { ok: false, reason: "not a credit purchase" };
+
+  // Completed is not the same as paid. A delayed method finishes the session
+  // and settles later, and credits granted here are not taken back when the
+  // debit fails. Stripe sends checkout.session.async_payment_succeeded when
+  // it really does settle.
+  if (session.payment_status && session.payment_status !== "paid") {
+    return { ok: false, reason: `payment not settled (${session.payment_status}) — nothing granted` };
+  }
 
   const email = (session.customer_details && session.customer_details.email) || session.customer_email;
   const customerId = typeof session.customer === "string" ? session.customer : (session.customer && session.customer.id);

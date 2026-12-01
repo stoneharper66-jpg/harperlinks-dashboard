@@ -94,6 +94,7 @@ async function checkout({ kind, packId, user, origin }) {
     // so a top-up is taxed the same way the subscription it tops up is.
     "line_items[0][price_data][product_data][tax_code]": TAX_CODE,
     "automatic_tax[enabled]": "true",
+    "payment_method_types[0]": "card",
     // The two strings the webhook reads. Without them the money arrives and
     // the credits do not.
     "metadata[credit_kind]": kind,
@@ -117,7 +118,7 @@ async function checkout({ kind, packId, user, origin }) {
   try {
     const session = await stripe.call("/checkout/sessions", { method: "POST", body });
     if (!session || !session.url) return { ok: false, error: "Stripe did not return a checkout link." };
-    return { ok: true, url: session.url, sessionId: session.id, amountAUD: cents / 100 };
+    return { ok: true, url: session.url, amountAUD: cents / 100 };
   } catch (err) {
     return { ok: false, error: String(err.message || err) };
   }
@@ -183,6 +184,7 @@ async function checkoutPlan({ planId, origin, email }) {
     "line_items[0][price_data][product_data][tax_code]": TAX_CODE,
     "automatic_tax[enabled]": "true",
     "tax_id_collection[enabled]": "true",
+    "payment_method_types[0]": "card",
     // Seven days free, the same as the three existing payment links.
     "subscription_data[trial_period_days]": "7",
     // The webhook maps a payment to a plan by amount first; this is the
@@ -193,12 +195,20 @@ async function checkoutPlan({ planId, origin, email }) {
     success_url: `${base}/?paid=1`,
     cancel_url: `${base}/#pricing`,
   };
-  if (email) body.customer_email = String(email).slice(0, 160);
+  // Deliberately NOT setting customer_email from the request. Stripe locks a
+  // pre-filled address on its own page, so an anonymous caller who could
+  // choose it was choosing whose account got created: pay $0 for a 7-day
+  // trial against someone else's email, and the webhook mints a claim for
+  // that address which the payer can then redeem. Stripe collects the email
+  // from the person actually holding the card instead.
 
   try {
     const session = await stripe.call("/checkout/sessions", { method: "POST", body });
     if (!session || !session.url) return { ok: false, error: "Stripe did not return a checkout link." };
-    return { ok: true, url: session.url, sessionId: session.id, plan: planId, amountAUD: plan.priceAUD };
+    // No sessionId in the response: /api/claim treats one as proof of both
+    // purchase and identity, so handing it to an anonymous caller hands
+    // them an account.
+    return { ok: true, url: session.url, plan: planId, amountAUD: plan.priceAUD };
   } catch (err) {
     return { ok: false, error: String(err.message || err) };
   }

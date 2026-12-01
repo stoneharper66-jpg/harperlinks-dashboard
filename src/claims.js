@@ -43,7 +43,16 @@ function create({ email, name, phone, business, plan, trialing, sessionId, custo
   const e = String(email || "").trim().toLowerCase();
   if (!e) throw new Error("A claim needs an email.");
 
-  const list = all().filter((c) => !(c.email === e && !c.usedAt));  // one open claim per buyer
+  // One open claim per buyer, but only when the new purchase is plainly the
+  // same buyer. Superseding on email alone meant anybody who could start a
+  // checkout against someone else's address destroyed that person's pending
+  // claim — a real A$499 purchase replaced by a stranger's $0 trial, with
+  // the buyer then told their link was already used.
+  const list = all().filter((c) => {
+    if (c.email !== e || c.usedAt) return true;              // not theirs, or spent
+    if (customerId && c.customerId && c.customerId !== customerId) return true;  // different buyer: keep both
+    return false;                                            // same buyer buying again
+  });
   const token = crypto.randomBytes(32).toString("base64url");
   const claim = {
     id: store.newId("claim"),
