@@ -128,7 +128,19 @@ function catalogFor(planId) {
     .map((p) => ({ kind: "launch_pack", id: p.id, label: p.name, credits: p.credits, priceAUD: p.priceAUD, includes: p.includes }));
   const addons = Object.values(catalog.ADDONS)
     .map((p) => ({ kind: "addon", id: p.id, label: p.name, credits: p.credits, priceAUD: p.priceAUD, includes: p.includes }));
-  return { plan: plan && plan.id, discount: (plan && plan.topupDiscount) || 0, topups, packs, addons };
+  // Every plan, so the billing page can draw them from here instead of a
+  // list typed into the UI — which is how it ended up showing three plans
+  // and selling features that were still in development.
+  const plans = catalog.PLAN_IDS.map((id) => {
+    const p = catalog.PLANS[id];
+    return {
+      id: p.id, name: p.name, priceAUD: p.priceAUD, monthlyCredits: p.monthlyCredits,
+      rolloverMonths: p.rolloverMonths, topupDiscount: p.topupDiscount,
+      report: p.report, support: p.support, popular: !!p.popular,
+      launchPackIncluded: !!p.launchPackIncluded, blurb: p.blurb,
+    };
+  });
+  return { plan: plan && plan.id, discount: (plan && plan.topupDiscount) || 0, plans, topups, packs, addons };
 }
 
 module.exports = { checkout, catalogFor, amountCents, describe };

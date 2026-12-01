@@ -211,6 +211,8 @@
   }
 
   /* ---- buying more ---- */
+  // Opened from the credit bar and from the Billing page.
+  HL.openTopup = openTopup;
   function openTopup() {
     var body = HL.el("div");
     var lede = HL.el("p", "sec-intro",
@@ -238,6 +240,7 @@
   }
 
   /* ---- Launch Packs and add-ons ---- */
+  HL.openPacks = openPacks;
   function openPacks() {
     var body = HL.el("div");
     body.appendChild(HL.el("p", "sec-intro",

@@ -2306,34 +2306,99 @@
 
   HL.pages.billing = {
     title: "Billing",
+    // Built from /api/billing/catalog and /api/credits rather than a list
+    // typed out here. The hand-written one had drifted badly: three plans
+    // where the website sells four, feature bullets from before credits
+    // existed, and "AI phone receptionist" sold as a paid feature while the
+    // website says it is still in development. A paywall that contradicts
+    // the sales page is worse than a plain one.
     render: function () {
       var root = HL.el("div");
-      root.appendChild(HL.setupNote("<b>Billing is off</b> — plans go live when Stripe connects. No one is charged today."));
-      var grid = HL.el("div", "grid cols-3");
-      [
-        { name: "Professional", price: "A$249", feats: ["Social Media Manager + content calendar", "Website ingestion & knowledge base", "CRM & appointments", "2 AI employees"] },
-        { name: "Business", price: "A$499", feats: ["Everything in Professional", "All 6 AI employees", "Automations & unified inbox", "Email & SMS sending"], hot: true },
-        { name: "Enterprise", price: "A$999", feats: ["Everything in Business", "AI phone receptionist", "Team accounts & permissions", "Priority support"] },
-      ].forEach(function (p) {
-        var c = HL.el("div", "int-card");
-        if (p.hot) { c.style.borderColor = "var(--accent-border)"; c.style.boxShadow = "0 14px 40px rgba(10,132,255,.12)"; }
-        c.appendChild(HL.el("div", "int-name", p.name));
-        var pr = HL.el("div");
-        pr.style.cssText = "font-family:var(--head);font-weight:800;font-size:30px;letter-spacing:-.02em";
-        pr.innerHTML = p.price + "<span style='font-size:13px;color:var(--dim);font-weight:500'>/month</span>";
-        c.appendChild(pr);
-        p.feats.forEach(function (f) {
-          var r = HL.el("div");
-          r.style.cssText = "font-size:13px;color:var(--muted);padding:3px 0";
-          r.innerHTML = "<span style='color:var(--ok)'>✓</span> " + HL.esc(f);
-          c.appendChild(r);
+      var wrap = HL.el("div", "cb-loading", "Loading…");
+      root.appendChild(wrap);
+
+      Promise.all([HL.api("/api/credits"), HL.api("/api/billing/catalog")])
+        .then(function (res) {
+          var credits = res[0], cat = res[1];
+          var mine = (credits.plan && credits.plan.id) || cat.plan;
+          wrap.innerHTML = "";
+
+          // What they are on now, and how much of it is left.
+          var now = HL.el("div", "bill-now");
+          var left = HL.el("div");
+          left.innerHTML = "<span class='bill-label'>Your plan</span>"
+            + "<b>" + HL.esc((credits.plan && credits.plan.name) || mine) + "</b>"
+            + "<span class='bill-sub'>A$" + ((credits.plan && credits.plan.priceAUD) || 0)
+            + "/month · " + Number(credits.allowance || 0).toLocaleString("en-AU") + " credits</span>";
+          now.appendChild(left);
+          var bal = HL.el("div", "bill-bal");
+          bal.innerHTML = "<span class='bill-label'>Credits left</span><b>"
+            + Number(credits.balance || 0).toLocaleString("en-AU") + "</b>"
+            + (credits.resetsAt ? "<span class='bill-sub'>resets "
+                + new Date(credits.resetsAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })
+                + "</span>" : "");
+          now.appendChild(bal);
+          var top = HL.el("button", "btn sm", "Top up credits");
+          top.addEventListener("click", function () { HL.openTopup && HL.openTopup(); });
+          now.appendChild(top);
+          wrap.appendChild(now);
+
+          // Every plan, priced and sized from the catalog. Every plan gets
+          // every feature — they differ by credits, which is what the
+          // website says and what the old cards denied.
+          wrap.appendChild(HL.el("h3", "sec-head", "Plans"));
+          wrap.appendChild(HL.el("p", "sec-intro",
+            "Every plan includes all six AI specialists and every feature. "
+            + "They differ by how many credits you get each month."));
+          var grid = HL.el("div", "grid cols-4 bill-plans");
+          (cat.plans || []).forEach(function (pl) {
+            var c = HL.el("div", "int-card bill-plan");
+            if (pl.id === mine) c.classList.add("is-current");
+            if (pl.popular && pl.id !== mine) c.classList.add("is-popular");
+            c.appendChild(HL.el("div", "int-name", pl.name));
+            var pr = HL.el("div", "bill-price");
+            pr.innerHTML = "A$" + pl.priceAUD + "<span>/month</span>";
+            c.appendChild(pr);
+            c.appendChild(HL.el("div", "bill-credits",
+              Number(pl.monthlyCredits).toLocaleString("en-AU") + " credits a month"));
+            [pl.report === "weekly" ? "Weekly AI report" : "Daily AI report",
+             pl.rolloverMonths ? ("Unused credits roll over " + (pl.rolloverMonths > 1 ? "two months" : "a month"))
+                               : "Credits reset each month",
+             pl.topupDiscount ? (Math.round(pl.topupDiscount * 100) + "% off every top-up") : null,
+             pl.support + " support",
+             pl.launchPackIncluded ? "Launch Pack included" : null,
+            ].filter(Boolean).forEach(function (f) {
+              var r = HL.el("div", "bill-feat");
+              r.innerHTML = "<span>✓</span> " + HL.esc(f);
+              c.appendChild(r);
+            });
+            var b = HL.el("button", "btn sm" + (pl.id === mine ? " ghost" : ""),
+              pl.id === mine ? "Your plan" : "Talk to us about " + pl.name);
+            if (pl.id === mine) {
+              b.disabled = true;
+            } else {
+              // Changing plan is a conversation, not a self-serve button —
+              // we set these accounts up by hand. Saying so is better than
+              // a button that opens a checkout nobody is expecting.
+              b.addEventListener("click", function () {
+                HL.toast("Message us and we'll move you across — no charge until it's set up.");
+              });
+            }
+            c.appendChild(b);
+            grid.appendChild(c);
+          });
+          wrap.appendChild(grid);
+
+          // Setup work, bought from the same place as a top-up.
+          var more = HL.el("button", "cb-more", "Set-up work and extras →");
+          more.addEventListener("click", function () { HL.openPacks && HL.openPacks(); });
+          wrap.appendChild(more);
+        })
+        .catch(function (err) {
+          wrap.innerHTML = "";
+          wrap.appendChild(HL.el("p", "sec-intro", String((err && err.message) || err)));
         });
-        var b = HL.el("button", "btn ghost sm", "Available when Stripe connects");
-        b.disabled = true;
-        c.appendChild(b);
-        grid.appendChild(c);
-      });
-      root.appendChild(grid);
+
       return Promise.resolve(root);
     },
   };
