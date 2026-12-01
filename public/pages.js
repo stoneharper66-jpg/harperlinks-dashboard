@@ -1805,15 +1805,15 @@
       return Promise.all([HL.api("/api/knowledge"), HL.api("/api/budget")]).then(function (res) {
         var kb = res[0], bud = res[1];
         var root = HL.el("div");
-        var intro = HL.el("p", "sec-intro");
-        intro.innerHTML = "Your AI team answers customers only from what's in here.";
-        root.appendChild(intro);
+        // No page-level intro: it described the knowledge panel and sat above
+        // five other things it had nothing to do with. It's on that panel now.
 
         /* ---- the people, not the robots ----
            My Team left the sidebar: it's a page you visit twice a year, and
            it was sitting at the same weight as Customers. It lives here now,
            one line, where someone goes looking when they need it. */
         var tp = HL.panel("Your people", "Who else can sign in to this account");
+        tp.dataset.sec = "people";
         var tb = HL.el("div", "panel-body");
         var tgo = HL.el("button", "btn ghost sm", "Manage my team");
         tgo.addEventListener("click", function () { location.hash = "#/team"; });
@@ -1827,6 +1827,7 @@
            Consultation. Stored statuses don't move, so changing your mind
            costs nothing. */
         var np = HL.panel("Your trade", "What we should call things across the dashboard");
+        np.dataset.sec = "trade";
         var nb = HL.el("div", "panel-body");
         HL.api("/api/niches").then(function (opts) {
           var sel = HL.select(opts.map(function (o) { return o.id; }), HL.niche.id);
@@ -1853,81 +1854,35 @@
         np.appendChild(nb);
         root.appendChild(np);
 
-        /* ---- email setup (admin only) ---- */
+        /* ---- email: owned by Connections now ----
+           This page carried a full SMTP form — host, username, app password,
+           test button, send log. Connections grew Email (Resend) and Email
+           (SMTP) cards doing the same job, and two places to set one thing is
+           how a setting ends up half-configured in both. One line here, and
+           the page that owns it keeps it. */
         if (HL.user && HL.user.role === "admin") {
-          var ep = HL.panel("Email", "Password resets, customer welcomes and your daily handovers send from here");
+          var ep = HL.panel("Email", "Password resets, customer welcomes and your daily handovers");
+          ep.dataset.sec = "hq-email";
           var eb = HL.el("div", "panel-body");
+          var est = HL.el("p", "set-note");
+          eb.appendChild(est);
           HL.api("/api/settings/email").then(function (cfg) {
-            var state = HL.el("p", "sec-intro");
-            state.style.margin = "0 0 14px";
-            state.innerHTML = cfg.configured
-              ? "✅ <b>Email is on</b> — sending as " + HL.esc(cfg.user)
-              : "Email isn't sending yet. For Gmail: turn on 2-Step Verification, then create an <b>App Password</b> at myaccount.google.com/apppasswords and paste it below. Takes about 3 minutes.";
-            eb.appendChild(state);
-            var host = HL.input("smtp.gmail.com", cfg.host || "smtp.gmail.com");
-            var user = HL.input("you@gmail.com", cfg.user || "harperlinksteam@gmail.com");
-            var pass = HL.input(cfg.hasPass ? "•••••••• (saved — leave blank to keep)" : "the 16-letter App Password");
-            pass.type = "password";
-            var row = HL.el("div", "frow");
-            row.appendChild(HL.field("Email address", user));
-            row.appendChild(HL.field("Mail server", host));
-            eb.appendChild(row);
-            eb.appendChild(HL.field("App Password", pass));
-            var btns = HL.el("div");
-            btns.style.cssText = "display:flex;gap:8px;margin-top:4px";
-            var save = HL.el("button", "btn sm", "Save");
-            save.addEventListener("click", function () {
-              save.disabled = true; save.textContent = "Checking…";
-              // The server logs in to the mail server before saying yes, so a
-              // wrong App Password is caught here instead of by a customer
-              // who never got their welcome email.
-              HL.post("/api/settings/email", { host: host.value, user: user.value, pass: pass.value })
-                .then(function (o) {
-                  if (o.verified) HL.toast("Saved and tested — email is sending");
-                  else HL.toast("Saved, but the login was refused: " + (o.reason || "unknown"), true);
-                  save.disabled = false; save.textContent = "Save";
-                  HL.navigate();
-                })
-                .catch(function (e2) { HL.toast(e2.message, true); save.disabled = false; save.textContent = "Save"; });
-            });
-            btns.appendChild(save);
-            var test = HL.el("button", "btn ghost sm", "Send me a test email");
-            test.addEventListener("click", function () {
-              test.disabled = true; test.textContent = "Sending…";
-              HL.post("/api/settings/email/test", {})
-                .then(function (o) { HL.toast("Sent to " + o.to + " — check your inbox"); })
-                .catch(function (e2) { HL.toast(e2.reason || e2.message, true); })
-                .then(function () { test.disabled = false; test.textContent = "Send me a test email"; });
-            });
-            btns.appendChild(test);
-            eb.appendChild(btns);
-
-            /* What actually happened on the last few sends. Email used to
-               fail silently — a reset that never arrived looked identical to
-               one that did. */
-            if (cfg.recent && cfg.recent.length) {
-              var h = HL.el("div", "mail-log");
-              h.appendChild(HL.el("div", "mail-log-t", "Recent emails"));
-              cfg.recent.forEach(function (r) {
-                var row = HL.el("div", "mail-row" + (r.ok ? "" : " bad"));
-                row.appendChild(HL.el("span", "mail-dot", r.ok ? "✓" : "!"));
-                var m = HL.el("div");
-                m.appendChild(HL.el("div", "mail-sub", r.subject + " → " + r.to));
-                m.appendChild(HL.el("div", "mail-when", HL.fmtWhen(r.at) + (r.ok ? "" : " · " + r.reason)));
-                row.appendChild(m);
-                h.appendChild(row);
-              });
-              eb.appendChild(h);
-            }
-          });
+            est.textContent = cfg.configured
+              ? "Sending" + (cfg.user ? " as " + cfg.user : "") + "."
+              : "Not sending yet — nothing you send would reach anyone.";
+            est.className = "set-note" + (cfg.configured ? " ok" : " warn");
+          }).catch(function () { est.textContent = "Couldn't check email just now."; });
+          var ego = HL.el("button", "btn ghost sm", "Set up email");
+          ego.addEventListener("click", function () { location.hash = "#/integrations"; });
+          eb.appendChild(ego);
           ep.appendChild(eb);
-          ep.style.marginBottom = "16px";
           root.appendChild(ep);
         }
 
         /* ---- spend cap (HQ bookkeeping — customers pay a flat plan) ---- */
         if (HL.user && HL.user.role === "admin") {
         var bp = HL.panel("AI spend cap", bud.month);
+        bp.dataset.sec = "hq-spend";
         var bb = HL.el("div", "panel-body");
         var bar = HL.el("div", "spend-bar");
         var fill = HL.el("i");
@@ -1966,7 +1921,10 @@
         root.appendChild(bp);
         }
 
-        var panel = HL.panel("Business knowledge base", kb.updatedAt ? "Updated " + HL.fmtWhen(kb.updatedAt) : "Not filled in yet");
+        var panel = HL.panel("What your AI knows about your business",
+          kb.updatedAt ? "Your team answers customers only from this. Updated " + HL.fmtWhen(kb.updatedAt)
+                       : "Your team answers customers only from this — and it\u2019s empty.");
+        panel.dataset.sec = "knowledge";
         var body = HL.el("div", "panel-body");
 
         var desc = document.createElement("textarea");
@@ -2044,6 +2002,7 @@
            has picked up from talking to you. Shown in full and deletable,
            because a memory you can't see is a memory you can't correct. */
         var mp = HL.panel("What your AI remembers", "Things you've told your team in chat — they carry across every conversation");
+        mp.dataset.sec = "memory";
         var mb = HL.el("div", "panel-body");
         mp.appendChild(mb);
         root.appendChild(mp);
@@ -2106,6 +2065,26 @@
           });
         }
         drawMemory();
+
+        /* ---- put it in the order a person needs it ----
+           Written order had the knowledge base — the thing the whole product
+           answers from — sitting fifth, under a link to a page you visit
+           twice a year. HQ plumbing goes to the bottom behind its own
+           heading, so a customer's settings aren't mixed with ours. */
+        var ORDER = ["knowledge", "memory", "trade", "people", "hq-email", "hq-spend"];
+        var byTag = {};
+        [].slice.call(root.children).forEach(function (el) {
+          if (el.dataset && el.dataset.sec) byTag[el.dataset.sec] = el;
+        });
+        ORDER.forEach(function (tag) {
+          if (!byTag[tag]) return;
+          if (tag === "hq-email" && byTag["hq-email"]) {
+            var h = HL.el("div", "set-divide");
+            h.appendChild(HL.el("span", null, "HarperLinks HQ"));
+            root.appendChild(h);
+          }
+          root.appendChild(byTag[tag]);   // appendChild moves it
+        });
 
         return root;
       });
