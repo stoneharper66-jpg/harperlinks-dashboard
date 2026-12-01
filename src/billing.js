@@ -26,6 +26,10 @@
 const stripe = require("./stripe");
 const catalog = require("./credits/catalog");
 
+// Read off the live products rather than guessed: HarperLinks Professional,
+// Business and Enterprise all carry this one.
+const TAX_CODE = "txcd_10103001";
+
 const KINDS = {
   topup: { table: catalog.TOPUP_PACKS, noun: "credit top-up" },
   launch_pack: { table: catalog.LAUNCH_PACKS, noun: "Launch Pack" },
@@ -84,6 +88,11 @@ async function checkout({ kind, packId, user, origin }) {
     "line_items[0][price_data][unit_amount]": String(cents),
     "line_items[0][price_data][tax_behavior]": "inclusive",
     "line_items[0][price_data][product_data][name]": name,
+    // Managed Payments refuses a line item without one, so every purchase
+    // 400'd on "the product tax code is missing". This is the code the three
+    // existing HarperLinks products already carry — SaaS, business use —
+    // so a top-up is taxed the same way the subscription it tops up is.
+    "line_items[0][price_data][product_data][tax_code]": TAX_CODE,
     "automatic_tax[enabled]": "true",
     // The two strings the webhook reads. Without them the money arrives and
     // the credits do not.

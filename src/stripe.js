@@ -170,6 +170,11 @@ async function health() {
 module.exports = {
   isConfigured,
   config,
+  // Exported so src/billing.js can build a Checkout Session. It was private,
+  // so every buy button answered "stripe.call is not a function" — which the
+  // unit tests could not see, because without credentials they never got
+  // past the is-it-configured guard.
+  call,
   listProducts,
   listPrices,
   getSubscription,

@@ -87,3 +87,49 @@ test("the buy list carries the discount the plan actually gets", () => {
   // Enterprise's free Launch Pack is not something to put a Buy button on.
   assert.ok(!business.packs.some((p) => p.id === "enterprise"));
 });
+
+// The bug this guards: src/stripe.js kept `call` private, so every buy
+// button answered "stripe.call is not a function". The other tests could not
+// see it — with no credentials in a test data dir they returned at the
+// is-it-configured guard and never reached the call. This one stubs past
+// both, which is the only way to test the wiring without creating a real
+// Checkout Session in a live Stripe account.
+test("a configured Stripe actually gets called, with the right metadata", async () => {
+  const stripe = require("../src/stripe");
+  const realCall = stripe.call;
+  const realConfigured = stripe.isConfigured;
+  let seen = null;
+  stripe.isConfigured = () => true;
+  stripe.call = async (path, opts) => {
+    seen = { path, body: opts.body, method: opts.method };
+    return { id: "cs_test_1", url: "https://checkout.stripe.com/c/pay/cs_test_1" };
+  };
+  try {
+    const out = await billing.checkout({
+      kind: "topup", packId: "large",
+      user: { plan: "business", email: "buyer@example.com", stripeCustomerId: "cus_X" },
+      origin: "https://dash.example.com/",
+    });
+    assert.equal(out.ok, true, out.error);
+    assert.match(out.url, /checkout\.stripe\.com/);
+    assert.equal(seen.path, "/checkout/sessions");
+    assert.equal(seen.method, "POST");
+    // The two strings the webhook reads to turn money into credits.
+    assert.equal(seen.body["metadata[credit_kind]"], "topup");
+    assert.equal(seen.body["metadata[pack_id]"], "large");
+    // Business pays 10% less — A$149 becomes A$134.10.
+    assert.equal(seen.body["line_items[0][price_data][unit_amount]"], "13410");
+    assert.equal(seen.body["line_items[0][price_data][tax_behavior]"], "inclusive");
+    // Managed Payments rejects a line item without a tax code. Live Stripe
+    // answered "the product tax code is missing" to every purchase until
+    // this was set, and no unit test could have seen it.
+    assert.equal(seen.body["line_items[0][price_data][product_data][tax_code]"], "txcd_10103001");
+    // Attached to the customer we already have, so the webhook can match it.
+    assert.equal(seen.body.customer, "cus_X");
+    // No trailing double slash in the return URLs.
+    assert.ok(!/[^:]\/\//.test(seen.body.success_url.replace("https://", "")), seen.body.success_url);
+  } finally {
+    stripe.call = realCall;
+    stripe.isConfigured = realConfigured;
+  }
+});
