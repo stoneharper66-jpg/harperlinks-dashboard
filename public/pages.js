@@ -1380,12 +1380,12 @@
         var ints = out[0], conns = out[1], apps = out[2] || [];
         var root = HL.el("div");
 
-        var live = ints.filter(function (i) { return i.connected; }).length;
+        // No count here. Each section keeps its own score now, and a total
+        // across all of them disagreed with every one of them — "3 connected"
+        // above a list reading "0 of 8" is just confusing, even though both
+        // numbers were right.
         var intro = HL.el("p", "conn-intro");
-        // The section head below already explains the how. This says the state.
-        intro.textContent = live
-          ? live + " connected. Nothing here shows green unless it really is."
-          : "Nothing here shows green unless it really is.";
+        intro.textContent = "Nothing here shows green unless it really is.";
         root.appendChild(intro);
 
         /* ---------- the connect flow ----------
@@ -1567,15 +1567,54 @@
           return r;
         }
 
-        function section(title, hint, items) {
+        /* One section: a count, what's done on top, and a line between the
+           done and the not-done.
+
+           A flat alphabetical list makes you read all eight rows to answer
+           the only question anyone actually has — what's working and what
+           isn't. Sorted and counted, the page answers it before you read a
+           single row. */
+        function connSection(title, hint, items, isOn, makeRow) {
           if (!items.length) return;
+
+          var done = items.filter(isOn).length;
+
           var h = HL.el("div", "app-sec");
           h.appendChild(HL.el("h3", null, title));
           if (hint) h.appendChild(HL.el("span", null, hint));
+          // Only worth a counter when there's a score to keep.
+          if (items.length > 1) {
+            h.appendChild(HL.el("span", "conn-count" + (done === items.length ? " all" : done ? " some" : ""),
+              done + " of " + items.length + " connected"));
+          }
           root.appendChild(h);
+
+          // Connected first, then what you can do something about, and the
+          // ones that need us or aren't built last — in that order, a
+          // customer's own work rises and our excuses sink.
+          var rank = function (it) {
+            if (isOn(it)) return 0;
+            if (it.soon || it.blockedBy) return 2;
+            return 1;
+          };
+          var sorted = items.slice().sort(function (a, b) {
+            var d = rank(a) - rank(b);
+            return d !== 0 ? d : String(a.name).localeCompare(String(b.name));
+          });
+
           var list = HL.el("div", "conn-list");
-          items.forEach(function (it) { list.appendChild(row(it)); });
+          var splitDone = false;
+          sorted.forEach(function (it) {
+            var r = makeRow(it);
+            // The line that separates "working" from "not yet".
+            if (done && !splitDone && !isOn(it)) { r.classList.add("conn-split"); splitDone = true; }
+            list.appendChild(r);
+          });
           root.appendChild(list);
+        }
+
+        function section(title, hint, items) {
+          connSection(title, hint, items, function (it) { return !!it.connected; }, row);
         }
 
         section("Where your content goes", "You approve each one on the platform's own screen — no passwords given to us",
@@ -1589,16 +1628,9 @@
            Calendar, phone, store, site. Each card asks the server what its
            real state is; none of them turn green on hope. */
         function appSection(title, hint, items) {
-          if (!items.length) return;
-          var h = HL.el("div", "app-sec");
-          h.appendChild(HL.el("h3", null, title));
-          if (hint) h.appendChild(HL.el("span", null, hint));
-          root.appendChild(h);
-          var list = HL.el("div", "conn-list");
-          items.forEach(function (a) {
-            list.appendChild(HL.ConnectorSetup.row(a, function () { HL.navigate(); }));
-          });
-          root.appendChild(list);
+          connSection(title, hint, items,
+            function (a) { return !!a.configured; },
+            function (a) { return HL.ConnectorSetup.row(a, function () { HL.navigate(); }); });
         }
 
         appSection("Your apps", "Your own accounts — we check the details really work before saving them",

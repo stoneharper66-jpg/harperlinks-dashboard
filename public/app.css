@@ -2747,3 +2747,18 @@ body { background: var(--bg); }
   font: 400 13px/1.6 var(--body); color: var(--muted);
   margin: 0 0 22px; max-width: 560px;
 }
+
+/* The count beside a section head, and the line between what's working and
+   what isn't. */
+.conn-count {
+  margin-left: auto; flex: none;
+  font: 600 11.5px/1 var(--head); color: var(--dim);
+  letter-spacing: .02em;
+}
+.conn-count.some { color: var(--muted); }
+.conn-count.all { color: var(--ok); }
+.conn-row.conn-split { border-top: 1px solid var(--surface-line-strong, rgba(14,17,22,.14)); }
+/* A connected row carries a little weight, so the working ones read as a
+   group rather than as the first few of a long list. */
+.conn-row.on { background: rgba(23,166,115,.035); }
+.conn-row.on:hover { background: rgba(23,166,115,.06); }
