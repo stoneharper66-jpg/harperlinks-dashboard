@@ -2846,3 +2846,21 @@ body { background: var(--bg); }
   .kb-quick-row { flex-wrap: wrap; }
   .kb-quick-row .btn { width: 100%; }
 }
+
+/* Set-up work and extras, bought from the same modal as a top-up. The rows
+   are wide because each one has to say what the work includes — a price with
+   a name on it is not enough to decide A$699 on. */
+.cb-more{margin-top:14px;width:100%;background:none;border:1px dashed var(--border,rgba(255,255,255,.18));
+  border-radius:12px;padding:11px;color:var(--muted,#9aa4b2);font-size:14px;font-weight:600;cursor:pointer}
+.cb-more:hover{color:var(--text,#fff);border-color:var(--text,rgba(255,255,255,.4))}
+.cb-loading{padding:18px 2px;color:var(--muted,#9aa4b2);font-size:14px}
+.cb-grouphead{margin:16px 0 8px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#9aa4b2)}
+.cb-packrow{display:flex;align-items:center;gap:14px;padding:12px 0;
+  border-top:1px solid var(--border,rgba(255,255,255,.08))}
+.cb-packinfo{min-width:0;flex:1}
+.cb-packinfo b{display:block;font-size:15px}
+.cb-packinfo span{display:block;margin-top:3px;font-size:12.5px;line-height:1.45;color:var(--muted,#9aa4b2)}
+.cb-packinfo i{display:block;margin-top:4px;font-size:12px;font-style:normal;color:var(--accent,#7FA4FF)}
+.cb-buy{flex:0 0 auto;min-width:84px;min-height:40px;border-radius:999px;border:none;cursor:pointer;
+  background:var(--accent,#2F6BD8);color:#fff;font-size:15px;padding:0 16px}
+.cb-buy:disabled{opacity:.6;cursor:default}

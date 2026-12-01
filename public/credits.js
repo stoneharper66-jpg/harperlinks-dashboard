@@ -185,6 +185,31 @@
       : "You've used 75% of this month's credits.", level === "90");
   }
 
+  /* ---- one buy path for all three kinds ---- */
+  // Top-ups, Launch Packs and add-ons differ only in what the server grants,
+  // so they share this. Separate copies is how two of them end up with
+  // different error handling and only one of those gets fixed.
+  function buy(btn, kind, packId) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    var was = btn.innerHTML;
+    // Stripe builds the page you pay on, so the button says it is working
+    // until the browser leaves. Without this it looks dead for the second
+    // or two the session takes to come back.
+    btn.innerHTML = "<b>Opening…</b>";
+    HL.post("/api/billing/checkout", { kind: kind, packId: packId })
+      .then(function (out) {
+        if (out && out.url) { window.location.href = out.url; return; }
+        throw new Error((out && out.error) || "Couldn't start the checkout.");
+      }).catch(function (err) {
+        btn.disabled = false;
+        btn.innerHTML = was;
+        // Say the real reason. "Something went wrong" sends whoever is
+        // helping them to the wrong place.
+        HL.toast(String((err && err.message) || err), true);
+      });
+  }
+
   /* ---- buying more ---- */
   function openTopup() {
     var body = HL.el("div");
@@ -197,30 +222,62 @@
       var saved = t.yourPrice < t.priceAUD;
       b.innerHTML = "<b>" + fmt(t.credits) + "</b><span>A$" + t.yourPrice.toFixed(2) + "</span>" +
         (saved ? '<i class="cb-save">your ' + data.plan.name + " discount applied</i>" : "");
-      b.addEventListener("click", function () {
-        if (b.disabled) return;
-        // Stripe builds the page you pay on, so the button says it is
-        // working until the browser leaves. Without this it looks dead for
-        // the second or two the session takes to come back.
-        b.disabled = true;
-        var was = b.innerHTML;
-        b.innerHTML = "<b>Opening…</b>";
-        HL.post("/api/billing/checkout", { kind: "topup", packId: t.id })
-          .then(function (out) {
-            if (out && out.url) { window.location.href = out.url; return; }
-            throw new Error((out && out.error) || "Couldn't start the checkout.");
-          }).catch(function (err) {
-            b.disabled = false;
-            b.innerHTML = was;
-            // Say the real reason. "Something went wrong" sends whoever is
-            // helping them to the wrong place.
-            HL.toast(String((err && err.message) || err), true);
-          });
-      });
+      b.addEventListener("click", function () { buy(b, "topup", t.id); });
       grid.appendChild(b);
     });
     body.appendChild(grid);
+
+    // The setup work sits under the top-ups rather than on its own page: it
+    // is bought from the same place, by the same person, for the same
+    // reason — they want more done than this month's credits will cover.
+    var more = HL.el("button", "cb-more", "Set-up work and extras \u2192");
+    more.addEventListener("click", function () { HL.closeModal(); openPacks(); });
+    body.appendChild(more);
+
     HL.modal("Top up credits", body);
+  }
+
+  /* ---- Launch Packs and add-ons ---- */
+  function openPacks() {
+    var body = HL.el("div");
+    body.appendChild(HL.el("p", "sec-intro",
+      "One-off work we do for you. The credits it uses are kept separate, so "
+      + "setup never eats the allowance you were going to spend on your own month."));
+
+    var wrap = HL.el("div", "cb-loading", "Loading\u2026");
+    body.appendChild(wrap);
+    HL.modal("Set-up work and extras", body);
+
+    HL.api("/api/billing/catalog").then(function (cat) {
+      wrap.innerHTML = "";
+      [["Launch Packs", cat.packs, "launch_pack"],
+       ["Add-ons", cat.addons, "addon"]].forEach(function (pair) {
+        var title = pair[0], items = pair[1] || [], kind = pair[2];
+        if (!items.length) return;
+        wrap.appendChild(HL.el("h4", "cb-grouphead", title));
+        items.forEach(function (it) {
+          var row = HL.el("div", "cb-packrow");
+          var left = HL.el("div", "cb-packinfo");
+          left.appendChild(HL.el("b", null, it.label));
+          if (it.includes && it.includes.length) {
+            left.appendChild(HL.el("span", null, it.includes.join(" \u00b7 ")));
+          }
+          left.appendChild(HL.el("i", null, fmt(it.credits) + " credits included"));
+          row.appendChild(left);
+          var b = HL.el("button", "cb-buy");
+          b.innerHTML = "<b>A$" + Number(it.priceAUD).toFixed(0) + "</b>";
+          b.addEventListener("click", function () { buy(b, kind, it.id); });
+          row.appendChild(b);
+          wrap.appendChild(row);
+        });
+      });
+      if (!wrap.children.length) {
+        wrap.appendChild(HL.el("p", "sec-intro", "Nothing to buy here just yet."));
+      }
+    }).catch(function (err) {
+      wrap.innerHTML = "";
+      wrap.appendChild(HL.el("p", "sec-intro", String((err && err.message) || err)));
+    });
   }
 
   /* ---- the confirm before anything expensive ---- */
