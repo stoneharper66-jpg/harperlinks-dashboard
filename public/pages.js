@@ -1276,16 +1276,35 @@
             root.insertBefore(hdr, row2);
           }).catch(function () {});
 
-          var two = HL.el("div", "ana-two");
-          var c1 = HL.panel("Growth", "Leads & appointments per day");
-          c1.appendChild(HL.lineChart(stats.series, ["leads", "appointments"], COLORS));
-          c1.appendChild(HL.legend(["Leads", "Appointments"], COLORS));
-          two.appendChild(c1);
+          // A chart of nothing is a flat line at zero under 250px of empty
+          // card, which reads as broken rather than as new. Say what will
+          // fill it instead, and draw the chart once there is anything to
+          // draw.
+          function chartOrNothing(panel, keys, colors, labels, waitingFor) {
+            var total = (stats.series || []).reduce(function (n, d) {
+              return n + keys.reduce(function (m, k) { return m + (Number(d[k]) || 0); }, 0);
+            }, 0);
+            if (total > 0) {
+              panel.appendChild(HL.lineChart(stats.series, keys, colors));
+              panel.appendChild(HL.legend(labels, colors));
+              return panel;
+            }
+            var empty = HL.el("div", "ana-empty");
+            empty.appendChild(HL.el("div", "ana-empty-ic", "📈"));
+            empty.appendChild(HL.el("p", null, waitingFor));
+            panel.appendChild(empty);
+            return panel;
+          }
 
-          var c2 = HL.panel("Content", "Posts published & scheduled per day");
-          c2.appendChild(HL.lineChart(stats.series, ["published", "scheduled"], [COLORS[1], COLORS[2]]));
-          c2.appendChild(HL.legend(["Published", "Scheduled"], [COLORS[1], COLORS[2]]));
-          two.appendChild(c2);
+          var two = HL.el("div", "ana-two");
+          two.appendChild(chartOrNothing(
+            HL.panel("Growth", "Leads & appointments per day"),
+            ["leads", "appointments"], COLORS, ["Leads", "Appointments"],
+            "This fills in as enquiries arrive and get booked. Connect your website and socials and your team starts bringing them in."));
+          two.appendChild(chartOrNothing(
+            HL.panel("Content", "Posts published & scheduled per day"),
+            ["published", "scheduled"], [COLORS[1], COLORS[2]], ["Published", "Scheduled"],
+            "This fills in once Sage starts publishing. Ask her for a week of posts and they'll show up here."));
           root.appendChild(two);
 
           /* -- what's working: the learning loop, honest about its data -- */
