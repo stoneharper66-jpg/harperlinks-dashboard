@@ -191,3 +191,50 @@ test("preflight never reports a secret, only whether one is set", async () => {
     assert.ok(!blob.includes(secret), "preflight leaked a credential into its own report");
   }
 });
+
+// ---------------------------------------------------------------------------
+// Connecting a social account. The token HarperLinks runs on is a HighLevel
+// Private Integration token, and its scopes are fixed when it's created. Ours
+// could list the accounts already connected and nothing else — so Connections
+// showed eight Connect buttons, the customer signed in to Instagram, tapped
+// Authorise, and step 2 of the OAuth came back "401: The token is not
+// authorized for this scope". From the outside that is the product crashing.
+//
+// Every check we had said "connected", because listing and connecting are
+// different scopes and we only ever asked about listing.
+// ---------------------------------------------------------------------------
+
+const ghl = require("../src/ghl");
+
+test("a scope refusal is never shown to a customer in the API's own words", () => {
+  const raw = "GHL 401: The token is not authorized for this scope.";
+  const said = ghl.friendlyError(raw);
+  assert.ok(!/scope|401|GHL/i.test(said), `still reads like an API error: "${said}"`);
+  assert.match(said, /not anything you've done|on us|we're on it/i,
+    "they just signed in and authorised — it has to say whose fault it isn't");
+});
+
+test("an ordinary failure keeps its meaning, minus the status-code prefix", () => {
+  assert.equal(ghl.friendlyError("GHL 404: No such page."), "No such page.");
+  assert.equal(ghl.friendlyError(""), "That didn't work.");
+});
+
+test("preflight fails when the engine is up but not allowed to finish a connection", async () => {
+  const r = await preflight.run(deps({
+    ghlCapabilities: async () => ({ canList: true, canConnect: false,
+      missingScopes: ["socialplanner/oauth.readonly", "socialplanner/oauth.write"] }),
+  }));
+  const c = r.checks.find((x) => x.id === "publishing-scopes");
+  assert.equal(c.state, "fail", "the engine answering 'connected' is not the same as a customer being able to connect");
+  assert.match(c.fix, /socialplanner\/oauth\.readonly/, "it has to name the scope to tick");
+  assert.equal(r.ready, false);
+  // and it must not be masked by the plain "is it up" check sitting next to it
+  assert.equal(r.checks.find((x) => x.id === "publishing").state, "ok");
+});
+
+test("preflight passes the permission check once the scopes are there", async () => {
+  const r = await preflight.run(deps({
+    ghlCapabilities: async () => ({ canList: true, canConnect: true, missingScopes: [] }),
+  }));
+  assert.equal(r.checks.find((x) => x.id === "publishing-scopes").state, "ok");
+});

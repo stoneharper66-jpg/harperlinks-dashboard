@@ -102,6 +102,28 @@ async function run(deps) {
     fix: engine.connected ? null : "Check the GoHighLevel token in HQ → Connections.",
   });
 
+  // Being up is not the same as being allowed. Our token could list the
+  // accounts already connected and nothing else, so a customer could sign in
+  // to Instagram, authorise, and have step 2 of the OAuth refuse them. That
+  // looks exactly like the product crashing, and it answered "connected" to
+  // every check we had.
+  if (deps.ghlCapabilities) {
+    let cap = { canConnect: false, missingScopes: [] };
+    try { cap = await deps.ghlCapabilities(); } catch { /* reported as not-allowed */ }
+    add({
+      id: "publishing-scopes",
+      title: "Publishing engine permissions",
+      state: cap.canConnect ? OK : FAIL,
+      detail: cap.canConnect
+        ? "The token can finish a social connection."
+        : "The token can't finish a social connection. A customer would sign in to Instagram, authorise, and then be refused at the last step.",
+      fix: cap.canConnect ? null
+        : `In GoHighLevel → Settings → Private Integrations, edit the token and tick: ${
+            [...new Set(cap.missingScopes)].join(", ") || "socialplanner/oauth.readonly, socialplanner/oauth.write"
+          }. Then paste the new token into HQ → Connections.`,
+    });
+  }
+
   // ---- their data survives a restart --------------------------------------
   // Railway's filesystem is ephemeral unless a volume is mounted. Without
   // one, every customer's posts, leads and credits vanish on the next deploy

@@ -623,6 +623,7 @@ app.get("/api/preflight", adminOnly, async (_req, res) => {
       notify,
       credentials: { get: (id) => tenant.run(tenant.MAIN, () => credentials.get(id)) },
       ghlHealth: () => ghl.health(),
+      ghlCapabilities: () => ghl.capabilities({ fresh: true }),
       store,
       auth,
     });
@@ -2029,6 +2030,12 @@ app.get("/api/integrations", async (req, res) => {
   //   soon                         — no working integration exists yet, so
   //                                  there is no button to press
   const engineStatus = await ghl.health();
+  // "The engine is up" and "a customer can connect something" are different
+  // scopes on the same token, and we used to only ask the first. So every
+  // platform showed a Connect button, the customer signed in and authorised,
+  // and step 2 of the OAuth died on a permission. A button that cannot
+  // finish is worse than a sentence saying why.
+  const engineCan = await ghl.capabilities();
   const linked = (engineStatus.connected ? engineStatus.accounts || [] : []);
   const byPlatform = {};
   linked.forEach((a) => {
@@ -2044,15 +2051,18 @@ app.get("/api/integrations", async (req, res) => {
       name: platforms[id] ? platforms[id].label : id,
       desc,
       group: "social",
-      connectable: engineStatus.connected, // the engine has to be up to start OAuth
+      // Up AND allowed to finish the job, not just up.
+      connectable: engineStatus.connected && engineCan.canConnect,
       connected: accounts.length > 0,
       accounts,
       detail: accounts.length
         ? `Posting to ${accounts.map((a) => a.name).join(", ")}`
         : platforms[id] && platforms[id].note,
-      how: engineStatus.connected
+      how: engineStatus.connected && engineCan.canConnect
         ? "Click Connect, sign in, tap Authorise. No passwords are shared with HarperLinks and no API keys are needed."
-        : "Our publishing engine is between keys right now — nothing for you to do, we're fixing it.",
+        : engineStatus.connected
+          ? "Signing in would work, but our publishing engine isn't permitted to finish the connection yet. That's on us and we're fixing it — nothing for you to do."
+          : "Our publishing engine is between keys right now — nothing for you to do, we're fixing it.",
     };
   };
 
@@ -2167,12 +2177,17 @@ app.get("/api/connect/:platform/start", async (req, res) => {
 });
 
 // After the popup comes back with an accountId: what can that login post to?
+// These two run AFTER the customer has signed in to the platform and tapped
+// Authorise, so an unreadable failure here is the worst possible moment for
+// one. ghl.friendlyError turns "GHL 401: The token is not authorized for this
+// scope" into a sentence that tells them it isn't their fault.
 app.get("/api/connect/:platform/accounts/:accountId", async (req, res) => {
   try {
     const pages = await ghl.oauthAccounts(req.params.platform, req.params.accountId);
     res.json({ ok: true, pages });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    console.error(`connect/${req.params.platform}/accounts failed:`, e.message);
+    res.status(400).json({ error: ghl.friendlyError(e.message) });
   }
 });
 
@@ -2183,7 +2198,8 @@ app.post("/api/connect/:platform/attach", async (req, res) => {
     const out = await ghl.oauthAttach(req.params.platform, accountId, page);
     res.json(out);
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    console.error(`connect/${req.params.platform}/attach failed:`, e.message);
+    res.status(400).json({ error: ghl.friendlyError(e.message) });
   }
 });
 

@@ -395,6 +395,68 @@ async function health() {
   }
 }
 
+// ---- what this token is actually allowed to do ------------------------------
+//
+// A HighLevel Private Integration token carries a fixed set of scopes, chosen
+// when it was created. Ours could list the accounts already connected and
+// nothing else — so Connections offered eight Connect buttons, the customer
+// signed into Instagram, authorised, and only THEN did step 2 of the OAuth
+// come back "401: The token is not authorized for this scope". They had done
+// everything right and got a raw API error for it.
+//
+// Listing and connecting are different scopes, so "the engine is up" was never
+// the same question as "a customer can connect something". This asks the
+// second one, by making the call that was failing and reading which kind of no
+// comes back: a scope refusal is a 401 carrying that exact message, while a
+// bad account id gets past the permission layer and fails differently.
+const SCOPE_REFUSED = /not authorized for this scope/i;
+const CAP_TTL_MS = 5 * 60 * 1000;
+let capCache = null;
+
+async function capabilities(opts = {}) {
+  if (!opts.fresh && capCache && Date.now() - capCache.at < CAP_TTL_MS) return capCache.value;
+
+  const value = { canList: false, canConnect: false, missingScopes: [], reason: null };
+  if (!isConfigured()) {
+    value.reason = "No token or location id set.";
+  } else {
+    try {
+      await listAllAccounts();
+      value.canList = true;
+    } catch (e) {
+      if (SCOPE_REFUSED.test(e.message)) value.missingScopes.push("socialplanner/account.readonly");
+      value.reason = e.message;
+    }
+
+    const { locationId } = config();
+    try {
+      // A deliberately impossible account id: this asks the permission layer a
+      // question, it does not ask for data. Anything that is not a scope
+      // refusal means the scope is there.
+      await call(`/social-media-posting/oauth/${locationId}/facebook/accounts/hl-capability-probe`);
+      value.canConnect = true;
+    } catch (e) {
+      if (SCOPE_REFUSED.test(e.message)) {
+        value.missingScopes.push("socialplanner/oauth.readonly", "socialplanner/oauth.write");
+        value.reason = "The publishing engine's token can't complete a connection.";
+      } else {
+        value.canConnect = true;   // it refused the fake id, not the permission
+      }
+    }
+  }
+
+  capCache = { at: Date.now(), value };
+  return value;
+}
+
+/** Say it the way a customer should hear it, not the way an API said it. */
+function friendlyError(message) {
+  if (SCOPE_REFUSED.test(String(message || ""))) {
+    return "We can't finish connecting that yet — it's a permission on our publishing engine, not anything you've done. We're on it.";
+  }
+  return String(message || "That didn't work.").replace(/^GHL \d+:\s*/, "");
+}
+
 // For the admin's fast-connect button only — never sent to customers.
 function connectInfo() {
   const { locationId } = config();
@@ -404,4 +466,5 @@ function connectInfo() {
 module.exports = {
   isConfigured, saveConfig, listAccounts, listAllAccounts, owns, linkedPlatforms, publishPost, health, connectInfo,
   oauthPlatforms, oauthStart, oauthAccounts, oauthAttach, removeAccount,
+  capabilities, friendlyError,
 };
