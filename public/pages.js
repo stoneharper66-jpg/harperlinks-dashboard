@@ -2251,7 +2251,77 @@
     };
   }
 
+  /* The inbox is real now — it reads GoHighLevel's conversations. It is also
+     off for anyone on HarperLinks' shared publishing location, because there
+     we genuinely cannot tell one customer's messages from another's. That's a
+     boundary, not a fault, so it says so in those words. The old page was a
+     list of six channels each labelled "needs Meta approval", which was honest
+     but did nothing. */
   HL.pages.inbox = {
+    title: "Inbox",
+    render: function () {
+      return HL.api("/api/inbox").then(function (r) {
+        var root = HL.el("div");
+        if (!r.ok) {
+          root.appendChild(HL.emptyState(
+            r.reason === "shared-location" ? "🔒" : "📭",
+            r.message || "The inbox isn't available yet."));
+          return root;
+        }
+
+        var p = HL.panel("Messages", r.total ? r.total + " conversation" + (r.total === 1 ? "" : "s") : "");
+        var b = HL.el("div", "panel-body");
+        if (!r.conversations.length) {
+          b.appendChild(HL.el("p", "pf-detail", "Nothing yet. DMs, SMS and emails land here as they arrive."));
+        }
+        r.conversations.forEach(function (c) {
+          var row = HL.el("div", "lrow");
+          var main = HL.el("div", "lmain");
+          var nameLine = HL.el("div", "lname", c.name);
+          nameLine.appendChild(HL.el("span", "pill-st grey", c.channel));
+          if (c.unread) nameLine.appendChild(HL.el("span", "pill-st", String(c.unread) + " new"));
+          main.appendChild(nameLine);
+          main.appendChild(HL.el("div", "lsub", c.lastMessage || "—"));
+          row.appendChild(main);
+          row.style.cursor = "pointer";
+          row.addEventListener("click", function () { openThread(c, r.canReply); });
+          b.appendChild(row);
+        });
+        p.appendChild(b);
+        root.appendChild(p);
+        return root;
+      });
+
+      function openThread(c, canReply) {
+        HL.api("/api/inbox/" + encodeURIComponent(c.id)).then(function (t) {
+          var body = HL.el("div");
+          if (!t.ok) { body.appendChild(HL.el("p", "pf-detail", t.message || "Couldn't open that.")); return HL.modal(c.name, body); }
+          t.messages.forEach(function (m) {
+            var line = HL.el("div");
+            line.style.cssText = "padding:7px 0;font-size:13.5px;border-bottom:1px solid var(--line)";
+            line.appendChild(HL.el("div", "pf-detail", (m.inbound ? c.name : "You") + " · " + HL.fmtDay(m.at)));
+            line.appendChild(HL.el("div", null, m.call
+              ? "📞 Call — " + m.call.status + (m.call.seconds ? " (" + m.call.seconds + "s)" : "")
+              : m.body || "—"));
+            body.appendChild(line);
+          });
+          if (!canReply) {
+            body.appendChild(HL.el("p", "pf-detail", "Replying isn't switched on yet — that's on us."));
+            return HL.modal(c.name, body);
+          }
+          var box = document.createElement("textarea");
+          box.className = "textarea"; box.placeholder = "Reply on " + c.channel + "…";
+          body.appendChild(HL.field("Your reply", box));
+          HL.modal(c.name, body, function () {
+            return HL.post("/api/inbox/reply", { contactId: c.contactId, channel: c.channel, message: box.value })
+              .then(function () { HL.toast("Sent"); HL.navigate(); });
+          }, "Send");
+        }).catch(function (e) { HL.toast(e.message, true); });
+      }
+    },
+  };
+
+  HL.pages.inboxLegacy = {
     title: "Unified Inbox",
     render: setupPage(
       "The Unified Inbox", "",

@@ -124,6 +124,32 @@ async function run(deps) {
     });
   }
 
+  // ---- the shared inbox ----------------------------------------------------
+  // Separate from the social scopes above: conversations are a different grant
+  // on the same token, and the inbox has its own reason to be dark that has
+  // nothing to do with permissions (see the isolation rule in src/inbox.js).
+  if (deps.inboxAvailability) {
+    let inb = { available: false, reason: "unknown" };
+    try { inb = await deps.inboxAvailability(); } catch (e) { inb = { available: false, reason: "error", message: e.message }; }
+    const shared = inb.reason === "shared-location";
+    add({
+      id: "inbox",
+      title: "Shared inbox (DMs, SMS, email)",
+      state: inb.available ? OK : WARN,
+      detail: inb.available
+        ? "Messages can be read and answered from the dashboard."
+        : shared
+          ? "Off by design: on HarperLinks' shared location we can't tell one customer's conversations from another's, so we don't read any."
+          : inb.message || "Not available.",
+      fix: inb.available ? null
+        : shared
+          ? "Working as intended. A customer needs their own GoHighLevel location for an inbox — nothing to fix here."
+          : `Add these scopes to the Private Integration token: ${
+              (inb.missingScopes || ["conversations.readonly", "conversations/message.readonly", "conversations/message.write"]).join(", ")
+            }.`,
+    });
+  }
+
   // ---- their data survives a restart --------------------------------------
   // Railway's filesystem is ephemeral unless a volume is mounted. Without
   // one, every customer's posts, leads and credits vanish on the next deploy

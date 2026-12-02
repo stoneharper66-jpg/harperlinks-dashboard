@@ -32,6 +32,7 @@ const connectorSetup = require("./src/connector-setup");
 const credentials = require("./src/credentials");
 const website = require("./src/website");
 const baseUrl = require("./src/base-url");
+const inbox = require("./src/inbox");
 const { resolveWhen, formatWhen } = require("./src/tools");
 
 const app = express();
@@ -624,6 +625,7 @@ app.get("/api/preflight", adminOnly, async (_req, res) => {
       credentials: { get: (id) => tenant.run(tenant.MAIN, () => credentials.get(id)) },
       ghlHealth: () => ghl.health(),
       ghlCapabilities: () => ghl.capabilities({ fresh: true }),
+      inboxAvailability: () => inbox.availability({ fresh: true }),
       store,
       auth,
     });
@@ -2209,6 +2211,38 @@ app.delete("/api/connect/account/:id", async (req, res) => {
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
+});
+
+// ---- shared inbox (Instagram/Facebook DMs, SMS, WhatsApp, email) -----------
+// Everything here refuses on HarperLinks' shared GoHighLevel location — see
+// the isolation rule at the top of src/inbox.js. The refusal is the feature.
+
+app.get("/api/inbox", async (req, res) => {
+  try {
+    res.json(await inbox.list({ limit: Number(req.query.limit) || 25, status: req.query.status || "all" }));
+  } catch (e) {
+    console.error("inbox list failed:", e.message);
+    res.status(400).json({ ok: false, error: ghl.friendlyError(e.message) });
+  }
+});
+
+app.get("/api/inbox/:id", async (req, res) => {
+  try {
+    res.json(await inbox.thread(req.params.id));
+  } catch (e) {
+    console.error("inbox thread failed:", e.message);
+    res.status(400).json({ ok: false, error: ghl.friendlyError(e.message) });
+  }
+});
+
+app.post("/api/inbox/reply", async (req, res) => {
+  const { contactId, channel, message } = req.body || {};
+  const out = await inbox.reply({ contactId, channel, message });
+  if (out.ok) {
+    tenant.run(req.user.accountId, () => store.logActivity("message",
+      `Replied on ${channel} to ${contactId}`));
+  }
+  res.status(out.ok ? 200 : 400).json(out);
 });
 
 // ---- insights & competitors --------------------------------------------------

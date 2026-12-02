@@ -96,7 +96,10 @@ function isConfigured() {
   return !!(c.token && c.locationId);
 }
 
-async function call(path, { method = "GET", body } = {}) {
+// `version` is per-endpoint, not per-API. The social planner is v3; searching
+// conversations is still on the dated 2021-04-15 header and answers 404 to v3.
+// Defaulting it and letting callers override is the only way both work.
+async function call(path, { method = "GET", body, version = "v3" } = {}) {
   const { token } = config();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -106,7 +109,7 @@ async function call(path, { method = "GET", body } = {}) {
       signal: ctrl.signal,
       headers: {
         Authorization: `Bearer ${token}`,
-        Version: "v3", // the social-planner endpoints use v3, not the dated header
+        Version: version,
         "Content-Type": "application/json",
         Accept: "application/json",
       },
@@ -463,8 +466,15 @@ function connectInfo() {
   return { locationId };
 }
 
+/** True when this account is riding on HarperLinks' shared location. */
+function isShared() {
+  return !!config().shared;
+}
+
 module.exports = {
   isConfigured, saveConfig, listAccounts, listAllAccounts, owns, linkedPlatforms, publishPost, health, connectInfo,
   oauthPlatforms, oauthStart, oauthAccounts, oauthAttach, removeAccount,
-  capabilities, friendlyError,
+  capabilities, friendlyError, isShared,
+  // for sibling integrations that speak to the same location (src/inbox.js)
+  apiCall: call, locationId: () => config().locationId, SCOPE_REFUSED,
 };
