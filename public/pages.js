@@ -2467,9 +2467,58 @@
       if (!HL.user || HL.user.role !== "admin") {
         return Promise.resolve(HL.emptyState("🔒", "This page is for the HarperLinks team."));
       }
-      return HL.api("/api/accounts").then(function (users) {
+      /* The plan list comes from the catalog, not from here. It used to be a
+         hand-written {professional, business, enterprise} — no Starter. So
+         Starter could not be picked when setting someone up, and because the
+         lookup fell back to "Professional · A$249", every Starter customer's
+         pill in HQ read Professional. Same hand-written-list bug that put
+         three plans on the billing page and scrambled the mobile prices. */
+      return Promise.all([
+        HL.api("/api/accounts"),
+        HL.api("/api/plans").catch(function () { return null; }),
+      ]).then(function (both) {
+        var users = both[0];
+        var catalog = both[1] || { plans: [], defaultPlan: "starter" };
+        var PLAN_IDS = catalog.plans.map(function (p) { return p.id; });
+        var PLAN_LABEL = {};
+        catalog.plans.forEach(function (p) { PLAN_LABEL[p.id] = p.name + " · A$" + p.priceAUD; });
+        var DEFAULT_PLAN = catalog.defaultPlan;
         var root = HL.el("div");
         root.appendChild(HL.el("p", "sec-intro", "Every paying customer gets their own account here — their data, posts and connections are completely separate from everyone else's."));
+
+        /* Readiness, at the top of the page where customers get made. Every
+           check behind this is something that fails silently in production:
+           the dashboard looks fine and the customer is the one who finds out. */
+        var pf = HL.el("section", "panel preflight");
+        pf.style.cssText = "max-width:720px;margin:0 auto 18px";
+        var pfHead = HL.el("div", "panel-head");
+        pfHead.appendChild(HL.el("h2", null, "Ready for a customer?"));
+        var pfState = HL.el("span", "hint", "checking…");
+        pfHead.appendChild(pfState);
+        pf.appendChild(pfHead);
+        var pfBody = HL.el("div", "panel-body");
+        pf.appendChild(pfBody);
+        root.appendChild(pf);
+
+        HL.api("/api/preflight").then(function (r) {
+          pfState.textContent = r.ready
+            ? (r.state === "ok" ? "Everything's set" : "Nothing blocking — some things worth knowing")
+            : "Something would break for a real customer";
+          pfState.className = "hint pf-" + r.state;
+          r.checks.forEach(function (c) {
+            var row = HL.el("div", "pf-row-chk pf-" + c.state);
+            row.appendChild(HL.el("span", "pf-dot", c.state === "ok" ? "✓" : c.state === "warn" ? "!" : "✕"));
+            var mid = HL.el("div", "pf-mid");
+            mid.appendChild(HL.el("div", "pf-title", c.title));
+            mid.appendChild(HL.el("div", "pf-detail", c.detail));
+            if (c.fix) mid.appendChild(HL.el("div", "pf-fix", c.fix));
+            row.appendChild(mid);
+            pfBody.appendChild(row);
+          });
+        }).catch(function (e) {
+          pfState.textContent = "couldn't check";
+          pfBody.appendChild(HL.el("div", "pf-detail", e.message));
+        });
 
         var addWrap = HL.el("div");
         addWrap.style.cssText = "max-width:720px;margin:0 auto 14px;display:flex;justify-content:flex-end";
@@ -2480,12 +2529,25 @@
           var nm = HL.input("Owner's name");
           var em = HL.input("Their email (this is their sign-in)");
           var pw = HL.input("Temporary password (they can change it later)");
+          // Which tier they bought. Without this every account made by hand
+          // landed on the catalog default with the wrong month's credits,
+          // whatever they actually paid for at the seminar.
+          var planSel = document.createElement("select");
+          planSel.className = "hl-select";
+          catalog.plans.forEach(function (p) {
+            var op = document.createElement("option");
+            op.value = p.id;
+            op.textContent = p.name + " · A$" + p.priceAUD + " · " + p.monthlyCredits.toLocaleString() + " credits";
+            if (p.id === DEFAULT_PLAN) op.selected = true;
+            planSel.appendChild(op);
+          });
           body.appendChild(HL.field("Business", biz));
           body.appendChild(HL.field("Owner", nm));
           body.appendChild(HL.field("Email", em));
+          body.appendChild(HL.field("Plan they bought", planSel));
           body.appendChild(HL.field("Temporary password — at least 8 characters", pw));
           HL.modal("New customer account", body, function () {
-            return HL.post("/api/accounts", { business: biz.value, name: nm.value, email: em.value, password: pw.value })
+            return HL.post("/api/accounts", { business: biz.value, name: nm.value, email: em.value, password: pw.value, plan: planSel.value })
               .then(function () { HL.toast("Account created — they can sign in now"); HL.navigate(); });
           }, "Create account");
         });
@@ -2499,8 +2561,6 @@
           root.appendChild(HL.emptyState("🏁", "No customers yet. When someone pays, create their account here and set them up within 7 days."));
           return root;
         }
-        var PLAN_LABEL = { professional: "Professional · A$249", business: "Business · A$499", enterprise: "Enterprise · A$999" };
-
         customers.forEach(function (u) {
           var row = HL.el("div", "lrow acct-row");
           row.appendChild(HL.el("div", "mono" + (u.disabled ? "" : " on"), (u.name || "?").charAt(0).toUpperCase()));
@@ -2510,7 +2570,12 @@
           // subscription pill: click it to change plan or status
           var planPill = HL.el("button", "plan-pill " + (u.planStatus || "trial"));
           planPill.type = "button";
-          planPill.textContent = (PLAN_LABEL[u.plan] || "Professional · A$249") + " · " + (u.planStatus || "trial");
+          // No plan stored means the catalog default, which is what every
+          // credit calculation already uses. The old fallback here said
+          // "Professional · A$249" — a different guess from the rest of the
+          // app, shown on the one page where the team checks what someone is on.
+          planPill.textContent = (PLAN_LABEL[u.plan] || PLAN_LABEL[DEFAULT_PLAN] || "—")
+            + " · " + (u.planStatus || "trial");
           planPill.title = "Change plan or subscription status";
           planPill.addEventListener("click", function () {
             var body = HL.el("div");
@@ -2525,7 +2590,14 @@
               });
               return s;
             }
-            var plan = sel(["professional", "business", "enterprise"], u.plan || "professional");
+            // Every plan the catalog sells, labelled with its real price.
+            // The old list left Starter out entirely, so a Starter customer
+            // could not be recorded as one — and opening this box for them
+            // pre-selected Professional, quietly upgrading them on save.
+            var plan = sel(PLAN_IDS, u.plan || DEFAULT_PLAN);
+            [].forEach.call(plan.options, function (op) {
+              if (PLAN_LABEL[op.value]) op.textContent = PLAN_LABEL[op.value];
+            });
             var status = sel(["trial", "active", "paused", "cancelled"], u.planStatus || "trial");
             body.appendChild(HL.field("Plan", plan));
             body.appendChild(HL.field("Subscription status", status));
@@ -2534,7 +2606,12 @@
             body.appendChild(hint);
             HL.modal("Subscription — " + u.name, body, function () {
               return HL.post("/api/accounts/" + u.id, { plan: plan.value, planStatus: status.value }, "PATCH")
-                .then(function () { HL.toast("Subscription updated"); HL.navigate(); });
+                .then(function (out) {
+                  HL.toast(out && out.granted
+                    ? "Subscription updated — and their first month's credits granted"
+                    : "Subscription updated");
+                  HL.navigate();
+                });
             }, "Save");
           });
           nameLine.appendChild(planPill);

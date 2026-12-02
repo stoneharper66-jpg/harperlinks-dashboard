@@ -597,6 +597,42 @@ app.post("/api/auth/return", (req, res) => {
   res.json({ ok: true, user: auth.publicUser(req.impersonator) });
 });
 
+// What HQ may put a customer on. Built from the catalog, never hand-listed —
+// the hand-written list on the Customer Accounts page had only three of the
+// four plans in it, so Starter could not be chosen at all and every Starter
+// customer's pill read "Professional · A$249".
+app.get("/api/plans", adminOnly, (_req, res) => {
+  const catalog = require("./src/credits/catalog");
+  res.json({
+    ok: true,
+    defaultPlan: catalog.DEFAULT_PLAN,
+    plans: catalog.PLAN_IDS.map((id) => ({
+      id,
+      name: catalog.PLANS[id].name,
+      priceAUD: catalog.PLANS[id].priceAUD,
+      monthlyCredits: catalog.PLANS[id].monthlyCredits,
+    })),
+  });
+});
+
+// Is this install ready for a paying customer? Every check in here is for
+// something that fails silently — see src/preflight.js.
+app.get("/api/preflight", adminOnly, async (_req, res) => {
+  try {
+    const out = await require("./src/preflight").run({
+      notify,
+      credentials: { get: (id) => tenant.run(tenant.MAIN, () => credentials.get(id)) },
+      ghlHealth: () => ghl.health(),
+      store,
+      auth,
+    });
+    res.json(out);
+  } catch (e) {
+    console.error("preflight failed:", e.message);
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 app.post("/api/accounts", adminOnly, async (req, res) => {
   try {
     const { name, email, password, business } = req.body || {};
@@ -606,11 +642,23 @@ app.post("/api/accounts", adminOnly, async (req, res) => {
     const taken = new Set([...store.listAccountIds(), ...auth.getUsers().map((u) => u.accountId)]);
     let id = slug, n = 2;
     while (taken.has(id)) id = `${slug}-${n++}`;
+    // The plan they actually bought, written onto the record. This used to
+    // read `user.plan` off a record that had only just been created and never
+    // had a plan set, so it silently resolved to the catalog default and was
+    // never stored: every customer set up by hand became Starter-on-a-trial
+    // no matter which tier they bought at the seminar.
+    const catalog = require("./src/credits/catalog");
+    const planId = catalog.PLAN_IDS.includes((req.body || {}).plan)
+      ? (req.body || {}).plan
+      : catalog.DEFAULT_PLAN;
     const user = auth.createUser({ name, email, password, role: "customer", accountId: id });
+    // An account made here is one HQ created because somebody paid, so it is
+    // active, not a trial sitting on a clock nobody is watching. setPlan
+    // hands back the record as it now stands, which is what HQ needs to see.
+    const saved = auth.setPlan(user.id, { plan: planId, planStatus: "active" });
     // Credits up front. Without this the customer signs in to a dashboard
     // with content, images and website edits already paused, because credits
     // used to arrive only with a paid invoice.
-    const planId = user.plan || require("./src/credits/catalog").DEFAULT_PLAN;
     await tenant.run(id, () =>
       require("./src/credits/ledger").grantWelcomeCredits({ planId, accountId: id }));
     // And put the team on duty. Credits with nobody switched on is still a
@@ -618,13 +666,17 @@ app.post("/api/accounts", adminOnly, async (req, res) => {
     tenant.run(id, () => require("./src/employees").activateSafeDefaults());
     tenant.run(id, () => store.logActivity("auth",
       `Account created for ${business || user.name} by the HarperLinks team — ${planId} credits granted`));
-    res.json({ ok: true, user });
+    // `saved`, not `user`: createUser hands back the record as it was BEFORE
+    // the plan was attached, so replying with that told HQ "starter" for a
+    // customer who had just been put on Business. Same trap claims.redeem()
+    // already fell into. publicUser both times, so no salt or hash goes out.
+    res.json({ ok: true, user: saved });
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
 });
 
-app.patch("/api/accounts/:userId", adminOnly, (req, res) => {
+app.patch("/api/accounts/:userId", adminOnly, async (req, res) => {
   try {
     const body = req.body || {};
     if (body.password !== undefined) auth.setPassword(req.params.userId, body.password);
@@ -634,7 +686,28 @@ app.patch("/api/accounts/:userId", adminOnly, (req, res) => {
     }
     const u = auth.getUsers().find((x) => x.id === req.params.userId);
     if (!u) return res.status(404).json({ error: "No such user." });
-    res.json({ ok: true, user: auth.publicUser(u) });
+
+    // Heal an account that has never been granted anything. Accounts made
+    // before HQ granted credits on creation have no ledger at all, so they
+    // open on "0 of 1,000" on day one — nothing is blocked, because
+    // enforcement skips an account that was never granted, but the customer
+    // is looking at a bar that says they have nothing. Putting a plan on
+    // them here is the moment we know which allowance they should have had.
+    // grantWelcomeCredits is idempotent per account, so this can never
+    // double-grant someone who already has their month.
+    let granted = null;
+    if (body.plan !== undefined) {
+      const ledger = require("./src/credits/ledger");
+      const planId = u.plan || require("./src/credits/catalog").DEFAULT_PLAN;
+      await tenant.run(u.accountId, async () => {
+        if (ledger.hasEverBeenGranted()) return;
+        await ledger.grantWelcomeCredits({ planId, accountId: u.accountId });
+        granted = planId;
+        store.logActivity("system",
+          `${require("./src/credits/catalog").plan(planId).name} credits granted — account had never been given any`);
+      });
+    }
+    res.json({ ok: true, user: auth.publicUser(u), granted });
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
