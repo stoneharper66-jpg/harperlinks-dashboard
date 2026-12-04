@@ -1,14 +1,14 @@
 /* HarperLinks Business OS — dashboard styles (shared token system with the landing page) */
 :root{
   --bg:#F6F8FC; --panel:#FFFFFF; --text:#0E1116; --muted:#55606E; --dim:#7A8494;
-  --accent:#16181D; --accent2:#16181D; --on-accent:#FFFFFF;
+  --accent:#0A6DD8; --accent2:#4458D8; --on-accent:#FFFFFF;
   --border:rgba(14,17,22,0.10);
   --card:#FFFFFF;
   --head:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
   --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
   --ease:cubic-bezier(.22,.61,.36,1); --ease-out:cubic-bezier(.16,1,.3,1); --t-fast:.16s; --t-mid:.32s;
-  --accent-border:rgba(22,24,29,.30); --accent-tint:rgba(22,24,29,.06);
-  --grad:linear-gradient(135deg,#2B2F37 0%,#121418 100%);
+  --accent-border:rgba(10,109,216,.32); --accent-tint:rgba(10,109,216,.08);
+  --grad:linear-gradient(135deg,#0A6DD8 0%,#4458D8 100%);
   --ok:#17A673; --warn:#B7791F; --bad:#D64545;
   --shadow:0 6px 20px rgba(14,17,22,.08);
   --ink-soft:#F2F5F9;
@@ -24,11 +24,10 @@
    system and is the default. Same tokens, different values — if a colour
    needs a special dark case, something is hardcoded that shouldn't be. */
 :root[data-theme="dark"]{
-  --grad:linear-gradient(135deg,#FFFFFF 0%,#D5DAE1 100%);
   --bg:#0B0E13; --panel:#151A22; --card:#151A22; --text:#E9EDF3; --muted:#9AA5B4; --dim:#66707F;
   --border:rgba(255,255,255,.09); --border-soft:rgba(255,255,255,.06);
-  --accent:#EDEFF3; --accent2:#EDEFF3; --on-accent:#101217;
-  --accent-border:rgba(255,255,255,.35); --accent-tint:rgba(255,255,255,.09);
+  --accent:#4D9DF0; --accent2:#7B8CF0; --on-accent:#FFFFFF;
+  --accent-border:rgba(77,157,240,.42); --accent-tint:rgba(77,157,240,.14);
   --ok:#30C08B; --warn:#D9A43C; --bad:#ED6B6B;
   --shadow:0 6px 20px rgba(0,0,0,.45);
   --ink-soft:#1A212B;
@@ -379,7 +378,7 @@ button.side-soon.open svg{transform:rotate(180deg)}
 }
 .cc-title{font-family:var(--head);font-weight:500;font-size:clamp(28px,4.4vw,44px);letter-spacing:-0.02em;
   color:var(--text);text-align:center;margin:0 0 38px;animation:ccIn .7s var(--ease-out) both}
-.cc-title .ttl-name{background:linear-gradient(100deg,var(--dim) 0%,var(--text) 38%,var(--text) 62%,var(--dim) 100%);
+.cc-title .ttl-name{background:linear-gradient(100deg,var(--accent) 0%,var(--accent2) 35%,var(--accent) 70%,var(--accent2) 100%);
   background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
   -webkit-text-fill-color:transparent;font-weight:700}
 @keyframes ttlShimmer{to{background-position:220% 0}}
