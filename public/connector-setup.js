@@ -31,6 +31,116 @@
     return el;
   }
 
+  /* ---- "Show me how", step by step ----------------------------------------
+     The api-key apps ask a business owner to go spelunking in a developer
+     console. A sentence of instructions wasn't enough: each app gets
+     numbered steps, and each step draws WHERE to click — a stylised window
+     with the menu path lit up. Stylised on purpose: a real screenshot goes
+     stale the day the provider redesigns; the shape of "sidebar → this item"
+     doesn't. */
+
+  function pathArt(path, field) {
+    var W = 340, H = 118, X = 10;
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="guide-art" aria-hidden="true">';
+    // window chrome
+    s += '<rect x="1" y="1" width="' + (W - 2) + '" height="' + (H - 2) + '" rx="10" class="ga-win"/>';
+    s += '<circle cx="16" cy="14" r="3.2" class="ga-dot r"/><circle cx="27" cy="14" r="3.2" class="ga-dot y"/><circle cx="38" cy="14" r="3.2" class="ga-dot g"/>';
+    // breadcrumb path across the top
+    var bx = 54;
+    path.forEach(function (p, i) {
+      var w = p.length * 6.4 + 18;
+      var last = i === path.length - 1;
+      s += '<rect x="' + bx + '" y="7" width="' + w + '" height="15" rx="7.5" class="ga-crumb' + (last ? ' hot' : '') + '"/>';
+      s += '<text x="' + (bx + w / 2) + '" y="17.5" text-anchor="middle" class="ga-t' + (last ? ' hot' : '') + '">' + p + '</text>';
+      bx += w + 4;
+      if (!last) { s += '<text x="' + (bx + 1) + '" y="17.5" class="ga-sep">›</text>'; bx += 12; }
+    });
+    // sidebar with the target row lit
+    s += '<rect x="' + X + '" y="32" width="92" height="' + (H - 42) + '" rx="7" class="ga-side"/>';
+    for (var i2 = 0; i2 < 4; i2++) {
+      var y = 41 + i2 * 18;
+      var hot = i2 === 2;
+      s += '<rect x="' + (X + 7) + '" y="' + y + '" width="78" height="11" rx="5.5" class="ga-row' + (hot ? ' hot' : '') + '"/>';
+      if (hot) s += '<path d="M' + (X + 99) + ' ' + (y + 5.5) + ' l7 -4 v8 z" class="ga-arrow"/>';
+    }
+    // the content pane with the field to copy
+    s += '<rect x="112" y="32" width="' + (W - 122) + '" height="' + (H - 42) + '" rx="7" class="ga-pane"/>';
+    if (field) {
+      s += '<text x="124" y="56" class="ga-label">' + field + '</text>';
+      s += '<rect x="122" y="63" width="' + (W - 160) + '" height="20" rx="6" class="ga-field"/>';
+      s += '<text x="132" y="77" class="ga-mono">••••••••••••</text>';
+      s += '<rect x="' + (W - 34) + '" y="63" width="20" height="20" rx="6" class="ga-copy"/>';
+      s += '<path d="M' + (W - 29) + ' 69 h7 v9 h-7 z M' + (W - 27) + ' 67 h7 v9" class="ga-copy-ic"/>';
+    }
+    return s + "</svg>";
+  }
+
+  // Each step: what to do, and a picture of where. `copy` names the value
+  // they're there to collect.
+  var GUIDES = {
+    twilio: [
+      { say: "Sign in at console.twilio.com. The front page is your account home.", path: ["Twilio Console"], copy: null },
+      { say: "On that first page, find the Account Info box. Copy the Account SID, then press the eye icon and copy the Auth Token.", path: ["Console", "Account Info"], copy: "Account SID" },
+      { say: "Your number lives under Phone Numbers → Manage → Active numbers. Copy it with the country code, like +61…", path: ["Phone Numbers", "Manage", "Active numbers"], copy: "Phone number" },
+      { say: "Paste all three below and press Test — we check with Twilio before anything is saved.", path: null, copy: null },
+    ],
+    whatsapp: [
+      { say: "Go to developers.facebook.com → My Apps. Open your app, or create one and pick the Business type.", path: ["My Apps", "Your app"], copy: null },
+      { say: "Add the WhatsApp product to the app, then open API Setup.", path: ["WhatsApp", "API Setup"], copy: null },
+      { say: "That page shows the Phone number ID and the WhatsApp Business Account ID — copy both.", path: ["WhatsApp", "API Setup"], copy: "Phone number ID" },
+      { say: "Tokens on that page expire in 24 hours. For one that lasts: Business Settings → System users → create one → Generate token, ticking whatsapp_business_messaging.", path: ["Business Settings", "System users"], copy: "Permanent token" },
+    ],
+    shopify: [
+      { say: "In Shopify admin: Settings → Apps and sales channels → Develop apps.", path: ["Settings", "Apps and sales channels", "Develop apps"], copy: null },
+      { say: "Create an app — call it HarperLinks so future-you knows what it is.", path: ["Develop apps", "Create an app"], copy: null },
+      { say: "Under Configuration, give the Admin API read access to products and orders, then install the app.", path: ["Configuration", "Admin API scopes"], copy: null },
+      { say: "Reveal the Admin API access token — Shopify shows it exactly once — and paste it below with your store address (your-store.myshopify.com).", path: ["API credentials", "Admin API access token"], copy: "Access token" },
+    ],
+    wordpress: [
+      { say: "Log in to your WordPress admin as an administrator and open Users → Profile.", path: ["Users", "Profile"], copy: null },
+      { say: "Scroll to Application Passwords. Type HarperLinks as the name and press Add New.", path: ["Profile", "Application Passwords"], copy: null },
+      { say: "Copy the password it shows — spaces and all. It appears exactly once.", path: ["Application Passwords"], copy: "Application password" },
+      { say: "Paste your site address, your username, and that password below.", path: null, copy: null },
+    ],
+    videoai: [
+      { say: "Open your video provider's dashboard — whichever one you use.", path: ["Your provider"], copy: null },
+      { say: "Find API keys under account or developer settings and create one.", path: ["Settings", "API keys"], copy: "API key" },
+      { say: "Paste it below, pick the provider from the list, and press Test.", path: null, copy: null },
+    ],
+  };
+
+  function buildGuide(id) {
+    var steps = GUIDES[id];
+    if (!steps) return null;
+    var wrap = HL.el("div", "guide-wrap");
+    var tog = HL.el("button", "guide-toggle");
+    tog.type = "button";
+    tog.innerHTML = "Show me how, step by step <svg viewBox='0 0 24 24' width='12' height='12' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>";
+    var box = HL.el("div", "guide-box");
+    var inner = HL.el("div", "guide-in");
+    steps.forEach(function (st, i) {
+      var step = HL.el("div", "guide-step");
+      var head = HL.el("div", "guide-head");
+      head.appendChild(HL.el("span", "guide-num", String(i + 1)));
+      head.appendChild(HL.el("p", "guide-say", st.say));
+      step.appendChild(head);
+      if (st.path) {
+        var art = HL.el("div");
+        art.innerHTML = pathArt(st.path, st.copy);
+        step.appendChild(art.firstChild);
+      }
+      inner.appendChild(step);
+    });
+    box.appendChild(inner);
+    tog.addEventListener("click", function () {
+      var open = box.classList.toggle("open");
+      tog.classList.toggle("open", open);
+    });
+    wrap.appendChild(tog);
+    wrap.appendChild(box);
+    return wrap;
+  }
+
   /**
    * The setup window for one app.
    * onDone runs after anything that changed the app's state, so the page
@@ -41,6 +151,8 @@
       var body = HL.el("div", "conn-body");
 
       if (app.instructions) body.appendChild(HL.el("p", "conn-how", app.instructions));
+      var guide = buildGuide(id);
+      if (guide && !app.configured) body.appendChild(guide);
 
       var msg = HL.el("div", "conn-msgs");
       body.appendChild(msg);
