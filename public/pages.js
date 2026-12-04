@@ -90,115 +90,14 @@
         main.appendChild(chat.querySelector(".cc-compose"));
         root.appendChild(main);
 
-        /* The first screen is ONLY the hero: logo, greeting, question, input.
-           Everything else — suggestions, what's happening, the team — lives
-           under the fold behind a bobbing cue. The spacer does the pushing,
-           so engaged mode's grid (which lays out .cc's direct children)
-           never sees a new wrapper around .cc-main or .cc-bench. */
-        var push = HL.el("div", "cc-push");
-        root.appendChild(push);
-        var fold = HL.el("div", "cc-fold");
-        root.appendChild(fold);
-        var cue = HL.el("button", "cc-cue");
-        cue.type = "button";
-        cue.title = "What's happening";
-        cue.setAttribute("aria-label", "Scroll to what's happening");
-        cue.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
-        cue.addEventListener("click", function () {
-          fold.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
-        push.appendChild(cue);
-
-        var sugs = HL.el("div", "cc-sugs");
-        // Once the team knows the business, the suggestions are its trade's
-        // own — "chase every quote I haven't heard back on" for a builder,
-        // "fill next week's quiet slots" for a salon. Generic prompts are
-        // what make software feel like it was written for somebody else.
-        var ICONS = ["pen", "film", "cal", "bell"];
-        var items = profile.configured
-          ? (HL.niche.suggestions || []).slice(0, 4).map(function (text, i) {
-              return [ICONS[i] || "pen", text];
-            })
-          : [
-              ["globe", "Learn my business from my website"],
-              ["film", "Make me a TikTok video"],
-              ["bell", "Remind me to follow up tomorrow 9am"],
-            ];
-        if (!items.length) items = [["pen", "Plan my week's content"], ["cal", "What's my day look like?"]];
-        items.forEach(function (it) {
-          var b = HL.el("button", "cc-sug");
-          b.innerHTML = SUG_ICONS[it[0]] + "<span>" + HL.esc(it[1]) + "</span>";
-          b.addEventListener("click", function () {
-            chat._send(it[1] === "Learn my business from my website" ? "Ingest my website" : it[1]);
-          });
-          sugs.appendChild(b);
-        });
-        if (empDef) sugs.style.display = "none";
-        fold.appendChild(sugs);
-
-        // the team, linked — glowing when active; click to talk to that bot
-        var strip = HL.el("div", "cc-team");
-        emps.forEach(function (e, ei) {
-          var cell = HL.el("div", "cc-team-cell");
-          cell.style.animationDelay = (0.06 * ei) + "s";
-          var b = HL.el("button", "cc-team-m" + (e.enabled ? " on" : "") + (emp === e.id ? " sel" : ""));
-          b.title = e.name + " — " + e.role + (e.enabled ? "" : " (off)");
-          b.dataset.emp = e.id;
-          b.innerHTML = '<span class="tm-ring"></span>' +
-            (HL.botFace ? '<span class="tm-face">' + HL.botFace(e.id) + "</span>"
-                        : '<span class="tm-init">' + HL.esc(e.name.charAt(0)) + "</span>");
-          b.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
-          cell.appendChild(b);
-          var who = HL.el("span", "tm-name", e.name);
-          cell.appendChild(who);
-          cell.appendChild(HL.el("span", "tm-role", e.role));
-          strip.appendChild(cell);
-        });
-        var stripWrap = HL.el("div", "cc-teamwrap");
-        stripWrap.appendChild(HL.el("div", "cc-teamlabel", "Your AI team"));
-        stripWrap.appendChild(strip);
-        fold.appendChild(stripWrap);
-
+        /* Home is the hero and nothing else: the mark, a greeting, one
+           question, one input. The chips, the what's-happening digest and
+           the team strip are gone on Stone's call — the team lives on AI
+           Team, the digest on Analytics. The one thing kept is the single
+           nudge line, because "your posts aren't really publishing" is not
+           a thing to hide from a paying customer. */
         root.appendChild(bench);
 
-        // What's happening, in plain English — Terry-proof. Four short lines,
-        // real numbers, each one tap from the thing itself. Gone once you chat.
-        Promise.all([HL.api("/api/report?quick=1"), HL.api("/api/activity")]).then(function (td) {
-          var facts = (td[0] && td[0].facts) || {};
-          var acts = td[1] || [];
-          var today = new Date().toDateString();
-          var doneToday = acts.filter(function (a) { return new Date(a.at).toDateString() === today; });
-          var lines = [];
-          if (facts.scheduledAhead) lines.push(["📅", facts.scheduledAhead + " post" + (facts.scheduledAhead > 1 ? "s are" : " is") + " lined up and going out on schedule", "social"]);
-          if (facts.drafts) lines.push(["✍️", facts.drafts + " post" + (facts.drafts > 1 ? "s are" : " is") + " waiting for your OK", "social"]);
-          if (facts.newLeads) lines.push(["👤", facts.newLeads + " new enquir" + (facts.newLeads > 1 ? "ies" : "y") + " came in today", "crm"]);
-          if (facts.overdueFollowUps) lines.push(["⏰", facts.overdueFollowUps + " customer" + (facts.overdueFollowUps > 1 ? "s" : "") + " need" + (facts.overdueFollowUps > 1 ? "" : "s") + " a follow-up call", "crm"]);
-          if (doneToday.length) lines.push(["🤖", "Your AI team did " + doneToday.length + " thing" + (doneToday.length > 1 ? "s" : "") + " today — tap to see the list", function () {
-            var body = HL.el("div");
-            doneToday.slice(0, 20).forEach(function (a) {
-              var r = HL.el("div");
-              r.style.cssText = "padding:9px 2px;border-bottom:1px solid var(--border);font-size:13.5px;color:var(--text)";
-              r.innerHTML = HL.esc(a.message) + ' <span style="color:var(--dim);font-size:12px">· ' + HL.esc(HL.fmtWhen(a.at)) + "</span>";
-              body.appendChild(r);
-            });
-            HL.modal("What your team did today", body);
-          }]);
-          if (!lines.length) lines.push(["🌤", "All quiet — nothing needs you right now", null]);
-          var panel = HL.el("div", "cc-today");
-          panel.appendChild(HL.el("div", "cc-today-h", "What's happening"));
-          lines.slice(0, 4).forEach(function (l) {
-            var r = HL.el("button", "cc-today-row" + (l[2] ? "" : " still"));
-            r.type = "button";
-            r.innerHTML = '<span class="ct-ico">' + l[0] + '</span><span>' + HL.esc(l[1]) + "</span>" + (l[2] ? '<span class="ct-go">→</span>' : "");
-            if (typeof l[2] === "function") r.addEventListener("click", l[2]);
-            else if (l[2]) r.addEventListener("click", function () { location.hash = "#/" + l[2]; });
-            panel.appendChild(r);
-          });
-          if (!empDef) fold.insertBefore(panel, stripWrap);
-        }).catch(function () {});
-
-        // One quiet line, only when something genuinely blocks the automation —
-        // not a dashboard, just the next step.
         HL.api("/api/connections").then(function (conn) {
           var nudges = [];
           if (!profile.configured) {
@@ -216,7 +115,7 @@
             });
             bar.appendChild(b);
           });
-          root.insertBefore(bar, stripWrap);
+          root.appendChild(bar);
         }).catch(function () {});
 
         return root;

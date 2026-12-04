@@ -1,14 +1,14 @@
 /* HarperLinks Business OS — dashboard styles (shared token system with the landing page) */
 :root{
   --bg:#F6F8FC; --panel:#FFFFFF; --text:#0E1116; --muted:#55606E; --dim:#7A8494;
-  --accent:#0A6DD8; --accent2:#4458D8; --on-accent:#FFFFFF;
+  --accent:#0A6DD8; --accent2:#7C5CFF; --on-accent:#FFFFFF;
   --border:rgba(14,17,22,0.10);
   --card:#FFFFFF;
   --head:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
   --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
   --ease:cubic-bezier(.22,.61,.36,1); --ease-out:cubic-bezier(.16,1,.3,1); --t-fast:.16s; --t-mid:.32s;
   --accent-border:rgba(10,109,216,.32); --accent-tint:rgba(10,109,216,.08);
-  --grad:linear-gradient(135deg,#0A6DD8 0%,#4458D8 100%);
+  --grad:linear-gradient(120deg,#2E7CF6 0%,#7C5CFF 100%);
   --ok:#17A673; --warn:#B7791F; --bad:#D64545;
   --shadow:0 6px 20px rgba(14,17,22,.08);
   --ink-soft:#F2F5F9;
@@ -26,7 +26,7 @@
 :root[data-theme="dark"]{
   --bg:#0B0E13; --panel:#151A22; --card:#151A22; --text:#E9EDF3; --muted:#9AA5B4; --dim:#66707F;
   --border:rgba(255,255,255,.09); --border-soft:rgba(255,255,255,.06);
-  --accent:#4D9DF0; --accent2:#7B8CF0; --on-accent:#FFFFFF;
+  --accent:#4D9DF0; --accent2:#8B7CFF; --on-accent:#FFFFFF;
   --accent-border:rgba(77,157,240,.42); --accent-tint:rgba(77,157,240,.14);
   --ok:#30C08B; --warn:#D9A43C; --bad:#ED6B6B;
   --shadow:0 6px 20px rgba(0,0,0,.45);
@@ -325,7 +325,7 @@ button.side-soon.open svg{transform:rotate(180deg)}
 .bigcal-more{font-size:10px;font-weight:700;color:var(--accent);padding:2px 7px;font-family:var(--head)}
 
 /* ===================== command centre (open, boxless) ===================== */
-.cc{position:relative;display:flex;flex-direction:column;align-items:center;min-height:calc(100vh - 140px);padding-top:clamp(120px,26vh,320px)}
+.cc{position:relative;display:flex;flex-direction:column;align-items:center;min-height:calc(100vh - 170px);padding-top:clamp(16px,4vh,48px);padding-bottom:8vh;justify-content:center}
 /* slow-breathing aurora behind the hero — pure ambience, zero layout impact */
 .cc::before,.cc::after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(40px);pointer-events:none}
 .cc::before{width:560px;height:560px;left:calc(50% - 560px);top:6%;background:radial-gradient(circle,color-mix(in srgb, var(--accent) 17%, transparent),transparent 65%);animation:auroraA 13s ease-in-out infinite}
@@ -688,10 +688,18 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 .toast{box-shadow:0 14px 34px rgba(14,17,22,.12),0 0 24px color-mix(in srgb, var(--accent) 15%, transparent);border:1px solid var(--border)}
 
 /* command-centre hero logo — transparent PNG, glowing & swaying */
-.cc-logo{display:block;margin:0 auto 6px;color:var(--text);line-height:0;
-  animation:ccIn .7s var(--ease-out) both, ccFloat 6.5s 1s ease-in-out infinite;
-  filter:drop-shadow(0 0 22px color-mix(in srgb, var(--accent) 16%, transparent))}
-.cc-logo svg{display:block}
+.cc-logo{position:relative;display:block;margin:0 auto 10px;color:var(--text);line-height:0;
+  animation:ccIn .7s var(--ease-out) both, ccFloat 6.5s 1s ease-in-out infinite}
+.cc-logo svg{display:block;position:relative;z-index:1}
+/* a two-hue halo behind the ink mark — the one place the brand glows */
+.cc-logo::before{content:"";position:absolute;left:50%;top:50%;width:190px;height:190px;z-index:0;
+  margin:-95px 0 0 -95px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 36% 38%,rgba(46,124,246,.4),transparent 58%),
+             radial-gradient(circle at 66% 64%,rgba(124,92,255,.32),transparent 60%);
+  filter:blur(22px);animation:haloBreathe 5s ease-in-out infinite}
+:root[data-theme="dark"] .cc-logo::before{
+  background:radial-gradient(circle at 36% 38%,rgba(77,157,240,.5),transparent 58%),
+             radial-gradient(circle at 66% 64%,rgba(139,124,255,.4),transparent 60%)}
 .cc.engaged .cc-logo{display:none}
 
 @media(prefers-reduced-motion:reduce){
@@ -2233,17 +2241,17 @@ body { background: var(--ground); }
 .os-main::before { background-image: radial-gradient(var(--dots) 1px, transparent 1.4px); }
 
 /* each page its own light */
-body[data-page="overview"]     { --pg-a: color-mix(in srgb, var(--accent) 17%, transparent); --pg-b: color-mix(in srgb, var(--accent) 12%, transparent); }
-body[data-page="social"]       { --pg-a: color-mix(in srgb, var(--accent) 15%, transparent); --pg-b: color-mix(in srgb, var(--accent) 12%, transparent); }
-body[data-page="website"]      { --pg-a: rgba(239,68,68,.11);  --pg-b: color-mix(in srgb, var(--accent) 13%, transparent); }
-body[data-page="crm"]          { --pg-a: rgba(245,158,11,.13); --pg-b: color-mix(in srgb, var(--accent) 10%, transparent); }
-body[data-page="appointments"] { --pg-a: rgba(20,184,166,.14); --pg-b: color-mix(in srgb, var(--accent) 11%, transparent); }
-body[data-page="analytics"]    { --pg-a: color-mix(in srgb, var(--accent) 15%, transparent);  --pg-b: color-mix(in srgb, var(--accent) 12%, transparent); }
-body[data-page="employees"]    { --pg-a: color-mix(in srgb, var(--accent) 15%, transparent); --pg-b: color-mix(in srgb, var(--accent) 11%, transparent); }
-body[data-page="integrations"] { --pg-a: color-mix(in srgb, var(--accent) 15%, transparent); --pg-b: color-mix(in srgb, var(--accent) 11%, transparent); }
-body[data-page="settings"]     { --pg-a: rgba(85,96,110,.13);  --pg-b: color-mix(in srgb, var(--accent) 10%, transparent); }
-body[data-page="automations"]  { --pg-a: rgba(245,158,11,.12); --pg-b: color-mix(in srgb, var(--accent) 12%, transparent); }
-body[data-page="billing"]      { --pg-a: rgba(23,166,115,.13); --pg-b: color-mix(in srgb, var(--accent) 10%, transparent); }
+body[data-page="overview"]     { --pg-a: rgba(46,124,246,.17);  --pg-b: rgba(124,92,255,.13); }
+body[data-page="social"]       { --pg-a: rgba(124,92,255,.16);  --pg-b: rgba(14,165,233,.12); }
+body[data-page="website"]      { --pg-a: rgba(239,68,68,.11);   --pg-b: rgba(46,124,246,.13); }
+body[data-page="crm"]          { --pg-a: rgba(245,158,11,.14);  --pg-b: rgba(124,92,255,.11); }
+body[data-page="appointments"] { --pg-a: rgba(20,184,166,.15);  --pg-b: rgba(46,124,246,.11); }
+body[data-page="analytics"]    { --pg-a: rgba(124,92,255,.16);  --pg-b: rgba(14,165,233,.12); }
+body[data-page="employees"]    { --pg-a: rgba(139,92,246,.16);  --pg-b: rgba(46,124,246,.11); }
+body[data-page="integrations"] { --pg-a: rgba(14,165,233,.15);  --pg-b: rgba(124,92,255,.11); }
+body[data-page="settings"]     { --pg-a: rgba(85,96,110,.13);   --pg-b: rgba(46,124,246,.10); }
+body[data-page="automations"]  { --pg-a: rgba(245,158,11,.13);  --pg-b: rgba(124,92,255,.12); }
+body[data-page="billing"]      { --pg-a: rgba(23,166,115,.13);  --pg-b: rgba(46,124,246,.11); }
 
 /* ---- panels ---- */
 .panel {
@@ -3085,22 +3093,8 @@ body { background: var(--bg); }
 .ga-copy{fill:var(--accent-tint);stroke:var(--accent-border)}
 .ga-copy-ic{fill:none;stroke:var(--accent);stroke-width:1.2}
 
-/* ---- Home: the first screen is only the hero ------------------------------ */
-/* Spacer, not wrapper: engaged mode lays out .cc's direct children as a
-   grid, so the hero group is pushed apart from the fold by .cc-push instead
-   of being re-parented. The maths: topbar + the hero's own padding + logo +
-   title + composer ≈ 26vh + 420px, so the spacer takes up the rest of the
-   first viewport and never collapses below 48px on short windows. */
-.cc:not(.engaged) .cc-push{display:flex;align-items:flex-end;justify-content:center;
-  height:max(48px,calc(100dvh - 395px))}
-.cc-fold{display:flex;flex-direction:column;align-items:center;width:100%;padding-top:26px;scroll-margin-top:76px}
-.cc.engaged .cc-push,.cc.engaged .cc-fold{display:none}
-.cc-cue{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
-  border:1px solid var(--border);background:var(--panel);color:var(--muted);box-shadow:var(--lift-1);
-  animation:cueBob 2.8s ease-in-out infinite;transition:color .2s,border-color .2s,transform .2s}
-.cc-cue:hover{color:var(--accent);border-color:var(--accent-border)}
-@keyframes cueBob{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
-@media (prefers-reduced-motion: reduce){.cc-cue{animation:none}}
+/* Home is hero-only now — the fold, its spacer and the bobbing cue are gone,
+   and safe-center in the depth layer does the centring. */
 
 /* ---- Customers: the pipeline laid flat ------------------------------------ */
 .crm-chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
