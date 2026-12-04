@@ -1222,10 +1222,95 @@
           root.appendChild(bar);
 
           var t = stats.totals;
+          var fmtWhen = function (d) {
+            return new Date(d).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+          };
 
-          // Shopify-style metric card: small label, big number, honest delta
-          // (second half of the period vs the first), spark bars per day.
-          function anaCard(label, value, sub, seriesKey) {
+          /* Every box opens. A grid owns one drawer below it; clicking a
+             card fills the drawer (day-by-day bars + the actual recent
+             items) and slides it open — grid-template-rows 0fr→1fr, so the
+             motion is real layout, not a jump cut. Click again to close,
+             click a sibling to switch. */
+          function section() {
+            var wrap = HL.el("div", "ana-sec");
+            var grid = HL.el("div", "ana-grid");
+            var det = HL.el("div", "ana-detail");
+            var inner = HL.el("div", "ana-detail-in");
+            det.appendChild(inner);
+            wrap.appendChild(grid);
+            wrap.appendChild(det);
+            return { wrap: wrap, grid: grid, det: det, inner: inner };
+          }
+
+          function closeAll() {
+            [].forEach.call(root.querySelectorAll(".ana-detail.open"), function (d) { d.classList.remove("open"); });
+            [].forEach.call(root.querySelectorAll(".ana-card.sel"), function (c) { c.classList.remove("sel"); });
+          }
+
+          function openDetail(sec, card, spec) {
+            var wasOpen = card.classList.contains("sel");
+            closeAll();
+            if (wasOpen) return;
+            card.classList.add("sel");
+
+            var box = HL.el("div", "ana-detail-card" + (spec.seriesKey ? "" : " one"));
+            if (spec.seriesKey) {
+              var left = HL.el("div");
+              left.appendChild(HL.el("div", "ana-d-title", "Day by day · last " + days + " days"));
+              var bars = HL.el("div", "ana-bars");
+              var vv = stats.series.map(function (d) { return d[spec.seriesKey] || 0; });
+              var max = Math.max.apply(null, vv.concat([1]));
+              vv.forEach(function (v) {
+                var b = HL.el("i");
+                b.dataset.h = Math.max(2, Math.round((v / max) * 100));
+                b.style.height = "2%";
+                b.title = v;
+                bars.appendChild(b);
+              });
+              left.appendChild(bars);
+              var ax = HL.el("div", "ana-bars-x");
+              ax.appendChild(HL.el("span", null, fmtWhen(stats.series[0].day)));
+              ax.appendChild(HL.el("span", null, "today"));
+              left.appendChild(ax);
+              box.appendChild(left);
+            }
+            var right = HL.el("div");
+            right.appendChild(HL.el("div", "ana-d-title", spec.listTitle));
+            var list = HL.el("div", "ana-d-list");
+            list.appendChild(HL.el("div", "ana-d-empty", "Loading…"));
+            right.appendChild(list);
+            box.appendChild(right);
+
+            sec.inner.innerHTML = "";
+            sec.inner.appendChild(box);
+            sec.det.classList.add("open");
+            // bars grow as the drawer opens — height is transitioned, so
+            // setting the real value one frame later animates it
+            requestAnimationFrame(function () {
+              [].forEach.call(box.querySelectorAll(".ana-bars i"), function (b) {
+                b.style.height = b.dataset.h + "%";
+              });
+            });
+
+            Promise.resolve().then(spec.rows).then(function (rows) {
+              list.innerHTML = "";
+              if (!rows || !rows.length) {
+                list.appendChild(HL.el("div", "ana-d-empty", spec.empty || "Nothing here for this period yet."));
+                return;
+              }
+              rows.slice(0, 8).forEach(function (r) {
+                var el = HL.el("div", "ana-d-row");
+                el.appendChild(HL.el("span", "t", r.t));
+                if (r.s) el.appendChild(HL.el("span", "s", r.s));
+                list.appendChild(el);
+              });
+            }).catch(function () {
+              list.innerHTML = "";
+              list.appendChild(HL.el("div", "ana-d-empty", "Couldn't load that just now."));
+            });
+          }
+
+          function anaCard(sec, label, value, sub, seriesKey, spec) {
             var card = HL.el("div", "ana-card");
             card.appendChild(HL.el("div", "ana-label", label));
             card.appendChild(HL.el("div", "ana-value", String(value)));
@@ -1252,33 +1337,126 @@
               });
               card.appendChild(spark);
             }
-            return card;
+            if (spec) {
+              spec.seriesKey = seriesKey;
+              card.classList.add("can-open");
+              card.setAttribute("role", "button");
+              card.tabIndex = 0;
+              card.appendChild(HL.el("span", "ana-caret", "⌄"));
+              card.addEventListener("click", function () { openDetail(sec, card, spec); });
+              card.addEventListener("keydown", function (e) {
+                if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDetail(sec, card, spec); }
+              });
+            }
+            sec.grid.appendChild(card);
           }
 
           root.appendChild(HL.el("h3", "cmd-h", "Business performance"));
-          var row = HL.el("div", "ana-grid");
-          row.appendChild(anaCard("New leads", t.leads, t.conversion === null ? "no conversions yet" : t.conversion + "% become customers", "leads"));
-          row.appendChild(anaCard("Appointments", t.appointments, t.upcoming + " coming up", "appointments"));
-          row.appendChild(anaCard("Posts published", t.postsPublished, "via the pipeline", "published"));
-          row.appendChild(anaCard("Automation runs", stats.series.reduce(function (n, d) { return n + d.automations; }, 0), "in this period", "automations"));
-          root.appendChild(row);
+          var s1 = section();
+          anaCard(s1, "New " + HL.word("leads", "leads").toLowerCase(), t.leads,
+            t.conversion === null ? "no conversions yet" : t.conversion + "% become customers", "leads", {
+              listTitle: "Latest " + HL.word("leads", "enquiries").toLowerCase(),
+              rows: function () {
+                return HL.api("/api/leads").then(function (ls) {
+                  return ls.slice().sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); })
+                    .map(function (l) { return { t: l.name || l.email || "Someone", s: (HL.stageLabel(l.status || "new")) + " · " + fmtWhen(l.createdAt) }; });
+                });
+              },
+            });
+          anaCard(s1, HL.word("appointments", "Appointments"), t.appointments, t.upcoming + " coming up", "appointments", {
+            listTitle: "Coming up",
+            rows: function () {
+              return HL.api("/api/appointments").then(function (as) {
+                return as.filter(function (a) { return a.status !== "cancelled" && a.startsAt; })
+                  .sort(function (a, b) { return new Date(a.startsAt) - new Date(b.startsAt); })
+                  .filter(function (a) { return new Date(a.startsAt) > new Date(Date.now() - 864e5); })
+                  .map(function (a) {
+                    return { t: a.title || a.with || a.name || "Appointment",
+                             s: new Date(a.startsAt).toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) };
+                  });
+              });
+            },
+            empty: "Nothing booked ahead yet.",
+          });
+          anaCard(s1, "Posts published", t.postsPublished, "via the pipeline", "published", {
+            listTitle: "Recently published",
+            rows: function () {
+              return HL.api("/api/posts").then(function (ps) {
+                return ps.filter(function (p) { return p.status === "published"; })
+                  .sort(function (a, b) { return new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0); })
+                  .map(function (p) {
+                    return { t: String(p.text || p.caption || "Post").slice(0, 64),
+                             s: (p.platform || "") + (p.publishedAt ? " · " + fmtWhen(p.publishedAt) : "") };
+                  });
+              });
+            },
+            empty: "Nothing has gone out yet — it will land here when it does.",
+          });
+          anaCard(s1, "Automation runs",
+            stats.series.reduce(function (n, d) { return n + d.automations; }, 0), "in this period", "automations", {
+              listTitle: "Latest runs",
+              rows: function () {
+                return HL.api("/api/activity").then(function (a) {
+                  return a.filter(function (x) { return x.type === "automation"; })
+                    .map(function (x) { return { t: x.message, s: fmtWhen(x.at) }; });
+                });
+              },
+              empty: "No automations have fired yet — build one on the Automations page.",
+            });
+          root.appendChild(s1.wrap);
 
           /* -- what the AI team actually did, counted not claimed -- */
           Promise.all([HL.api("/api/activity"), HL.api("/api/budget"), HL.api("/api/tasks")]).then(function (xa) {
             var acts = xa[0] || [], bud = xa[1] || {}, tasks = xa[2] || [];
-            var hdr = HL.el("h3", "cmd-h", "Your AI team's work");
-            var row2 = HL.el("div", "ana-grid");
             var byAI = acts.filter(function (a) { return ["content", "ingested", "research", "auto", "published"].indexOf(a.type) >= 0; });
-            row2.appendChild(anaCard("Actions logged", acts.length, "everything is auditable"));
-            row2.appendChild(anaCard("AI work items", byAI.length, "posts, scans, research, publishes"));
-            row2.appendChild(anaCard("Open tasks", tasks.filter(function (x) { return x.status !== "done"; }).length, "handed to you"));
+            var hdr = HL.el("h3", "cmd-h", "Your AI team's work");
+            var s2 = section();
+            anaCard(s2, "Actions logged", acts.length, "everything is auditable", null, {
+              listTitle: "The log, newest first",
+              rows: function () {
+                return acts.map(function (a) { return { t: a.message, s: fmtWhen(a.at) }; });
+              },
+            });
+            anaCard(s2, "AI work items", byAI.length, "posts, scans, research, publishes", null, {
+              listTitle: "What the team produced",
+              rows: function () {
+                return byAI.map(function (a) { return { t: a.message, s: fmtWhen(a.at) }; });
+              },
+              empty: "Nothing produced yet — ask for a week of posts on the Home page.",
+            });
+            anaCard(s2, "Open tasks", tasks.filter(function (x) { return x.status !== "done"; }).length, "handed to you", null, {
+              listTitle: "Waiting on you",
+              rows: function () {
+                return tasks.filter(function (x) { return x.status !== "done"; })
+                  .map(function (x) { return { t: x.what || x.title || "Task", s: x.status }; });
+              },
+              empty: "Nothing is waiting on you. Enjoy it.",
+            });
             if (HL.user && HL.user.role === "admin") {
-              row2.appendChild(anaCard("AI spend", "A$" + Number(bud.spent || 0).toFixed(2), "of A$" + Number(bud.cap || 50).toFixed(0) + " this month (HQ only)"));
+              anaCard(s2, "AI spend", "A$" + Number(bud.spent || 0).toFixed(2),
+                "of A$" + Number(bud.cap || 50).toFixed(0) + " this month (HQ only)", null, {
+                  listTitle: "This month",
+                  rows: function () {
+                    return [
+                      { t: "Spent so far", s: "A$" + Number(bud.spent || 0).toFixed(2) },
+                      { t: "Monthly cap", s: "A$" + Number(bud.cap || 50).toFixed(0) },
+                      { t: "Left before the team pauses", s: "A$" + Math.max(0, Number(bud.cap || 50) - Number(bud.spent || 0)).toFixed(2) },
+                    ];
+                  },
+                });
             } else {
-              row2.appendChild(anaCard("Team on duty", "—", "see AI Team for who's working"));
+              anaCard(s2, "Team on duty", "—", "who's working right now", null, {
+                listTitle: "On duty",
+                rows: function () {
+                  return HL.api("/api/employees").then(function (es) {
+                    return es.filter(function (e) { return e.enabled; })
+                      .map(function (e) { return { t: e.name + " — " + e.role, s: e.mode || "on" }; });
+                  });
+                },
+              });
             }
-            root.insertBefore(row2, row.nextSibling);
-            root.insertBefore(hdr, row2);
+            root.insertBefore(s2.wrap, s1.wrap.nextSibling);
+            root.insertBefore(hdr, s2.wrap);
           }).catch(function () {});
 
           // A chart of nothing is a flat line at zero under 250px of empty
