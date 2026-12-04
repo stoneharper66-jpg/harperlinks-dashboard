@@ -25,10 +25,10 @@
   .gate-field label{display:block;font-size:12px;color:var(--muted,#55606E);margin-bottom:6px;font-weight:600}
   .gate-field input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--border,rgba(14,17,22,.12));
     background:#FFFFFF;color:var(--text,#0E1116);font-size:14.5px;outline:none;transition:border-color .2s}
-  .gate-field input:focus{border-color:#0A6DD8;box-shadow:0 0 0 3px rgba(10,109,216,.12)}
+  .gate-field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-tint)}
   .gate-field input:disabled{background:#F2F5F9;color:var(--muted,#55606E)}
   .gate-btn{width:100%;margin-top:8px;padding:13px;border:none;border-radius:12px;cursor:pointer;font-weight:700;font-size:15px;
-    color:#fff;background:linear-gradient(120deg,#0A6DD8,#D81B72);transition:opacity .2s,transform .15s}
+    color:#fff;background:var(--grad);transition:opacity .2s,transform .15s}
   .gate-btn:hover{opacity:.92;transform:translateY(-1px)}
   .gate-btn:disabled{opacity:.5;cursor:default;transform:none}
   .gate-err{display:none;margin:0 0 14px;padding:10px 13px;border-radius:10px;font-size:13px;
@@ -43,7 +43,7 @@
   .plan-strip b{display:block;font-size:14px;color:var(--text,#0E1116)}
   .plan-strip span{font-size:12px;color:var(--muted,#55606E)}
   .gate-foot{text-align:center;font-size:12.5px;color:var(--muted,#55606E);margin:16px 0 0}
-  .gate-foot a{color:#0A6DD8;text-decoration:none}
+  .gate-foot a{color:var(--accent);text-decoration:none}
   #loading{text-align:center;color:var(--muted,#55606E);font-size:14px;padding:18px 0}
 </style>
 </head>
