@@ -298,7 +298,7 @@ button.side-soon.open svg{transform:rotate(180deg)}
 .bigcal-day.dim{opacity:0;pointer-events:none;border:none;background:none}
 .bigcal-day.wknd{background:#F4F7FB}
 .bigcal-day.has{border-color:rgba(10,109,216,.16)}
-.bigcal-day.today{border-color:rgba(10,109,216,.5);background:linear-gradient(165deg,rgba(10,109,216,.05),#FFFFFF 60%);
+.bigcal-day.today{border-color:rgba(10,109,216,.5);background:linear-gradient(165deg,var(--accent-tint),var(--panel) 60%);
   box-shadow:0 0 0 1px rgba(10,109,216,.18),0 8px 22px rgba(10,109,216,.1)}
 .bigcal-day .dnum{font-weight:700;font-family:var(--head);font-size:11.5px;color:var(--dim)}
 .bigcal-day.today .dnum{color:#fff;background:var(--grad);width:21px;height:21px;border-radius:50%;
@@ -881,7 +881,7 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 
 /* viewport — device frames with real bezels */
 .wview{position:relative;height:min(62vh,580px);background:
-  radial-gradient(ellipse 80% 60% at 50% 0%,#FFFFFF,transparent 70%),#EEF2F7;
+  radial-gradient(ellipse 80% 60% at 50% 0%,var(--panel),transparent 70%),var(--ink-soft);
   display:flex;align-items:center;justify-content:center;transition:background .3s}
 .wframe{width:100%;height:100%;border:0;display:block;background:#fff;
   transition:width .4s var(--ease-out),height .4s var(--ease-out),border-radius .4s}
@@ -3100,3 +3100,39 @@ body { background: var(--bg); }
 .cc-cue:hover{color:var(--accent);border-color:var(--accent-border)}
 @keyframes cueBob{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
 @media (prefers-reduced-motion: reduce){.cc-cue{animation:none}}
+
+/* ---- Customers: the pipeline laid flat ------------------------------------ */
+.crm-chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.crm-chip{border:1px solid var(--border);background:var(--panel);color:var(--muted);cursor:pointer;
+  padding:6px 13px;border-radius:99px;font-family:var(--head);font-weight:600;font-size:12.5px;
+  transition:color var(--t-fast),border-color var(--t-fast),background var(--t-fast)}
+.crm-chip i{font-style:normal;color:var(--dim);margin-left:2px}
+.crm-chip:hover{color:var(--text)}
+.crm-chip.on{background:var(--accent-tint);border-color:var(--accent-border);color:var(--accent)}
+.crm-chip.on i{color:var(--accent)}
+.crm-none{color:var(--dim);font-size:13.5px;padding:18px 4px}
+.crm-row .lname{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.crm-stage{font-size:10.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;
+  padding:2px 8px;border-radius:99px;background:var(--ink-soft);color:var(--muted)}
+.crm-stage.st-new{background:var(--accent-tint);color:var(--accent)}
+.crm-stage.st-qualified{background:rgba(20,184,166,.12);color:#0E8074}
+.crm-stage.st-proposal{background:rgba(245,158,11,.14);color:#9A6A08}
+.crm-stage.st-negotiation{background:rgba(216,27,114,.1);color:var(--accent2)}
+.crm-stage.st-won{background:rgba(23,166,115,.13);color:var(--ok)}
+.crm-stage.st-lost{background:var(--ink-soft);color:var(--dim)}
+:root[data-theme="dark"] .crm-stage.st-qualified{color:#3FD3C2}
+:root[data-theme="dark"] .crm-stage.st-proposal{color:#E8B35C}
+.crm-act{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.crm-sel{border:1px solid var(--border);background:var(--field-bg);color:var(--muted);border-radius:9px;
+  padding:5px 7px;font-size:12px;cursor:pointer;max-width:118px}
+@media(max-width:760px){.crm-act{flex-wrap:wrap;justify-content:flex-end}.crm-sel{display:none}}
+
+/* ---- Website: when a site refuses framing --------------------------------- */
+.wholder{display:flex;flex:1;min-height:0}
+.wholder .wframe{flex:1}
+.wsite-card{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  padding:40px 24px;text-align:center}
+.wsc-globe{font-size:40px;filter:saturate(.85)}
+.wsite-card h3{font-family:var(--head);font-size:18px}
+.wsite-card p{max-width:420px;margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.wsite-card .btn{margin-top:8px}

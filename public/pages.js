@@ -607,58 +607,105 @@
         bar.appendChild(add);
         root.appendChild(bar);
 
-        var board = HL.el("div", "kanban");
-        LEAD_STAGES.forEach(function (stage) {
-          var col = HL.el("div", "kcol");
-          var head = HL.el("div", "kcol-head");
-          head.appendChild(HL.el("span", null, HL.stageLabel(stage)));
-          var inStage = leads.filter(function (l) { return l.status === stage; });
-          head.appendChild(HL.el("i", null, String(inStage.length)));
-          col.appendChild(head);
-          inStage.forEach(function (l) {
-            var card = HL.el("div", "kcard");
-            card.appendChild(HL.el("div", "kname", l.name));
-            if (l.interest) card.appendChild(HL.el("div", "kint", l.interest));
-            var meta = HL.el("div", "kmeta");
-            meta.appendChild(HL.el("span", null, "score " + l.score));
-            meta.appendChild(HL.el("span", null, "· " + l.source));
-            if ((l.followUps || []).some(function (f) { return !f.done && new Date(f.due) < new Date(); })) {
-              meta.appendChild(HL.el("span", "pill-st amber", "follow up"));
-            }
-            card.appendChild(meta);
-            var move = HL.el("div", "kmove");
-            var si = LEAD_STAGES.indexOf(stage);
-            if (si > 0) {
-              var back = HL.el("button", null, "←");
-              back.addEventListener("click", function (e) {
-                e.stopPropagation();
-                HL.post("/api/leads/" + l.id, { status: LEAD_STAGES[si - 1] }, "PATCH").then(HL.navigate);
-              });
-              move.appendChild(back);
-            }
-            if (si < LEAD_STAGES.length - 2) {
-              var fwd = HL.el("button", null, "→");
-              fwd.addEventListener("click", function (e) {
-                e.stopPropagation();
-                HL.post("/api/leads/" + l.id, { status: LEAD_STAGES[si + 1] }, "PATCH").then(HL.navigate);
-              });
-              move.appendChild(fwd);
-            }
-            if (!["won", "lost"].includes(stage)) {
-              var w = HL.el("button", null, "Won");
-              w.addEventListener("click", function (e) {
-                e.stopPropagation();
-                HL.post("/api/leads/" + l.id, { status: "won" }, "PATCH").then(HL.navigate);
-              });
-              move.appendChild(w);
-            }
-            card.appendChild(move);
-            card.addEventListener("click", function () { leadModal(l); });
-            col.appendChild(card);
+        /* One list, not seven columns. A board built for a sales floor asked
+           a sole trader to read seven headings to find four people. Filter
+           chips keep the stages; each person is one card carrying the two
+           moves that actually happen — next stage, and won — with the full
+           stage list in a dropdown for everything rarer. Stored statuses
+           are untouched: same pipeline, laid flat. */
+        var filter = "open";
+        var listWrap = HL.el("div");
+        root.appendChild(listWrap);
+
+        function overdueOf(l) {
+          return (l.followUps || []).some(function (f) { return !f.done && new Date(f.due) < new Date(); });
+        }
+
+        function draw() {
+          listWrap.innerHTML = "";
+          var chips = HL.el("div", "crm-chips");
+          var groups = [["open", "Open"]].concat(LEAD_STAGES.map(function (s) { return [s, HL.stageLabel(s)]; }));
+          groups.forEach(function (g) {
+            var n = g[0] === "open"
+              ? leads.filter(function (l) { return !["won", "lost"].includes(l.status); }).length
+              : leads.filter(function (l) { return l.status === g[0]; }).length;
+            var c = HL.el("button", "crm-chip" + (filter === g[0] ? " on" : ""));
+            c.type = "button";
+            c.innerHTML = HL.esc(g[1]) + (n ? " <i>" + n + "</i>" : "");
+            c.addEventListener("click", function () { filter = g[0]; draw(); });
+            chips.appendChild(c);
           });
-          board.appendChild(col);
-        });
-        root.appendChild(board);
+          listWrap.appendChild(chips);
+
+          var show = filter === "open"
+            ? leads.filter(function (l) { return !["won", "lost"].includes(l.status); })
+            : leads.filter(function (l) { return l.status === filter; });
+          // whoever has waited longest floats to the top
+          show = show.slice().sort(function (a, b) {
+            return (overdueOf(b) - overdueOf(a)) || (new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+          });
+
+          if (!show.length) {
+            listWrap.appendChild(HL.el("p", "crm-none", "Nobody in " +
+              (filter === "open" ? "the open stages" : "“" + HL.stageLabel(filter) + "”") + " right now."));
+            return;
+          }
+
+          var list = HL.el("div", "rowlist crm-list");
+          show.forEach(function (l) {
+            var row = HL.el("div", "lrow crm-row");
+            row.appendChild(HL.el("div", "mono on", (l.name || "?").charAt(0).toUpperCase()));
+
+            var main = HL.el("div", "lmain");
+            var nameLine = HL.el("div", "lname", l.name || l.email || "Someone");
+            nameLine.appendChild(HL.el("span", "crm-stage st-" + l.status, HL.stageLabel(l.status)));
+            if (overdueOf(l)) nameLine.appendChild(HL.el("span", "pill-st amber", "follow up"));
+            main.appendChild(nameLine);
+            main.appendChild(HL.el("div", "lsub",
+              (l.interest ? l.interest + " · " : "") + (l.source || "") +
+              (l.createdAt ? " · " + HL.fmtWhen(l.createdAt) : "")));
+            row.appendChild(main);
+
+            var act = HL.el("div", "crm-act");
+            var si = LEAD_STAGES.indexOf(l.status);
+            function setStage(s) {
+              HL.post("/api/leads/" + l.id, { status: s }, "PATCH").then(function () {
+                l.status = s;
+                HL.toast((l.name || "They") + " → " + HL.stageLabel(s));
+                draw();
+              }).catch(function (e) { HL.toast(e.message, true); });
+            }
+            if (si >= 0 && si < LEAD_STAGES.length - 2) {
+              var fwd = HL.el("button", "conn-btn ghost", HL.stageLabel(LEAD_STAGES[si + 1]) + " →");
+              fwd.addEventListener("click", function (e) { e.stopPropagation(); setStage(LEAD_STAGES[si + 1]); });
+              act.appendChild(fwd);
+            }
+            if (!["won", "lost"].includes(l.status)) {
+              var won = HL.el("button", "conn-btn", HL.stageLabel("won"));
+              won.addEventListener("click", function (e) { e.stopPropagation(); setStage("won"); });
+              act.appendChild(won);
+            }
+            var sel = document.createElement("select");
+            sel.className = "crm-sel";
+            sel.title = "Move to another stage";
+            LEAD_STAGES.forEach(function (s) {
+              var op = document.createElement("option");
+              op.value = s; op.textContent = HL.stageLabel(s);
+              if (s === l.status) op.selected = true;
+              sel.appendChild(op);
+            });
+            sel.addEventListener("click", function (e) { e.stopPropagation(); });
+            sel.addEventListener("change", function () { setStage(sel.value); });
+            act.appendChild(sel);
+            row.appendChild(act);
+
+            row.style.cursor = "pointer";
+            row.addEventListener("click", function () { leadModal(l); });
+            list.appendChild(row);
+          });
+          listWrap.appendChild(list);
+        }
+        draw();
         return root;
       });
     },
@@ -911,14 +958,36 @@
           }
         } else if (isExternal) {
           addr.textContent = site.externalUrl;
-          frame = document.createElement("iframe");
-          frame.className = "wframe";
-          frame.src = site.externalUrl;
-          frame.title = "Preview of your website";
-          viewport.appendChild(frame);
-          var warn = HL.el("div", "wblocked");
-          warn.innerHTML = "Blank? Your website blocks being shown inside other pages — that's a setting on their end, not a fault here. Use the open button, or ask your AI team to build you a HarperLinks page.";
-          viewport.appendChild(warn);
+          // Ask the server whether the site allows framing BEFORE burning a
+          // viewport on it. A blocked iframe renders as silent white — the
+          // browser won't tell us — so guessing meant most customers' first
+          // sight of this page was a void with an apology under it.
+          var holder = HL.el("div", "wholder");
+          viewport.appendChild(holder);
+          HL.api("/api/website/embeddable").then(function (emb) {
+            if (emb.embeddable) {
+              frame = document.createElement("iframe");
+              frame.className = "wframe";
+              frame.src = site.externalUrl;
+              frame.title = "Preview of your website";
+              holder.appendChild(frame);
+            } else {
+              var card = HL.el("div", "wsite-card");
+              var dom = String(site.externalUrl).replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
+              card.innerHTML =
+                '<div class="wsc-globe">🌐</div>' +
+                '<h3>' + HL.esc(dom) + "</h3>" +
+                "<p>Your site is linked and your AI team reads it — it just doesn't allow being shown inside other pages. That's a privacy setting on their side, and it's common.</p>";
+              var go = HL.el("a", "btn sm", "Open " + dom + " ↗");
+              go.href = site.externalUrl; go.target = "_blank"; go.rel = "noopener";
+              card.appendChild(go);
+              holder.appendChild(card);
+            }
+          }).catch(function () {
+            var f2 = document.createElement("iframe");
+            f2.className = "wframe"; f2.src = site.externalUrl; f2.title = "Preview of your website";
+            holder.appendChild(f2);
+          });
           var openB = HL.el("a", "wact");
           openB.href = site.externalUrl; openB.target = "_blank"; openB.rel = "noopener";
           openB.title = "Open in a new tab"; openB.innerHTML = IC_OPEN;

@@ -2291,6 +2291,30 @@ app.post("/api/website/link", (req, res) => {
   }
 });
 
+// Can the linked site be shown in our iframe at all? Most hosted builders
+// (Squarespace, Wix, Shopify) send X-Frame-Options or frame-ancestors that
+// forbid it, and the browser gives us no way to tell a blocked frame from a
+// slow one — the page just stays white. So the server asks the site for its
+// headers and answers the question honestly, and the page shows a proper
+// site card instead of a void with an apology under it.
+app.get("/api/website/embeddable", async (req, res) => {
+  try {
+    const site = website.get();
+    const url = site && site.externalUrl;
+    if (!url) return res.json({ ok: true, embeddable: false, reason: "no external site" });
+    const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(7000),
+      headers: { "User-Agent": "HarperLinks-preview-check" } });
+    const xfo = String(r.headers.get("x-frame-options") || "").toLowerCase();
+    const csp = String(r.headers.get("content-security-policy") || "").toLowerCase();
+    const blocked = xfo.includes("deny") || xfo.includes("sameorigin")
+      || (csp.includes("frame-ancestors") && !csp.includes("frame-ancestors *"));
+    res.json({ ok: true, embeddable: !blocked, reason: blocked ? (xfo ? "x-frame-options " + xfo : "frame-ancestors") : null });
+  } catch (e) {
+    // Unreachable is its own honest answer — the iframe would hang anyway.
+    res.json({ ok: true, embeddable: false, reason: "unreachable: " + e.message });
+  }
+});
+
 app.get("/api/website/scan", (_req, res) => {
   try {
     res.json(website.scan());
