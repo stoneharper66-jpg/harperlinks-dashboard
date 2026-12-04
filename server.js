@@ -64,6 +64,26 @@ app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "
   }
 });
 
+/* ---- customer-site host routing ---------------------------------------
+   A request that arrives on <account>.harperlinks.com or on a customer's
+   own connected domain is their website, not the dashboard. Decided per
+   request from the Host header — which is exactly why the match must be
+   exact and the dashboard's own hosts are carved out first: serving one
+   business's site on another business's domain is the worst wrong there is.
+   Runs before static/auth so a customer domain can never reach the app. */
+const domains = require("./src/domains");
+app.use((req, res, next) => {
+  const dashHosts = [
+    process.env.RAILWAY_PUBLIC_DOMAIN,
+    (process.env.PUBLIC_BASE_URL || "").replace(/^https?:\/\//, "").replace(/\/.*$/, ""),
+  ].filter(Boolean).map((h) => h.toLowerCase());
+  const acct = domains.resolveHost(req.hostname, dashHosts);
+  if (!acct) return next();
+  if (req.method !== "GET" && req.method !== "HEAD") return res.status(404).end();
+  if (req.path !== "/" && req.path !== "/index.html") return res.status(404).send("Not found");
+  serveBuiltSite(acct, res);
+});
+
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -418,12 +438,11 @@ app.post("/api/public/signup", async (req, res) => {
 });
 
 // ---------------- the customer's built website, served publicly ----------------
-// A site the AI built for an account is a real public page: /site/<accountId>.
-// It's their content, served as-is. No session needed — that's the point.
-app.get("/site/:accountId", (req, res) => {
-  const id = req.params.accountId;
-  if (!tenant.isValidId(id)) return res.status(404).send("Not found");
-  tenant.run(id, () => {
+// A site the AI built for an account is a real public page, reachable three
+// ways that all land here: /site/<accountId>, <accountId>.harperlinks.com,
+// and the customer's own domain once they've pointed it at us.
+function serveBuiltSite(accountId, res) {
+  tenant.run(accountId, () => {
     const w = website.get();
     if (w.mode !== "built" || !w.html) return res.status(404).send("No site here yet.");
     res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -432,6 +451,12 @@ app.get("/site/:accountId", (req, res) => {
     res.setHeader("Content-Security-Policy", "default-src 'self' data:; style-src 'unsafe-inline' 'self'; img-src 'self' data:; script-src 'none'; frame-ancestors 'self'");
     res.send(w.html);
   });
+}
+
+app.get("/site/:accountId", (req, res) => {
+  const id = req.params.accountId;
+  if (!tenant.isValidId(id)) return res.status(404).send("Not found");
+  serveBuiltSite(id, res);
 });
 
 // Generated media, served publicly — these files exist to be uploaded to
@@ -2313,6 +2338,96 @@ app.get("/api/website/embeddable", async (req, res) => {
     // Unreachable is its own honest answer — the iframe would hang anyway.
     res.json({ ok: true, embeddable: false, reason: "unreachable: " + e.message });
   }
+});
+
+// ---- the site's address: ours free, or their own domain --------------------
+app.get("/api/website/domain", (req, res) => {
+  const railway = process.env.RAILWAY_PUBLIC_DOMAIN || "";
+  res.json({
+    ok: true,
+    ours: req.user.accountId + "." + domains.OUR_APEX,
+    domain: domains.domainOf(req.user.accountId),
+    // what their DNS has to point at for a custom domain
+    target: railway || (process.env.PUBLIC_BASE_URL || "").replace(/^https?:\/\//, "").replace(/\/.*$/, ""),
+  });
+});
+
+app.post("/api/website/domain", (req, res) => {
+  try {
+    const d = domains.claim((req.body || {}).domain, req.user.accountId);
+    store.logActivity("system", `Custom domain connected: ${d}`);
+    res.json({ ok: true, domain: d });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: e.message });
+  }
+});
+
+app.delete("/api/website/domain", (req, res) => {
+  domains.release(req.user.accountId);
+  res.json({ ok: true });
+});
+
+// Has their DNS actually been pointed at us yet? Checked from our side, so
+// the page can say "working" or "not yet" instead of leaving them guessing
+// at a propagation delay.
+app.get("/api/website/domain/check", async (req, res) => {
+  const d = domains.domainOf(req.user.accountId);
+  if (!d) return res.json({ ok: true, state: "none" });
+  const dns = require("dns").promises;
+  const target = (process.env.RAILWAY_PUBLIC_DOMAIN || "").toLowerCase();
+  try {
+    let cname = [];
+    try { cname = await dns.resolveCname(d); } catch { /* A record instead is fine */ }
+    const pointed = cname.some((c) => c.toLowerCase().replace(/\.$/, "") === target);
+    if (pointed) return res.json({ ok: true, state: "pointed", domain: d, target });
+    const a = await dns.resolve4(d).catch(() => []);
+    return res.json({
+      ok: true, domain: d, target,
+      state: cname.length || a.length ? "wrong-target" : "no-dns",
+      found: cname[0] || a[0] || null,
+    });
+  } catch (e) {
+    res.json({ ok: true, state: "no-dns", domain: d, target, detail: e.message });
+  }
+});
+
+/* ---- first-login checklist --------------------------------------------
+   Four steps, each computed from what is actually true in the account —
+   never from a flag the UI set. Ticks appear because the thing happened. */
+app.get("/api/checklist", (req, res) => {
+  const w = website.get();
+  const profile = store.getProfile();
+  const linked = ghl.linkedPlatforms();
+  const posts = store.getPosts();
+  const ob = store.getCol("onboarding", {});
+  const steps = [
+    { id: "learn", title: "Teach your AI team your business",
+      how: "Paste your website in Settings, or fill the form — they answer customers from it.",
+      done: !!profile.configured, go: "#/settings" },
+    { id: "website", title: "Your website",
+      how: "Link the one you have, or ask your team to build you one.",
+      done: w.mode !== "none", go: "#/website" },
+    { id: "socials", title: "Connect your socials",
+      how: "One tap per platform — you approve on their own screen.",
+      done: !!(linked.platforms || []).length, go: "#/integrations" },
+    { id: "content", title: "Get your first week of posts",
+      how: "Ask on the Home page — they'll draft, you approve.",
+      done: posts.length > 0, chat: "Write me 5 posts for next week" },
+  ];
+  res.json({
+    ok: true, steps,
+    done: steps.filter((s) => s.done).length,
+    total: steps.length,
+    dismissed: !!ob.checklistDismissed,
+  });
+});
+
+app.post("/api/checklist/dismiss", (req, res) => {
+  const ob = store.getCol("onboarding", {});
+  ob.checklistDismissed = true;
+  ob.dismissedAt = new Date().toISOString();
+  store.saveCol("onboarding", ob);
+  res.json({ ok: true });
 });
 
 app.get("/api/website/scan", (_req, res) => {

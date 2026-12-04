@@ -3131,3 +3131,36 @@ body { background: var(--bg); }
 .wsite-card h3{font-family:var(--head);font-size:18px}
 .wsite-card p{max-width:420px;margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
 .wsite-card .btn{margin-top:8px}
+
+/* ---- first-login checklist ------------------------------------------------ */
+.cc-check{width:min(560px,100%);margin:26px auto 0;padding:16px 18px 8px;border-radius:18px;
+  background:var(--surface);border:1px solid var(--surface-line);box-shadow:var(--lift-2);
+  animation:ccIn .6s .15s var(--ease-out) both}
+.cc-check-h{display:flex;align-items:center;gap:10px;font-size:13px}
+.cc-check-h b{font-family:var(--head);font-size:13.5px}
+.cc-check-h span{color:var(--dim);font-size:12px}
+.cc-check-skip{margin-left:auto;border:none;background:none;cursor:pointer;color:var(--dim);font-size:12px}
+.cc-check-skip:hover{color:var(--muted)}
+.cc-check-track{height:4px;border-radius:99px;background:var(--ink-soft);margin:10px 0 6px;overflow:hidden}
+.cc-check-track i{display:block;height:100%;border-radius:99px;background:var(--grad);transition:width .6s var(--ease-out)}
+.cc-check-row{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:none;background:none;
+  padding:10px 2px;cursor:pointer;border-top:1px solid var(--border-soft)}
+.cc-check-row:first-of-type{border-top:none}
+.cc-check-row.done{cursor:default;opacity:.62}
+.cc-tick{flex:0 0 20px;height:20px;border-radius:50%;border:1.5px solid var(--border);
+  display:grid;place-items:center;font-size:11px;color:#fff}
+.cc-check-row.done .cc-tick{background:var(--ok);border-color:var(--ok)}
+.cc-step{display:flex;flex-direction:column;min-width:0}
+.cc-step b{font-family:var(--head);font-size:13.5px;font-weight:600;color:var(--text)}
+.cc-step i{font-style:normal;font-size:12px;color:var(--dim);line-height:1.45}
+.cc-check-row:not(.done):hover .cc-step b{color:var(--accent)}
+.cc-check-row .ct-go{margin-left:auto;color:var(--dim)}
+
+/* ---- the site's address ---------------------------------------------------- */
+.dom-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.dom-row code{font-size:13px;background:var(--ink-soft);padding:5px 10px;border-radius:8px}
+.dom-label{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+.dom-own .dom-label{margin-bottom:8px}
+.dom-status{font-size:12.5px;color:var(--dim);line-height:1.5;margin:8px 0 0}
+.dom-status.ok{color:var(--ok)}
+.dom-status.warn{color:var(--warn)}

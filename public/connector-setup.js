@@ -78,6 +78,21 @@
   // Each step: what to do, and a picture of where. `copy` names the value
   // they're there to collect.
   var GUIDES = {
+    // Not an app — the fix for the publishing engine's own permissions.
+    // Shown to ADMINS when the socials can't finish connecting; customers
+    // never see GoHighLevel's name.
+    "ghl-scopes": [
+      { say: "Open GoHighLevel and go to Settings → Private Integrations in the sub-account.", path: ["Settings", "Private Integrations"], copy: null },
+      { say: "Edit the HarperLinks token and tick these scopes: socialplanner/oauth.readonly and socialplanner/oauth.write. (While you're there: the three conversations scopes switch the inbox on for own-location accounts.)", path: ["Private Integrations", "Edit scopes"], copy: null },
+      { say: "Saving shows a NEW token — the old one keeps the old permissions. Copy the new one.", path: ["Private Integrations", "Token"], copy: "New token" },
+      { say: "Paste it into HQ → Connections → Publishing engine and save. The Connect buttons come back on their own within five minutes.", path: ["HQ", "Connections", "Publishing engine"], copy: null },
+    ],
+    "google-app": [
+      { say: "Open console.cloud.google.com, create (or pick) a project for HarperLinks.", path: ["Google Cloud", "Project"], copy: null },
+      { say: "APIs & Services → OAuth consent screen: External, app name HarperLinks, add the calendar scope.", path: ["APIs & Services", "OAuth consent"], copy: null },
+      { say: "Credentials → Create credentials → OAuth client ID → Web application. The redirect URI is shown on this connector's form.", path: ["Credentials", "OAuth client ID"], copy: "Client ID" },
+      { say: "Copy the Client ID and Client Secret into the form here and save.", path: ["Credentials", "Client secret"], copy: "Client secret" },
+    ],
     twilio: [
       { say: "Sign in at console.twilio.com. The front page is your account home.", path: ["Twilio Console"], copy: null },
       { say: "On that first page, find the Account Info box. Copy the Account SID, then press the eye icon and copy the Auth Token.", path: ["Console", "Account Info"], copy: "Account SID" },
@@ -140,6 +155,19 @@
     wrap.appendChild(box);
     return wrap;
   }
+
+  /** A guide on its own, in a modal — for fixes that aren't an app's form. */
+  CS.showGuide = function (key, title) {
+    var body = HL.el("div", "conn-body");
+    var g = buildGuide(key);
+    if (!g) return;
+    // open it pre-expanded; a "show me how" toggle inside a "fix this"
+    // modal would be a button to reach a button
+    g.querySelector(".guide-box").classList.add("open");
+    g.querySelector(".guide-toggle").style.display = "none";
+    body.appendChild(g);
+    HL.modal(title, body);
+  };
 
   /**
    * The setup window for one app.
@@ -321,10 +349,21 @@
     r.appendChild(mid);
 
     var act = HL.el("div", "conn-act");
-    var label = app.blockedBy ? "Why not?" : app.configured ? "Manage" : "Connect";
-    var b = HL.el("button", "conn-btn" + (app.blockedBy || app.configured ? " ghost" : ""), label);
-    b.addEventListener("click", function () { CS.open(app.id, onDone); });
-    act.appendChild(b);
+    if (app.blockedBy) {
+      // "Why not?" is retired. The reason is already on the row; a button
+      // appears only for someone who can actually act on it — the admin
+      // gets taken straight to the thing that has to happen first.
+      if (HL.user && HL.user.role === "admin") {
+        var fix = HL.el("button", "conn-btn ghost", "Fix this");
+        fix.addEventListener("click", function () { CS.open(app.blockedBy, onDone); });
+        act.appendChild(fix);
+      }
+    } else {
+      var b = HL.el("button", "conn-btn" + (app.configured ? " ghost" : ""),
+        app.configured ? "Manage" : "Connect");
+      b.addEventListener("click", function () { CS.open(app.id, onDone); });
+      act.appendChild(b);
+    }
     r.appendChild(act);
     return r;
   };

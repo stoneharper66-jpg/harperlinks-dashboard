@@ -40,7 +40,10 @@ const ACCOUNTS_DIR = path.join(ROOT_DIR, "accounts");
     // app every customer signs in through. Left off this list they were
     // swept into accounts/main/ on the next boot and read back empty, which
     // is the bug the paragraph above describes, happening a second time.
-    "connector-configs.json"]);
+    "connector-configs.json",
+    // the domain → account registry: two accounts must never hold the same
+    // domain, so it cannot live inside any one tenant's folder
+    "domains.json"]);
   const legacy = entries.filter((f) => !GLOBAL.has(f));
   if (!legacy.length) return;
   const mainDir = path.join(ACCOUNTS_DIR, tenant.MAIN);

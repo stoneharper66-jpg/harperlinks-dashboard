@@ -100,25 +100,64 @@
            a thing to hide from a paying customer. */
         root.appendChild(bench);
 
-        HL.api("/api/connections").then(function (conn) {
-          var nudges = [];
-          if (!profile.configured) {
-            nudges.push(["Teach the team your business", "Ingest my website"]);
-          } else if (conn && (!conn.configured || !conn.platforms.length)) {
-            nudges.push(["Socials not connected — posts run as previews", "#/integrations"]);
-          }
-          if (!nudges.length || empDef) return;
-          var bar = HL.el("div", "cc-nudges");
-          nudges.forEach(function (n) {
-            var b = HL.el("button", "cc-nudge", n[0]);
-            b.addEventListener("click", function () {
-              if (n[1].charAt(0) === "#") location.hash = n[1].slice(1);
-              else chat._send(n[1]);
-            });
-            bar.appendChild(b);
+        /* ---- first-login checklist ----
+           Four steps, each ticked by the server from what is actually true
+           in the account — never by the UI deciding it happened. While any
+           step is open the card sits under the composer; the moment all
+           four are done (or they dismiss it) the Home page goes back to
+           being only the hero. */
+        if (!empDef) HL.api("/api/checklist").then(function (ck) {
+          if (ck.dismissed || ck.done >= ck.total) return showNudge();
+          var card = HL.el("div", "cc-check");
+          var head = HL.el("div", "cc-check-h");
+          head.appendChild(HL.el("b", null, "Getting set up"));
+          head.appendChild(HL.el("span", null, ck.done + " of " + ck.total + " done"));
+          var skip = HL.el("button", "cc-check-skip", "Dismiss");
+          skip.addEventListener("click", function () {
+            HL.post("/api/checklist/dismiss", {}).then(function () { card.remove(); showNudge(); });
           });
-          root.appendChild(bar);
-        }).catch(function () {});
+          head.appendChild(skip);
+          card.appendChild(head);
+          var track = HL.el("div", "cc-check-track");
+          track.appendChild(HL.el("i")).style.width = Math.round((ck.done / ck.total) * 100) + "%";
+          card.appendChild(track);
+          ck.steps.forEach(function (st) {
+            var row = HL.el("button", "cc-check-row" + (st.done ? " done" : ""));
+            row.type = "button";
+            row.innerHTML = '<span class="cc-tick">' + (st.done ? "✓" : "") + "</span>" +
+              "<span class='cc-step'><b>" + HL.esc(st.title) + "</b><i>" + HL.esc(st.how) + "</i></span>" +
+              (st.done ? "" : '<span class="ct-go">→</span>');
+            if (!st.done) row.addEventListener("click", function () {
+              if (st.chat) chat._send(st.chat);
+              else if (st.go) location.hash = st.go;
+            });
+            card.appendChild(row);
+          });
+          root.appendChild(card);
+        }).catch(showNudge);
+
+        // the one standing nudge, only once the checklist is out of the way
+        function showNudge() {
+          HL.api("/api/connections").then(function (conn) {
+            var nudges = [];
+            if (!profile.configured) {
+              nudges.push(["Teach the team your business", "Ingest my website"]);
+            } else if (conn && (!conn.configured || !conn.platforms.length)) {
+              nudges.push(["Socials not connected — posts run as previews", "#/integrations"]);
+            }
+            if (!nudges.length || empDef) return;
+            var bar = HL.el("div", "cc-nudges");
+            nudges.forEach(function (n) {
+              var b = HL.el("button", "cc-nudge", n[0]);
+              b.addEventListener("click", function () {
+                if (n[1].charAt(0) === "#") location.hash = n[1].slice(1);
+                else chat._send(n[1]);
+              });
+              bar.appendChild(b);
+            });
+            root.appendChild(bar);
+          }).catch(function () {});
+        }
 
         return root;
       });
@@ -1132,6 +1171,59 @@
           tools.appendChild(hist);
         }
 
+        /* ---- the site's address ----
+           Every built site has a free one of ours the moment the wildcard
+           DNS exists, and can wear the customer's own domain: they point a
+           CNAME at us, we check it from our side and say plainly whether
+           it's arrived — no "wait 24-48 hours and hope". */
+        if (isBuilt) {
+          var domCard = HL.panel("Your address", "Where people find this site");
+          var db = HL.el("div", "panel-body");
+          HL.api("/api/website/domain").then(function (d) {
+            var ours = HL.el("div", "dom-row");
+            ours.innerHTML = "<span class='dom-label'>Included</span><code>" + HL.esc(d.ours) + "</code>";
+            var cp = HL.el("button", "conn-btn ghost", "Copy");
+            cp.addEventListener("click", function () {
+              navigator.clipboard.writeText("https://" + d.ours).then(function () { HL.toast("Copied"); });
+            });
+            ours.appendChild(cp);
+            db.appendChild(ours);
+
+            var mine = HL.el("div", "dom-own");
+            var inp = HL.input("yourbusiness.com.au", d.domain || "");
+            var go = HL.el("button", "btn sm", d.domain ? "Update" : "Connect my domain");
+            var status = HL.el("p", "dom-status");
+            function check() {
+              status.textContent = "Checking your DNS…";
+              HL.api("/api/website/domain/check").then(function (c) {
+                if (c.state === "pointed") { status.textContent = "✓ " + c.domain + " is pointed at us — live."; status.className = "dom-status ok"; }
+                else if (c.state === "wrong-target") { status.textContent = c.domain + " exists but points at " + (c.found || "somewhere else") + ". Change the CNAME to " + c.target + "."; status.className = "dom-status warn"; }
+                else if (c.state === "no-dns") { status.textContent = "Not seeing DNS for " + c.domain + " yet. Add a CNAME record pointing to " + c.target + " — it can take a little while to appear."; status.className = "dom-status"; }
+                else status.textContent = "";
+              }).catch(function () { status.textContent = ""; });
+            }
+            go.addEventListener("click", function () {
+              var v = inp.value.trim();
+              if (!v) return HL.toast("Type your domain first.", true);
+              go.disabled = true;
+              HL.post("/api/website/domain", { domain: v }).then(function (o) {
+                HL.toast(o.domain + " connected");
+                go.disabled = false; go.textContent = "Update";
+                check();
+              }).catch(function (e) { HL.toast(e.message, true); go.disabled = false; });
+            });
+            var row = HL.el("div", "ingest-row");
+            row.appendChild(inp); row.appendChild(go);
+            mine.appendChild(HL.el("div", "dom-label", "Or your own domain"));
+            mine.appendChild(row);
+            mine.appendChild(status);
+            db.appendChild(mine);
+            if (d.domain) check();
+          }).catch(function () {});
+          domCard.appendChild(db);
+          tools.appendChild(domCard);
+        }
+
         /* link an existing site */
         var linkCard = HL.panel(isExternal ? "Linked website" : "Already have a website?", "We'll preview it here and learn your voice from it");
         var lb = HL.el("div", "panel-body");
@@ -1720,10 +1812,13 @@
           var nameRow = HL.el("div", "conn-name", it.name);
           if (it.connected) nameRow.appendChild(HL.el("span", "conn-tick", "\u2713"));
           mid.appendChild(nameRow);
-          // One line, not two. The detail when connected ("Posting to Harper
-          // Links") is worth more than the generic blurb, so it wins.
+          // One line, not two. Connected shows what it's doing; blocked
+          // shows WHY, right here — the reason used to hide behind a
+          // "Why not?" button, which read as the product shrugging.
           mid.appendChild(HL.el("div", "conn-sub" + (it.connected ? " live" : ""),
-            it.connected && it.detail ? it.detail : it.desc));
+            it.connected && it.detail ? it.detail
+              : !it.connectable && !it.connected && !it.soon && it.how ? it.how
+              : it.desc));
           r.appendChild(mid);
 
           var act = HL.el("div", "conn-act");
@@ -1747,14 +1842,21 @@
             var sp = HL.el("span", "conn-state", "Soon");
             sp.title = it.how || "";
             act.appendChild(sp);
-          } else {
-            var w = HL.el("button", "conn-btn ghost", "Why not?");
+          } else if (HL.user && HL.user.role === "admin") {
+            /* a button only for the person who can act on it: the admin's
+               fix for the socials is a four-step scope change on the
+               engine's token, shown as a guide with diagrams */
+            var w = HL.el("button", "conn-btn ghost", "Fix this");
             w.addEventListener("click", function () {
-              var body = HL.el("div");
-              var pp = HL.el("p", null, it.how);
-              pp.style.cssText = "color:var(--muted);font-size:13.5px;line-height:1.6";
-              body.appendChild(pp);
-              HL.modal(it.name, body);
+              if (it.group === "social") {
+                HL.ConnectorSetup.showGuide("ghl-scopes", "Switch the Connect buttons on");
+              } else {
+                var body = HL.el("div");
+                var pp = HL.el("p", null, it.how);
+                pp.style.cssText = "color:var(--muted);font-size:13.5px;line-height:1.6";
+                body.appendChild(pp);
+                HL.modal(it.name, body);
+              }
             });
             act.appendChild(w);
           }
