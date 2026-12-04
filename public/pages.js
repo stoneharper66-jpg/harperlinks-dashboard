@@ -40,15 +40,17 @@
         var empDef = emp ? emps.find(function (e) { return e.id === emp; }) : null;
         var root = HL.el("div", "cc");
 
-        // The mark itself, in ink — currentColor, so it's near-black on
-        // light and near-white on dark. The old asset was a baked-in PNG of
-        // the blue/pink brand and couldn't follow either theme.
+        // The original hero mark, back at its original size — but coloured
+        // by the live palette instead of a baked PNG: a blue→violet
+        // gradient stroke that follows the theme, with the halo behind it.
         var logo = HL.el("span", "cc-logo");
         logo.setAttribute("aria-hidden", "true");
-        logo.innerHTML = '<svg viewBox="0 0 36 36" fill="none" width="64" height="64">' +
-          '<path d="M15 21l6-6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>' +
-          '<path d="M13 23l-2.5 2.5a5 5 0 01-7-7L8 14a5 5 0 017 0" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/>' +
-          '<path d="M23 13l2.5-2.5a5 5 0 017 7L28 22a5 5 0 01-7 0" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>';
+        logo.innerHTML = '<svg viewBox="0 0 36 36" fill="none" width="128" height="128">' +
+          '<defs><linearGradient id="ccg" x1="0%" y1="0%" x2="100%" y2="100%">' +
+          '<stop offset="0%" stop-color="#2E7CF6"/><stop offset="100%" stop-color="#7C5CFF"/></linearGradient></defs>' +
+          '<path d="M15 21l6-6" stroke="url(#ccg)" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<path d="M13 23l-2.5 2.5a5 5 0 01-7-7L8 14a5 5 0 017 0" stroke="url(#ccg)" stroke-width="2.6" stroke-linecap="round" fill="none"/>' +
+          '<path d="M23 13l2.5-2.5a5 5 0 017 7L28 22a5 5 0 01-7 0" stroke="url(#ccg)" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>';
         root.appendChild(logo);
 
         var hr = new Date().getHours();
