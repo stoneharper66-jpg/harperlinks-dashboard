@@ -3083,3 +3083,20 @@ body { background: var(--bg); }
 .ga-mono{font:600 9px ui-monospace,Menlo,monospace;fill:var(--dim)}
 .ga-copy{fill:var(--accent-tint);stroke:var(--accent-border)}
 .ga-copy-ic{fill:none;stroke:var(--accent);stroke-width:1.2}
+
+/* ---- Home: the first screen is only the hero ------------------------------ */
+/* Spacer, not wrapper: engaged mode lays out .cc's direct children as a
+   grid, so the hero group is pushed apart from the fold by .cc-push instead
+   of being re-parented. The maths: topbar + the hero's own padding + logo +
+   title + composer ≈ 26vh + 420px, so the spacer takes up the rest of the
+   first viewport and never collapses below 48px on short windows. */
+.cc:not(.engaged) .cc-push{display:flex;align-items:flex-end;justify-content:center;
+  height:max(48px,calc(100dvh - 395px))}
+.cc-fold{display:flex;flex-direction:column;align-items:center;width:100%;padding-top:26px;scroll-margin-top:76px}
+.cc.engaged .cc-push,.cc.engaged .cc-fold{display:none}
+.cc-cue{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  border:1px solid var(--border);background:var(--panel);color:var(--muted);box-shadow:var(--lift-1);
+  animation:cueBob 2.8s ease-in-out infinite;transition:color .2s,border-color .2s,transform .2s}
+.cc-cue:hover{color:var(--accent);border-color:var(--accent-border)}
+@keyframes cueBob{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
+@media (prefers-reduced-motion: reduce){.cc-cue{animation:none}}

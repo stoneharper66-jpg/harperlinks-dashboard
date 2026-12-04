@@ -86,6 +86,25 @@
         main.appendChild(chat.querySelector(".cc-compose"));
         root.appendChild(main);
 
+        /* The first screen is ONLY the hero: logo, greeting, question, input.
+           Everything else — suggestions, what's happening, the team — lives
+           under the fold behind a bobbing cue. The spacer does the pushing,
+           so engaged mode's grid (which lays out .cc's direct children)
+           never sees a new wrapper around .cc-main or .cc-bench. */
+        var push = HL.el("div", "cc-push");
+        root.appendChild(push);
+        var fold = HL.el("div", "cc-fold");
+        root.appendChild(fold);
+        var cue = HL.el("button", "cc-cue");
+        cue.type = "button";
+        cue.title = "What's happening";
+        cue.setAttribute("aria-label", "Scroll to what's happening");
+        cue.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
+        cue.addEventListener("click", function () {
+          fold.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        push.appendChild(cue);
+
         var sugs = HL.el("div", "cc-sugs");
         // Once the team knows the business, the suggestions are its trade's
         // own — "chase every quote I haven't heard back on" for a builder,
@@ -111,7 +130,7 @@
           sugs.appendChild(b);
         });
         if (empDef) sugs.style.display = "none";
-        root.appendChild(sugs);
+        fold.appendChild(sugs);
 
         // the team, linked — glowing when active; click to talk to that bot
         var strip = HL.el("div", "cc-team");
@@ -134,7 +153,7 @@
         var stripWrap = HL.el("div", "cc-teamwrap");
         stripWrap.appendChild(HL.el("div", "cc-teamlabel", "Your AI team"));
         stripWrap.appendChild(strip);
-        root.appendChild(stripWrap);
+        fold.appendChild(stripWrap);
 
         root.appendChild(bench);
 
@@ -171,7 +190,7 @@
             else if (l[2]) r.addEventListener("click", function () { location.hash = "#/" + l[2]; });
             panel.appendChild(r);
           });
-          if (!empDef) root.insertBefore(panel, stripWrap);
+          if (!empDef) fold.insertBefore(panel, stripWrap);
         }).catch(function () {});
 
         // One quiet line, only when something genuinely blocks the automation —
