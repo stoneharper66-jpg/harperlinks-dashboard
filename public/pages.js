@@ -2446,68 +2446,107 @@
       Promise.all([HL.api("/api/credits"), HL.api("/api/billing/catalog")])
         .then(function (res) {
           var credits = res[0], cat = res[1];
-          var mine = (credits.plan && credits.plan.id) || cat.plan;
+          var isAdmin = HL.user && HL.user.role === "admin";
+          var mine = isAdmin ? null : (credits.plan && credits.plan.id) || cat.plan;
+          var plans = cat.plans || [];
+          var mineIdx = plans.findIndex(function (p) { return p.id === mine; });
+          // The one we'd like them on: the tier above theirs. The page's one
+          // job is to make that single step feel obvious — not to sell four
+          // things at once.
+          var reco = mineIdx >= 0 && mineIdx < plans.length - 1 ? plans[mineIdx + 1] : null;
           wrap.innerHTML = "";
 
-          // What they are on now, and how much of it is left.
-          var now = HL.el("div", "bill-now");
-          var left = HL.el("div");
-          left.innerHTML = "<span class='bill-label'>Your plan</span>"
-            + "<b>" + HL.esc((credits.plan && credits.plan.name) || mine) + "</b>"
-            + "<span class='bill-sub'>A$" + ((credits.plan && credits.plan.priceAUD) || 0)
-            + "/month · " + Number(credits.allowance || 0).toLocaleString("en-AU") + " credits</span>";
-          now.appendChild(left);
-          var bal = HL.el("div", "bill-bal");
-          bal.innerHTML = "<span class='bill-label'>Credits left</span><b>"
-            + Number(credits.balance || 0).toLocaleString("en-AU") + "</b>"
-            + (credits.resetsAt ? "<span class='bill-sub'>resets "
-                + new Date(credits.resetsAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })
-                + "</span>" : "");
-          now.appendChild(bal);
-          var top = HL.el("button", "btn sm", "Top up credits");
-          top.addEventListener("click", function () { HL.openTopup && HL.openTopup(); });
-          now.appendChild(top);
-          wrap.appendChild(now);
+          if (isAdmin) {
+            // HQ has no subscription. It used to read "Starter · 0 credits"
+            // here, which was the missing-plan default dressed as a fact.
+            wrap.appendChild(HL.el("p", "sec-intro",
+              "HQ view — customers see their own plan and balance here."));
+          } else {
+            var now = HL.el("div", "bill-now");
+            var left = HL.el("div");
+            left.innerHTML = "<span class='bill-label'>Your plan</span>"
+              + "<b>" + HL.esc((credits.plan && credits.plan.name) || mine) + "</b>"
+              + "<span class='bill-sub'>A$" + ((credits.plan && credits.plan.priceAUD) || 0)
+              + "/month · " + Number(credits.allowance || 0).toLocaleString("en-AU") + " credits</span>";
+            now.appendChild(left);
+            var bal = HL.el("div", "bill-bal");
+            bal.innerHTML = "<span class='bill-label'>Credits left</span><b>"
+              + Number(credits.balance || 0).toLocaleString("en-AU") + "</b>"
+              + (credits.resetsAt ? "<span class='bill-sub'>resets "
+                  + new Date(credits.resetsAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })
+                  + "</span>" : "");
+            now.appendChild(bal);
+            var top = HL.el("button", "btn sm", "Top up credits");
+            top.addEventListener("click", function () { HL.openTopup && HL.openTopup(); });
+            now.appendChild(top);
+            wrap.appendChild(now);
+          }
 
-          // Every plan, priced and sized from the catalog. Every plan gets
-          // every feature — they differ by credits, which is what the
-          // website says and what the old cards denied.
-          wrap.appendChild(HL.el("h3", "sec-head", "Plans"));
-          wrap.appendChild(HL.el("p", "sec-intro",
-            "Every plan includes all six AI specialists and every feature. "
-            + "They differ by how many credits you get each month."));
-          var grid = HL.el("div", "grid cols-4 bill-plans");
-          (cat.plans || []).forEach(function (pl) {
-            var c = HL.el("div", "int-card bill-plan");
-            if (pl.id === mine) c.classList.add("is-current");
-            if (pl.popular && pl.id !== mine) c.classList.add("is-popular");
-            c.appendChild(HL.el("div", "int-name", pl.name));
+          // One sentence, then four quiet cards. Every plan has every
+          // feature, so a card is: price, credits, the one or two things
+          // that genuinely differ. The old five-bullet columns made people
+          // compare instead of decide.
+          wrap.appendChild(HL.el("p", "bill-all",
+            "Every plan includes all six AI specialists and every feature — "
+            + "they differ by how much your team can do each month."));
+
+          var grid = HL.el("div", "bill-plans");
+          plans.forEach(function (pl) {
+            var isMine = pl.id === mine;
+            var isReco = reco && pl.id === reco.id;
+            var c = HL.el("div", "bill-plan" + (isMine ? " is-current" : "") + (isReco ? " is-reco" : ""));
+
+            if (isReco) c.appendChild(HL.el("div", "bill-badge", "Recommended"));
+            else if (isMine) c.appendChild(HL.el("div", "bill-badge mine", "Your plan"));
+
+            c.appendChild(HL.el("div", "bill-name", pl.name));
             var pr = HL.el("div", "bill-price");
-            pr.innerHTML = "A$" + pl.priceAUD + "<span>/month</span>";
+            pr.innerHTML = "A$" + pl.priceAUD + "<span>/mo</span>";
             c.appendChild(pr);
             c.appendChild(HL.el("div", "bill-credits",
               Number(pl.monthlyCredits).toLocaleString("en-AU") + " credits a month"));
-            [pl.report === "weekly" ? "Weekly AI report" : "Daily AI report",
-             pl.rolloverMonths ? ("Unused credits roll over " + (pl.rolloverMonths > 1 ? "two months" : "a month"))
-                               : "Credits reset each month",
+
+            // The step up, in their numbers — "3× what you have now" does
+            // more selling than a feature list ever did.
+            if (isReco && mineIdx >= 0) {
+              var mult = pl.monthlyCredits / plans[mineIdx].monthlyCredits;
+              c.appendChild(HL.el("div", "bill-mult",
+                (mult % 1 ? mult.toFixed(1) : mult) + "× what you have now"));
+            }
+
+            // Only what's DIFFERENT, two lines max.
+            [pl.rolloverMonths ? ("Unused credits roll over " + (pl.rolloverMonths > 1 ? "two months" : "a month")) : null,
              pl.topupDiscount ? (Math.round(pl.topupDiscount * 100) + "% off every top-up") : null,
-             pl.support + " support",
              pl.launchPackIncluded ? "Launch Pack included" : null,
-            ].filter(Boolean).forEach(function (f) {
+            ].filter(Boolean).slice(0, 2).forEach(function (f) {
               var r = HL.el("div", "bill-feat");
               r.innerHTML = "<span>✓</span> " + HL.esc(f);
               c.appendChild(r);
             });
-            var b = HL.el("button", "btn sm" + (pl.id === mine ? " ghost" : ""),
-              pl.id === mine ? "Your plan" : "Talk to us about " + pl.name);
-            if (pl.id === mine) {
+
+            var b = HL.el("button", "btn sm" + (isReco ? "" : " ghost"),
+              isMine ? "What you're on" : "Move to " + pl.name);
+            if (isMine) {
               b.disabled = true;
             } else {
-              // Changing plan is a conversation, not a self-serve button —
-              // we set these accounts up by hand. Saying so is better than
-              // a button that opens a checkout nobody is expecting.
+              // Changing plan is a conversation — we set accounts up by
+              // hand. The modal says exactly what happens and hands them a
+              // one-tap way to start it, instead of a toast that evaporates.
               b.addEventListener("click", function () {
-                HL.toast("Message us and we'll move you across — no charge until it's set up.");
+                var body = HL.el("div");
+                var gain = mineIdx >= 0
+                  ? (Number(pl.monthlyCredits - plans[mineIdx].monthlyCredits).toLocaleString("en-AU")
+                     + " more credits every month")
+                  : Number(pl.monthlyCredits).toLocaleString("en-AU") + " credits every month";
+                body.appendChild(HL.el("p", "bill-move",
+                  gain + " for A$" + pl.priceAUD + "/month. Message us and we'll move you across today — "
+                  + "nothing changes and nothing is charged until it's set up with you."));
+                HL.modal("Move to " + pl.name, body, function () {
+                  location.href = "mailto:hello@harperlinks.com?subject="
+                    + encodeURIComponent("Move me to " + pl.name)
+                    + "&body=" + encodeURIComponent("Hi — I'd like to move to the " + pl.name + " plan.");
+                  return Promise.resolve();
+                }, "Message us");
               });
             }
             c.appendChild(b);
