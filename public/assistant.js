@@ -152,9 +152,19 @@
     function clamp(x, y) {
       var w = fab.offsetWidth || 58, h = fab.offsetHeight || 58;
       return {
-        x: Math.min(Math.max(8, x), Math.max(8, window.innerWidth - w - 8)),
+        x: Math.min(Math.max(minX(), x), Math.max(minX(), window.innerWidth - w - 8)),
         y: Math.min(Math.max(8, y), Math.max(8, window.innerHeight - h - 8)),
       };
+    }
+    // The sidebar is a no-park zone. He wanders and remembers where he
+    // stood, and a robot standing on the nav is a robot blocking the nav —
+    // Clients and Bookings were unclickable underneath him. He can cross it
+    // mid-flight; he just can't SETTLE there.
+    function minX() {
+      var side = document.querySelector(".sidebar");
+      if (!side) return 8;
+      var sr = side.getBoundingClientRect();
+      return sr.width > 0 && sr.left <= 0 ? Math.max(8, sr.right + 4) : 8;
     }
     // Put the panel beside him, always fully on screen: it takes whichever
     // side has more room and is told how tall it may be, so it can never be
