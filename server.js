@@ -1715,7 +1715,14 @@ app.get("/api/profile", (_req, res) => res.json(store.getProfile()));
 // (sourceUrl, ingestedAt, pagesRead, photos) that the form has no business
 // overwriting, and `configured` decides whether onboarding is complete.
 const PROFILE_FIELDS = ["name", "businessType", "tagline", "services", "audience",
-  "tone", "location", "keywords"];
+  "tone", "location", "keywords",
+  // Contact details the AI quotes and the website uses.
+  "email", "phone", "address",
+  // The timezone is the important one. The app had none anywhere, so every
+  // "9am" meant 9am wherever the Node process runs — Railway, not Perth.
+  // Opening hours, booking rules and reminders are meaningless without it,
+  // so it lives here once and they read it.
+  "timezone"];
 app.put("/api/profile", (req, res) => {
   const body = req.body || {};
   const profile = store.getProfile() || {};

@@ -3506,6 +3506,95 @@
            it was sitting at the same weight as Customers. It lives here now,
            one line, where someone goes looking when they need it. */
         var tp = HL.panel("Your people", "Who else can sign in to this account");
+        /* ---- business profile ----
+           The central record. Sage writes from it, the website quotes it,
+           and Appointments will read the timezone off it. It could only be
+           written by the website scraper before, so anything that got
+           scraped wrong was stuck. */
+        var pp = HL.panel("Business Profile", "The details every part of HarperLinks works from");
+        pp.dataset.sec = "profile";
+        var ppb = HL.el("div", "panel-body");
+        var pfGrid = HL.el("div", "set-grid");
+        var PF = [];
+        function pfField(key, label, hint, kind, list) {
+          var w = HL.el("div", "fld" + (kind === "area" ? " wide" : ""));
+          w.appendChild(HL.el("label", "fld-l", label));
+          var el = kind === "area" ? document.createElement("textarea") : document.createElement("input");
+          if (kind === "area") el.rows = 3;
+          if (kind === "email") el.type = "email";
+          if (kind === "tel") el.type = "tel";
+          el.className = "input";
+          if (hint) el.placeholder = hint;
+          w.appendChild(el);
+          pfGrid.appendChild(w);
+          PF.push({ key: key, el: el, list: !!list });
+          return el;
+        }
+
+        pfField("name", "Business name", "Rosie's Florist");
+        pfField("businessType", "Industry", "Florist");
+        pfField("email", "Business email", "hello@yourbusiness.com.au", "email");
+        pfField("phone", "Business phone", "08 9000 0000", "tel");
+        pfField("address", "Street address", "12 Example St, Perth WA 6000");
+        pfField("location", "Area you serve", "Perth metro");
+        pfField("tagline", "Tagline", "Flowers that say it properly");
+        pfField("services", "Products and services", "bouquets, weddings, delivery", "text", true);
+
+        // Timezone: a real <select> of IANA zones, defaulted from the
+        // browser, because a free-text field here would quietly break every
+        // booking rule that reads it.
+        var tzWrap = HL.el("div", "fld");
+        tzWrap.appendChild(HL.el("label", "fld-l", "Timezone"));
+        var TZ = ["Australia/Perth", "Australia/Adelaide", "Australia/Darwin", "Australia/Brisbane",
+          "Australia/Sydney", "Australia/Melbourne", "Australia/Hobart", "Pacific/Auckland",
+          "Europe/London", "America/New_York", "America/Los_Angeles", "UTC"];
+        var guess = "";
+        try { guess = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* older browser */ }
+        if (guess && TZ.indexOf(guess) < 0) TZ.unshift(guess);
+        var tzSel = HL.select(TZ.map(function (z) { return { value: z, label: z.replace(/_/g, " ") }; }), guess);
+        tzSel.className = "select";
+        tzWrap.appendChild(tzSel);
+        tzWrap.appendChild(HL.el("span", "fine", "Opening hours, bookings and reminders all read this. Without it, times mean whatever the server thinks."));
+        pfGrid.appendChild(tzWrap);
+        PF.push({ key: "timezone", el: tzSel });
+
+        pfField("audience", "Who you sell to", "who your customers actually are", "area");
+        pfField("tone", "How you sound", "warm, plain-spoken, never salesy", "area");
+        ppb.appendChild(pfGrid);
+
+        var pfBar = HL.el("div", "set-bar");
+        var pfSave = HL.el("button", "btn", "Save changes");
+        var pfDirty = HL.el("span", "fine");
+        function pfMarkDirty() { pfDirty.textContent = "Unsaved changes"; pfDirty.className = "fine warnline"; }
+        pfSave.addEventListener("click", function () {
+          var b = {};
+          PF.forEach(function (f) {
+            var v = f.el.value;
+            b[f.key] = f.list ? v.split(",").map(function (x) { return x.trim(); }).filter(Boolean) : v.trim();
+          });
+          if (!b.name) return HL.toast("A business name is needed", true);
+          pfSave.disabled = true; pfSave.textContent = "Saving…";
+          HL.post("/api/profile", b, "PUT").then(function () {
+            pfDirty.textContent = "Saved"; pfDirty.className = "fine";
+            HL.toast("Business profile saved");
+          }).catch(function (e) { HL.toast(e.message || "Couldn't save", true); })
+            .then(function () { pfSave.disabled = false; pfSave.textContent = "Save changes"; });
+        });
+        pfBar.appendChild(pfSave);
+        pfBar.appendChild(pfDirty);
+        ppb.appendChild(pfBar);
+        pp.appendChild(ppb);
+        root.appendChild(pp);
+
+        HL.api("/api/profile").then(function (p) {
+          PF.forEach(function (f) {
+            var v = p[f.key];
+            if (v == null || v === "") return;
+            f.el.value = Array.isArray(v) ? v.join(", ") : v;
+          });
+          PF.forEach(function (f) { f.el.addEventListener("input", pfMarkDirty); f.el.addEventListener("change", pfMarkDirty); });
+        }).catch(function () {});
+
         tp.dataset.sec = "people";
         var tb = HL.el("div", "panel-body");
         var tgo = HL.el("button", "btn ghost sm", "Manage my team");
@@ -3808,20 +3897,86 @@
            answers from — sitting fifth, under a link to a page you visit
            twice a year. HQ plumbing goes to the bottom behind its own
            heading, so a customer's settings aren't mixed with ours. */
-        var ORDER = ["knowledge", "memory", "trade", "people", "hq-email", "hq-spend"];
+        /* ---- the settings architecture ----
+           Every panel above tags itself with data-sec. Rather than stacking
+           them in one long column, they're sorted into groups behind a left
+           nav. The panels themselves are untouched — this moves existing
+           nodes, it doesn't rebuild them, so nothing that worked stops
+           working.
+
+           Appearance is deliberately absent: there's no theme any more, and
+           an empty section is furniture. */
+        var GROUPS = [
+          { label: "General", items: [
+            { sec: "profile", label: "Business Profile" },
+            { sec: "knowledge", label: "Business Knowledge" },
+            { sec: "trade", label: "Business Type" },
+          ] },
+          { label: "AI", items: [
+            { sec: "memory", label: "AI Memory" },
+          ] },
+          { label: "Business", items: [
+            { sec: "people", label: "Team" },
+          ] },
+          { label: "HarperLinks HQ", hq: true, items: [
+            { sec: "hq-email", label: "Email" },
+            { sec: "hq-spend", label: "AI Spend" },
+          ] },
+        ];
+
         var byTag = {};
         [].slice.call(root.children).forEach(function (el) {
-          if (el.dataset && el.dataset.sec) byTag[el.dataset.sec] = el;
+          if (el.dataset && el.dataset.sec) { byTag[el.dataset.sec] = el; el.remove(); }
         });
-        ORDER.forEach(function (tag) {
-          if (!byTag[tag]) return;
-          if (tag === "hq-email" && byTag["hq-email"]) {
-            var h = HL.el("div", "set-divide");
-            h.appendChild(HL.el("span", null, "HarperLinks HQ"));
-            root.appendChild(h);
-          }
-          root.appendChild(byTag[tag]);   // appendChild moves it
+
+        var shell = HL.el("div", "set-shell");
+        var nav = HL.el("nav", "set-nav");
+        var body = HL.el("div", "set-body");
+        shell.appendChild(nav);
+        shell.appendChild(body);
+
+        // deep-linkable: #/settings?s=knowledge
+        function wanted() {
+          var m = (location.hash.split("?")[1] || "").match(/s=([a-z-]+)/);
+          return m ? m[1] : null;
+        }
+
+        var available = [];
+        GROUPS.forEach(function (g) {
+          var mine = g.items.filter(function (i) { return byTag[i.sec]; });
+          if (!mine.length) return;
+          nav.appendChild(HL.el("div", "set-nav-h" + (g.hq ? " hq" : ""), g.label));
+          mine.forEach(function (i) {
+            available.push(i.sec);
+            var b = HL.el("button", "set-nav-i", i.label);
+            b.type = "button";
+            b.dataset.sec = i.sec;
+            b.addEventListener("click", function () { open(i.sec); });
+            nav.appendChild(b);
+          });
         });
+
+        function open(sec) {
+          if (available.indexOf(sec) < 0) sec = available[0];
+          [].slice.call(nav.querySelectorAll(".set-nav-i")).forEach(function (b) {
+            b.classList.toggle("on", b.dataset.sec === sec);
+          });
+          body.innerHTML = "";
+          body.appendChild(byTag[sec]);
+          var want = "#/settings" + (sec === available[0] ? "" : "?s=" + sec);
+          if (location.hash !== want) { suppress = true; location.hash = want; }
+          if (body.scrollIntoView && window.innerWidth < 900) body.scrollIntoView({ block: "start" });
+        }
+        var suppress = false;
+        window.addEventListener("hashchange", function onH() {
+          if (!document.body.contains(root)) { window.removeEventListener("hashchange", onH); return; }
+          if (suppress) { suppress = false; return; }
+          var w = wanted();
+          if (w && available.indexOf(w) >= 0) open(w);
+        });
+
+        root.appendChild(shell);
+        open(wanted() || available[0]);
 
         return root;
       });

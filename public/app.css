@@ -3773,3 +3773,39 @@ body { background: var(--bg); }
   .crm-fu .btn{margin-left:auto;min-height:40px}
   .kan{grid-auto-columns:minmax(220px,86vw)}
 }
+/* ==========================================================================
+   SETTINGS — left nav + one panel at a time
+   Replaces a single column that had grown long enough that finding one
+   setting meant scrolling past all of them.
+   ========================================================================== */
+.set-shell{display:grid;grid-template-columns:208px minmax(0,1fr);gap:26px;align-items:start;
+  max-width:1060px;margin:0 auto}
+.set-nav{display:flex;flex-direction:column;gap:2px;position:sticky;top:8px}
+.set-nav-h{font-size:10.5px;font-weight:650;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--dim);padding:14px 10px 5px}
+.set-nav-h:first-child{padding-top:2px}
+.set-nav-h.hq{color:var(--accent2)}
+.set-nav-i{text-align:left;font:inherit;font-size:13.5px;font-weight:550;padding:8px 11px;
+  border:0;border-radius:var(--r-sm);background:none;color:var(--muted);cursor:pointer;
+  transition:background var(--t-1) var(--ease),color var(--t-1) var(--ease)}
+.set-nav-i:hover{background:var(--ink-soft);color:var(--text)}
+.set-nav-i.on{background:color-mix(in srgb, var(--accent) 11%, transparent);color:var(--accent);font-weight:650}
+.set-body{min-width:0}
+.set-body > .panel{margin:0}
+
+.set-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.set-grid .fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.set-grid .fld.wide{grid-column:1/-1}
+.set-bar{display:flex;align-items:center;gap:13px;margin-top:18px;padding-top:16px;
+  border-top:1px solid var(--border-soft)}
+
+@media (max-width:900px){
+  .set-shell{grid-template-columns:1fr;gap:16px}
+  .set-nav{position:static;flex-direction:row;overflow-x:auto;gap:5px;padding-bottom:4px;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .set-nav::-webkit-scrollbar{display:none}
+  /* group headings make no sense in a horizontal strip */
+  .set-nav-h{display:none}
+  .set-nav-i{flex:none;white-space:nowrap;min-height:40px;border:1px solid var(--border-soft)}
+  .set-grid{grid-template-columns:1fr}
+}
