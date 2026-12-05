@@ -10,7 +10,7 @@
 /* Bump this whenever a cached asset changes. v1 pinned the pre-rebrand
    icon forever: the activate handler deletes caches whose name does not
    match, so the name IS the cache-busting mechanism. */
-const CACHE = "hl-shell-v3";
+const CACHE = "hl-shell-v4";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (e) => {
@@ -19,7 +19,7 @@ self.addEventListener("install", (e) => {
   // shows a broken image.
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll([
     OFFLINE_URL, "/assets/icon-192.png",
-    "/assets/logo-mark.png", "/assets/logo-mark-dark.png",
+    "/assets/logo-mark.png",
   ])));
   self.skipWaiting();
 });

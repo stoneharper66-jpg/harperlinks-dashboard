@@ -28,29 +28,18 @@
      Three modes, stored locally: auto (default, follows the system), light,
      dark. The pre-paint script in each page's <head> already applied the
      attribute before CSS loaded; these helpers are for changing it live. */
-  HL.themeMode = function () {
-    try { return localStorage.getItem("hl-theme") || "auto"; } catch (e) { return "auto"; }
-  };
-  HL.setTheme = function (mode) {
-    if (["light", "dark", "auto"].indexOf(mode) < 0) mode = "auto";
-    try { localStorage.setItem("hl-theme", mode); } catch (e) { /* private mode */ }
-    HL.applyTheme();
-  };
+  /* Light only. The dark theme is gone on Stone's call, so these stay as
+     no-ops rather than being deleted — Settings, the login page and the
+     service worker all referenced them, and a missing function is a blank
+     page. Any stored preference is ignored and cleared. */
+  HL.themeMode = function () { return "light"; };
+  HL.setTheme = function () { HL.applyTheme(); };
   HL.applyTheme = function () {
-    var mode = HL.themeMode();
-    var dark = mode === "dark" ||
-      (mode === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    if (dark) document.documentElement.setAttribute("data-theme", "dark");
-    else document.documentElement.removeAttribute("data-theme");
+    document.documentElement.removeAttribute("data-theme");
+    try { localStorage.removeItem("hl-theme"); } catch (e) { /* private mode */ }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#0B0E13" : "#F6F8FC");
+    if (meta) meta.setAttribute("content", "#F6F8FC");
   };
-  // On auto, follow the system live — someone's 7pm switch should just work.
-  try {
-    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
-      if (HL.themeMode() === "auto") HL.applyTheme();
-    });
-  } catch (e) { /* older Safari */ }
 
   // The greyed-out example in a form field, in this trade's own language.
   // Always a pair [a, b] for the two-column rows, so callers can destructure

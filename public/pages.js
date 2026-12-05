@@ -3500,27 +3500,6 @@
         // this page is where people read, and it was wall-to-wall boxes.
         var root = HL.el("div", "set-page");
 
-        /* ---- appearance ----
-           Light, dark, or follow the Mac. Applied instantly, remembered per
-           browser, and the login page honours it too. */
-        var ap = HL.panel("Appearance", "How the dashboard looks on this device");
-        ap.dataset.sec = "appearance";
-        var ab = HL.el("div", "panel-body");
-        var seg = HL.el("div", "seg");
-        [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].forEach(function (m) {
-          var b = HL.el("button", "seg-btn" + (HL.themeMode() === m[0] ? " on" : ""), m[1]);
-          b.type = "button";
-          b.addEventListener("click", function () {
-            HL.setTheme(m[0]);
-            [].forEach.call(seg.children, function (x) { x.classList.remove("on"); });
-            b.classList.add("on");
-          });
-          seg.appendChild(b);
-        });
-        ab.appendChild(seg);
-        ab.appendChild(HL.el("p", "field-hint", "Auto follows your system — dark at night if your Mac is."));
-        ap.appendChild(ab);
-        root.appendChild(ap);
 
         /* ---- the people, not the robots ----
            My Team left the sidebar: it's a page you visit twice a year, and
@@ -3829,7 +3808,7 @@
            answers from — sitting fifth, under a link to a page you visit
            twice a year. HQ plumbing goes to the bottom behind its own
            heading, so a customer's settings aren't mixed with ours. */
-        var ORDER = ["knowledge", "memory", "trade", "appearance", "people", "hq-email", "hq-spend"];
+        var ORDER = ["knowledge", "memory", "trade", "people", "hq-email", "hq-spend"];
         var byTag = {};
         [].slice.call(root.children).forEach(function (el) {
           if (el.dataset && el.dataset.sec) byTag[el.dataset.sec] = el;

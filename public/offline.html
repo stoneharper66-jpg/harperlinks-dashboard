@@ -4,10 +4,9 @@
 <meta charset="utf-8" />
 <title>HarperLinks — offline</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<script>/* theme before paint — no flash */(function(){try{var m=localStorage.getItem("hl-theme")||"auto";var d=m==="dark"||(m==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(e){}})();</script>
+<script>/* light only — clear any stale dark preference */(function(){try{localStorage.removeItem("hl-theme");}catch(e){}document.documentElement.removeAttribute("data-theme");})();</script>
 <style>
   :root{--bg:#F6F8FC;--text:#0E1116;--muted:#55606E;color-scheme:light}
-  :root[data-theme="dark"]{--bg:#0B0E13;--text:#E9EDF3;--muted:#9AA5B4;color-scheme:dark}
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;text-align:center}
   .card{padding:40px 28px}
@@ -16,7 +15,6 @@
      so it can't pull app.css. The mark is styled here instead. */
   .brandmark{display:block;margin:0 auto 4px;width:76px;height:56px;
     background:url("assets/logo-mark.png") center/contain no-repeat}
-  @media (prefers-color-scheme:dark){.brandmark{background-image:url("assets/logo-mark-dark.png")}}
   h1{font-size:20px;margin:18px 0 8px;letter-spacing:-.01em}
   p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.6;max-width:320px}
   button{margin-top:22px;border:none;border-radius:11px;padding:11px 22px;font:600 14px -apple-system,sans-serif;

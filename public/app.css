@@ -28,27 +28,9 @@
 }
 
 /* ===================== dark theme =====================
-   Applied as data-theme="dark" on <html> by an inline script BEFORE first
    paint (see app.html), so there is never a white flash. "Auto" follows the
    system and is the default. Same tokens, different values — if a colour
    needs a special dark case, something is hardcoded that shouldn't be. */
-:root[data-theme="dark"]{
-  --bg:#0B0E13; --panel:#151A22; --card:#151A22; --text:#E9EDF3; --muted:#9AA5B4; --dim:#7D8795;
-  --border:rgba(255,255,255,.09); --border-soft:rgba(255,255,255,.06);
-  --accent:#4D9DF0; --accent2:#FF5FA2; --on-accent:#FFFFFF;
-  --accent-border:rgba(77,157,240,.42); --accent-tint:rgba(77,157,240,.14);
-  --ok:#30C08B; --warn:#D9A43C; --bad:#ED6B6B;
-  --shadow:0 6px 20px rgba(0,0,0,.45);
-  --ink-soft:#1A212B;
-  --glass:rgba(15,19,26,.9); --glass-top:rgba(11,14,19,.92); --modal-bg:rgba(21,26,34,.98);
-  --white-line:rgba(255,255,255,.07); --dots:rgba(255,255,255,.05); --field-bg:#10151C;
-  color-scheme:dark;
-}
-:root[data-theme="dark"] ::selection{background:rgba(77,157,240,.3)}
-:root[data-theme="dark"] .panel{box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 1px 0 var(--white-line)}
-:root[data-theme="dark"] .toast{background:#E9EDF3;color:#0E1116}
-:root[data-theme="dark"] .toast.err{background:#B91C1C;color:#fff}
-*{box-sizing:border-box}
 html,body{margin:0;padding:0;height:100%}
 body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.55;letter-spacing:-0.006em;
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
@@ -705,11 +687,7 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
   margin:-95px 0 0 -95px;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 36% 38%,rgba(46,124,246,.4),transparent 58%),
              radial-gradient(circle at 66% 64%,rgba(124,92,255,.32),transparent 60%);
-  filter:blur(22px);animation:haloBreathe 5s ease-in-out infinite}
-:root[data-theme="dark"] .cc-logo::before{
-  background:radial-gradient(circle at 36% 38%,rgba(77,157,240,.5),transparent 58%),
-             radial-gradient(circle at 66% 64%,rgba(139,124,255,.4),transparent 60%)}
-.cc.engaged .cc-logo{display:none}
+  filter:blur(22px);animation:haloBreathe 5s ease-in-out infinite}.cc.engaged .cc-logo{display:none}
 
 @media(prefers-reduced-motion:reduce){
   .brand .logo-mark,.side-nav>*,.view>*,.grid>*,.rowlist>.lrow,.stat.accent .s-value,.cc-logo,.lrow .mono.on{animation:none}
@@ -3000,41 +2978,6 @@ body { background: var(--bg); }
 .seg-btn:hover{color:var(--text)}
 .seg-btn.on{background:var(--panel);color:var(--text);box-shadow:0 2px 8px rgba(14,17,22,.12)}
 
-/* ---- dark theme: the depth layer ------------------------------------------
-   The depth layer above introduced its own tokens (--surface, --lift-*) and a
-   glass treatment. This block sits LAST on purpose: dark must win every
-   cascade fight with the light-tuned rules above it. */
-:root[data-theme="dark"]{
-  --ground:#0B0E13;
-  --surface:linear-gradient(180deg,#161C25 0%,#121821 100%);
-  --surface-line:rgba(255,255,255,.08);
-  --surface-line-strong:rgba(255,255,255,.15);
-  --lift-1:0 1px 2px rgba(0,0,0,.3), 0 2px 6px -2px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
-  --lift-2:0 1px 2px rgba(0,0,0,.35), 0 8px 20px -8px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.05);
-  --lift-3:0 1px 2px rgba(0,0,0,.4), 0 18px 38px -16px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);
-}
-:root[data-theme="dark"] .panel-head{border-bottom-color:rgba(255,255,255,.06)}
-:root[data-theme="dark"] .kcol-head{background:linear-gradient(180deg,rgba(255,255,255,.04),transparent);border-bottom-color:rgba(255,255,255,.06)}
-:root[data-theme="dark"] .bigcal-day{border-color:rgba(255,255,255,.055)}
-/* glass cards: same idea, lit from a darker room */
-:root[data-theme="dark"] .emp-card{
-  background:linear-gradient(150deg,rgba(28,35,46,.82) 0%,rgba(20,26,34,.62) 100%);
-  border-color:rgba(255,255,255,.10);
-  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 10px 30px -12px rgba(0,0,0,.55);
-}
-:root[data-theme="dark"] .emp-card::before{background:linear-gradient(140deg,rgba(255,255,255,.09) 0%,transparent 52%)}
-:root[data-theme="dark"] .emp-card:hover{border-color:rgba(255,255,255,.17);
-  box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 20px 44px -16px rgba(0,0,0,.7)}
-:root[data-theme="dark"] .emp-card .emp-cap,
-:root[data-theme="dark"] .emp-card .select,
-:root[data-theme="dark"] .emp-card select{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12)}
-:root[data-theme="dark"] .emp-card .btn.ghost{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
-:root[data-theme="dark"] .conn-msg.good{color:#4AD3A2}
-:root[data-theme="dark"] .conn-msg.bad{color:#F08A8A}
-:root[data-theme="dark"] .conn-msg.warn{color:#E2B85C}
-:root[data-theme="dark"] .seg-btn.on{box-shadow:0 2px 8px rgba(0,0,0,.5)}
-:root[data-theme="dark"] .kb-quick{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.14)}
-
 /* ---- Analytics: every box opens ------------------------------------------ */
 .ana-card{position:relative}
 .ana-card.can-open{cursor:pointer}
@@ -3123,10 +3066,7 @@ body { background: var(--bg); }
 .crm-stage.st-proposal{background:rgba(245,158,11,.14);color:#9A6A08}
 .crm-stage.st-negotiation{background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent2)}
 .crm-stage.st-won{background:rgba(23,166,115,.13);color:var(--ok)}
-.crm-stage.st-lost{background:var(--ink-soft);color:var(--dim)}
-:root[data-theme="dark"] .crm-stage.st-qualified{color:#3FD3C2}
-:root[data-theme="dark"] .crm-stage.st-proposal{color:#E8B35C}
-.crm-act{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.crm-stage.st-lost{background:var(--ink-soft);color:var(--dim)}.crm-act{display:flex;align-items:center;gap:7px;flex-shrink:0}
 .crm-sel{border:1px solid var(--border);background:var(--field-bg);color:var(--muted);border-radius:var(--r-sm);
   padding:5px 7px;font-size:12px;cursor:pointer;max-width:118px}
 @media(max-width:760px){.crm-act{flex-wrap:wrap;justify-content:flex-end}.crm-sel{display:none}}
@@ -3215,39 +3155,17 @@ body { background: var(--bg); }
 .credit-chip{color:var(--text)}
 .top-date{color:var(--muted)}
 .cc-kicker{color:var(--muted)}
-.ana-sub b.up{color:#0E7A55}
-:root[data-theme="dark"] .ana-sub b.up{color:#4ADE80}
-/* #6 — "ON DUTY" is the status that says whether the team is working */
+.ana-sub b.up{color:#0E7A55}/* #6 — "ON DUTY" is the status that says whether the team is working */
 .emp-state{color:var(--muted)}
-.emp-state.on{color:#0E7A55}
-:root[data-theme="dark"] .emp-state.on{color:#4ADE80}
-/* #8 — a failed post should be the most legible badge on the page */
-.pill-st.red,.pill-st.fail{color:#A62121}
-:root[data-theme="dark"] .pill-st.red,:root[data-theme="dark"] .pill-st.fail{color:#FF9B9B}
-/* #29,#30 — section headers and calendar dates are content, not decoration */
+.emp-state.on{color:#0E7A55}/* #8 — a failed post should be the most legible badge on the page */
+.pill-st.red,.pill-st.fail{color:#A62121}/* #29,#30 — section headers and calendar dates are content, not decoration */
 .side-sep{color:var(--muted)}
 .bigcal-dow,.dnum{color:var(--muted)}
-
-/* status pills in dark: the light-mode inks go muddy on a dark tint */
-:root[data-theme="dark"] .pill-st.green,:root[data-theme="dark"] .pill-st.published,
-:root[data-theme="dark"] .pill-st.won,:root[data-theme="dark"] .pill-st.completed,
-:root[data-theme="dark"] .pill-st.connected{color:#4ADE80}
-:root[data-theme="dark"] .pill-st.amber,:root[data-theme="dark"] .pill-st.contacted,
-:root[data-theme="dark"] .pill-st.negotiation,:root[data-theme="dark"] .pill-st.setup{color:#E8B35C}
-:root[data-theme="dark"] .wscan-score.ok,:root[data-theme="dark"] .wsc-ok{color:#4ADE80}
-
 /* ---- dark: text on SOLID accent surfaces --------------------------------
    The dark accent is a light blue, so white-on-accent measured 2.84:1 —
    the same class of mistake as white-on-white, just less obvious. Solid
    accent fills take ink in dark; the blue→violet gradient keeps white,
    because that gradient is dark enough at both ends. */
-:root[data-theme="dark"] .btn:not(.ghost):not(.danger),
-:root[data-theme="dark"] .conn-btn:not(.ghost),
-:root[data-theme="dark"] .ingest-btn,
-:root[data-theme="dark"] .cb-topup{color:#0B0E13}
-:root[data-theme="dark"] .bill-badge.mine{color:#0B0E13}
-:root[data-theme="dark"] .crm-chip.on{color:var(--text)}
-
 /* ==========================================================================
    HOME — the business dashboard
    --------------------------------------------------------------------------
@@ -3464,17 +3382,6 @@ body { background: var(--bg); }
   /* a text link is still a tap target on a phone */
   .sec-link{min-height:40px;display:inline-flex;align-items:center;padding:4px 0}
 }
-
-/* ---- dark: only what the tokens can't carry ---- */
-:root[data-theme="dark"] .sk-card,
-:root[data-theme="dark"] .sk-line{background:linear-gradient(100deg,#171D26 30%,#1E242E 50%,#171D26 70%);background-size:220% 100%}
-:root[data-theme="dark"] .act-tab{background:#1B212B}
-:root[data-theme="dark"] .attn-ico{background:#1B212B}
-:root[data-theme="dark"] .attn-who{background:#1B212B}
-:root[data-theme="dark"] .m-part.dim{color:var(--dim)}
-:root[data-theme="dark"] .setup{background:color-mix(in srgb, var(--accent) 9%, var(--panel))}
-:root[data-theme="dark"] .setup-tick{color:#0B0E13}
-
 /* ==========================================================================
    THE BRAND MARK
    The real artwork — the interlocking glossy link — recovered from
@@ -3486,13 +3393,8 @@ body { background: var(--bg); }
    ========================================================================== */
 .brandmark{display:inline-block;background:url("assets/logo-mark-sm.png") center/contain no-repeat;
   /* the artwork is 3:2, so a square box would letterbox it */
-  aspect-ratio:721/529}
-:root[data-theme="dark"] .brandmark{background-image:url("assets/logo-mark-dark-sm.png")}
-/* anything rendered large gets the higher-resolution copy */
-.brandmark.big,.cc-logo .brandmark,.hero-lockup-mark{background-image:url("assets/logo-mark.png")}
-:root[data-theme="dark"] .brandmark.big,
-:root[data-theme="dark"] .cc-logo .brandmark{background-image:url("assets/logo-mark-dark.png")}
-/* the old icon was a 36-square; the mark is wider, so give it room */
+  aspect-ratio:721/529}/* anything rendered large gets the higher-resolution copy */
+.brandmark.big,.cc-logo .brandmark,.hero-lockup-mark{background-image:url("assets/logo-mark.png")}/* the old icon was a 36-square; the mark is wider, so give it room */
 .logo-mark.brandmark{width:30px;height:22px}
 .logo-glossy.brandmark{width:44px;height:32px}
 /* the Home hero mark — the artwork carries its own glow, so the old CSS
@@ -3631,11 +3533,6 @@ body { background: var(--bg); }
   .auto-opt{min-height:64px}
   .wf-back{min-height:44px}
 }
-
-:root[data-theme="dark"] .perm{background:#1B212B}
-:root[data-theme="dark"] .auto-detail{background:#1B212B}
-:root[data-theme="dark"] .wfc-st.off{background:#1B212B}
-
 /* ==========================================================================
    SOCIAL — overview, studio, calendar, queue, analytics, brand
    ========================================================================== */
@@ -3748,11 +3645,6 @@ body { background: var(--bg); }
   .soc-rec .btn{margin-left:18px;min-height:40px}
   .studio-acts .btn{flex:1;min-height:44px}
 }
-:root[data-theme="dark"] .soc-plat.tiktok,
-:root[data-theme="dark"] .plat-g.tiktok{background:#222934}
-:root[data-theme="dark"] .soc-plat.linkedin{background:rgba(70,160,255,.16);color:#6BB3FF}
-:root[data-theme="dark"] .plat-g.linkedin{background:rgba(70,160,255,.16);color:#6BB3FF}
-
 /* ==========================================================================
    CRM — overview, contacts, pipeline, follow-ups, activity
    ========================================================================== */
@@ -3881,7 +3773,3 @@ body { background: var(--bg); }
   .crm-fu .btn{margin-left:auto;min-height:40px}
   .kan{grid-auto-columns:minmax(220px,86vw)}
 }
-:root[data-theme="dark"] .kan-col{background:#131821}
-:root[data-theme="dark"] .crm-pri{background:#1B212B}
-:root[data-theme="dark"] .kc-fu{background:#1B212B}
-:root[data-theme="dark"] .crm-ov{background:rgba(0,0,0,.6)}

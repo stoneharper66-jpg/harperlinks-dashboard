@@ -13,7 +13,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="description" content="HarperLinks Business OS — AI employees, automations, CRM, calendar and content, one dashboard." />
 <meta name="theme-color" content="#F6F8FC" />
-<script>/* theme before paint — no flash */(function(){try{var m=localStorage.getItem("hl-theme")||"auto";var d=m==="dark"||(m==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(e){}})();</script>
+<script>/* light only — clear any stale dark preference */(function(){try{localStorage.removeItem("hl-theme");}catch(e){}document.documentElement.removeAttribute("data-theme");})();</script>
 <link rel="stylesheet" href="app.css" />
 </head>
 <body>
