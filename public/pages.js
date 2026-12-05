@@ -711,84 +711,195 @@
   }
 
   /* ================= AI EMPLOYEES — boxless roster ================= */
+  /* ================= AI TEAM — the workforce ==============================
+     The three autonomy levels, in the owner's language. These descriptions
+     are not decoration: src/guard.js enforces exactly this ceiling before
+     any tool runs, so what it says here is what actually happens.
+  ========================================================================= */
+  var LEVELS = [
+    { id: "assisted", name: "Assisted",
+      blurb: "Prepares the work and asks you before taking action.",
+      detail: "Drafts content, writes replies and gets everything ready — but won't schedule, book or publish without you." },
+    { id: "supervised", name: "Supervised",
+      blurb: "Handles routine work alone, checks with you on the big calls.",
+      detail: "Can schedule posts and take bookings on its own. Still asks before anything irreversible, like publishing your website." },
+    { id: "autonomous", name: "Autonomous",
+      blurb: "Gets on with its job within the permissions it has.",
+      detail: "Acts without asking each time. It still cannot do anything outside the abilities listed below — autonomy widens the gate, it doesn't remove it." },
+  ];
+
+  // Which activity-log types belong to which employee. The log has no
+  // employee field — attribution lives inside the sentence — so this is a
+  // mapping by subject, and the page says as much rather than implying the
+  // records are stamped with a name.
+  var EMP_ACTIVITY = {
+    social: ["published", "scheduled", "content", "failed", "paused", "cancelled", "media", "updated"],
+    support: ["message", "whatsapp", "sms"],
+    receptionist: ["appointment", "calendar", "call"],
+    sales: ["lead"],
+    web: ["website", "ingested", "wordpress"],
+    manager: ["research", "budget", "automation", "task", "employee", "knowledge", "memory"],
+  };
+
+  function statusOf(e) {
+    if (!e.ready) return { cls: "wait", label: "Setup needed" };
+    return e.enabled ? { cls: "ok", label: "On duty" } : { cls: "off", label: "Paused" };
+  }
+
+  /* The autonomy selector: three real choices, each explained, saving to the
+     backend and confirming. Replaces a dropdown whose labels described
+     behaviour that didn't exist. */
+  function autonomyPicker(e, onSaved) {
+    var wrap = HL.el("div", "auto-pick");
+    LEVELS.forEach(function (lv) {
+      var b = HL.el("button", "auto-opt" + (e.mode === lv.id ? " on" : ""));
+      b.type = "button";
+      b.disabled = !e.enabled;
+      var head = HL.el("div", "ao-h");
+      head.appendChild(HL.el("b", null, lv.name));
+      head.appendChild(HL.el("span", "ao-tick", "✓"));
+      b.appendChild(head);
+      b.appendChild(HL.el("p", null, lv.blurb));
+      b.addEventListener("click", function () {
+        if (e.mode === lv.id) return;
+        var prev = e.mode;
+        e.mode = lv.id;
+        Array.prototype.forEach.call(wrap.children, function (c) { c.classList.remove("on"); });
+        b.classList.add("on");
+        HL.post("/api/employees/" + e.id, { mode: lv.id }, "PATCH")
+          .then(function () {
+            HL.toast(e.name + " is now " + lv.name.toLowerCase() + " — " + lv.blurb.toLowerCase());
+            if (onSaved) onSaved(lv.id);
+          })
+          .catch(function (err) {
+            // put it back: the control must never show a setting the server
+            // didn't accept
+            e.mode = prev;
+            Array.prototype.forEach.call(wrap.children, function (c) { c.classList.remove("on"); });
+            var old = wrap.querySelector('[data-lv="' + prev + '"]');
+            if (old) old.classList.add("on");
+            HL.toast(err.message || "Couldn't save that", true);
+          });
+      });
+      b.dataset.lv = lv.id;
+      wrap.appendChild(b);
+    });
+    return wrap;
+  }
+
   HL.pages.employees = {
     title: "AI Team",
     render: function () {
       return HL.api("/api/employees").then(function (emps) {
-        var root = HL.el("div");
-        var on = emps.filter(function (e) { return e.enabled; }).length;
-        root.appendChild(HL.el("p", "sec-intro", on + " of " + emps.length + " on duty. Switch them on and choose how much freedom each one gets."));
+        var root = HL.el("div", "wf");
 
-        var grid = HL.el("div", "emp-grid");
-        emps.forEach(function (e, i) {
-          var card = HL.el("div", "emp-card" + (e.enabled ? " live" : "") + (e.ready ? "" : " pending"));
-          card.style.animationDelay = (0.05 * i) + "s";
+        var head = HL.el("div", "wf-head");
+        var ht = HL.el("div");
+        ht.appendChild(HL.el("h2", null, "Your AI Workforce"));
+        ht.appendChild(HL.el("p", null, "Manage your employees, control their autonomy and see what's happening across your business."));
+        head.appendChild(ht);
+        root.appendChild(head);
 
-          var top = HL.el("div", "emp-top");
-          var av = HL.el("div", "emp-av emp-face" + (e.enabled ? " on" : ""));
+        // Compact summary. "Working" is deliberately absent: there is no
+        // server-side record of an employee mid-task, so a count would be
+        // invented. The three states below are the ones that persist.
+        var on = emps.filter(function (x) { return x.enabled; }).length;
+        var setup = emps.filter(function (x) { return !x.ready; }).length;
+        var paused = emps.filter(function (x) { return x.ready && !x.enabled; }).length;
+        var sum = HL.el("div", "wf-sum");
+        [
+          { n: emps.length, l: "employees", c: "" },
+          { n: on, l: "on duty", c: "ok" },
+          { n: paused, l: "paused", c: "" },
+          { n: setup, l: "awaiting setup", c: setup ? "wait" : "" },
+        ].forEach(function (s) {
+          var cell = HL.el("div", "wf-cell " + s.c);
+          cell.appendChild(HL.el("b", null, String(s.n)));
+          cell.appendChild(HL.el("span", null, s.l));
+          sum.appendChild(cell);
+        });
+        root.appendChild(sum);
+
+        var grid = HL.el("div", "wf-grid");
+        emps.forEach(function (e) {
+          var st = statusOf(e);
+          var card = HL.el("div", "wfc" + (e.enabled ? " live" : "") + (e.ready ? "" : " pending"));
+
+          var top = HL.el("div", "wfc-top");
+          var av = HL.el("div", "wfc-face");
           av.dataset.emp = e.id;
-          // their own pixel face, in their own colour (falls back to the initial)
           if (HL.botFace) av.innerHTML = HL.botFace(e.id);
           else av.textContent = e.name.charAt(0);
           top.appendChild(av);
-          var who = HL.el("div", "emp-who");
-          who.appendChild(HL.el("div", "emp-name", e.name));
-          who.appendChild(HL.el("div", "emp-role", e.role));
+          var who = HL.el("div", "wfc-who");
+          who.appendChild(HL.el("b", null, e.name));
+          who.appendChild(HL.el("span", null, e.role));
           top.appendChild(who);
-          var pulse = HL.el("span", "emp-state " + (e.enabled ? "ok" : e.ready ? "off" : "wait"),
-            e.enabled ? "On duty" : e.ready ? "Paused" : "Setup needed");
-          top.appendChild(pulse);
+          var pill = HL.el("span", "wfc-st " + st.cls);
+          pill.appendChild(HL.el("i"));
+          pill.appendChild(document.createTextNode(st.label));
+          top.appendChild(pill);
           card.appendChild(top);
 
-          card.appendChild(HL.el("p", "emp-desc", e.description));
-
-          var caps = HL.el("div", "emp-caps");
-          (e.capabilities || []).slice(0, 2).forEach(function (c) {
-            caps.appendChild(HL.el("span", "emp-cap", c));
-          });
-          card.appendChild(caps);
+          // full description — the old card clipped it mid-sentence
+          card.appendChild(HL.el("p", "wfc-desc", e.description));
 
           if (!e.ready && (e.needs || []).length) {
-            var need = HL.el("div", "emp-need");
-            need.textContent = "Needs " + e.needs[0];
+            var need = HL.el("div", "wfc-need");
+            need.appendChild(HL.el("b", null, "Can't start yet"));
+            need.appendChild(HL.el("span", null, "Needs " + e.needs[0] + "."));
+            var fix = HL.el("button", "btn ghost sm", "Set up");
+            fix.addEventListener("click", function (ev) {
+              ev.stopPropagation();
+              location.hash = "#/integrations";
+            });
+            need.appendChild(fix);
             card.appendChild(need);
           }
 
-          var foot = HL.el("div", "emp-foot");
-          var modeSel = HL.select([
-            { value: "assisted", label: "Assisted — ask me first" },
-            { value: "supervised", label: "Supervised — tell me after" },
-            { value: "autonomous", label: "Autonomous — just do it" },
-          ], e.mode);
-          modeSel.className = "select emp-mode";
-          modeSel.addEventListener("change", function () {
-            HL.post("/api/employees/" + e.id, { mode: modeSel.value }, "PATCH")
-              .then(function () { HL.toast(e.name + " → " + modeSel.value); })
-              .catch(function (err) { HL.toast(err.message, true); });
-          });
-          foot.appendChild(modeSel);
+          var foot = HL.el("div", "wfc-foot");
+          var modeTag = HL.el("span", "wfc-mode", e.enabled ? MODE_WORD[e.mode] : "—");
+          foot.appendChild(modeTag);
 
           var sw = HL.switchEl(e.enabled, function (isOn) {
             HL.post("/api/employees/" + e.id, { enabled: isOn }, "PATCH")
               .then(function () {
+                e.enabled = isOn;
+                var s2 = statusOf(e);
                 card.classList.toggle("live", isOn);
-                av.classList.toggle("on", isOn);
-                pulse.className = "emp-state " + (isOn ? "ok" : e.ready ? "off" : "wait");
-                pulse.textContent = isOn ? "On duty" : e.ready ? "Paused" : "Setup needed";
+                pill.className = "wfc-st " + s2.cls;
+                pill.innerHTML = "";
+                pill.appendChild(HL.el("i"));
+                pill.appendChild(document.createTextNode(s2.label));
+                modeTag.textContent = isOn ? MODE_WORD[e.mode] : "—";
                 HL.toast(e.name + (isOn ? " is on duty" : " paused"));
               })
               .catch(function (err) { HL.toast(err.message, true); });
           });
+          // An employee whose integration is missing must not look
+          // switchable: Harper has no phone backend, so turning her "on"
+          // only means an inbound caller hears silence.
+          if (!e.ready) {
+            sw.classList.add("is-locked");
+            var input = sw.querySelector("input");
+            if (input) { input.disabled = true; }
+            sw.title = "Harper needs a phone number connected before she can take calls.";
+          }
           foot.appendChild(sw);
           card.appendChild(foot);
 
-          var acts = HL.el("div", "emp-acts");
-          var chatB = HL.el("button", "btn ghost sm", "Talk to " + e.name);
-          chatB.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
-          top.style.cursor = "pointer";
-          top.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
-          acts.appendChild(chatB);
-          card.appendChild(acts);
+          var open = HL.el("button", "wfc-open", "Open workspace →");
+          open.type = "button";
+          open.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
+          card.appendChild(open);
+
+          // the card opens the workspace, but only from the non-interactive
+          // parts — clicking the switch must not also navigate
+          [top, card.querySelector(".wfc-desc")].forEach(function (zone) {
+            if (!zone) return;
+            zone.style.cursor = "pointer";
+            zone.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
+          });
 
           grid.appendChild(card);
         });
@@ -816,6 +927,64 @@
     manager: "I keep the whole operation honest — numbers, insights, the rest of the team. What do you want to know?",
   };
 
+  /* Per-employee performance, built only from records that genuinely carry
+     attribution. Posts stamp createdBy:"sage"; lead notes and follow-ups
+     stamp createdBy:"workflow:…". Nothing attributes a record to Riley or
+     Harper, so those two say so instead of showing a confident zero. */
+  function perfFor(e, data) {
+    var t = (data.stats && data.stats.totals) || {};
+    if (e.id === "social") {
+      var mine = (data.posts || []).filter(function (p) { return p.createdBy === "sage"; });
+      return { rows: [
+        { label: "Posts written", value: mine.length },
+        { label: "Published", value: t.postsPublished || 0,
+          note: (data.posts || []).some(function (p) { return p.simulated; })
+            ? "previews — no platform connected" : null },
+        { label: "Scheduled", value: t.postsScheduled || 0 },
+        { label: "Awaiting your approval", value: t.drafts || 0, tone: t.drafts ? "warn" : "" },
+        { label: "Failed", value: t.postsFailed || 0, tone: t.postsFailed ? "bad" : "" },
+      ] };
+    }
+    if (e.id === "sales") {
+      var leads = data.leads || [];
+      var aiNotes = 0, fuDone = 0, fuOpen = 0;
+      leads.forEach(function (l) {
+        (l.notes || []).forEach(function (n) { if (String(n.by || "").indexOf("workflow:") === 0) aiNotes++; });
+        (l.followUps || []).forEach(function (f) {
+          if (String(f.createdBy || "").indexOf("workflow:") !== 0) return;
+          if (f.done) fuDone++; else fuOpen++;
+        });
+      });
+      return { rows: [
+        { label: "Customers in the pipeline", value: t.leads || 0 },
+        { label: "Follow-ups drafted", value: aiNotes },
+        { label: "Follow-ups completed", value: fuDone },
+        { label: "Still outstanding", value: fuOpen, tone: fuOpen ? "warn" : "" },
+      ] };
+    }
+    if (e.id === "web") {
+      var w = data.website || {};
+      return { rows: [
+        { label: "Website", value: w.mode === "built" ? "Built here" : w.mode === "external" ? "External" : "None" },
+        { label: "Draft waiting", value: w.hasDraft ? "Yes" : "No", tone: w.hasDraft ? "warn" : "" },
+        { label: "Published versions", value: (w.versions || []).length, note: "last 10 kept" },
+      ] };
+    }
+    if (e.id === "manager") {
+      return { rows: [
+        { label: "Competitors researched", value: (data.competitors || []).length, note: "last 12 kept" },
+        { label: "Workflows running", value: t.workflows || 0 },
+      ], missing: "Reports aren't stored once written, so there's no count of them yet." };
+    }
+    if (e.id === "receptionist") {
+      return { rows: [
+        { label: "Appointments in the book", value: t.appointments || 0 },
+        { label: "Coming up", value: t.upcoming || 0 },
+      ], missing: "Calls aren't recorded yet — Harper needs a phone number connected before there's anything to count. Bookings above include ones you made yourself; nothing marks who created them." };
+    }
+    return { rows: [], missing: "Riley's conversations live in GoHighLevel and aren't stored here, so there's nothing to measure yet." };
+  }
+
   HL.pages.employee = {
     title: "AI Team",
     render: function () {
@@ -825,7 +994,13 @@
         var e = emps.find(function (x) { return x.id === id; }) || emps[0];
         var root = HL.el("div", "emp-office");
 
-        /* -- hero: who they are, working state, controls -- */
+        var back = HL.el("button", "wf-back", "← All employees");
+        back.type = "button";
+        back.addEventListener("click", function () { location.hash = "#/employees"; });
+        root.appendChild(back);
+
+        /* ---- A. overview ---- */
+        var st = statusOf(e);
         var hero = HL.el("section", "empo-hero");
         var av = HL.el("div", "empo-face" + (e.enabled ? " on-duty" : ""));
         av.dataset.emp = e.id;
@@ -834,49 +1009,224 @@
         var mid = HL.el("div", "empo-mid");
         mid.appendChild(HL.el("h2", "empo-name", e.name));
         mid.appendChild(HL.el("div", "empo-role", e.role));
-        var st = HL.el("div", "empo-state " + (e.enabled ? "ok" : e.ready ? "off" : "wait"),
-          e.enabled ? "On duty — working now" : e.ready ? "Paused" : "Needs " + ((e.needs || [])[0] || "setup"));
-        mid.appendChild(st);
+        var stEl = HL.el("div", "empo-state " + st.cls, st.label);
+        mid.appendChild(stEl);
+        mid.appendChild(HL.el("p", "empo-desc", e.description));
         hero.appendChild(mid);
 
         var ctl = HL.el("div", "empo-ctl");
-        var modeSel = HL.select([
-          { value: "assisted", label: "Ask me first" },
-          { value: "supervised", label: "Tell me after" },
-          { value: "autonomous", label: "Just do it" },
-        ], e.mode);
-        modeSel.className = "select";
-        modeSel.addEventListener("change", function () {
-          HL.post("/api/employees/" + e.id, { mode: modeSel.value }, "PATCH")
-            .then(function () { HL.toast(e.name + " → " + modeSel.value); });
-        });
-        ctl.appendChild(modeSel);
-        ctl.appendChild(HL.switchEl(e.enabled, function (isOn) {
+        var sw = HL.switchEl(e.enabled, function (isOn) {
           HL.post("/api/employees/" + e.id, { enabled: isOn }, "PATCH").then(function () {
-            av.classList.toggle("working", isOn);
-            st.className = "empo-state " + (isOn ? "ok" : "off");
-            st.textContent = isOn ? "On duty — working now" : "Paused";
+            e.enabled = isOn;
+            var s2 = statusOf(e);
+            av.classList.toggle("on-duty", isOn);
+            stEl.className = "empo-state " + s2.cls;
+            stEl.textContent = s2.label;
             HL.toast(e.name + (isOn ? " is on duty" : " paused"));
+            paintAutonomy();
           });
-        }));
+        });
+        if (!e.ready) {
+          sw.classList.add("is-locked");
+          var si = sw.querySelector("input");
+          if (si) si.disabled = true;
+        }
+        ctl.appendChild(HL.el("span", "empo-ctl-l", e.enabled ? "On" : "Off"));
+        ctl.appendChild(sw);
         hero.appendChild(ctl);
         root.appendChild(hero);
 
-        /* -- what they're for, in one line each -- */
-        var caps = HL.el("div", "empo-caps");
-        (e.capabilities || []).forEach(function (c) { caps.appendChild(HL.el("span", "emp-cap", c)); });
-        root.appendChild(caps);
+        if (!e.ready && (e.needs || []).length) {
+          var blocked = HL.el("div", "empo-blocked");
+          blocked.appendChild(HL.el("b", null, "Setup required before " + e.name + " can start"));
+          blocked.appendChild(HL.el("p", null, "Needs " + e.needs[0] + ". Until that's connected, switching " +
+            e.name + " on would mean callers reach silence — so the switch stays locked."));
+          var go = HL.el("button", "btn sm", "Go to Connections");
+          go.addEventListener("click", function () { location.hash = "#/integrations"; });
+          blocked.appendChild(go);
+          root.appendChild(blocked);
+        }
 
-        /* -- the conversation IS the page -- */
-        root.appendChild(HL.buildChat({
+        /* ---- autonomy ---- */
+        var autoSec = HL.el("section", "dash-sec");
+        autoSec.appendChild(sectionHead("Autonomy", "How much " + e.name + " can do without asking you."));
+        var autoBox = HL.el("div");
+        autoSec.appendChild(autoBox);
+        function paintAutonomy() {
+          autoBox.innerHTML = "";
+          if (!e.enabled) {
+            autoBox.appendChild(HL.el("p", "dim pad-sm",
+              e.ready ? "Switch " + e.name + " on to choose an autonomy level."
+                      : e.name + " can't be given autonomy until setup is finished."));
+            return;
+          }
+          autoBox.appendChild(autonomyPicker(e, function () { paintPerms(); }));
+          var cur = LEVELS.filter(function (l) { return l.id === e.mode; })[0];
+          if (cur) autoBox.appendChild(HL.el("p", "auto-detail", cur.detail));
+        }
+        paintAutonomy();
+        root.appendChild(autoSec);
+
+        /* ---- B. current tasks ---- */
+        var taskSec = HL.el("section", "dash-sec");
+        taskSec.appendChild(sectionHead("Current tasks", "What " + e.name + " is working on."));
+        var tbox = HL.el("div", "empty-note");
+        tbox.appendChild(HL.el("b", null, "No task tracking yet"));
+        tbox.appendChild(HL.el("p", null,
+          "HarperLinks doesn't yet keep a record of a job from start to finish, so there's nothing " +
+          "truthful to list here. Showing invented tasks would be worse than showing none. " +
+          "What " + e.name + " has already done is in the history below."));
+        taskSec.appendChild(tbox);
+        root.appendChild(taskSec);
+
+        /* ---- C. activity history ---- */
+        var actSec = HL.el("section", "dash-sec");
+        actSec.appendChild(sectionHead("Activity history", "What " + e.name + " has done."));
+        var abox = HL.el("div");
+        abox.appendChild(HL.el("div", "sk-line"));
+        actSec.appendChild(abox);
+        root.appendChild(actSec);
+
+        HL.api("/api/activity").then(function (log) {
+          var types = EMP_ACTIVITY[e.id] || [];
+          var rows = (log || []).filter(function (a) { return types.indexOf(a.type) >= 0; }).slice(0, 12);
+          abox.innerHTML = "";
+          if (!rows.length) {
+            var n = HL.el("div", "empty-note");
+            n.appendChild(HL.el("b", null, "Nothing recorded yet"));
+            n.appendChild(HL.el("p", null, e.name + " hasn't done anything that reached the activity log."));
+            abox.appendChild(n);
+            return;
+          }
+          var list = HL.el("div", "act-list");
+          rows.forEach(function (a) {
+            var row = HL.el("div", "act");
+            row.appendChild(HL.el("span", "act-dot " + (a.type || "")));
+            var body = HL.el("div", "act-body");
+            body.appendChild(HL.el("span", "act-msg", a.message));
+            body.appendChild(HL.el("span", "act-when", timeAgo(a.at)));
+            row.appendChild(body);
+            list.appendChild(row);
+          });
+          abox.appendChild(list);
+          abox.appendChild(HL.el("p", "fine",
+            "Grouped by what the entry is about. The activity log doesn't record which employee did something — " +
+            "the name only appears inside the sentence — so this is a close match, not a signed record."));
+        }).catch(function () {
+          abox.innerHTML = "";
+          abox.appendChild(HL.el("p", "dim pad-sm", "Couldn't load the history."));
+        });
+
+        /* ---- D. performance ---- */
+        var perfSec = HL.el("section", "dash-sec");
+        perfSec.appendChild(sectionHead("Performance", "Measured from real records only."));
+        var pbox = HL.el("div");
+        pbox.appendChild(HL.el("div", "sk-line"));
+        perfSec.appendChild(pbox);
+        root.appendChild(perfSec);
+
+        var wants = [HL.api("/api/stats?days=30")];
+        wants.push(e.id === "social" ? HL.api("/api/posts") : Promise.resolve(null));
+        wants.push(e.id === "sales" ? HL.api("/api/leads") : Promise.resolve(null));
+        wants.push(e.id === "web" ? HL.api("/api/website") : Promise.resolve(null));
+        // competitor research is read through /api/insights, not a
+        // /api/competitors GET — that route is POST-only
+        wants.push(e.id === "manager"
+          ? HL.api("/api/insights").then(function (d) { return d.competitors || []; }).catch(function () { return []; })
+          : Promise.resolve(null));
+
+        Promise.all(wants).then(function (r) {
+          var perf = perfFor(e, { stats: r[0], posts: r[1], leads: r[2], website: r[3], competitors: r[4] });
+          pbox.innerHTML = "";
+          if (perf.rows.length) {
+            var grid = HL.el("div", "perf-grid");
+            perf.rows.forEach(function (row) {
+              var cell = HL.el("div", "perf" + (row.tone ? " " + row.tone : ""));
+              cell.appendChild(HL.el("b", null, String(row.value)));
+              cell.appendChild(HL.el("span", null, row.label));
+              if (row.note) cell.appendChild(HL.el("i", null, row.note));
+              grid.appendChild(cell);
+            });
+            pbox.appendChild(grid);
+          }
+          if (perf.missing) {
+            var m = HL.el("div", "empty-note" + (perf.rows.length ? " slim" : ""));
+            if (!perf.rows.length) m.appendChild(HL.el("b", null, "Nothing to measure yet"));
+            m.appendChild(HL.el("p", null, perf.missing));
+            pbox.appendChild(m);
+          }
+        }).catch(function () {
+          pbox.innerHTML = "";
+          pbox.appendChild(HL.el("p", "dim pad-sm", "Couldn't load performance."));
+        });
+
+        /* ---- E. permissions — the real allowlist, not switches ---- */
+        var permSec = HL.el("section", "dash-sec");
+        permSec.appendChild(sectionHead("What " + e.name + " can access",
+          "Enforced on the server before anything runs."));
+        var permBox = HL.el("div");
+        permBox.appendChild(HL.el("div", "sk-line"));
+        permSec.appendChild(permBox);
+        root.appendChild(permSec);
+
+        function paintPerms() {
+          HL.api("/api/employees/" + e.id + "/permissions").then(function (p) {
+            permBox.innerHTML = "";
+            var LEVEL_TITLE = {
+              read: "Can always look at",
+              prepare: "Can prepare",
+              act: "Can act on",
+              critical: "Needs full autonomy",
+            };
+            p.groups.forEach(function (g) {
+              var blk = HL.el("div", "perm-blk" + (g.allowedNow ? "" : " locked"));
+              var h = HL.el("div", "perm-h");
+              h.appendChild(HL.el("b", null, LEVEL_TITLE[g.level] || g.level));
+              h.appendChild(HL.el("span", "perm-tag", g.allowedNow ? "Allowed now" : "Blocked at this level"));
+              blk.appendChild(h);
+              var ul = HL.el("div", "perm-list");
+              g.abilities.forEach(function (a) {
+                var li = HL.el("span", "perm", a.label);
+                ul.appendChild(li);
+              });
+              blk.appendChild(ul);
+              permBox.appendChild(blk);
+            });
+            permBox.appendChild(HL.el("p", "fine",
+              "These aren't switches, and that's deliberate: this is the actual allowlist the server checks " +
+              "before " + e.name + " runs anything. " + p.deniedCount + " other abilities exist in HarperLinks that " +
+              e.name + " can't touch at any autonomy level."));
+          }).catch(function () {
+            permBox.innerHTML = "";
+            permBox.appendChild(HL.el("p", "dim pad-sm", "Couldn't load permissions."));
+          });
+        }
+        paintPerms();
+
+        /* ---- schedules: not built, and said so ---- */
+        var schSec = HL.el("section", "dash-sec");
+        schSec.appendChild(sectionHead("Working hours", "When " + e.name + " is allowed to work."));
+        var sbox = HL.el("div", "empty-note");
+        sbox.appendChild(HL.el("b", null, "Always on"));
+        sbox.appendChild(HL.el("p", null,
+          "There's no working-hours system yet, and no timezone stored for your business — so " + e.name +
+          " works whenever there's something to do. Building the controls before the backend enforces them " +
+          "would just be a settings page that does nothing."));
+        schSec.appendChild(sbox);
+        root.appendChild(schSec);
+
+        /* ---- the conversation ---- */
+        var chatSec = HL.el("section", "dash-sec");
+        chatSec.appendChild(sectionHead("Talk to " + e.name, e.role));
+        chatSec.appendChild(HL.buildChat({
           tall: true,
-          title: "Talk to " + e.name,
-          hint: e.role,
           employee: e.id,
           greet: EMP_GREET[e.id] || e.description,
           chips: EMP_CHIPS[e.id] || [],
           placeholder: "Tell " + e.name + " what you need…",
         }));
+        root.appendChild(chatSec);
+
         return root;
       });
     },

@@ -358,4 +358,4 @@ async function respond(session, userMessage, employeeId, onStep) {
   return respondDemo(session, userMessage, onStep, employeeId);
 }
 
-module.exports = { respond, mode, MODEL };
+module.exports = { respond, mode, MODEL, toolsFor, SHARED, EMPLOYEE_TOOLS };
