@@ -10,7 +10,7 @@
   --accent-border:rgba(10,109,216,.32); --accent-tint:rgba(10,109,216,.08);
   --grad:linear-gradient(100deg,#0A6DD8 0%,#5B52E0 48%,#D81B72 100%);
   --ok:#17A673; --warn:#B7791F; --bad:#D64545;
-  --shadow:0 6px 20px rgba(14,17,22,.08);
+  --shadow:0 1px 2px rgba(14,17,22,.04);
   --ink-soft:#F2F5F9;
   /* surfaces that used to be hardcoded white — one dark block flips them all */
   --glass:rgba(255,255,255,.88); --glass-top:rgba(238,242,248,.9); --modal-bg:rgba(255,255,255,.97);
@@ -139,7 +139,7 @@ button.side-soon.open svg{transform:rotate(180deg)}
 .mode-badge.demo .dot{background:var(--warn);box-shadow:0 0 7px rgba(217,119,6,.6)}
 
 /* ===================== shared components ===================== */
-.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--r-xl);box-shadow:0 18px 50px rgba(14,17,22,.08),inset 0 1px 0 var(--white-line)}
+.panel{background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--r-lg);box-shadow:none}
 .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 20px 8px;border-bottom:none;flex-wrap:wrap}
 .panel-head h2{font-size:14.5px;font-weight:600}
 .panel-head .hint{font-size:12px;color:var(--dim)}
@@ -654,7 +654,7 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 .stat{transition:transform var(--t-2) var(--ease-out),border-color var(--t-2),box-shadow var(--t-3)}
 .stat:hover{transform:translateY(-3px);border-color:color-mix(in srgb, var(--accent) 30%, transparent);box-shadow:0 14px 34px rgba(14,17,22,.08),0 0 26px color-mix(in srgb, var(--accent) 10%, transparent)}
 .panel{transition:border-color var(--t-3),box-shadow var(--t-3)}
-.panel:hover{border-color:rgba(14,17,22,.10);box-shadow:0 20px 54px rgba(14,17,22,.08),0 0 30px color-mix(in srgb, var(--accent) 6%, transparent),inset 0 1px 0 var(--white-line)}
+.panel:hover{border-color:var(--border)}
 .q-item{transition:transform var(--t-2) var(--ease-out),border-color var(--t-2),box-shadow var(--t-2)}
 .q-item:hover{transform:translateX(3px);border-color:color-mix(in srgb, var(--accent) 25%, transparent)}
 .lrow:hover{transform:translateX(4px)}
@@ -2208,9 +2208,9 @@ body{overflow-x:hidden}
   --surface-line: rgba(14, 17, 22, .09);
   --surface-line-strong: rgba(14, 17, 22, .14);
   /* a believable light source: tight contact shadow, soft ambient, inner lip */
-  --lift-1: 0 1px 2px rgba(14,17,22,.05), 0 2px 6px -2px rgba(14,17,22,.06), inset 0 1px 0 rgba(255,255,255,.9);
-  --lift-2: 0 1px 2px rgba(14,17,22,.06), 0 8px 20px -8px rgba(14,17,22,.14), inset 0 1px 0 rgba(255,255,255,.9);
-  --lift-3: 0 1px 2px rgba(14,17,22,.07), 0 18px 38px -16px rgba(14,17,22,.22), inset 0 1px 0 rgba(255,255,255,.95);
+  --lift-1: none;
+  --lift-2: 0 1px 2px rgba(14,17,22,.05);
+  --lift-3: 0 2px 8px -2px rgba(14,17,22,.10);
 }
 
 body { background: var(--ground); }
@@ -3867,3 +3867,82 @@ body { background: var(--bg); }
   .set-body > .panel > .panel-head{padding:16px 18px 14px}
   .set-body > .panel > .panel-body{padding:18px}
 }
+
+/* ==========================================================================
+   MINIMAL PASS — the Claude Console look, applied globally
+   --------------------------------------------------------------------------
+   Reference: platform.claude.com. What makes it read as calm isn't any one
+   thing, it's four restraints applied everywhere:
+
+     1. a card is a hairline, not a shadow
+     2. one accent colour, used sparingly, never as decoration
+     3. headings are small and quiet; the DATA is the loud thing
+     4. no gradients on chrome — gradients are for the logo only
+
+   Elevation is already flattened at the token level above. This block is
+   the rest: it deliberately sits last so it wins the cascade without
+   needing to hunt every rule that set a shadow or a gradient.
+   ========================================================================== */
+
+/* --- 1. hairlines, not shadows -------------------------------------------- */
+.metric, .tmini, .wfc, .kan-card, .skpi, .prev-card, .perf, .act-list,
+.soc-row, .soc-rec, .attn, .crm-fu, .cp-fu, .perm-blk, .empo-hero,
+.setup, .brief, .crm-tw, .sec-fail, .empty-note, .q-item{
+  box-shadow:none;
+}
+.metric.go:hover, .tmini:hover, .wfc:hover{
+  transform:none;
+  box-shadow:none;
+  border-color:var(--border);
+}
+
+/* --- 2. one accent, used sparingly ---------------------------------------- */
+/* Solid, not gradient. A gradient on a button is decoration; the Console
+   uses a flat fill and lets the label do the work. */
+.btn:not(.ghost):not(.danger), .conn-btn:not(.ghost), .ingest-btn, .cb-topup{
+  background:var(--accent);
+  box-shadow:none;
+}
+.btn:not(.ghost):not(.danger):hover, .conn-btn:not(.ghost):hover{
+  background:color-mix(in srgb, var(--accent) 88%, #000);
+}
+/* Status still earns colour — that's information, not decoration. Tints
+   drop to a whisper so a page of pills doesn't read as confetti. */
+.m-trend, .tmini-st, .wfc-st, .empo-state, .pill-st, .crm-pri, .perm-tag,
+.act-tab, .skpi-l{
+  box-shadow:none;
+}
+.m-ico, .attn-ico{ box-shadow:none; }
+
+/* The metric cards carried a coloured top rule each. One accent means the
+   number is the thing you read, not the stripe above it. */
+.skpi{ border-top-width:1px; border-top-color:var(--border-soft) }
+.skpi.blue, .skpi.violet, .skpi.warn, .skpi.bad{ border-top-color:var(--border-soft) }
+
+/* --- 3. quiet headings, loud data ----------------------------------------- */
+.sec-ht h3, .soc-h{
+  font-size:14px;
+  font-weight:600;
+  letter-spacing:0;
+  color:var(--muted);
+}
+.sec-ht p{ font-size:12.5px }
+/* the numbers get the weight instead */
+.m-val b, .skpi b, .perf b, .bf b, .wf-cell b, .crm-sc b{
+  font-weight:600;
+  letter-spacing:-0.02em;
+}
+
+/* --- 4. breathing room ----------------------------------------------------- */
+.dash{ gap:44px }
+.soc-pane{ gap:34px }
+.metric-grid, .soc-kpi{ gap:12px }
+.metric{ padding:18px 18px 16px }
+
+/* --- the page wash, gone --------------------------------------------------- */
+/* A tinted glow behind every page was the single least Console-like thing
+   in the product. */
+.os-main::after{ display:none }
+
+/* --- reduced-motion users get this anyway; now everyone does --------------- */
+.cc-logo{ animation:none }
