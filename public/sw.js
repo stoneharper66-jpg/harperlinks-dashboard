@@ -7,7 +7,10 @@
  * someone paying A$249/month. So: network first, always; cache is only the
  * offline fallback for the shell.
  */
-const CACHE = "hl-shell-v1";
+/* Bump this whenever a cached asset changes. v1 pinned the pre-rebrand
+   icon forever: the activate handler deletes caches whose name does not
+   match, so the name IS the cache-busting mechanism. */
+const CACHE = "hl-shell-v2";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (e) => {
