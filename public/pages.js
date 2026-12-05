@@ -4,6 +4,19 @@
   var HL = window.HL;
   var COLORS = ["#0A84FF", "#FF2D92", "#7B5CFF", "#16A34A"];
 
+  // Line icons for the Home metric cards. Stroked, 24-grid, inheriting
+  // currentColor so each card's tone class decides the colour.
+  var ICO = {
+    user: '<svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+    cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    chat: '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 20.5l1.5-4.4A8.4 8.4 0 0 1 3.6 11.5a8.4 8.4 0 0 1 8.4-8.4h.5a8.4 8.4 0 0 1 8.5 8.4z"/></svg>',
+    spark: '<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7z"/><path d="M18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z"/></svg>',
+    alert: '<svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  };
+
+  // The autonomy levels, said the way the customer reads them on the card.
+  var MODE_WORD = { assisted: "Asks first", supervised: "Routine alone", autonomous: "Full autonomy" };
+
   /* ================= COMMAND CENTRE (home — open, boxless) ================= */
   var SUG_ICONS = {
     globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg>',
@@ -30,11 +43,79 @@
        4. How is the business tracking? (numbers)
      The framing matters: this page reports what the team DID, rather
      than asking the owner what to do. The owner supervises; the AI works. */
+  /* ================= HOME ==================================================
+     Two pages behind one route.
+
+     #/overview?emp=<id> is the focus view — one employee, one conversation,
+     the original hero. Untouched.
+
+     #/overview is the business dashboard: what happened, what the team is
+     doing, what needs you, what's next. Every number on it is read from a
+     real stored record. Where a number doesn't exist yet the section says
+     so plainly instead of showing a confident zero — a fake metric on the
+     first screen is worse than an honest gap.
+  ========================================================================= */
+
+  // Sum a window of /api/stats' daily series, so "this week" is derived from
+  // real createdAt stamps rather than a stored counter that doesn't exist.
+  function sumDays(series, key, from, to) {
+    var n = 0;
+    for (var i = Math.max(0, series.length - from); i < series.length - to; i++) n += series[i][key] || 0;
+    return n;
+  }
+
+  // A trend is only shown when there is a real previous period to compare
+  // against. No history, no arrow — the alternative is inventing one.
+  function trendOf(series, key) {
+    if (!series || series.length < 14) return null;
+    var now = sumDays(series, key, 7, 0);
+    var prev = sumDays(series, key, 14, 7);
+    if (!prev && !now) return null;
+    if (!prev) return { dir: "up", label: "new this week", bare: true };
+    var pct = Math.round(((now - prev) / prev) * 100);
+    if (pct === 0) return { dir: "flat", label: "level with last week" };
+    return { dir: pct > 0 ? "up" : "down", label: (pct > 0 ? "+" : "") + pct + "% on last week" };
+  }
+
+  function timeAgo(iso) {
+    var s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+    if (isNaN(s)) return "";
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + "m ago";
+    if (s < 86400) return Math.floor(s / 3600) + "h ago";
+    if (s < 604800) return Math.floor(s / 86400) + "d ago";
+    return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+
+  function sectionHead(title, sub, action) {
+    var h = HL.el("div", "sec-h");
+    var left = HL.el("div", "sec-ht");
+    left.appendChild(HL.el("h3", null, title));
+    if (sub) left.appendChild(HL.el("p", null, sub));
+    h.appendChild(left);
+    if (action) h.appendChild(action);
+    return h;
+  }
+
+  function linkBtn(label, hash) {
+    var b = HL.el("button", "sec-link", label);
+    b.type = "button";
+    b.addEventListener("click", function () { location.hash = hash; });
+    return b;
+  }
+
+  function skeleton(cls, n) {
+    var wrap = HL.el("div", cls);
+    for (var i = 0; i < n; i++) wrap.appendChild(HL.el("div", "sk-card"));
+    return wrap;
+  }
+
   HL.pages.overview = {
     title: "Home",
     render: function () {
       var q = (location.hash.split("?")[1] || "");
       var emp = (q.match(/emp=([a-z]+)/) || [])[1] || null;
+      if (!emp) return renderDashboard();
       return Promise.all([HL.api("/api/profile"), HL.api("/api/employees")]).then(function (res) {
         var profile = res[0], emps = res[1];
         var empDef = emp ? emps.find(function (e) { return e.id === emp; }) : null;
@@ -163,6 +244,474 @@
       });
     },
   };
+
+  /* ---- the business dashboard ---- */
+  function renderDashboard() {
+    var root = HL.el("div", "dash");
+
+    // Paint the shell immediately and fill each section as its data lands,
+    // so a slow endpoint can't hold the whole page blank.
+    // Order follows the brief: overview, workforce, what needs you, what
+    // happened, the briefing — and setup last, because it's scaffolding for
+    // week one, not the thing the business comes here to see.
+    var heroWrap = HL.el("div", "dash-hero");
+    root.appendChild(heroWrap);
+    var metricSlot = HL.el("section", "dash-sec");
+    metricSlot.appendChild(sectionHead("Business overview", "Your business at a glance."));
+    metricSlot.appendChild(skeleton("metric-grid", 4));
+    root.appendChild(metricSlot);
+    var teamSlot = HL.el("section", "dash-sec");
+    root.appendChild(teamSlot);
+    var attnSlot = HL.el("section", "dash-sec");
+    root.appendChild(attnSlot);
+    var actSlot = HL.el("section", "dash-sec");
+    root.appendChild(actSlot);
+    var briefSlot = HL.el("section", "dash-sec");
+    root.appendChild(briefSlot);
+    var setupSlot = HL.el("div", "dash-slot");
+    root.appendChild(setupSlot);
+
+    return HL.api("/api/profile").then(function (profile) {
+      buildHero(heroWrap, profile);
+
+      HL.api("/api/stats?days=30")
+        .then(function (s) { buildMetrics(metricSlot, s); buildAttention(attnSlot, s); })
+        .catch(function () { failSection(metricSlot, "Business overview", "Couldn't load your numbers."); });
+
+      HL.api("/api/employees")
+        .then(function (emps) { buildTeam(teamSlot, emps); })
+        .catch(function () { failSection(teamSlot, "Your AI workforce", "Couldn't load your team."); });
+
+      buildBriefing(briefSlot);
+
+      HL.api("/api/activity")
+        .then(function (log) { buildActivity(actSlot, log); })
+        .catch(function () { failSection(actSlot, "Recent activity", "Couldn't load the activity feed."); });
+
+      HL.api("/api/checklist")
+        .then(function (ck) { buildSetup(setupSlot, ck); })
+        .catch(function () {});
+
+      return root;
+    });
+  }
+
+  function failSection(slot, title, msg) {
+    slot.innerHTML = "";
+    slot.appendChild(sectionHead(title));
+    var box = HL.el("div", "sec-fail");
+    box.appendChild(HL.el("p", null, msg));
+    var retry = HL.el("button", "btn ghost sm", "Try again");
+    retry.addEventListener("click", HL.navigate);
+    box.appendChild(retry);
+    slot.appendChild(box);
+  }
+
+  /* ---- hero: short, with the command bar kept intact ---- */
+  function buildHero(wrap, profile) {
+    var hr = new Date().getHours();
+    var kick = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+    var name = profile.configured && profile.name ? profile.name.split(" ")[0] : null;
+
+    var row = HL.el("div", "dh-row");
+    var txt = HL.el("div", "dh-txt");
+    txt.appendChild(HL.el("h2", null, kick + (name ? ", " + name : "") + ". Welcome back."));
+    txt.appendChild(HL.el("p", null, "Here's what's happening across your business today."));
+    row.appendChild(txt);
+    wrap.appendChild(row);
+
+    // The operational indicator reports two things we genuinely know: whether
+    // the brain is live, and how many employees are on duty.
+    var pill = HL.el("div", "dh-status");
+    pill.innerHTML = '<i class="dh-dot"></i><span>Checking…</span>';
+    row.appendChild(pill);
+    HL.api("/api/employees").then(function (emps) {
+      var on = emps.filter(function (e) { return e.enabled; }).length;
+      pill.className = "dh-status" + (on ? " live" : " idle");
+      pill.innerHTML = '<i class="dh-dot"></i><span>' +
+        (on ? on + " of " + emps.length + " on duty" : "Everyone paused") + "</span>";
+      pill.title = on ? "Your AI team is working" : "No employee is switched on";
+    }).catch(function () { pill.remove(); });
+
+    // The command bar is the existing chat, unchanged — same thread, same
+    // streaming, same tool steps. Only the frame around it is new.
+    var chat = HL.buildChat({
+      bare: true,
+      greet: null,
+      placeholder: "Ask your AI team anything or assign a task…",
+      placeholders: profile.configured
+        ? ["Ask your AI team anything or assign a task…", "Plan next week's content…",
+           "Book Jane in for Tuesday 2pm…", "Remind me to chase invoices Friday…"]
+        : ["Paste your website, or just ask…", "Write me 5 posts for next week…"],
+      onFirstSend: function () { wrap.classList.add("engaged"); },
+    });
+    var bar = HL.el("div", "dh-cmd");
+    bar.appendChild(chat.querySelector(".cc-compose"));
+    wrap.appendChild(bar);
+    wrap.appendChild(chat);
+  }
+
+  /* ---- four metric cards ---- */
+  function metricCard(opt) {
+    var c = HL.el("button", "metric" + (opt.go ? " go" : ""));
+    c.type = "button";
+    var top = HL.el("div", "m-top");
+    top.innerHTML = '<span class="m-ico ' + opt.tone + '">' + opt.icon + "</span>";
+    top.appendChild(HL.el("span", "m-label", opt.label));
+    c.appendChild(top);
+
+    var v = HL.el("div", "m-val");
+    v.appendChild(HL.el("b", null, String(opt.value)));
+    if (opt.trend) {
+      var t = HL.el("span", "m-trend " + opt.trend.dir, opt.trend.label);
+      v.appendChild(t);
+    }
+    c.appendChild(v);
+
+    var foot = HL.el("div", "m-foot");
+    (opt.parts || []).forEach(function (p) {
+      if (p.value == null) return;
+      var s = HL.el("span", "m-part" + (p.tone ? " " + p.tone : ""));
+      s.appendChild(HL.el("b", null, String(p.value)));
+      s.appendChild(document.createTextNode(" " + p.label));
+      foot.appendChild(s);
+    });
+    if (!foot.children.length) foot.appendChild(HL.el("span", "m-part dim", opt.empty || "Nothing yet"));
+    c.appendChild(foot);
+
+    if (opt.go) c.addEventListener("click", function () { location.hash = opt.go; });
+    return c;
+  }
+
+  function buildMetrics(slot, s) {
+    slot.innerHTML = "";
+    slot.appendChild(sectionHead("Business overview", "Your business at a glance."));
+    var grid = HL.el("div", "metric-grid");
+    var t = s.totals, ser = s.series;
+
+    grid.appendChild(metricCard({
+      label: "Customers", tone: "blue", icon: ICO.user, value: t.leads,
+      trend: trendOf(ser, "leads"), go: "#/crm",
+      empty: "No customers yet",
+      parts: [
+        { value: sumDays(ser, "leads", 7, 0) || null, label: "new this week" },
+        { value: t.leadsNew || null, label: "not contacted", tone: t.leadsNew ? "warn" : "" },
+      ],
+    }));
+
+    grid.appendChild(metricCard({
+      label: "Bookings", tone: "green", icon: ICO.cal, value: t.appointments,
+      trend: trendOf(ser, "appointments"), go: "#/appointments",
+      empty: "No bookings yet",
+      parts: [{ value: t.upcoming || null, label: "coming up" }],
+    }));
+
+    // "Enquiries" is leads that have arrived and not been moved on. The
+    // message inbox can't back this: it's a live GoHighLevel passthrough that
+    // stores nothing, so there is no history to count.
+    grid.appendChild(metricCard({
+      label: "Enquiries", tone: "violet", icon: ICO.chat, value: t.leadsNew,
+      go: "#/crm", empty: "Nothing waiting",
+      parts: [
+        { value: t.conversion != null ? t.conversion + "%" : null, label: "converted so far" },
+        { value: t.won || null, label: "won" },
+      ],
+    }));
+
+    // Standing in for "AI tasks" until the task engine exists. This is the
+    // real content pipeline — every state here is a stored status, and a
+    // failure carries a reason. Nothing is inferred.
+    grid.appendChild(metricCard({
+      label: "Content pipeline", tone: "pink", icon: ICO.spark, value: t.postsPublished,
+      trend: trendOf(ser, "published"), go: "#/social",
+      empty: "Nothing published yet",
+      parts: [
+        { value: t.postsScheduled || null, label: "scheduled" },
+        { value: t.drafts || null, label: "awaiting you", tone: t.drafts ? "warn" : "" },
+        { value: t.postsFailed || null, label: "failed", tone: t.postsFailed ? "bad" : "" },
+      ],
+    }));
+
+    slot.appendChild(grid);
+  }
+
+  /* ---- needs your attention ---- */
+  function buildAttention(slot, s) {
+    slot.innerHTML = "";
+    var t = s.totals;
+    var items = [];
+    if (t.drafts) items.push({
+      tone: "warn", icon: ICO.spark, who: "Sage",
+      title: t.drafts + " post" + (t.drafts > 1 ? "s" : "") + " waiting for your approval",
+      note: "Written and ready — they won't go out until you say so.",
+      cta: "Review", go: "#/social",
+    });
+    if (t.postsFailed) items.push({
+      tone: "bad", icon: ICO.alert, who: "Sage",
+      title: t.postsFailed + " post" + (t.postsFailed > 1 ? "s" : "") + " failed to publish",
+      note: "Each one records why it failed.",
+      cta: "See why", go: "#/social",
+    });
+    if (t.leadsNew) items.push({
+      tone: "warn", icon: ICO.user, who: "Flynn",
+      title: t.leadsNew + " customer" + (t.leadsNew > 1 ? "s have" : " has") + " not been contacted",
+      note: "They're sitting at the top of your pipeline.",
+      cta: "Open", go: "#/crm",
+    });
+
+    slot.appendChild(sectionHead("Needs your attention",
+      items.length ? "Nothing here moves without you." : null));
+
+    if (!items.length) {
+      var ok = HL.el("div", "attn-clear");
+      ok.innerHTML = '<span class="ac-tick">✓</span>';
+      ok.appendChild(HL.el("b", null, "You're all caught up."));
+      ok.appendChild(HL.el("p", null, "Nothing is waiting on you right now."));
+      slot.appendChild(ok);
+      return;
+    }
+
+    var list = HL.el("div", "attn-list");
+    items.forEach(function (it) {
+      var row = HL.el("div", "attn " + it.tone);
+      row.innerHTML = '<span class="attn-ico">' + it.icon + "</span>";
+      var body = HL.el("div", "attn-body");
+      body.appendChild(HL.el("b", null, it.title));
+      var meta = HL.el("p", null, it.note);
+      body.appendChild(meta);
+      row.appendChild(body);
+      var who = HL.el("span", "attn-who", it.who);
+      row.appendChild(who);
+      var go = HL.el("button", "btn sm", it.cta);
+      go.addEventListener("click", function () { location.hash = it.go; });
+      row.appendChild(go);
+      list.appendChild(row);
+    });
+    slot.appendChild(list);
+  }
+
+  /* ---- the workforce strip ---- */
+  function buildTeam(slot, emps) {
+    slot.innerHTML = "";
+    var on = emps.filter(function (e) { return e.enabled; }).length;
+    slot.appendChild(sectionHead("Your AI workforce",
+      on + " of " + emps.length + " on duty — click anyone to open their workspace.",
+      linkBtn("View all →", "#/employees")));
+
+    var grid = HL.el("div", "team-grid");
+    emps.forEach(function (e) {
+      var card = HL.el("button", "tmini");
+      card.type = "button";
+      var face = HL.el("span", "tmini-face");
+      face.innerHTML = HL.botFace ? HL.botFace(e.id) : "";
+      card.appendChild(face);
+      var body = HL.el("div", "tmini-body");
+      body.appendChild(HL.el("b", null, e.name));
+      body.appendChild(HL.el("span", null, e.role));
+      card.appendChild(body);
+
+      // Three states, because three is what the data actually supports:
+      // enabled, paused, and not-set-up. Anything more would be invented.
+      var st = e.enabled ? "ok" : e.ready ? "off" : "wait";
+      var lbl = e.enabled ? "On duty" : e.ready ? "Paused" : "Setup needed";
+      var pill = HL.el("span", "tmini-st " + st);
+      pill.appendChild(HL.el("i"));
+      pill.appendChild(document.createTextNode(lbl));
+      card.appendChild(pill);
+
+      if (e.enabled) {
+        var mode = HL.el("span", "tmini-mode", MODE_WORD[e.mode] || e.mode);
+        card.appendChild(mode);
+      }
+      card.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
+      grid.appendChild(card);
+    });
+    slot.appendChild(grid);
+  }
+
+  /* ---- daily briefing ---- */
+  function buildBriefing(slot) {
+    slot.innerHTML = "";
+    var gen = HL.el("button", "btn ghost sm", "Write my briefing");
+    slot.appendChild(sectionHead("Your daily briefing", "What happened, and what to do next.", gen));
+
+    var box = HL.el("div", "brief");
+    box.appendChild(HL.el("div", "sk-line"));
+    slot.appendChild(box);
+
+    function facts(d) {
+      box.innerHTML = "";
+      if (!d.facts) {
+        // Darcy switched off is a real state, and the endpoint says so.
+        var off = HL.el("div", "brief-off");
+        off.appendChild(HL.el("p", null, d.report || "Darcy is switched off, so there's no briefing today."));
+        var go = HL.el("button", "btn sm", "Switch Darcy on");
+        go.addEventListener("click", function () { location.hash = "#/employee?emp=manager"; });
+        off.appendChild(go);
+        box.appendChild(off);
+        gen.hidden = true;
+        return;
+      }
+      var f = d.facts;
+      var strip = HL.el("div", "brief-facts");
+      [
+        ["Published today", f.publishedToday],
+        ["Scheduled ahead", f.scheduledAhead],
+        ["Awaiting approval", f.drafts],
+        ["New customers", f.newLeads],
+        ["Follow-ups overdue", f.overdueFollowUps],
+        ["Appointments coming", f.upcomingAppts],
+      ].forEach(function (p) {
+        if (p[1] == null) return;
+        var cell = HL.el("div", "bf");
+        cell.appendChild(HL.el("b", null, String(p[1])));
+        cell.appendChild(HL.el("span", null, p[0]));
+        strip.appendChild(cell);
+      });
+      box.appendChild(strip);
+      if (d.report && d.by !== "rules") box.appendChild(HL.el("p", "brief-prose", d.report));
+      else if (d.report) box.appendChild(HL.el("p", "brief-prose dim", d.report));
+    }
+
+    // The free, instant, facts-only version paints first. The written
+    // briefing costs credits, so it only runs when asked for.
+    HL.api("/api/report?quick=1").then(facts).catch(function () {
+      box.innerHTML = "";
+      box.appendChild(HL.el("p", "dim", "The briefing isn't available right now."));
+    });
+
+    gen.addEventListener("click", function () {
+      gen.disabled = true;
+      gen.textContent = "Writing…";
+      HL.api("/api/report").then(function (d) {
+        facts(d);
+        gen.disabled = false;
+        gen.textContent = "Write it again";
+      }).catch(function () {
+        gen.disabled = false;
+        gen.textContent = "Try again";
+      });
+    });
+  }
+
+  /* ---- recent activity ---- */
+  var ACT_GROUPS = {
+    all: null,
+    social: ["published", "scheduled", "content", "failed", "paused", "cancelled", "media", "updated"],
+    customers: ["lead", "message", "whatsapp", "sms"],
+    bookings: ["appointment", "calendar", "call"],
+    automations: ["automation", "task"],
+    website: ["website", "ingested", "wordpress", "research"],
+  };
+
+  function buildActivity(slot, log) {
+    slot.innerHTML = "";
+    slot.appendChild(sectionHead("Recent activity", "What your team has been doing.",
+      linkBtn("Analytics →", "#/analytics")));
+
+    // The log holds operational noise as well as business events. A crash
+    // loop used to be able to fill it; those entries are real but they are
+    // not "what your team has been doing", so they're kept out of the feed.
+    var events = (log || []).filter(function (e) { return e.type !== "system" && e.type !== "auth"; });
+
+    if (!events.length) {
+      var empty = HL.el("div", "attn-clear quiet");
+      empty.appendChild(HL.el("b", null, "Nothing has happened yet."));
+      empty.appendChild(HL.el("p", null, "Once your team starts working, everything they do shows up here."));
+      slot.appendChild(empty);
+      return;
+    }
+
+    var tabs = HL.el("div", "act-tabs");
+    var listWrap = HL.el("div", "act-list");
+    var active = "all";
+
+    function paint() {
+      listWrap.innerHTML = "";
+      var types = ACT_GROUPS[active];
+      var rows = events.filter(function (e) { return !types || types.indexOf(e.type) >= 0; }).slice(0, 10);
+      if (!rows.length) {
+        listWrap.appendChild(HL.el("p", "dim pad", "Nothing in this group yet."));
+        return;
+      }
+      rows.forEach(function (e) {
+        var row = HL.el("div", "act");
+        row.appendChild(HL.el("span", "act-dot " + (e.type || "")));
+        var body = HL.el("div", "act-body");
+        body.appendChild(HL.el("span", "act-msg", e.message));
+        body.appendChild(HL.el("span", "act-when", timeAgo(e.at)));
+        row.appendChild(body);
+        listWrap.appendChild(row);
+      });
+    }
+
+    Object.keys(ACT_GROUPS).forEach(function (k) {
+      var b = HL.el("button", "act-tab" + (k === "all" ? " on" : ""), k === "all" ? "All" : k.charAt(0).toUpperCase() + k.slice(1));
+      b.type = "button";
+      b.addEventListener("click", function () {
+        active = k;
+        Array.prototype.forEach.call(tabs.children, function (c) { c.classList.remove("on"); });
+        b.classList.add("on");
+        paint();
+      });
+      tabs.appendChild(b);
+    });
+    slot.appendChild(tabs);
+    slot.appendChild(listWrap);
+    paint();
+  }
+
+  /* ---- setup checklist, smaller and collapsible ---- */
+  function buildSetup(slot, ck) {
+    if (!ck || ck.dismissed || ck.done >= ck.total) return;
+    var card = HL.el("div", "setup");
+    var head = HL.el("button", "setup-h");
+    head.type = "button";
+    head.innerHTML = '<span class="setup-ring" style="--p:' +
+      Math.round((ck.done / ck.total) * 100) + '%"><i>' + ck.done + "/" + ck.total + "</i></span>";
+    var ht = HL.el("div", "setup-ht");
+    ht.appendChild(HL.el("b", null, "Complete your setup"));
+    ht.appendChild(HL.el("span", null, (ck.total - ck.done) + " step" + (ck.total - ck.done > 1 ? "s" : "") + " to go"));
+    head.appendChild(ht);
+    head.appendChild(HL.el("span", "setup-chev", "⌄"));
+    card.appendChild(head);
+
+    var body = HL.el("div", "setup-body");
+    ck.steps.forEach(function (st) {
+      var row = HL.el("button", "setup-row" + (st.done ? " done" : ""));
+      row.type = "button";
+      row.innerHTML = '<span class="setup-tick">' + (st.done ? "✓" : "") + "</span>";
+      var t = HL.el("span", "setup-step");
+      t.appendChild(HL.el("b", null, st.title));
+      t.appendChild(HL.el("i", null, st.how));
+      row.appendChild(t);
+      if (!st.done) row.appendChild(HL.el("span", "setup-go", "→"));
+      if (!st.done) row.addEventListener("click", function () {
+        if (st.go) location.hash = st.go;
+        else if (st.chat) {
+          var input = document.querySelector(".cc-compose input");
+          if (input) { input.value = st.chat; input.focus(); }
+        }
+      });
+      body.appendChild(row);
+    });
+
+    var foot = HL.el("div", "setup-foot");
+    var skip = HL.el("button", "setup-skip", "Dismiss");
+    skip.addEventListener("click", function () {
+      HL.post("/api/checklist/dismiss", {}).then(function () { card.remove(); });
+    });
+    foot.appendChild(skip);
+    body.appendChild(foot);
+    card.appendChild(body);
+
+    // Collapsed once they're underway — an open checklist is useful on day
+    // one and clutter by day three. The header still shows the progress, so
+    // nothing is hidden, just folded.
+    if (ck.done > 0) card.classList.add("shut");
+    head.addEventListener("click", function () { card.classList.toggle("shut"); });
+    slot.appendChild(card);
+  }
 
   /* ================= AI EMPLOYEES — boxless roster ================= */
   HL.pages.employees = {

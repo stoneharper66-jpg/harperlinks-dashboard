@@ -2600,6 +2600,10 @@ app.get("/api/stats", (req, res) => {
       postsPublished: posts.filter((p) => p.status === "published").length,
       postsScheduled: posts.filter((p) => p.status === "scheduled").length,
       drafts: posts.filter((p) => p.status === "draft").length,
+      // Failures are the one genuinely queryable "needs a human" signal in
+      // the product — markFailed stamps failedAt and failureReason, so this
+      // is real rather than inferred.
+      postsFailed: posts.filter((p) => p.status === "failed").length,
       activeEmployees,
       workflows: store.getCol("workflows").filter((w) => w.enabled).length,
       callsHandled: 0, // honest: no phone integration yet
