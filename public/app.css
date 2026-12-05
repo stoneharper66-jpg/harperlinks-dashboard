@@ -3164,3 +3164,22 @@ body { background: var(--bg); }
 .dom-status{font-size:12.5px;color:var(--dim);line-height:1.5;margin:8px 0 0}
 .dom-status.ok{color:var(--ok)}
 .dom-status.warn{color:var(--warn)}
+
+/* ---- design pass v2: lockup, crown sparkles, rounder actions -------------- */
+/* the new lockup: wordmark first, the mark raised after it */
+.brand{flex-direction:row-reverse;justify-content:flex-end;gap:3px}
+.brand .logo-mark{width:14px;height:14px;align-self:flex-start;margin-top:4px}
+/* crown sparkles on the boss — transform+opacity only, three dots, no lag */
+.fab-spark{position:absolute;width:4px;height:4px;border-radius:50%;background:#F6C445;pointer-events:none;z-index:2;
+  box-shadow:0 0 6px 1px rgba(246,196,69,.8);opacity:0;will-change:transform,opacity}
+.fab-spark.s1{left:26%;top:-5px;animation:hlSparkle 2.4s ease-in-out infinite}
+.fab-spark.s2{left:50%;top:-10px;animation:hlSparkle 3.1s .6s ease-in-out infinite}
+.fab-spark.s3{left:72%;top:-4px;animation:hlSparkle 2.7s 1.2s ease-in-out infinite}
+@keyframes hlSparkle{0%,100%{opacity:0;transform:translateY(2px) scale(.5)}45%{opacity:1;transform:translateY(-7px) scale(1)}70%{opacity:.4;transform:translateY(-11px) scale(.7)}}
+.px-wrap{position:relative}
+/* actions go full-round across the app, same as the site */
+.btn,.conn-btn,.ingest-btn,.seg,.crm-chip{border-radius:999px}
+.btn{transition:transform .2s var(--ease-out),box-shadow .25s,filter .2s}
+.btn:not(.ghost):hover{transform:translateY(-1px);box-shadow:0 8px 22px -8px color-mix(in srgb, var(--accent) 55%, transparent)}
+.btn:active{transform:translateY(0) scale(.985)}
+@media (prefers-reduced-motion: reduce){.fab-spark{animation:none;opacity:0}}

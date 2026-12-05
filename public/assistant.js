@@ -43,12 +43,12 @@
   // One pixel body, many coats of paint — the AI Employees page uses this
   // to give every employee their own face in their own colour.
   var TEAM_PAL = {
-    social:      { B: "#E84393", L: "#F27DB8", D: "#BE2A72", P: "#3E7BEA" }, // Sage
+    social:      { B: "#22C55E", L: "#7DE6A8", D: "#168945", P: "#3E7BEA" }, // Sage — green
     sales:       { B: "#F59E0B", L: "#FBC55A", D: "#C57F07", P: "#E84393" }, // Flynn
-    receptionist:{ B: "#14B8A6", L: "#5BD6C6", D: "#0E8A7B", P: "#E84393" }, // Harper
+    receptionist:{ B: "#3E7BEA", L: "#82ACF6", D: "#2E5BC2", P: "#E84393" }, // Harper — blue
     manager:     { B: "#8B5CF6", L: "#B39BF8", D: "#6A3ED2", P: "#E84393" }, // Darcy
-    support:     { B: "#0EA5E9", L: "#67CDF5", D: "#0777AE", P: "#E84393" }, // Riley
-    web:         { B: "#EF4444", L: "#F79090", D: "#BE2626", P: "#3E7BEA" }, // Indi
+    support:     { B: "#EF4444", L: "#F79090", D: "#BE2626", P: "#3E7BEA" }, // Riley — red
+    web:         { B: "#E84393", L: "#F27DB8", D: "#BE2A72", P: "#3E7BEA" }, // Indi — pink
   };
   HL.botFace = function (id) {
     var ink = Object.assign({}, INK, TEAM_PAL[id] || {});
@@ -99,7 +99,17 @@
       return '<svg class="px-bot" viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true">' +
         '<g>' + body + '</g><g class="face-normal">' + face + '</g><g class="face-hurt">' + hurt + '</g><g class="px-arm">' + arm + "</g></svg>";
     }
-    fab.innerHTML = '<span class="px-wrap">' + botSVG() + "</span>" + '<span class="fab-tip">Ask HarperLinks</span>';
+    fab.innerHTML = '<span class="px-wrap"><span class="fab-spark s1"></span><span class="fab-spark s2"></span><span class="fab-spark s3"></span>' + botSVG() + "</span>" + '<span class="fab-tip">Ask HarperLinks</span>';
+    // the crown: three points, a band, a gem — the boss is recognisable at a glance
+    (function () {
+      var g = fab.querySelector("svg g") || fab.querySelector("svg");
+      if (!g) return;
+      var GOLD = "#F6C445", DEEP = "#D79B12", GEM = "#E84393", out = "", x;
+      [9, 13, 17].forEach(function (px) { out += '<rect x="' + px + '" y="0" width="1" height="1" fill="' + GOLD + '"/>'; });
+      for (x = 9; x <= 17; x++) out += '<rect x="' + x + '" y="1" width="1" height="1" fill="' + GOLD + '"/>';
+      for (x = 9; x <= 17; x++) out += '<rect x="' + x + '" y="2" width="1" height="1" fill="' + (x === 13 ? GEM : DEEP) + '"/>';
+      g.insertAdjacentHTML("beforeend", out);
+    })();
     document.body.appendChild(fab);
 
     /* ---------- the panel ---------- */
