@@ -1846,6 +1846,14 @@ app.post("/api/leads", (req, res) => {
     tags: Array.isArray(b.tags) ? b.tags : [],
     notes: [],
     followUps: [],
+    // The CRM needs these; the lead record never had them. All optional, so
+    // every existing lead keeps working untouched.
+    company: b.company ? String(b.company).trim() : "",
+    value: typeof b.value === "number" && isFinite(b.value) ? Math.max(0, b.value) : null,
+    assignedTo: b.assignedTo ? String(b.assignedTo).trim() : "",
+    // A stage trail. Status used to be overwritten in place with no record,
+    // so "how long has this sat in Proposal" was unanswerable.
+    history: [{ at: new Date().toISOString(), to: LEAD_STATUSES.includes(b.status) ? b.status : "new", by: "you" }],
     createdAt: new Date().toISOString(),
   };
   leads.push(record);
@@ -1863,7 +1871,21 @@ app.patch("/api/leads/:id", (req, res) => {
   ["name", "phone", "email", "interest", "source"].forEach((k) => { if (b[k] !== undefined) lead[k] = b[k]; });
   if (typeof b.score === "number") lead.score = Math.max(0, Math.min(100, b.score));
   if (Array.isArray(b.tags)) lead.tags = b.tags;
+  if (typeof b.company === "string") lead.company = b.company.trim();
+  if (typeof b.assignedTo === "string") lead.assignedTo = b.assignedTo.trim();
+  if ("value" in b) {
+    const v = Number(b.value);
+    lead.value = b.value === null || b.value === "" || !isFinite(v) ? null : Math.max(0, v);
+  }
+  for (const f of ["name", "email", "phone", "interest"]) {
+    if (typeof b[f] === "string" && b[f].trim()) lead[f] = b[f].trim();
+  }
   if (b.status && LEAD_STATUSES.includes(b.status) && b.status !== lead.status) {
+    // record the move before overwriting, so the timeline can show how long
+    // it sat in the previous stage
+    lead.history = (lead.history || []).concat([
+      { at: new Date().toISOString(), from: lead.status, to: b.status, by: "you" },
+    ]);
     lead.status = b.status;
     store.logActivity("lead", `${lead.name} moved to ${b.status}`, lead.id);
     if (b.status === "won") events.emit("lead.won", { leadId: lead.id, summary: lead.name });
@@ -1873,10 +1895,82 @@ app.patch("/api/leads/:id", (req, res) => {
     lead.notes.push({ at: new Date().toISOString(), text: String(b.note), by: "you" });
   }
   if (b.followUpDone) {
-    (lead.followUps || []).forEach((f) => { if (f.id === b.followUpDone) f.done = true; });
+    (lead.followUps || []).forEach((f) => {
+      if (f.id !== b.followUpDone) return;
+      f.done = true;
+      // There was no completedAt, so "follow-ups completed this week" could
+      // never be answered. Stamping it makes that a real question.
+      f.completedAt = new Date().toISOString();
+    });
+    store.logActivity("lead", `Follow-up completed for ${lead.name}`, lead.id);
+    events.emit("followup.completed", { leadId: lead.id, summary: lead.name });
   }
   store.saveCol("leads", leads);
   res.json(lead);
+});
+
+// ---- follow-ups ---------------------------------------------------------
+// These lived only inside the workflow engine: a follow-up could be created
+// by an automation but never by a person, never rescheduled and never
+// deleted. Businesses lose customers to forgotten follow-ups, so the CRM
+// needs to own them properly.
+const FU_PRIORITIES = ["low", "medium", "high", "urgent"];
+
+app.post("/api/leads/:id/followups", (req, res) => {
+  const b = req.body || {};
+  const leads = store.getCol("leads");
+  const lead = leads.find((l) => l.id === req.params.id);
+  if (!lead) return res.status(404).json({ error: "Lead not found." });
+  const due = new Date(b.due);
+  if (!b.due || isNaN(due)) return res.status(400).json({ error: "A due date is required." });
+  const fu = {
+    id: store.newId("fu"),
+    note: String(b.note || "Follow up").trim(),
+    due: due.toISOString(),
+    priority: FU_PRIORITIES.includes(b.priority) ? b.priority : "medium",
+    assignedTo: b.assignedTo ? String(b.assignedTo).trim() : "",
+    done: false,
+    createdBy: "you",
+    createdAt: new Date().toISOString(),
+  };
+  lead.followUps = (lead.followUps || []).concat([fu]);
+  store.saveCol("leads", leads);
+  store.logActivity("lead", `Follow-up set for ${lead.name}`, lead.id);
+  res.json(fu);
+});
+
+app.patch("/api/leads/:id/followups/:fid", (req, res) => {
+  const b = req.body || {};
+  const leads = store.getCol("leads");
+  const lead = leads.find((l) => l.id === req.params.id);
+  if (!lead) return res.status(404).json({ error: "Lead not found." });
+  const fu = (lead.followUps || []).find((f) => f.id === req.params.fid);
+  if (!fu) return res.status(404).json({ error: "Follow-up not found." });
+  if (b.due) {
+    const d = new Date(b.due);
+    if (isNaN(d)) return res.status(400).json({ error: "That date doesn't look right." });
+    fu.due = d.toISOString();
+  }
+  if (typeof b.note === "string" && b.note.trim()) fu.note = b.note.trim();
+  if (FU_PRIORITIES.includes(b.priority)) fu.priority = b.priority;
+  if (typeof b.done === "boolean") {
+    fu.done = b.done;
+    fu.completedAt = b.done ? new Date().toISOString() : null;
+    if (b.done) events.emit("followup.completed", { leadId: lead.id, summary: lead.name });
+  }
+  store.saveCol("leads", leads);
+  res.json(fu);
+});
+
+app.delete("/api/leads/:id/followups/:fid", (req, res) => {
+  const leads = store.getCol("leads");
+  const lead = leads.find((l) => l.id === req.params.id);
+  if (!lead) return res.status(404).json({ error: "Lead not found." });
+  const before = (lead.followUps || []).length;
+  lead.followUps = (lead.followUps || []).filter((f) => f.id !== req.params.fid);
+  if (lead.followUps.length === before) return res.status(404).json({ error: "Follow-up not found." });
+  store.saveCol("leads", leads);
+  res.json({ ok: true });
 });
 
 app.delete("/api/leads/:id", (req, res) => {

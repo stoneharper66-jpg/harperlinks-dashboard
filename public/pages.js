@@ -1370,188 +1370,687 @@
   // what they're called on screen does, so switching trade re-labels the
   // board without touching a single record.
   var LEAD_STAGES = ["new", "contacted", "qualified", "proposal", "negotiation", "won", "lost"];
+  /* ======================================================================
+     CUSTOMERS — a CRM over the existing lead records.
+
+     #/crm?tab=overview | contacts | pipeline | followups | activity
+
+     Everything here reads and writes `leads.json`, the store this app has
+     always used. The seven stages were already in the backend
+     (LEAD_STATUSES) and are the seven pipeline columns.
+  ====================================================================== */
+  var CRM_TABS = [
+    { id: "overview", label: "Overview" },
+    { id: "contacts", label: "All Contacts" },
+    { id: "pipeline", label: "Pipeline" },
+    { id: "followups", label: "Follow-ups" },
+    { id: "activity", label: "Activity" },
+  ];
+  var STAGE_LABEL = {
+    new: "New", contacted: "Contacted", qualified: "Qualified",
+    proposal: "Proposal", negotiation: "Negotiation", won: "Won", lost: "Lost",
+  };
+  var OPEN_STAGES = ["new", "contacted", "qualified", "proposal", "negotiation"];
+  var PRIORITIES = ["low", "medium", "high", "urgent"];
+  var PERIODS = [
+    { id: "7", label: "7 days", days: 7 },
+    { id: "30", label: "30 days", days: 30 },
+    { id: "90", label: "90 days", days: 90 },
+    { id: "all", label: "All time", days: null },
+  ];
+
+  function crmTab() {
+    var m = (location.hash.split("?")[1] || "").match(/tab=([a-z]+)/);
+    var id = m ? m[1] : "overview";
+    return CRM_TABS.some(function (t) { return t.id === id; }) ? id : "overview";
+  }
+
+  function inPeriod(iso, days) {
+    if (days == null) return true;
+    var t = new Date(iso).getTime();
+    return !isNaN(t) && t >= Date.now() - days * 86400e3;
+  }
+
+  function money(n) {
+    if (n == null || !isFinite(n)) return null;
+    return "A$" + Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  }
+
+  // Every follow-up across every lead, flattened with its owner attached.
+  function allFollowUps(leads) {
+    var out = [];
+    leads.forEach(function (l) {
+      (l.followUps || []).forEach(function (f) {
+        out.push({ fu: f, lead: l, dueAt: new Date(f.due).getTime() });
+      });
+    });
+    return out.sort(function (a, b) { return a.dueAt - b.dueAt; });
+  }
+
+  function fuBucket(item) {
+    if (item.fu.done) return "done";
+    var now = Date.now();
+    var endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
+    if (item.dueAt < now) return "overdue";
+    if (item.dueAt <= endOfToday.getTime()) return "today";
+    return "upcoming";
+  }
+
+  function initials(name) {
+    return String(name || "?").trim().split(/\s+/).slice(0, 2)
+      .map(function (w) { return w.charAt(0).toUpperCase(); }).join("");
+  }
+
+  function crmDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "—";
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  /* ---- contact profile: everything we know, in one panel ---- */
+  function openProfile(lead, reload) {
+    var wrap = HL.el("div", "crm-ov");
+    var panel = HL.el("div", "crm-panel");
+    wrap.appendChild(panel);
+    document.body.appendChild(wrap);
+    function close() { wrap.remove(); }
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) close(); });
+
+    function paint() {
+      panel.innerHTML = "";
+      var head = HL.el("div", "cp-head");
+      head.appendChild(HL.el("span", "cp-av", initials(lead.name)));
+      var hw = HL.el("div", "cp-hw");
+      hw.appendChild(HL.el("b", null, lead.name));
+      var sub = [lead.company, lead.email, lead.phone].filter(Boolean).join(" · ");
+      hw.appendChild(HL.el("span", null, sub || "No contact details yet"));
+      head.appendChild(hw);
+      var x = HL.el("button", "cp-x", "✕");
+      x.addEventListener("click", close);
+      head.appendChild(x);
+      panel.appendChild(head);
+
+      // quick actions, only the ones we can genuinely do
+      var qa = HL.el("div", "cp-qa");
+      if (lead.email) {
+        var em = HL.el("a", "btn ghost sm", "Email");
+        em.href = "mailto:" + lead.email;
+        qa.appendChild(em);
+      }
+      if (lead.phone) {
+        var ph = HL.el("a", "btn ghost sm", "Call");
+        ph.href = "tel:" + lead.phone;
+        qa.appendChild(ph);
+      }
+      panel.appendChild(qa);
+
+      // stage + value + source
+      var meta = HL.el("div", "cp-meta");
+      var stageSel = HL.select(LEAD_STAGES.map(function (s) {
+        return { value: s, label: STAGE_LABEL[s] };
+      }), lead.status);
+      stageSel.className = "select";
+      stageSel.addEventListener("change", function () {
+        HL.post("/api/leads/" + lead.id, { status: stageSel.value }, "PATCH").then(function (l) {
+          lead = l; HL.toast(lead.name + " → " + STAGE_LABEL[l.status]); paint(); reload();
+        }).catch(function (e) { HL.toast(e.message, true); });
+      });
+      var m1 = HL.el("div", "cp-f"); m1.appendChild(HL.el("label", "fld-l", "Stage")); m1.appendChild(stageSel);
+      meta.appendChild(m1);
+
+      var valIn = HL.el("input", "input");
+      valIn.type = "number"; valIn.min = "0"; valIn.placeholder = "Deal value";
+      valIn.value = lead.value == null ? "" : lead.value;
+      valIn.addEventListener("change", function () {
+        HL.post("/api/leads/" + lead.id, { value: valIn.value === "" ? null : Number(valIn.value) }, "PATCH")
+          .then(function (l) { lead = l; HL.toast("Deal value saved"); reload(); })
+          .catch(function (e) { HL.toast(e.message, true); });
+      });
+      var m2 = HL.el("div", "cp-f"); m2.appendChild(HL.el("label", "fld-l", "Deal value")); m2.appendChild(valIn);
+      meta.appendChild(m2);
+
+      var compIn = HL.el("input", "input");
+      compIn.placeholder = "Company"; compIn.value = lead.company || "";
+      compIn.addEventListener("change", function () {
+        HL.post("/api/leads/" + lead.id, { company: compIn.value }, "PATCH")
+          .then(function (l) { lead = l; HL.toast("Saved"); reload(); });
+      });
+      var m3 = HL.el("div", "cp-f"); m3.appendChild(HL.el("label", "fld-l", "Company")); m3.appendChild(compIn);
+      meta.appendChild(m3);
+
+      var m4 = HL.el("div", "cp-f");
+      m4.appendChild(HL.el("label", "fld-l", "Source"));
+      m4.appendChild(HL.el("div", "cp-ro", lead.source || "manual"));
+      meta.appendChild(m4);
+      panel.appendChild(meta);
+
+      // timeline, built from records that genuinely exist
+      panel.appendChild(HL.el("h4", "cp-h", "Timeline"));
+      var tl = HL.el("div", "cp-tl");
+      var events = [{ at: lead.createdAt, text: "Enquiry received" + (lead.source ? " from " + lead.source : ""), kind: "new" }];
+      (lead.history || []).forEach(function (h) {
+        if (!h.from) return;
+        events.push({ at: h.at, text: "Moved from " + (STAGE_LABEL[h.from] || h.from) + " to " + (STAGE_LABEL[h.to] || h.to), kind: "move" });
+      });
+      (lead.notes || []).forEach(function (n) {
+        events.push({ at: n.at, text: n.text, kind: "note", by: n.by });
+      });
+      (lead.followUps || []).forEach(function (f) {
+        if (f.completedAt) events.push({ at: f.completedAt, text: "Follow-up done: " + f.note, kind: "done" });
+      });
+      events.sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+      events.forEach(function (ev) {
+        var row = HL.el("div", "cp-ev " + ev.kind);
+        row.appendChild(HL.el("span", "cp-ev-d"));
+        var b = HL.el("div", "cp-ev-b");
+        b.appendChild(HL.el("span", "cp-ev-t", ev.text));
+        b.appendChild(HL.el("span", "cp-ev-w", crmDate(ev.at) + (ev.by ? " · " + ev.by : "")));
+        row.appendChild(b);
+        tl.appendChild(row);
+      });
+      panel.appendChild(tl);
+
+      // add a note
+      var noteRow = HL.el("div", "cp-add");
+      var noteIn = HL.el("input", "input");
+      noteIn.placeholder = "Add a note…";
+      var noteB = HL.el("button", "btn sm", "Add");
+      noteB.addEventListener("click", function () {
+        if (!noteIn.value.trim()) return;
+        HL.post("/api/leads/" + lead.id, { note: noteIn.value.trim() }, "PATCH").then(function (l) {
+          lead = l; noteIn.value = ""; paint(); reload();
+        });
+      });
+      noteRow.appendChild(noteIn); noteRow.appendChild(noteB);
+      panel.appendChild(noteRow);
+
+      // follow-ups
+      panel.appendChild(HL.el("h4", "cp-h", "Follow-ups"));
+      var fl = HL.el("div", "cp-fus");
+      (lead.followUps || []).slice().sort(function (a, b) { return new Date(a.due) - new Date(b.due); })
+        .forEach(function (f) {
+          var row = HL.el("div", "cp-fu" + (f.done ? " done" : (new Date(f.due) < new Date() ? " over" : "")));
+          var cb = HL.el("button", "cp-fu-tick", f.done ? "✓" : "");
+          cb.addEventListener("click", function () {
+            HL.post("/api/leads/" + lead.id + "/followups/" + f.id, { done: !f.done }, "PATCH")
+              .then(function () { return HL.api("/api/leads"); })
+              .then(function (ls) { lead = ls.filter(function (x) { return x.id === lead.id; })[0] || lead; paint(); reload(); });
+          });
+          row.appendChild(cb);
+          var fb = HL.el("div", "cp-fu-b");
+          fb.appendChild(HL.el("span", null, f.note));
+          fb.appendChild(HL.el("span", "cp-fu-w", crmDate(f.due) + " · " + (f.priority || "medium")));
+          row.appendChild(fb);
+          var del = HL.el("button", "cp-x sm", "✕");
+          del.addEventListener("click", function () {
+            HL.post("/api/leads/" + lead.id + "/followups/" + f.id, {}, "DELETE")
+              .then(function () { return HL.api("/api/leads"); })
+              .then(function (ls) { lead = ls.filter(function (x) { return x.id === lead.id; })[0] || lead; paint(); reload(); });
+          });
+          row.appendChild(del);
+          fl.appendChild(row);
+        });
+      if (!(lead.followUps || []).length) fl.appendChild(HL.el("p", "dim pad-sm", "Nothing scheduled."));
+      panel.appendChild(fl);
+
+      var addFu = HL.el("div", "cp-add");
+      var fuNote = HL.el("input", "input"); fuNote.placeholder = "Follow up about…";
+      var fuDate = HL.el("input", "input"); fuDate.type = "date";
+      var fuPri = HL.select(PRIORITIES.map(function (p) { return { value: p, label: p }; }), "medium");
+      fuPri.className = "select";
+      var fuB = HL.el("button", "btn sm", "Set");
+      fuB.addEventListener("click", function () {
+        if (!fuDate.value) return HL.toast("Pick a date", true);
+        HL.post("/api/leads/" + lead.id + "/followups", {
+          note: fuNote.value.trim() || "Follow up", due: new Date(fuDate.value).toISOString(), priority: fuPri.value,
+        }).then(function () { return HL.api("/api/leads"); })
+          .then(function (ls) {
+            lead = ls.filter(function (x) { return x.id === lead.id; })[0] || lead;
+            fuNote.value = ""; fuDate.value = ""; paint(); reload(); HL.toast("Follow-up set");
+          }).catch(function (e) { HL.toast(e.message, true); });
+      });
+      [fuNote, fuDate, fuPri, fuB].forEach(function (n) { addFu.appendChild(n); });
+      panel.appendChild(addFu);
+    }
+    paint();
+  }
+
+  /* ---- new contact / enquiry ---- */
+  function newLeadModal(leads, done) {
+    var wrap = HL.el("div", "crm-ov");
+    var box = HL.el("div", "crm-modal");
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
+    function close() { wrap.remove(); }
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) close(); });
+
+    box.appendChild(HL.el("h3", "soc-h", "New enquiry"));
+    var grid = HL.el("div", "brand-grid");
+    var F = {};
+    [["name", "Name", "text"], ["email", "Email", "email"], ["phone", "Phone", "tel"],
+     ["company", "Company", "text"], ["value", "Estimated value", "number"], ["source", "Source", "text"]]
+      .forEach(function (f) {
+        var d = HL.el("div", "fld");
+        d.appendChild(HL.el("label", "fld-l", f[1]));
+        var i = HL.el("input", "input"); i.type = f[2];
+        if (f[0] === "source") i.placeholder = "website, referral, instagram…";
+        d.appendChild(i); grid.appendChild(d); F[f[0]] = i;
+      });
+    var dI = HL.el("div", "fld wide");
+    dI.appendChild(HL.el("label", "fld-l", "What they're after"));
+    var ta = document.createElement("textarea"); ta.className = "input"; ta.rows = 3;
+    dI.appendChild(ta); grid.appendChild(dI); F.interest = ta;
+    box.appendChild(grid);
+
+    var dupe = HL.el("p", "fine");
+    box.appendChild(dupe);
+    function checkDupe() {
+      var e = F.email.value.trim().toLowerCase(), p = F.phone.value.trim();
+      var hit = leads.filter(function (l) {
+        return (e && String(l.email || "").toLowerCase() === e) || (p && String(l.phone || "") === p);
+      })[0];
+      dupe.textContent = hit ? "Heads up: " + hit.name + " already has that email or phone." : "";
+      dupe.className = hit ? "fine warnline" : "fine";
+    }
+    F.email.addEventListener("blur", checkDupe);
+    F.phone.addEventListener("blur", checkDupe);
+
+    var bar = HL.el("div", "studio-acts");
+    var cancel = HL.el("button", "btn ghost", "Cancel");
+    cancel.addEventListener("click", close);
+    bar.appendChild(cancel);
+    var save = HL.el("button", "btn", "Create enquiry");
+    save.addEventListener("click", function () {
+      if (!F.name.value.trim()) return HL.toast("A name is needed", true);
+      HL.post("/api/leads", {
+        name: F.name.value.trim(), email: F.email.value.trim(), phone: F.phone.value.trim(),
+        company: F.company.value.trim(), interest: ta.value.trim(),
+        source: F.source.value.trim() || "manual",
+        value: F.value.value === "" ? null : Number(F.value.value),
+      }).then(function () { close(); HL.toast("Enquiry created"); done(); })
+        .catch(function (e) { HL.toast(e.message, true); });
+    });
+    bar.appendChild(save);
+    box.appendChild(bar);
+  }
+
   HL.pages.crm = {
     title: function () { return HL.word("customers", "Customers"); },
     render: function () {
-      return HL.api("/api/leads").then(function (leads) {
-        var root = HL.el("div");
+      return Promise.all([HL.api("/api/leads"), HL.api("/api/activity").catch(function () { return []; })])
+        .then(function (res) {
+          var leads = res[0], log = res[1];
+          var root = HL.el("div", "soc crm");
+          var period = "30";
 
-        // Nothing here yet: say what the page is for instead of showing a
-        // board of seven empty columns under four zeros.
-        if (!leads.length) {
-          var blank = HL.blank({
-            icon: HL.ICON_CRM,
-            title: "No " + HL.word("leads", "enquiries").toLowerCase() + " yet",
-            body: "Everyone who contacts you lands here, and your AI team moves them along as they reply, book and pay. " +
-                  "They arrive on their own once your website and socials are connected.",
-            action: "+ " + HL.word("newLead", "Add one manually"),
-            onAction: function () { leadModal(null); },
-            aside: "Or ask your team to find some",
+          var head = HL.el("div", "soc-head");
+          var ht = HL.el("div");
+          ht.appendChild(HL.el("h2", null, HL.word("customers", "Customers")));
+          ht.appendChild(HL.el("p", null, "Manage your leads, customers and relationships in one place."));
+          head.appendChild(ht);
+          var mk = HL.el("button", "btn", "New enquiry");
+          mk.addEventListener("click", function () { newLeadModal(leads, reload); });
+          head.appendChild(mk);
+          root.appendChild(head);
+
+          var nav = HL.el("div", "soc-tabs");
+          root.appendChild(nav);
+          var pane = HL.el("div");
+          root.appendChild(pane);
+
+          var current = crmTab();
+          function reload() {
+            return HL.api("/api/leads").then(function (l) { leads = l; paint(current); });
+          }
+          function show(id) {
+            var want = "#/crm" + (id === "overview" ? "" : "?tab=" + id);
+            if (location.hash !== want) { suppress = true; location.hash = want; }
+            paint(id);
+          }
+          var suppress = false;
+          window.addEventListener("hashchange", function onH() {
+            if (!document.body.contains(root)) { window.removeEventListener("hashchange", onH); return; }
+            if (suppress) { suppress = false; return; }
+            var t = crmTab(); if (t !== current) paint(t);
           });
-          root.appendChild(blank);
+
+          function paint(id) {
+            current = id;
+            Array.prototype.forEach.call(nav.children, function (c) { c.classList.toggle("on", c.dataset.tab === id); });
+            pane.innerHTML = "";
+            if (id === "overview") pane.appendChild(viewOverview());
+            else if (id === "contacts") pane.appendChild(viewContacts());
+            else if (id === "pipeline") pane.appendChild(viewPipeline());
+            else if (id === "followups") pane.appendChild(viewFollowups());
+            else if (id === "activity") pane.appendChild(viewActivity());
+          }
+
+          /* ---- overview ---- */
+          function viewOverview() {
+            var v = HL.el("div", "soc-pane");
+            var days = PERIODS.filter(function (p) { return p.id === period; })[0].days;
+            var inRange = leads.filter(function (l) { return inPeriod(l.createdAt, days); });
+            var open = leads.filter(function (l) { return OPEN_STAGES.indexOf(l.status) >= 0; });
+            var won = leads.filter(function (l) { return l.status === "won"; });
+            var fus = allFollowUps(leads).filter(function (f) { return !f.fu.done; });
+            var outstanding = fus.filter(function (f) { return fuBucket(f) !== "upcoming"; }).length;
+            var closed = leads.filter(function (l) { return l.status === "won" || l.status === "lost"; }).length;
+
+            var sel = HL.el("div", "crm-period");
+            PERIODS.forEach(function (p) {
+              var b = HL.el("button", "act-tab" + (p.id === period ? " on" : ""), p.label);
+              b.addEventListener("click", function () { period = p.id; paint("overview"); });
+              sel.appendChild(b);
+            });
+            v.appendChild(sel);
+
+            var kpi = HL.el("div", "soc-kpi crm-kpi");
+            [
+              { l: "Contacts", n: leads.length, note: "everyone on file", tone: "blue" },
+              { l: "New leads", n: inRange.length, note: "in this period", tone: "violet" },
+              { l: "Open", n: open.length, note: "being worked on", tone: "blue" },
+              { l: "Won", n: won.length, note: "converted", tone: "blue" },
+              { l: "Conversion", n: closed ? Math.round((won.length / closed) * 100) + "%" : "—",
+                note: closed ? "of closed enquiries" : "nothing closed yet", tone: "blue" },
+              { l: "Follow-ups due", n: outstanding, note: outstanding ? "today or overdue" : "all clear",
+                tone: outstanding ? "warn" : "blue" },
+            ].forEach(function (k) {
+              var c = HL.el("div", "skpi " + k.tone);
+              c.appendChild(HL.el("span", "skpi-l", k.l));
+              c.appendChild(HL.el("b", null, String(k.n)));
+              c.appendChild(HL.el("span", "skpi-n", k.note));
+              kpi.appendChild(c);
+            });
+            v.appendChild(kpi);
+
+            // Pipeline value, only from deal values actually recorded.
+            var valued = open.filter(function (l) { return l.value != null; });
+            var pv = valued.reduce(function (a, l) { return a + l.value; }, 0);
+            var wonv = won.filter(function (l) { return l.value != null; }).reduce(function (a, l) { return a + l.value; }, 0);
+            var pvBox = HL.el("div", "soc-connect");
+            var pvt = HL.el("div");
+            if (valued.length) {
+              pvt.appendChild(HL.el("b", null, money(pv) + " in open opportunities"));
+              pvt.appendChild(HL.el("p", null, valued.length + " of " + open.length + " open enquiries have a value on them" +
+                (wonv ? ", and " + money(wonv) + " has been won." : ". Add values to the rest for a full picture.")));
+            } else {
+              pvt.appendChild(HL.el("b", null, "No deal values recorded yet"));
+              pvt.appendChild(HL.el("p", null, "Open a contact and put a value on the enquiry — pipeline worth is summed " +
+                "from those, never estimated."));
+            }
+            pvBox.appendChild(pvt);
+            v.appendChild(pvBox);
+
+            // recommendations from real records
+            var rec = HL.el("section", "soc-sec");
+            rec.appendChild(HL.el("h3", "soc-h", "Needs attention"));
+            var rl = HL.el("div", "soc-list");
+            var items = [];
+            var over = allFollowUps(leads).filter(function (f) { return fuBucket(f) === "overdue"; });
+            if (over.length) items.push({ tone: "bad", t: over.length + " follow-up" + (over.length > 1 ? "s are" : " is") + " overdue.", tab: "followups" });
+            var untouched = leads.filter(function (l) {
+              return l.status === "new" && !(l.followUps || []).length;
+            });
+            if (untouched.length) items.push({ tone: "warn", t: untouched.length + " new enquir" + (untouched.length > 1 ? "ies have" : "y has") + " no follow-up scheduled.", tab: "pipeline" });
+            var stale = leads.filter(function (l) {
+              if (["proposal", "negotiation"].indexOf(l.status) < 0) return false;
+              var h = (l.history || []).filter(function (x) { return x.to === l.status; }).pop();
+              var since = h ? new Date(h.at) : new Date(l.createdAt);
+              return Date.now() - since.getTime() > 7 * 86400e3;
+            });
+            if (stale.length) items.push({ tone: "warn", t: stale.length + " enquir" + (stale.length > 1 ? "ies have" : "y has") + " sat in Proposal or Negotiation over a week.", tab: "pipeline" });
+            if (!items.length) items.push({ tone: "ok", t: "Nothing overdue and every new enquiry has a next step.", tab: "pipeline" });
+            items.forEach(function (i) {
+              var row = HL.el("div", "soc-rec " + i.tone);
+              row.appendChild(HL.el("span", "soc-rec-dot"));
+              row.appendChild(HL.el("span", "soc-rec-t", i.t));
+              var b = HL.el("button", "btn ghost sm", "Open");
+              b.addEventListener("click", function () { show(i.tab); });
+              row.appendChild(b);
+              rl.appendChild(row);
+            });
+            rec.appendChild(rl);
+            v.appendChild(rec);
+            return v;
+          }
+
+          /* ---- contacts table ---- */
+          function viewContacts() {
+            var v = HL.el("div", "soc-pane");
+            var bar = HL.el("div", "crm-bar");
+            var q = HL.el("input", "input");
+            q.placeholder = "Search name, email, phone, company…";
+            bar.appendChild(q);
+            var stageF = HL.select([{ value: "", label: "All stages" }].concat(LEAD_STAGES.map(function (s) {
+              return { value: s, label: STAGE_LABEL[s] };
+            })), "");
+            stageF.className = "select";
+            bar.appendChild(stageF);
+            var add = HL.el("button", "btn sm", "Add contact");
+            add.addEventListener("click", function () { newLeadModal(leads, reload); });
+            bar.appendChild(add);
+            v.appendChild(bar);
+
+            var tableWrap = HL.el("div", "crm-tw");
+            v.appendChild(tableWrap);
+
+            function rows() {
+              var term = q.value.trim().toLowerCase();
+              var list = leads.filter(function (l) {
+                if (stageF.value && l.status !== stageF.value) return false;
+                if (!term) return true;
+                return [l.name, l.email, l.phone, l.company, l.interest].filter(Boolean)
+                  .join(" ").toLowerCase().indexOf(term) >= 0;
+              });
+              tableWrap.innerHTML = "";
+              if (!list.length) {
+                var n = HL.el("div", "empty-note");
+                n.appendChild(HL.el("b", null, leads.length ? "Nothing matches that" : "No contacts yet"));
+                n.appendChild(HL.el("p", null, leads.length
+                  ? "Try a different search or clear the stage filter."
+                  : "Enquiries from your website land here automatically. You can also add one by hand."));
+                tableWrap.appendChild(n);
+                return;
+              }
+              var t = HL.el("table", "crm-table");
+              var th = HL.el("tr");
+              ["Contact", "Company", "Email", "Phone", "Source", "Stage", "Added"].forEach(function (h) {
+                th.appendChild(HL.el("th", null, h));
+              });
+              t.appendChild(th);
+              list.forEach(function (l) {
+                var tr = HL.el("tr");
+                var c1 = HL.el("td");
+                var who = HL.el("div", "crm-who");
+                who.appendChild(HL.el("span", "crm-av", initials(l.name)));
+                who.appendChild(HL.el("b", null, l.name));
+                c1.appendChild(who);
+                tr.appendChild(c1);
+                tr.appendChild(HL.el("td", null, l.company || "—"));
+                tr.appendChild(HL.el("td", null, l.email || "—"));
+                tr.appendChild(HL.el("td", null, l.phone || "—"));
+                tr.appendChild(HL.el("td", null, l.source || "manual"));
+                var st = HL.el("td");
+                st.appendChild(HL.el("span", "pill-st " + l.status, STAGE_LABEL[l.status] || l.status));
+                tr.appendChild(st);
+                tr.appendChild(HL.el("td", null, crmDate(l.createdAt)));
+                tr.addEventListener("click", function () { openProfile(l, reload); });
+                t.appendChild(tr);
+              });
+              tableWrap.appendChild(t);
+            }
+            q.addEventListener("input", rows);
+            stageF.addEventListener("change", rows);
+            rows();
+            return v;
+          }
+
+          /* ---- pipeline kanban with drag and drop ---- */
+          function viewPipeline() {
+            var v = HL.el("div", "soc-pane");
+            var open = leads.filter(function (l) { return OPEN_STAGES.indexOf(l.status) >= 0; });
+            var valued = open.filter(function (l) { return l.value != null; });
+            var sum = HL.el("div", "crm-sum");
+            [
+              ["Opportunities", open.length],
+              ["Valued", valued.length + " of " + open.length],
+              ["Open value", valued.length ? money(valued.reduce(function (a, l) { return a + l.value; }, 0)) : "—"],
+              ["Average", valued.length ? money(valued.reduce(function (a, l) { return a + l.value; }, 0) / valued.length) : "—"],
+            ].forEach(function (s) {
+              var c = HL.el("div", "crm-sc");
+              c.appendChild(HL.el("b", null, String(s[1])));
+              c.appendChild(HL.el("span", null, s[0]));
+              sum.appendChild(c);
+            });
+            v.appendChild(sum);
+
+            var board = HL.el("div", "kan");
+            LEAD_STAGES.forEach(function (stage) {
+              var col = HL.el("div", "kan-col");
+              col.dataset.stage = stage;
+              var h = HL.el("div", "kan-h");
+              h.appendChild(HL.el("b", null, STAGE_LABEL[stage]));
+              var mine = leads.filter(function (l) { return l.status === stage; });
+              h.appendChild(HL.el("span", null, String(mine.length)));
+              col.appendChild(h);
+              var body = HL.el("div", "kan-b");
+              mine.forEach(function (l) {
+                var card = HL.el("div", "kan-card");
+                card.draggable = true;
+                card.dataset.id = l.id;
+                card.appendChild(HL.el("b", null, l.name));
+                if (l.company) card.appendChild(HL.el("span", "kc-co", l.company));
+                if (l.interest) card.appendChild(HL.el("span", "kc-i", l.interest.slice(0, 90)));
+                var foot = HL.el("div", "kc-f");
+                if (l.value != null) foot.appendChild(HL.el("span", "kc-v", money(l.value)));
+                foot.appendChild(HL.el("span", "kc-s", l.source || "manual"));
+                card.appendChild(foot);
+                var nextFu = (l.followUps || []).filter(function (f) { return !f.done; })
+                  .sort(function (a, b) { return new Date(a.due) - new Date(b.due); })[0];
+                if (nextFu) {
+                  var fu = HL.el("span", "kc-fu" + (new Date(nextFu.due) < new Date() ? " over" : ""),
+                    "Follow up " + crmDate(nextFu.due));
+                  card.appendChild(fu);
+                }
+                card.addEventListener("click", function () { openProfile(l, reload); });
+                card.addEventListener("dragstart", function (e) {
+                  e.dataTransfer.setData("text/plain", l.id);
+                  card.classList.add("dragging");
+                });
+                card.addEventListener("dragend", function () { card.classList.remove("dragging"); });
+                body.appendChild(card);
+              });
+              if (!mine.length) body.appendChild(HL.el("p", "kan-empty", "—"));
+              col.appendChild(body);
+
+              col.addEventListener("dragover", function (e) { e.preventDefault(); col.classList.add("over"); });
+              col.addEventListener("dragleave", function () { col.classList.remove("over"); });
+              col.addEventListener("drop", function (e) {
+                e.preventDefault();
+                col.classList.remove("over");
+                var id = e.dataTransfer.getData("text/plain");
+                var l = leads.filter(function (x) { return x.id === id; })[0];
+                if (!l || l.status === stage) return;
+                HL.post("/api/leads/" + id, { status: stage }, "PATCH").then(function () {
+                  HL.toast(l.name + " → " + STAGE_LABEL[stage]);
+                  reload();
+                }).catch(function (err) { HL.toast(err.message, true); });
+              });
+              board.appendChild(col);
+            });
+            v.appendChild(board);
+            v.appendChild(HL.el("p", "fine", "Drag a card to move it. Every move is saved and recorded on the contact's timeline."));
+            return v;
+          }
+
+          /* ---- follow-ups ---- */
+          function viewFollowups() {
+            var v = HL.el("div", "soc-pane");
+            var all = allFollowUps(leads);
+            var groups = [
+              ["overdue", "Overdue"], ["today", "Due today"], ["upcoming", "Upcoming"], ["done", "Completed"],
+            ];
+            var any = false;
+            groups.forEach(function (g) {
+              var mine = all.filter(function (f) { return fuBucket(f) === g[0]; });
+              if (!mine.length) return;
+              any = true;
+              var sec = HL.el("section", "soc-sec");
+              sec.appendChild(HL.el("h3", "soc-h", g[1] + " · " + mine.length));
+              var list = HL.el("div", "soc-list");
+              mine.slice(0, 40).forEach(function (item) {
+                var row = HL.el("div", "crm-fu " + g[0]);
+                var tick = HL.el("button", "cp-fu-tick", item.fu.done ? "✓" : "");
+                tick.addEventListener("click", function (e) {
+                  e.stopPropagation();
+                  HL.post("/api/leads/" + item.lead.id + "/followups/" + item.fu.id, { done: !item.fu.done }, "PATCH")
+                    .then(reload);
+                });
+                row.appendChild(tick);
+                var b = HL.el("div", "soc-rb");
+                b.appendChild(HL.el("span", "soc-cap", item.fu.note));
+                b.appendChild(HL.el("span", "soc-when", item.lead.name + " · " + crmDate(item.fu.due)));
+                row.appendChild(b);
+                row.appendChild(HL.el("span", "crm-pri " + (item.fu.priority || "medium"), item.fu.priority || "medium"));
+                var op = HL.el("button", "btn ghost sm", "Open");
+                op.addEventListener("click", function () { openProfile(item.lead, reload); });
+                row.appendChild(op);
+                list.appendChild(row);
+              });
+              sec.appendChild(list);
+              v.appendChild(sec);
+            });
+            if (!any) {
+              var n = HL.el("div", "empty-note");
+              n.appendChild(HL.el("b", null, "No follow-ups yet"));
+              n.appendChild(HL.el("p", null, "Open a contact and set one. Businesses lose customers to forgotten " +
+                "follow-ups more than anything else."));
+              v.appendChild(n);
+            }
+            return v;
+          }
+
+          /* ---- activity ---- */
+          function viewActivity() {
+            var v = HL.el("div", "soc-pane");
+            var rows = (log || []).filter(function (a) {
+              return ["lead", "appointment", "message", "calendar"].indexOf(a.type) >= 0;
+            }).slice(0, 40);
+            if (!rows.length) {
+              var n = HL.el("div", "empty-note");
+              n.appendChild(HL.el("b", null, "Nothing recorded yet"));
+              n.appendChild(HL.el("p", null, "Customer activity shows up here as enquiries arrive and move through " +
+                "your pipeline."));
+              v.appendChild(n);
+              return v;
+            }
+            var list = HL.el("div", "act-list");
+            rows.forEach(function (a) {
+              var row = HL.el("div", "act");
+              row.appendChild(HL.el("span", "act-dot " + (a.type || "")));
+              var b = HL.el("div", "act-body");
+              b.appendChild(HL.el("span", "act-msg", a.message));
+              b.appendChild(HL.el("span", "act-when", crmDate(a.at)));
+              row.appendChild(b);
+              list.appendChild(row);
+            });
+            v.appendChild(list);
+            return v;
+          }
+
+          CRM_TABS.forEach(function (t) {
+            var b = HL.el("button", "soc-tab", t.label);
+            b.type = "button";
+            b.dataset.tab = t.id;
+            b.addEventListener("click", function () { show(t.id); });
+            nav.appendChild(b);
+          });
+          paint(current);
           return root;
-        }
-
-        var stats = HL.el("div", "grid cols-4");
-        // Named after the trade too, or the tiles argue with the board right
-        // underneath them — "Total leads" above a column called Enquiry.
-        stats.appendChild(HL.stat("Total " + HL.word("leads", "Enquiries").toLowerCase(), leads.length, "all time"));
-        stats.appendChild(HL.stat("Open", leads.filter(function (l) { return !["won", "lost"].includes(l.status); }).length, "being worked"));
-        stats.appendChild(HL.stat(HL.stageLabel("won"), leads.filter(function (l) { return l.status === "won"; }).length, HL.word("customers", "Customers").toLowerCase()));
-        var overdue = leads.reduce(function (n, l) { return n + (l.followUps || []).filter(function (f) { return !f.done && new Date(f.due) < new Date(); }).length; }, 0);
-        stats.appendChild(HL.stat("Overdue follow-ups", overdue, overdue ? "needs attention" : "all clear"));
-        stats.style.marginBottom = "16px";
-        root.appendChild(stats);
-
-        function leadModal(lead) {
-          var body = HL.el("div");
-          var name = HL.input("Full name", lead ? lead.name : "");
-          var phone = HL.input("Phone", lead ? lead.phone : "");
-          var email = HL.input("Email", lead ? lead.email : "");
-          var interest = HL.input("What are they interested in?", lead ? lead.interest : "");
-          var row = HL.el("div", "frow");
-          row.appendChild(HL.field("Name", name));
-          row.appendChild(HL.field("Phone", phone));
-          body.appendChild(row);
-          var row2 = HL.el("div", "frow");
-          row2.appendChild(HL.field("Email", email));
-          row2.appendChild(HL.field("Interest", interest));
-          body.appendChild(row2);
-          var note = HL.input("Add a note (optional)");
-          if (lead) body.appendChild(HL.field("New note", note));
-
-          if (lead && (lead.notes || []).length) {
-            var nl = HL.el("div");
-            nl.style.cssText = "max-height:140px;overflow-y:auto;background:var(--card);border:1px solid var(--border);border-radius:11px;padding:10px 12px;font-size:12.5px;color:var(--muted)";
-            lead.notes.slice().reverse().forEach(function (n) {
-              var p = HL.el("p");
-              p.style.margin = "0 0 8px";
-              p.innerHTML = "<b style='font-size:11px'>" + HL.esc(n.by || "note") + " · " + HL.fmtWhen(n.at) + "</b><br>" + HL.esc(n.text);
-              nl.appendChild(p);
-            });
-            body.appendChild(HL.field("Notes & AI drafts", nl));
-          }
-
-          HL.modal(lead ? lead.name : "New lead", body, function () {
-            var payload = { name: name.value, phone: phone.value, email: email.value, interest: interest.value };
-            if (lead && note.value.trim()) payload.note = note.value.trim();
-            var req = lead ? HL.post("/api/leads/" + lead.id, payload, "PATCH") : HL.post("/api/leads", payload);
-            return req.then(function () { HL.toast("Lead saved"); HL.navigate(); });
-          });
-        }
-
-        var bar = HL.el("div");
-        bar.style.cssText = "display:flex;justify-content:flex-end;margin-bottom:12px";
-        var add = HL.el("button", "btn", "+ " + HL.word("newLead", "New lead"));
-        add.addEventListener("click", function () { leadModal(null); });
-        bar.appendChild(add);
-        root.appendChild(bar);
-
-        /* One list, not seven columns. A board built for a sales floor asked
-           a sole trader to read seven headings to find four people. Filter
-           chips keep the stages; each person is one card carrying the two
-           moves that actually happen — next stage, and won — with the full
-           stage list in a dropdown for everything rarer. Stored statuses
-           are untouched: same pipeline, laid flat. */
-        var filter = "open";
-        var listWrap = HL.el("div");
-        root.appendChild(listWrap);
-
-        function overdueOf(l) {
-          return (l.followUps || []).some(function (f) { return !f.done && new Date(f.due) < new Date(); });
-        }
-
-        function draw() {
-          listWrap.innerHTML = "";
-          var chips = HL.el("div", "crm-chips");
-          var groups = [["open", "Open"]].concat(LEAD_STAGES.map(function (s) { return [s, HL.stageLabel(s)]; }));
-          groups.forEach(function (g) {
-            var n = g[0] === "open"
-              ? leads.filter(function (l) { return !["won", "lost"].includes(l.status); }).length
-              : leads.filter(function (l) { return l.status === g[0]; }).length;
-            var c = HL.el("button", "crm-chip" + (filter === g[0] ? " on" : ""));
-            c.type = "button";
-            c.innerHTML = HL.esc(g[1]) + (n ? " <i>" + n + "</i>" : "");
-            c.addEventListener("click", function () { filter = g[0]; draw(); });
-            chips.appendChild(c);
-          });
-          listWrap.appendChild(chips);
-
-          var show = filter === "open"
-            ? leads.filter(function (l) { return !["won", "lost"].includes(l.status); })
-            : leads.filter(function (l) { return l.status === filter; });
-          // whoever has waited longest floats to the top
-          show = show.slice().sort(function (a, b) {
-            return (overdueOf(b) - overdueOf(a)) || (new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-          });
-
-          if (!show.length) {
-            listWrap.appendChild(HL.el("p", "crm-none", "Nobody in " +
-              (filter === "open" ? "the open stages" : "“" + HL.stageLabel(filter) + "”") + " right now."));
-            return;
-          }
-
-          var list = HL.el("div", "rowlist crm-list");
-          show.forEach(function (l) {
-            var row = HL.el("div", "lrow crm-row");
-            row.appendChild(HL.el("div", "mono on", (l.name || "?").charAt(0).toUpperCase()));
-
-            var main = HL.el("div", "lmain");
-            var nameLine = HL.el("div", "lname", l.name || l.email || "Someone");
-            nameLine.appendChild(HL.el("span", "crm-stage st-" + l.status, HL.stageLabel(l.status)));
-            if (overdueOf(l)) nameLine.appendChild(HL.el("span", "pill-st amber", "follow up"));
-            main.appendChild(nameLine);
-            main.appendChild(HL.el("div", "lsub",
-              (l.interest ? l.interest + " · " : "") + (l.source || "") +
-              (l.createdAt ? " · " + HL.fmtWhen(l.createdAt) : "")));
-            row.appendChild(main);
-
-            var act = HL.el("div", "crm-act");
-            var si = LEAD_STAGES.indexOf(l.status);
-            function setStage(s) {
-              HL.post("/api/leads/" + l.id, { status: s }, "PATCH").then(function () {
-                l.status = s;
-                HL.toast((l.name || "They") + " → " + HL.stageLabel(s));
-                draw();
-              }).catch(function (e) { HL.toast(e.message, true); });
-            }
-            if (si >= 0 && si < LEAD_STAGES.length - 2) {
-              var fwd = HL.el("button", "conn-btn ghost", HL.stageLabel(LEAD_STAGES[si + 1]) + " →");
-              fwd.addEventListener("click", function (e) { e.stopPropagation(); setStage(LEAD_STAGES[si + 1]); });
-              act.appendChild(fwd);
-            }
-            if (!["won", "lost"].includes(l.status)) {
-              var won = HL.el("button", "conn-btn", HL.stageLabel("won"));
-              won.addEventListener("click", function (e) { e.stopPropagation(); setStage("won"); });
-              act.appendChild(won);
-            }
-            var sel = document.createElement("select");
-            sel.className = "crm-sel";
-            sel.title = "Move to another stage";
-            LEAD_STAGES.forEach(function (s) {
-              var op = document.createElement("option");
-              op.value = s; op.textContent = HL.stageLabel(s);
-              if (s === l.status) op.selected = true;
-              sel.appendChild(op);
-            });
-            sel.addEventListener("click", function (e) { e.stopPropagation(); });
-            sel.addEventListener("change", function () { setStage(sel.value); });
-            act.appendChild(sel);
-            row.appendChild(act);
-
-            row.style.cursor = "pointer";
-            row.addEventListener("click", function () { leadModal(l); });
-            list.appendChild(row);
-          });
-          listWrap.appendChild(list);
-        }
-        draw();
-        return root;
-      });
+        });
     },
   };
 
-  /* ================= APPOINTMENTS ================= */
   HL.pages.appointments = {
     title: function () { return HL.word("appointments", "Appointments"); },
     render: function () {
