@@ -3474,3 +3474,28 @@ body { background: var(--bg); }
 :root[data-theme="dark"] .m-part.dim{color:var(--dim)}
 :root[data-theme="dark"] .setup{background:color-mix(in srgb, var(--accent) 9%, var(--panel))}
 :root[data-theme="dark"] .setup-tick{color:#0B0E13}
+
+/* ==========================================================================
+   THE BRAND MARK
+   The real artwork — the interlocking glossy link — recovered from
+   assets/logo-alpha.png after a clean-up deleted it. Painted as a background
+   so the dark variant is one override rather than a second <img> in all six
+   files that draw it. Sizing still comes from each site's own class
+   (.logo-mark, .logo-glossy, .hero-lockup-mark), so this only supplies the
+   picture.
+   ========================================================================== */
+.brandmark{display:inline-block;background:url("assets/logo-mark-sm.png") center/contain no-repeat;
+  /* the artwork is 3:2, so a square box would letterbox it */
+  aspect-ratio:721/529}
+:root[data-theme="dark"] .brandmark{background-image:url("assets/logo-mark-dark-sm.png")}
+/* anything rendered large gets the higher-resolution copy */
+.brandmark.big,.cc-logo .brandmark,.hero-lockup-mark{background-image:url("assets/logo-mark.png")}
+:root[data-theme="dark"] .brandmark.big,
+:root[data-theme="dark"] .cc-logo .brandmark{background-image:url("assets/logo-mark-dark.png")}
+/* the old icon was a 36-square; the mark is wider, so give it room */
+.logo-mark.brandmark{width:30px;height:22px}
+.logo-glossy.brandmark{width:44px;height:32px}
+/* the Home hero mark — the artwork carries its own glow, so the old CSS
+   halo behind it is no longer needed and would double up */
+.cc-logo .brandmark{display:block;position:relative;z-index:1;width:150px;height:110px}
+.cc-logo::before{display:none}

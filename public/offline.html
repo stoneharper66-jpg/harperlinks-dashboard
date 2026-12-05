@@ -12,6 +12,11 @@
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;text-align:center}
   .card{padding:40px 28px}
   svg{color:var(--text)}
+  /* This page is deliberately standalone — it has to render with no network,
+     so it can't pull app.css. The mark is styled here instead. */
+  .brandmark{display:block;margin:0 auto 4px;width:76px;height:56px;
+    background:url("assets/logo-mark.png") center/contain no-repeat}
+  @media (prefers-color-scheme:dark){.brandmark{background-image:url("assets/logo-mark-dark.png")}}
   h1{font-size:20px;margin:18px 0 8px;letter-spacing:-.01em}
   p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.6;max-width:320px}
   button{margin-top:22px;border:none;border-radius:11px;padding:11px 22px;font:600 14px -apple-system,sans-serif;
@@ -20,11 +25,7 @@
 </head>
 <body>
 <div class="card">
-  <svg viewBox="0 0 36 36" fill="none" width="52" height="52" aria-hidden="true">
-    <path d="M15 21l6-6" stroke="url(#gradStroke)" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M13 23l-2.5 2.5a5 5 0 01-7-7L8 14a5 5 0 017 0" stroke="#0A84FF" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-    <path d="M23 13l2.5-2.5a5 5 0 017 7L28 22a5 5 0 01-7 0" stroke="#FF2D92" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-  </svg>
+  <span class="brandmark" aria-hidden="true"></span>
   <h1>You're offline</h1>
   <p>Your AI team is still working on our side — this screen just can't reach them right now. Reconnect and try again.</p>
   <button onclick="location.reload()">Try again</button>

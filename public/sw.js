@@ -10,11 +10,17 @@
 /* Bump this whenever a cached asset changes. v1 pinned the pre-rebrand
    icon forever: the activate handler deletes caches whose name does not
    match, so the name IS the cache-busting mechanism. */
-const CACHE = "hl-shell-v2";
+const CACHE = "hl-shell-v3";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE_URL, "/assets/icon-192.png"])));
+  // The offline page draws the brand mark, so the mark has to be cached with
+  // it — otherwise the one screen guaranteed to be shown without a network
+  // shows a broken image.
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([
+    OFFLINE_URL, "/assets/icon-192.png",
+    "/assets/logo-mark.png", "/assets/logo-mark-dark.png",
+  ])));
   self.skipWaiting();
 });
 
