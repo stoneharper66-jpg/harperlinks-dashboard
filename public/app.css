@@ -3809,3 +3809,61 @@ body { background: var(--bg); }
   .set-nav-i{flex:none;white-space:nowrap;min-height:40px;border:1px solid var(--border-soft)}
   .set-grid{grid-template-columns:1fr}
 }
+
+/* ---- Settings, second pass -----------------------------------------------
+   Three complaints, one cause: the shell was too narrow and floated in the
+   middle, the panel chrome was built for a stacked column rather than a
+   focused single pane, and the panels carried over from the old page were
+   styled to sit in that column. Fixed here rather than per-panel, so the
+   moved sections lift with the new one instead of looking older beside it.
+   -------------------------------------------------------------------------- */
+.set-shell{max-width:none;grid-template-columns:216px minmax(0,1fr);gap:34px;padding-right:8px}
+.set-nav{padding-right:4px;border-right:1px solid var(--border-soft);min-height:360px}
+.set-nav-i{position:relative}
+.set-nav-i.on::before{content:"";position:absolute;left:-5px;top:7px;bottom:7px;width:2.5px;
+  border-radius:2px;background:var(--accent)}
+
+/* One pane at a time doesn't need a floating card — a flat sheet reads
+   calmer and stops the panel looking like it's hovering in space. */
+.set-body > .panel{border-radius:var(--r-lg);box-shadow:none;border-color:var(--border-soft)}
+.set-body > .panel:hover{box-shadow:none;border-color:var(--border-soft)}
+.set-body > .panel > .panel-head{padding:20px 24px 16px;border-bottom:1px solid var(--border-soft);
+  flex-direction:column;align-items:flex-start;gap:3px}
+.set-body > .panel > .panel-head h2{font-family:var(--head);font-size:18px;font-weight:650;
+  letter-spacing:-0.015em;color:var(--text)}
+.set-body > .panel > .panel-head .hint{font-size:13px;color:var(--muted)}
+.set-body > .panel > .panel-body{padding:22px 24px 24px}
+
+/* fields: give them room and a visible focus, rather than boxes in a grid */
+.set-grid{gap:18px 20px}
+.set-grid .fld-l{font-size:12.5px;font-weight:600;color:var(--text);letter-spacing:-0.004em}
+.set-grid .input,.set-grid .select{min-height:40px}
+.set-grid .input:focus,.set-grid .select:focus{outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent)}
+.set-grid .fine{margin-top:2px;line-height:1.5}
+
+/* the save bar sticks, so it isn't lost under a long form */
+.set-bar{position:sticky;bottom:0;background:var(--panel);margin:22px -24px -24px;
+  padding:14px 24px;border-top:1px solid var(--border-soft);
+  border-radius:0 0 var(--r-lg) var(--r-lg);z-index:2}
+
+/* carried-over panels: match the new one instead of looking dated beside it */
+.set-body .panel-body > .row,
+.set-body .panel-body > .grid{gap:18px 20px}
+.set-body .panel-body label{font-size:12.5px;font-weight:600;color:var(--text)}
+.set-body .panel-body .input,
+.set-body .panel-body .select,
+.set-body .panel-body textarea.input{min-height:40px}
+.set-body .panel-body .input:focus,
+.set-body .panel-body .select:focus,
+.set-body .panel-body textarea.input:focus{outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent)}
+
+@media (max-width:900px){
+  .set-shell{padding-right:0}
+  .set-nav{border-right:0;min-height:0}
+  .set-nav-i.on::before{display:none}
+  .set-bar{margin:18px -18px -18px;padding:12px 18px}
+  .set-body > .panel > .panel-head{padding:16px 18px 14px}
+  .set-body > .panel > .panel-body{padding:18px}
+}
