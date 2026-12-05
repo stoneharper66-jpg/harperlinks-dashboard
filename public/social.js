@@ -632,7 +632,21 @@
       }));
       return panel;
     }
-    visible.forEach(function (p) {
+    var PAGE = 25, shown = 0;
+    function renderSlice() {
+      visible.slice(shown, shown + PAGE).forEach(renderItem);
+      shown = Math.min(shown + PAGE, visible.length);
+      if (moreBtn) {
+        var left = visible.length - shown;
+        moreBtn.textContent = "Show " + Math.min(PAGE, left) + " more · " + left + " still to come";
+        moreBtn.hidden = left <= 0;
+        body.appendChild(moreBtn);          // keep it last
+      }
+    }
+    var moreBtn = HL.el("button", "btn ghost sm q-more");
+    moreBtn.addEventListener("click", renderSlice);
+
+    function renderItem(p) {
       var item = HL.el("div", "q-item");
       item.innerHTML = platIcon(p.platform) + '<div class="q-main"><div class="q-text"></div><div class="q-when"></div><div class="q-actions"></div></div>';
       item.querySelector(".q-text").textContent = (p.isVideo ? "VIDEO · " : "") + p.content;
@@ -681,7 +695,8 @@
         acts.appendChild(cancel);
       }
       body.appendChild(item);
-    });
+    }
+    renderSlice();
     return panel;
   }
 
