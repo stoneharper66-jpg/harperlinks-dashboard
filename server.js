@@ -1707,6 +1707,32 @@ app.post("/api/setup", (req, res) => {
 
 app.get("/api/profile", (_req, res) => res.json(store.getProfile()));
 
+// The Brand Profile page edits these. Until now the profile could only be
+// written by the website ingest, so anything it got wrong was stuck — and
+// Sage writes from this, so a wrong tone or audience poisons every post.
+//
+// Allowlisted on purpose: the profile also carries ingest bookkeeping
+// (sourceUrl, ingestedAt, pagesRead, photos) that the form has no business
+// overwriting, and `configured` decides whether onboarding is complete.
+const PROFILE_FIELDS = ["name", "businessType", "tagline", "services", "audience",
+  "tone", "location", "keywords"];
+app.put("/api/profile", (req, res) => {
+  const body = req.body || {};
+  const profile = store.getProfile() || {};
+  for (const f of PROFILE_FIELDS) {
+    if (!(f in body)) continue;
+    const v = body[f];
+    profile[f] = Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : String(v == null ? "" : v).trim();
+  }
+  // Filling this in by hand counts as teaching the team the business — the
+  // onboarding step checks `configured`, and it would be odd to complete the
+  // form and still be told to do it.
+  if (profile.name) profile.configured = true;
+  store.saveProfile(profile);
+  store.logActivity("knowledge", "Brand profile updated");
+  res.json(profile);
+});
+
 app.get("/api/knowledge", (_req, res) => res.json(store.getKnowledge()));
 app.put("/api/knowledge", (req, res) => {
   const kb = Object.assign(store.getKnowledge(), req.body || {});
