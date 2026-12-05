@@ -2681,7 +2681,16 @@ function alertError(kind, err) {
   const msg = `${kind}: ${err && err.stack ? err.stack.split("\n").slice(0, 4).join("\n") : err}`;
   console.error(msg);
   try {
-    tenant.run(tenant.MAIN, () => store.logActivity("system", `Server error — ${String(err && err.message || err).slice(0, 140)}`));
+    // The activity log is a 500-entry ring buffer holding the business's own
+    // history. This used to write one entry per crash with no limit, so a
+    // crash loop wiped it: on 2026-12-05 the HQ account's entire log became
+    // 500 identical EPIPE lines written inside 670ms, and every lead, post
+    // and appointment event in it was evicted. The email was already
+    // rate-limited; the write was not. Repeats of the same error now collapse
+    // to one entry a minute, so operational noise can't bury the record of
+    // what the business actually did.
+    const text = `Server error — ${String((err && err.message) || err).slice(0, 140)}`;
+    tenant.run(tenant.MAIN, () => store.logActivityThrottled("system", text));
     if (Date.now() - lastAlert > 10 * 60 * 1000) {
       lastAlert = Date.now();
       require("./src/notify").sendToTeam("HarperLinks server error", msg).catch(() => {});

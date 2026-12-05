@@ -10,6 +10,7 @@ const store = require("./store");
 const budget = require("./budget");
 const dt = require("./datetime");
 const charge = require("./credits/charge");
+const guard = require("./guard");
 
 const HAS_KEY = !!process.env.ANTHROPIC_API_KEY;
 const MODEL = process.env.ANTHROPIC_MODEL || process.env.MODEL || "claude-opus-4-8";
@@ -46,9 +47,14 @@ const EMPLOYEE_TOOLS = {
 };
 
 function toolsFor(employeeId) {
+  // No id at all means the owner's own assistant panel, which is them acting
+  // directly — it keeps the full toolbox on purpose.
+  if (!employeeId) return toolSchemas;
   const allow = EMPLOYEE_TOOLS[employeeId];
-  if (!employeeId || allow === null || allow === undefined) return toolSchemas;
-  const set = new Set(SHARED.concat(allow));
+  if (allow === null) return toolSchemas; // manager: deliberately everything
+  // An id we don't recognise used to fall through to all 31 tools, and the id
+  // arrives straight off the request body. Unknown now means shared-only.
+  const set = new Set(SHARED.concat(allow || []));
   return toolSchemas.filter((t) => set.has(t.name));
 }
 
@@ -125,7 +131,12 @@ async function respondLive(session, userMessage, employeeId, onStep) {
         // announce before running, so a slow tool (a website fetch) shows as
         // in-progress rather than appearing only once it has finished
         emit({ phase: "tool-start", tool: block.name });
-        const out = handler ? await handler(block.input) : { ok: false, content: "Tool not found." };
+        // Autonomy and the on/off switch are decided here, before anything
+        // runs — the model only ever sees that it wasn't allowed, and why.
+        const verdict = guard.check(employeeId, block.name);
+        const out = !verdict.ok
+          ? { ok: false, content: verdict.content }
+          : handler ? await handler(block.input) : { ok: false, content: "Tool not found." };
         steps.push({ tool: block.name, ok: out.ok !== false });
         emit({ phase: "step", tool: block.name, ok: out.ok !== false });
         if (out.action) actions.push(out.action);
@@ -181,17 +192,24 @@ function demoCaption(profile, platform, i) {
   return { content: shapes[i % shapes.length], hashtags: tags };
 }
 
-async function respondDemo(session, userMessage, onStep) {
+async function respondDemo(session, userMessage, onStep, employeeId) {
   const emit = typeof onStep === "function" ? onStep : () => {};
   const base = dt.now();
-  const handlers = makeHandlers(base);
+  // The employee has to reach the handlers, not just the guard above: tools
+  // like create_post ask the guard themselves about whoever is running them,
+  // and without this they saw `undefined` and assumed the owner.
+  const handlers = makeHandlers(base, employeeId);
   const text = userMessage.toLowerCase();
   const actions = [];
   const steps = [];
   const say = (reply) => ({ reply, actions, steps });
   const run = async (name, input) => {
     emit({ phase: "tool-start", tool: name });
-    const out = await handlers[name](input);
+    // Demo mode runs the same tools against the same data, so it has to pass
+    // the same gate — otherwise an account with no API key is the way round
+    // every autonomy setting.
+    const verdict = guard.check(employeeId, name);
+    const out = verdict.ok ? await handlers[name](input) : { ok: false, content: verdict.content };
     steps.push({ tool: name, ok: out.ok !== false });
     emit({ phase: "step", tool: name, ok: out.ok !== false });
     if (out.action) actions.push(out.action);
@@ -264,6 +282,7 @@ async function respondDemo(session, userMessage, onStep) {
     const timing = /\b(next week|this week|tomorrow|today|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|in \d+ (minutes?|mins?|hours?|hrs?)|at \d)/.test(text)
       ? userMessage : null;
     let made = 0;
+    let lastRefusal = null;
     for (let i = 0; i < n; i++) {
       const platform = PLATFORMS[i % PLATFORMS.length];
       const cap = demoCaption(profile, platform, i);
@@ -272,8 +291,12 @@ async function respondDemo(session, userMessage, onStep) {
         scheduledFor: timing || undefined, batchIndex: i,
       });
       if (out.ok) made++;
+      else if (out.content) lastRefusal = out.content;
     }
-    if (!made) return say(`I couldn't save those posts — try again?`);
+    // When the guard stops the work, say what stopped it. "Try again?" sent
+    // the owner round in circles when the real answer was that the employee
+    // was switched off or set to ask first.
+    if (!made) return say(lastRefusal || `I couldn't save those posts — try again?`);
     const held = actions.some((a) => a.heldForApproval);
     if (timing && held) {
       return say(`Done — ${made} post${made > 1 ? "s" : ""} written for ${profile.name} and held as drafts for your approval, since Sage is in Assisted mode. Approve them in the queue, or switch Sage to Supervised/Autonomous in AI Employees and I'll schedule straight in.`);
@@ -332,7 +355,7 @@ function whenPhrase(message) {
 // Callers that just want the finished answer can ignore it entirely.
 async function respond(session, userMessage, employeeId, onStep) {
   if (HAS_KEY) return respondLive(session, userMessage, employeeId, onStep);
-  return respondDemo(session, userMessage, onStep);
+  return respondDemo(session, userMessage, onStep, employeeId);
 }
 
 module.exports = { respond, mode, MODEL };

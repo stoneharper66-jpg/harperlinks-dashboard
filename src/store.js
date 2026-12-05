@@ -166,6 +166,31 @@ function logActivity(type, message, refId) {
   while (log.length > 500) log.shift();
   writeJson(file, log);
 }
+// Same thing, but it refuses to write the identical message twice inside a
+// window. The log above is a 500-entry ring buffer of the business's own
+// history, and anything that can fire in a loop will empty it: on 2026-12-05
+// the crash handler turned the HQ account's whole log into 500 identical
+// EPIPE lines in 670ms and evicted every real event. Use this for anything
+// machine-generated; use logActivity for things a person did.
+const lastLogged = new Map();
+function logActivityThrottled(type, message, refId, windowMs = 60 * 1000) {
+  // Keyed by account as well as by text. Two businesses hitting the same
+  // error are two separate facts, and a shared key would let whichever
+  // one logged first silence the other.
+  const key = `${tenant.current()} ${type} ${message}`;
+  const now = Date.now();
+  const prev = lastLogged.get(key);
+  if (prev && now - prev < windowMs) return false;
+  lastLogged.set(key, now);
+  // Bounded so a long-running process with varied errors can't grow this
+  // forever — it's a throttle, not a history.
+  if (lastLogged.size > 200) {
+    for (const [k, at] of lastLogged) if (now - at > windowMs) lastLogged.delete(k);
+  }
+  logActivity(type, message, refId);
+  return true;
+}
+
 function getActivity() {
   return readJson(fileFor("activity-log"), []).slice().reverse(); // newest first
 }
@@ -178,5 +203,5 @@ module.exports = {
   getProfile, saveProfile,
   getKnowledge, saveKnowledge,
   getPosts, savePosts, newPostId,
-  logActivity, getActivity,
+  logActivity, logActivityThrottled, getActivity,
 };

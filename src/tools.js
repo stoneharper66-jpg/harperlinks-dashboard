@@ -11,6 +11,7 @@ const { ingestWebsite } = require("./ingest");
 const media = require("./media");
 const memory = require("./memory");
 const charge = require("./credits/charge");
+const guard = require("./guard");
 
 const PLATFORMS = ["instagram", "facebook", "tiktok"];
 
@@ -632,13 +633,14 @@ function makeHandlers(base = dt.now(), employeeId) {
         const when = resolveWhen(input.scheduledFor, base, idx);
         if (!when) return { ok: false, content: `Couldn't understand the time "${input.scheduledFor}". Ask the user for a clearer time.` };
         if (when <= base) return { ok: false, content: `"${input.scheduledFor}" works out to a time that's already passed. Pick a future time.` };
-        // Sage's operating mode is real: in Assisted mode nothing self-schedules —
-        // content lands as a draft for the owner to approve.
-        const sage = employees.getState("social");
-        if (sage.mode === "assisted") {
-          heldForApproval = true;
-        } else {
+        // Putting a post on the schedule is an "act" — in Assisted mode it
+        // lands as a draft instead. This asks about whoever is actually
+        // running the tool, not always Sage: the manager and the owner's own
+        // assistant can create posts too, and used to inherit Sage's setting.
+        if (guard.allows(employeeId, "act")) {
           scheduledAt = when.toISOString();
+        } else {
+          heldForApproval = true;
         }
       }
       const record = {
@@ -960,6 +962,16 @@ function makeHandlers(base = dt.now(), employeeId) {
         const when = resolveWhen(input.when, base);
         if (!when) return { ok: false, content: `Couldn't understand the time "${input.when}".` };
         if (when <= base) return { ok: false, content: `"${input.when}" is in the past.` };
+        // Editing the words is "prepare"; setting a time is "act". Without
+        // this, update_post was a way to schedule a held draft anyway.
+        if (!guard.allows(employeeId, "act")) {
+          store.savePosts(posts);
+          return {
+            ok: true,
+            content: `Updated ${post.id}, but I've left it as a draft rather than scheduling it — that needs your go-ahead at this autonomy level.`,
+            action: { type: "post", record: post },
+          };
+        }
         post.scheduledAt = when.toISOString();
         post.status = "scheduled";
       }

@@ -1,0 +1,134 @@
+// One place where "this employee wants to run this tool" is answered.
+//
+// Before this existed, the autonomy dropdown was mostly decoration. `mode` was
+// read in exactly two places, both hardcoded to Sage, so Indi set to
+// "Assisted — ask me first" could still publish a live website without asking,
+// and a paused employee kept working in chat because `enabled` was never
+// checked there. This module is the answer to both, and it is the hook the
+// approval queue and the task log will use when they land.
+//
+// Tools are sorted into four levels by what they cost you if they are wrong:
+//
+//   read      looking at something. Always allowed, even when paused — being
+//             switched off should not mean going blind.
+//   prepare   makes or edits something of ours that nobody outside sees yet:
+//             a draft post, a lead, a website draft, a note. Reversible.
+//   act       commits something: puts a post on the schedule, books a real
+//             slot in the calendar. Hard to take back quietly.
+//   critical  irreversible, or changes who is allowed to do what: pushes the
+//             website live, flips another employee's settings, fires a live
+//             automation at real contacts.
+//
+// A mode sets the ceiling. The three descriptions are the ones shown to the
+// customer, so the behaviour has to match the words:
+//
+//   assisted    "prepares work and asks you before taking action"  -> prepare
+//   supervised  "handles routine tasks, checks before big decisions" -> act
+//   autonomous  "performs its authorised responsibilities"          -> critical
+
+const employees = require("./employees");
+
+const LEVELS = {
+  read: [
+    "get_business_profile", "get_knowledge", "get_usage", "get_website",
+    "get_website_html", "get_insights", "list_scheduled_posts", "list_tasks",
+    "list_automations", "list_automation_options", "recall", "open_page",
+  ],
+  prepare: [
+    "ingest_website", "create_post", "update_post", "add_task", "complete_task",
+    "create_lead", "build_website", "edit_website", "generate_image",
+    "generate_video", "research_competitor", "create_automation",
+    "remember", "forget",
+  ],
+  act: [
+    "schedule_post", "book_appointment",
+  ],
+  critical: [
+    // publish_website puts a page in front of the public.
+    "publish_website",
+    // manage_employee can switch another employee on, or raise its mode —
+    // without this it is a ladder out of every restriction below.
+    "manage_employee",
+    // "test" is a misnomer: it force-enables the workflow and emits the real
+    // event against a real lead, so a test run can message an actual person.
+    "test_automation",
+  ],
+};
+
+const ORDER = ["read", "prepare", "act", "critical"];
+
+const CEILING = {
+  assisted: "prepare",
+  supervised: "act",
+  autonomous: "critical",
+};
+
+const LEVEL_OF = {};
+for (const level of ORDER) for (const tool of LEVELS[level]) LEVEL_OF[tool] = level;
+
+// An unlisted tool is treated as critical rather than waved through. A new
+// tool added without a line here fails closed and shows up in the guard test.
+function levelOf(tool) {
+  return LEVEL_OF[tool] || "critical";
+}
+
+function rank(level) {
+  const i = ORDER.indexOf(level);
+  return i < 0 ? ORDER.length : i;
+}
+
+// No employee id means the owner is driving directly — the floating assistant
+// panel, or a page that doesn't belong to one employee. That is a person
+// acting on their own account, not an employee acting on its own initiative,
+// so autonomy rules don't apply to it.
+function isDirectOwner(employeeId) {
+  return !employeeId;
+}
+
+function isKnown(employeeId) {
+  return employees.DEFINITIONS.some((d) => d.id === employeeId);
+}
+
+// Does this employee's current state permit work at `level`?
+function allows(employeeId, level) {
+  if (isDirectOwner(employeeId)) return true;
+  if (!isKnown(employeeId)) return rank(level) <= rank("read");
+  const state = employees.getState(employeeId);
+  if (rank(level) <= rank("read")) return true;
+  if (!state.enabled) return false;
+  return rank(level) <= rank(CEILING[state.mode] || "prepare");
+}
+
+// The answer the engine acts on. `content` is written for the model to read
+// out loud, because the customer needs to learn WHY it stopped — a bare
+// refusal reads as a bug.
+function check(employeeId, tool) {
+  const level = levelOf(tool);
+  if (allows(employeeId, level)) return { ok: true };
+
+  const state = employees.getState(employeeId);
+  const who = state.name || employeeId;
+
+  if (!isKnown(employeeId)) {
+    return {
+      ok: false,
+      content: `"${employeeId}" isn't one of this business's AI employees, so I can't run ${tool} as them.`,
+    };
+  }
+  if (!state.enabled) {
+    return {
+      ok: false,
+      content: `${who} is switched off, so I can't do that right now — I can still look things up. ` +
+        `Switch ${who} on from the AI Team page and ask me again.`,
+    };
+  }
+  const needed = level === "critical" ? "Autonomous" : "Supervised";
+  return {
+    ok: false,
+    content: `${who} is set to ${state.mode === "assisted" ? "Assisted" : "Supervised"}, which means asking you first ` +
+      `before something like this. I've gone as far as I can without your say-so — tell me to go ahead, ` +
+      `or set ${who} to ${needed} on the AI Team page if you'd rather not be asked each time.`,
+  };
+}
+
+module.exports = { check, allows, levelOf, LEVELS, CEILING, ORDER };
