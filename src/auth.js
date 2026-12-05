@@ -23,6 +23,19 @@ const SECRET_FILE = path.join(store.ROOT_DIR, "session-secret");
 let SECRET = null;
 function secret() {
   if (SECRET) return SECRET;
+  // SESSION_SECRET wins over the file. The file was once committed to a public
+  // repo, which made every session forgeable; an env var is the rotation path
+  // that doesn't depend on the filesystem surviving a deploy. Too-short is a
+  // hard stop rather than a quiet fallback — a silent fallback would let you
+  // believe you'd rotated when you hadn't.
+  const fromEnv = String(process.env.SESSION_SECRET || "").trim();
+  if (fromEnv) {
+    if (fromEnv.length < 32) {
+      throw new Error("SESSION_SECRET is set but shorter than 32 characters — refusing to sign sessions with it.");
+    }
+    SECRET = Buffer.from(fromEnv, "utf8");
+    return SECRET;
+  }
   try {
     SECRET = fs.readFileSync(SECRET_FILE);
     if (SECRET.length >= 32) return SECRET;
@@ -285,5 +298,5 @@ module.exports = {
   hasAdmin, createUser, setPassword, setDisabled, setPlan, setStripeCustomer, publicUser,
   startReset, completeReset,
   getUsers, findByEmail,
-  login, makeToken, cookieFor, clearCookie, userFromRequest, contextFromRequest,
+  login, makeToken, readToken, cookieFor, clearCookie, userFromRequest, contextFromRequest,
 };

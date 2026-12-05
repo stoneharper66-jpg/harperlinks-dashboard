@@ -7,7 +7,13 @@ node_modules/
 !.env.example
 
 # runtime data (created on first run)
-data/*.json
+#
+# Everything under data/ is live customer data or a secret. The old rule was
+# `data/*.json` alone, which let data/accounts/**, data/backups/ and the
+# session-signing key through — into a public repo. Ignore the whole directory
+# and allow back only the placeholder that keeps it in the tree.
+data/*
+!data/.gitkeep
 
 # os
 .DS_Store
