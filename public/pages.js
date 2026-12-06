@@ -2,7 +2,22 @@
 (function () {
   "use strict";
   var HL = window.HL;
-  var COLORS = ["#0A84FF", "#FF2D92", "#7B5CFF", "#16A34A"];
+  /* Chart series. Were #0A84FF (iOS system blue, not the brand blue) and
+     #FF2D92 (hot pink, retired). These are the real tokens, read off the
+     stylesheet so the charts can never drift from the rest of the app again.
+     Ordered so neighbouring series stay distinguishable. */
+  var COLORS = (function () {
+    var cs = getComputedStyle(document.documentElement);
+    var pick = function (name, fallback) {
+      return (cs.getPropertyValue(name) || "").trim() || fallback;
+    };
+    return [
+      pick("--accent", "#0A6DD8"),
+      pick("--spark", "#7B5CFF"),
+      pick("--ok", "#17A673"),
+      pick("--warn", "#B7791F"),
+    ];
+  })();
 
   // Line icons for the Home metric cards. Stroked, 24-grid, inheriting
   // currentColor so each card's tone class decides the colour.
