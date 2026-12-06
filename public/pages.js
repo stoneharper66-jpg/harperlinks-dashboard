@@ -2364,6 +2364,16 @@
             });
             rec.appendChild(rl);
             v.appendChild(rec);
+
+            var aiNote = HL.el("section", "soc-sec");
+            aiNote.appendChild(HL.el("h3", "soc-h", "AI insights"));
+            var aiList = HL.el("div", "soc-list");
+            var aiRow = HL.el("div", "soc-rec dim");
+            aiRow.appendChild(HL.el("span", null, "Lead summaries and company insights aren't wired up yet. They would live here and in each lead's profile once built."));
+            aiList.appendChild(aiRow);
+            aiNote.appendChild(aiList);
+            v.appendChild(aiNote);
+
             return v;
           }
 
