@@ -6,16 +6,17 @@
    What was deliberately left out of PromptBar, and why — the rule on this
    product is that a control either changes behaviour or it doesn't ship:
 
-     model picker   one model, fixed in env (ANTHROPIC_MODEL). Nothing to pick.
-     effort slider  output_config.effort is also env-level and per-request
-                    effort has a cost implication nobody has signed off.
+     effort slider  output_config.effort is env-level, and per-request effort
+                    has a cost implication nobody has signed off. It is also
+                    rejected outright by Haiku 4.5 — see src/models.js.
      attachments    /api/chat/stream takes a string. There is no upload path.
      mic            no speech-to-text anywhere in the product.
 
    What stayed is real: the @ menu routes the turn to one of the six employees
-   (the server already accepts `employee`, and src/guard.js enforces what that
-   employee may do), the / menu writes a real instruction into the draft, and
-   Stop aborts the stream. */
+   (src/guard.js enforces what that employee may do), the model picker chooses
+   which Claude model runs the turn (src/models.js — the catalogue, the
+   per-model price, and which ones accept `effort`), the / menu writes a real
+   instruction into the draft, and Stop aborts the stream. */
 (function () {
   "use strict";
   var HL = window.HL;
@@ -163,9 +164,11 @@
     }
 
     function openMenu(kind, query, start) {
-      var src = kind === "at" ? (o.sources || []) : (o.commands || []);
+      var src = kind === "at" ? (o.sources || [])
+        : kind === "model" ? (o.models || [])
+        : (o.commands || []);
       var q = (query || "").toLowerCase();
-      var list = src.filter(function (s) {
+      var list = kind === "model" ? src : src.filter(function (s) {
         return kind === "at"
           ? s.name.toLowerCase().indexOf(q) >= 0
           : s.name.replace(/^\//, "").toLowerCase().indexOf(q) === 0;
@@ -184,6 +187,13 @@
         }
         b.appendChild(HL.el("span", "pbar-row-name", item.name));
         if (item.description) b.appendChild(HL.el("span", "pbar-row-desc", item.description));
+        if (kind === "model") {
+          b.appendChild(HL.el("span", "pbar-row-tag", item.tag || ""));
+          var tick = HL.el("span", "pbar-row-check");
+          tick.innerHTML = ICONS.tick;
+          if (item.id === (model && model.id)) tick.setAttribute("data-on", "");
+          b.appendChild(tick);
+        }
         b.addEventListener("mousedown", function (e) { e.preventDefault(); });
         b.addEventListener("pointerenter", function () { cursor = i; paintCursor(); });
         b.addEventListener("click", function () { pick(item); });
@@ -203,6 +213,12 @@
 
     function pick(item) {
       var head = tokenStart >= 0 ? input.value.slice(0, tokenStart) : input.value;
+      if (openKind === "model") {
+        setModel(item);
+        closeMenu();
+        input.focus();
+        return;
+      }
       if (openKind === "at") {
         // Addressing the turn is state, not text: the name goes on a chip and
         // the id is sent as `employee`. Writing "@Sage" into the draft would
@@ -280,6 +296,24 @@
     whoChip.addEventListener("click", function () { setWho(null); input.focus(); });
     bar.appendChild(whoChip);
 
+    // The model picker. Hidden unless the caller supplies a list, and hidden
+    // in demo mode where no model runs at all.
+    var modelBtn = HL.el("button", "pbar-pick pbar-model");
+    modelBtn.type = "button";
+    modelBtn.setAttribute("aria-label", "Choose the model");
+    // The list arrives from the server after the bar is built, so the button
+    // starts hidden and modelsReady() reveals it. Checking length only at
+    // construction would hide it forever.
+    modelBtn.hidden = true;
+    modelBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    modelBtn.addEventListener("click", function () {
+      if (openKind === "model") { closeMenu(); return; }
+      tokenStart = -1;
+      openMenu("model", "", -1);
+      input.focus();
+    });
+    bar.appendChild(modelBtn);
+
     bar.appendChild(HL.el("span", "pbar-spacer"));
 
     var send = HL.el("button", "pbar-send");
@@ -342,6 +376,27 @@
     }
 
     /* ---- state ---- */
+    var model = null;
+    function setModel(m) {
+      model = m;
+      if (!m) return;
+      modelBtn.innerHTML = "";
+      modelBtn.appendChild(HL.el("span", null, m.name));
+      var chev = HL.el("span", "pbar-chev");
+      chev.innerHTML = ICONS.chev;
+      modelBtn.appendChild(chev);
+      modelBtn.title = m.blurb || "";
+    }
+    // Called once the model list has actually loaded (and never, in demo mode,
+    // where no model runs and the button stays hidden).
+    function modelsReady() {
+      var list = o.models || [];
+      if (!list.length) return;
+      modelBtn.hidden = false;
+      if (!model) setModel(list.filter(function (m) { return m.default; })[0] || list[0]);
+    }
+    modelsReady();
+
     var who = null;
     function setWho(emp) {
       who = emp;
@@ -364,6 +419,8 @@
       sync();
     };
     form.setWho = setWho;
+    form.setModel = setModel;
+    form.modelsReady = modelsReady;
     form.input = input;
     form.clear = function () { input.value = ""; grow(); sync(); closeMenu(); };
 
@@ -398,7 +455,10 @@
       var text = input.value.trim();
       if (!text) return;
       form.clear();
-      if (o.onSend) o.onSend(text, { employee: who ? who.key : null });
+      if (o.onSend) o.onSend(text, {
+        employee: who ? who.key : null,
+        model: model ? model.id : null,
+      });
     });
 
     sync();

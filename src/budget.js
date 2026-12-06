@@ -78,9 +78,16 @@ function status() {
   };
 }
 
-function estimate(kind, units = 1) {
-  const unit = PRICES[kind];
+// `modelId` only applies to claude.message, where the per-turn cost depends
+// entirely on which model ran it. Without it a Haiku turn would be billed at
+// the Opus rate — five times over — which would punish picking the cheap one.
+function estimate(kind, units = 1, modelId) {
+  let unit = PRICES[kind];
   if (unit === undefined) return 0;
+  if (kind === "claude.message" && modelId) {
+    const m = require("./models").resolve(modelId);
+    if (m && typeof m.price === "number") unit = m.price;
+  }
   return unit * units;
 }
 
@@ -88,8 +95,8 @@ function estimate(kind, units = 1) {
  * Ask permission before doing something that costs money.
  * Returns { ok: true } or { ok: false, reason } — callers must respect it.
  */
-function canSpend(kind, units = 1) {
-  const cost = estimate(kind, units);
+function canSpend(kind, units = 1, modelId) {
+  const cost = estimate(kind, units, modelId);
   const s = status();
   if (cost === 0) return { ok: true, cost: 0 };
   if (s.exhausted) {
@@ -110,8 +117,8 @@ function canSpend(kind, units = 1) {
 }
 
 /** Record money actually spent. Call this AFTER the work succeeds. */
-function record(kind, units = 1, note) {
-  const cost = estimate(kind, units);
+function record(kind, units = 1, note, modelId) {
+  const cost = estimate(kind, units, modelId);
   if (cost === 0) return status();
   const before = status();
   const entries = ledger();

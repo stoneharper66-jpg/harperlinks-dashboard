@@ -131,6 +131,16 @@
 
       return {
         head: function (t) { headEl.querySelector(".thead-text").textContent = t; },
+        // Who the server handed this turn to, and why. Shown as the first row
+        // so the attribution arrives before the work does.
+        routedTo: function (name, why) {
+          if (!name) return;
+          var r = HL.el("div", "think-row think-routed");
+          r.appendChild(HL.statusMark({ status: "done", label: name + " took this" }));
+          if (why) r.appendChild(HL.el("i", "routed-why", why));
+          list.insertBefore(r, list.firstChild);
+          scroll.scrollTop = scroll.scrollHeight;
+        },
         toolStart: function (tool) {
           var r = HL.el("div", "think-row");
           var mark = HL.statusMark({ status: "running", label: label(tool) });
@@ -313,7 +323,7 @@
 
     var sending = false;
     var firstSent = false;
-    function send(text, addressed) {
+    function send(text, addressed, modelId) {
       if (sending || !text.trim()) return;
       sending = true;
       if (!firstSent) {
@@ -326,7 +336,7 @@
 
       // Who answers: this workspace's employee, or whoever the @ menu named.
       var who = opts.employee || addressed || undefined;
-      var payload = { thread: thread, message: text.trim(), employee: who };
+      var payload = { thread: thread, message: text.trim(), employee: who, model: modelId || undefined };
       var live = startLiveThinking();
       var settled = false;
       var startPage = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
@@ -392,7 +402,13 @@
       if (HL.buddy) HL.buddy.think(opts.employee ? "Thinking…" : null);
 
       HL.stream("/api/chat/stream", payload, function (ev) {
-        if (ev.phase === "model") { live.head("Thinking…"); if (job) HL.jobStep(job, "Thinking…"); }
+        if (ev.phase === "routed") {
+          // The server picked an employee for an unaddressed turn. Say so —
+          // automatic routing that happens silently is just unpredictability.
+          live.routedTo(ev.name, ev.why);
+          HL.employeeBusy && HL.employeeBusy(ev.employee, true);
+        }
+        else if (ev.phase === "model") { live.head("Thinking…"); if (job) HL.jobStep(job, "Thinking…"); }
         else if (ev.phase === "tool-start") {
           live.head("Working…"); live.toolStart(ev.tool);
           if (job) HL.jobStep(job, (HL.STEP_LABELS[ev.tool] || ev.tool.replace(/_/g, " ")) + "…");
@@ -446,7 +462,8 @@
       // somebody's — an employee's own workspace is scoped to them already.
       sources: opts.employee ? null : HL.chatSources(),
       commands: HL.chatCommands(),
-      onSend: function (text, meta) { send(text, meta && meta.employee); },
+      models: HL.chatModels(function () { if (panel._bar) panel._bar.modelsReady(); }),
+      onSend: function (text, meta) { send(text, meta && meta.employee, meta && meta.model); },
       onStop: function () { if (panel._abort) panel._abort(); },
     });
     panel.appendChild(form);
@@ -472,6 +489,26 @@
     }
     if (empCache) { fill(empCache); return list; }
     HL.api("/api/employees").then(function (emps) { empCache = emps; fill(emps); }).catch(function () {});
+    return list;
+  };
+
+  /* The models a turn can run on, read from the server so the list and the
+     prices can't drift from what src/models.js will actually accept. Filled in
+     place like the employee roster. Empty in demo mode: with no API key no
+     model runs, so there is nothing to choose between and the button hides. */
+  var modelCache = null;
+  HL.chatModels = function (onReady) {
+    var list = [];
+    function fill(models) {
+      models.forEach(function (m) { list.push(m); });
+      if (onReady) onReady(list);
+    }
+    if (modelCache) { fill(modelCache); return list; }
+    HL.api("/api/models").then(function (d) {
+      if (!d.live) return;              // demo mode — no model to pick
+      modelCache = d.models || [];
+      fill(modelCache);
+    }).catch(function () {});
     return list;
   };
 

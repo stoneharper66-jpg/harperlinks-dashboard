@@ -4703,3 +4703,18 @@ body { background: var(--bg); }
   .pbar-glow{transition:opacity 150ms ease}
   .pbar-tool:active,.pbar-send:active[data-armed]{transform:none}
 }
+
+/* the model picker sits beside the employee chip, quieter than it */
+.pbar-model{background:var(--ink-soft);color:var(--muted)}
+.pbar-model:hover{color:var(--text)}
+.pbar-chev{display:inline-flex;align-items:center}
+.pbar-chev svg{width:11px;height:11px}
+.pbar-row-tag{flex:none;margin-left:auto;color:var(--dim);font-size:11px;white-space:nowrap}
+.pbar-row-check{display:inline-flex;flex:none;justify-content:center;width:16px;opacity:0;color:var(--accent)}
+.pbar-row-check svg{width:13px;height:13px}
+.pbar-row-check[data-on]{opacity:1}
+.pbar-menu[data-kind="model"]{right:auto;width:min(330px,100%);transform-origin:bottom left}
+
+/* "Sage took this" — the routing decision, above the steps it led to */
+.think-routed{align-items:baseline;gap:8px;flex-wrap:wrap}
+.routed-why{font-size:11.5px;color:var(--dim);font-style:normal}

@@ -5,6 +5,8 @@ const path = require("path");
 const express = require("express");
 
 const engine = require("./src/engine");
+const aiModels = require("./src/models");
+const router = require("./src/router");
 const guard = require("./src/guard");
 const memory = require("./src/memory");
 const charge = require("./src/credits/charge");
@@ -1356,6 +1358,22 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+/* Who answers a turn. An explicit pick from the @ menu is honoured as-is —
+   the owner asking for Sage gets Sage, even if Sage then hits the guard. Only
+   an unaddressed turn is routed, and the router hands back the whole team
+   whenever it isn't sure or the best match can't act. See src/router.js. */
+function pickEmployee(body, text) {
+  const asked = (body || {}).employee;
+  if (asked) return { employee: asked, auto: false, why: null, name: null };
+  const r = router.route(text);
+  if (!r.employee) return { employee: null, auto: false, why: r.why, name: null };
+  const def = employees.getEmployees().find((e) => e.id === r.employee);
+  return { employee: r.employee, auto: true, why: r.why, name: def ? def.name : r.employee };
+}
+
+// The models a customer may choose between, and which one is the default.
+app.get("/api/models", (_req, res) => res.json({ models: aiModels.list(), live: engine.mode() === "live" }));
+
 app.post("/api/chat", async (req, res) => {
   const { message } = req.body || {};
   if (!message || !String(message).trim()) return res.status(400).json({ error: "Message is empty." });
@@ -1363,9 +1381,13 @@ app.post("/api/chat", async (req, res) => {
     const thread = threadFor(req);
     const session = getSession(req.user.accountId, thread);
     const text = String(message).slice(0, 4000);
-    const out = await engine.respond(session, text, (req.body || {}).employee);
+    const picked = pickEmployee(req.body, text);
+    const out = await engine.respond(session, text, picked.employee, null, (req.body || {}).model);
     keepTurn(thread, session, text, out);
-    res.json({ reply: out.reply, actions: out.actions, steps: out.steps || [], mode: engine.mode() });
+    res.json({
+      reply: out.reply, actions: out.actions, steps: out.steps || [],
+      mode: engine.mode(), routed: picked,
+    });
   } catch (e) {
     console.error("chat error:", e.message);
     res.status(500).json({ error: "The bot hit a snag — try that again." });
@@ -1400,11 +1422,16 @@ app.post("/api/chat/stream", async (req, res) => {
     const thread = threadFor(req);
     const session = getSession(req.user.accountId, thread);
     const text = String(message).slice(0, 4000);
+    // Who takes this turn. An explicit choice from the @ menu always wins;
+    // otherwise the router decides, and says so before any work starts.
+    const picked = pickEmployee(req.body, text);
+    if (picked.auto) send({ phase: "routed", employee: picked.employee, name: picked.name, why: picked.why });
     const out = await engine.respond(
       session,
       text,
-      (req.body || {}).employee,
-      (ev) => { if (!gone) send(ev); }
+      picked.employee,
+      (ev) => { if (!gone) send(ev); },
+      (req.body || {}).model
     );
     keepTurn(thread, session, text, out);
     send({ phase: "done", reply: out.reply, actions: out.actions, steps: out.steps || [], mode: engine.mode() });
