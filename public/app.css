@@ -4796,3 +4796,132 @@ body { background: var(--bg); }
 @media (prefers-reduced-motion:reduce){
   .pbar-eff-fill,.pbar-eff-thumb{transition:background-color 300ms ease}
 }
+
+/* ==========================================================================
+   STARFIELD
+   Behind every page, because it lives on the app shell rather than on any
+   one view. Two fixed layers that drift at different speeds, so it reads as
+   depth rather than wallpaper.
+
+   It is CSS, not a canvas: a canvas starfield means a requestAnimationFrame
+   loop running forever on every page, and this is a dashboard people leave
+   open all day. Two transform animations are GPU-composited and cost
+   essentially nothing.
+
+   Tuned for a LIGHT theme. Real stars are light-on-dark; on #F6F8FC that is
+   invisible, so these are tinted dots in the brand hues at very low alpha —
+   close to the dot grid this replaces, but with depth and a slow twinkle.
+   Loud would look cheap on a business dashboard, so it is deliberately near
+   the threshold of noticing.
+   ========================================================================== */
+.os-main::before,
+.os-main::after{
+  content:"";position:fixed;pointer-events:none;z-index:-1;
+  display:block;                      /* the Minimal pass had killed both */
+  /* oversized so a translate never exposes an edge */
+  top:-50%;left:-50%;width:200%;height:200%;inset:auto;
+  will-change:transform;
+}
+
+/* far layer — fine, dense, slow */
+.os-main::before{
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, color-mix(in srgb, var(--accent) 64%, transparent), transparent),
+    radial-gradient(1px 1px at 68% 9%,  color-mix(in srgb, var(--spark) 60%, transparent), transparent),
+    radial-gradient(1px 1px at 34% 62%, color-mix(in srgb, var(--accent) 56%, transparent), transparent),
+    radial-gradient(1px 1px at 87% 44%, color-mix(in srgb, var(--spark) 56%, transparent), transparent),
+    radial-gradient(1px 1px at 52% 88%, color-mix(in srgb, var(--accent) 60%, transparent), transparent),
+    radial-gradient(1px 1px at 5%  73%, color-mix(in srgb, var(--spark) 52%, transparent), transparent),
+    radial-gradient(1px 1px at 77% 77%, color-mix(in srgb, var(--accent) 52%, transparent), transparent);
+  background-size:240px 240px;
+  opacity:.9;
+  animation:starDriftFar 150s linear infinite, starBreathe 9s ease-in-out infinite;
+}
+
+/* near layer — larger, sparser, brighter, drifting the other way */
+.os-main::after{
+  background-image:
+    radial-gradient(1.6px 1.6px at 22% 32%, color-mix(in srgb, var(--accent) 76%, transparent), transparent),
+    radial-gradient(1.6px 1.6px at 81% 21%, color-mix(in srgb, var(--spark) 70%, transparent), transparent),
+    radial-gradient(1.6px 1.6px at 58% 70%, color-mix(in srgb, var(--accent) 66%, transparent), transparent),
+    radial-gradient(2px   2px   at 40% 12%, color-mix(in srgb, var(--spark) 60%, transparent), transparent),
+    radial-gradient(1.6px 1.6px at 9%  52%, color-mix(in srgb, var(--accent) 60%, transparent), transparent);
+  background-size:400px 400px;
+  opacity:.85;
+  animation:starDriftNear 95s linear infinite, starBreathe 7s ease-in-out infinite reverse;
+}
+
+@keyframes starDriftFar  { to { transform:translate3d(-280px, -140px, 0) } }
+@keyframes starDriftNear { to { transform:translate3d(230px,  -230px, 0) } }
+/* the twinkle: a whole-layer breath. Per-star opacity would need a canvas,
+   and two layers breathing out of phase reads the same at this scale. */
+@keyframes starBreathe   { 50% { opacity:.55 } }
+
+/* Motion is decoration here, so it goes entirely rather than being slowed.
+   The stars themselves stay — a still field is still nicer than a blank one. */
+@media (prefers-reduced-motion:reduce){
+  .os-main::before,.os-main::after{animation:none}
+}
+
+/* ==========================================================================
+   ThoughtLine — the thinking indicator
+   One line while it works: a sparkle, and a label that says what is actually
+   happening. On finish it settles through a short blur into "Thought for 12s"
+   and folds the detail away. The detail is still there behind the chevron —
+   which tool ran and whether it worked is the honest record of the turn.
+   ========================================================================== */
+.tline{--tl-font:14px;--tl-breath:1.6s;--tl-depth:.55;--tl-settle:350ms;--tl-blur:2px;
+  align-self:flex-start;max-width:100%;display:flex;flex-direction:column;margin:2px 0}
+
+.tline-head{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;
+  padding:5px 2px;background:none;border:0;font:inherit;font-size:var(--tl-font);
+  font-family:var(--head);color:var(--muted);text-align:left;cursor:default;outline:none;
+  -webkit-tap-highlight-color:transparent}
+.tline[data-open] .tline-head,.tline-head:has(.tline-chev:not([hidden])){cursor:pointer}
+.tline-head:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:var(--r-xs)}
+
+.tline-glyph{display:inline-flex;flex:none;color:var(--spark-ink)}
+.tline-glyph svg{width:15px;height:15px}
+/* only the glyph spins, and only while there is genuinely work in flight */
+.tline[data-working] .tline-glyph{animation:tlSpin 2.6s linear infinite}
+
+.tline-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the breath: the label pulses while working, at the period and depth the
+   component's props describe */
+.tline[data-working] .tline-text{
+  animation:tlBreathe var(--tl-breath) ease-in-out infinite;
+  background:linear-gradient(90deg,var(--muted) 0%,var(--text) 50%,var(--muted) 100%);
+  background-size:200% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.tline[data-working] .tline-text{animation:tlBreathe var(--tl-breath) ease-in-out infinite,
+  tlSheen 2.4s linear infinite}
+
+/* the settle: a brief blur as the label swaps to the elapsed time */
+.tline[data-settling] .tline-text{animation:none;color:var(--muted);
+  filter:blur(var(--tl-blur));opacity:var(--tl-depth);
+  transition:filter var(--tl-settle) var(--ease-out),opacity var(--tl-settle) var(--ease-out)}
+
+.tline-chev{display:inline-flex;flex:none;color:var(--dim);
+  transition:transform var(--t-2) var(--ease-out)}
+.tline-chev svg{width:12px;height:12px}
+.tline[data-open] .tline-chev{transform:rotate(180deg)}
+
+/* the detail, folded away by default */
+.tline-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--t-3) var(--ease-out)}
+.tline[data-open] .tline-body{grid-template-rows:1fr}
+.tline-list{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:5px;
+  padding:0 0 0 23px}
+.tline[data-open] .tline-list{padding-top:4px;padding-bottom:6px}
+
+@keyframes tlSpin{to{transform:rotate(360deg)}}
+@keyframes tlBreathe{50%{opacity:var(--tl-depth)}}
+@keyframes tlSheen{to{background-position:-200% 0}}
+
+@media (prefers-reduced-motion:reduce){
+  .tline[data-working] .tline-glyph{animation:none}
+  .tline[data-working] .tline-text{animation:none;background:none;color:var(--muted);
+    -webkit-text-fill-color:currentColor}
+  .tline[data-settling] .tline-text{filter:none;transition:opacity var(--tl-settle) ease}
+  .tline-body,.tline-chev{transition:none}
+}

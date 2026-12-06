@@ -85,26 +85,22 @@
       scroll.appendChild(greetEl);
     }
 
+    /* The same line, rebuilt from a saved transcript. No timer: how long a
+       turn took yesterday was never recorded, and inventing a number would
+       be the easiest lie in the file. */
     function addThinking(steps) {
       if (!steps || !steps.length) return;
-      var block = HL.el("div", "think");
-      var headEl = HL.el("button", "think-head");
-      headEl.type = "button";
-      headEl.innerHTML = '<span class="tspark">✦</span> Did ' + steps.length + " step" + (steps.length > 1 ? "s" : "") +
-        ' <span class="tchev">▾</span>';
-      var list = HL.el("div", "think-list");
-      steps.forEach(function (s) {
+      var line = HL.thoughtLine({ working: false, collapsible: true, showTimer: false });
+      steps.forEach(function (st) {
         var r = HL.el("div", "think-row");
         r.appendChild(HL.statusMark({
-          status: s.ok ? "done" : "failed",
-          label: HL.STEP_LABELS[s.tool] || s.tool,
+          status: st.ok ? "done" : "failed",
+          label: HL.STEP_LABELS[st.tool] || st.tool,
         }));
-        list.appendChild(r);
+        line.addRow(r);
       });
-      block.appendChild(headEl);
-      block.appendChild(list);
-      headEl.addEventListener("click", function () { block.classList.toggle("open"); });
-      scroll.appendChild(block);
+      line.step("Did " + steps.length + " step" + (steps.length > 1 ? "s" : ""));
+      scroll.appendChild(line);
       scroll.scrollTop = scroll.scrollHeight;
     }
 
@@ -113,24 +109,23 @@
        the bot actually started that tool, and only ticks when it really
        finished. Nothing here is on a timer. */
     function startLiveThinking() {
-      var block = HL.el("div", "think open");
-      var headEl = HL.el("button", "think-head");
-      headEl.type = "button";
-      headEl.innerHTML = '<span class="tspark">✦</span><span class="thead-text">Thinking…</span><span class="tchev">▾</span>';
-      var list = HL.el("div", "think-list");
-      block.appendChild(headEl);
-      block.appendChild(list);
-      headEl.addEventListener("click", function () { block.classList.toggle("open"); });
-      scroll.appendChild(block);
+      var line = HL.thoughtLine({
+        label: "Thinking\u2026",
+        doneLabel: "Thought for",
+        showTimer: true,
+        collapsible: true,
+        collapseOnSettle: true,
+      });
+      scroll.appendChild(line);
       scroll.scrollTop = scroll.scrollHeight;
 
-      var waiting = {}; // tool name → marks started but not yet finished
+      var waiting = {}; // tool name -> marks started but not yet finished
       var live = [];    // every mark, so a stop can settle the unfinished ones
       var done = 0;
       function label(tool) { return HL.STEP_LABELS[tool] || tool; }
 
       return {
-        head: function (t) { headEl.querySelector(".thead-text").textContent = t; },
+        head: function (t) { line.step(t); },
         // Who the server handed this turn to, and why. Shown as the first row
         // so the attribution arrives before the work does.
         routedTo: function (name, why) {
@@ -138,14 +133,18 @@
           var r = HL.el("div", "think-row think-routed");
           r.appendChild(HL.statusMark({ status: "done", label: name + " took this" }));
           if (why) r.appendChild(HL.el("i", "routed-why", why));
-          list.insertBefore(r, list.firstChild);
+          line.addRow(r);
+          line.step(name + " is on it\u2026");
           scroll.scrollTop = scroll.scrollHeight;
         },
         toolStart: function (tool) {
           var r = HL.el("div", "think-row");
           var mark = HL.statusMark({ status: "running", label: label(tool) });
           r.appendChild(mark);
-          list.appendChild(r);
+          line.addRow(r);
+          // the line says what is happening right now, because the server
+          // just said a tool really started
+          line.step(label(tool) + "\u2026");
           (waiting[tool] = waiting[tool] || []).push(mark);
           live.push(mark);
           scroll.scrollTop = scroll.scrollHeight;
@@ -154,7 +153,7 @@
         // work may well have finished server-side — so they read as cancelled.
         stopHere: function () {
           live.forEach(function (m) { if (m.dataset.status === "running") m.set("cancelled"); });
-          headEl.querySelector(".thead-text").textContent = "Stopped";
+          line.settle("Stopped after " + line.seconds() + "s");
         },
         stepDone: function (tool, ok) {
           var mark = (waiting[tool] || []).shift();
@@ -162,7 +161,7 @@
             var row = HL.el("div", "think-row");
             mark = HL.statusMark({ status: "pending", label: label(tool) });
             row.appendChild(mark);
-            list.appendChild(row);
+            line.addRow(row);
             live.push(mark);
           }
           mark.set(ok ? "done" : "failed");
@@ -170,11 +169,15 @@
           scroll.scrollTop = scroll.scrollHeight;
         },
         finish: function () {
-          headEl.querySelector(".thead-text").textContent =
-            done ? "Did " + done + " step" + (done > 1 ? "s" : "") : "Thought it through";
-          block.classList.remove("open");
+          // The step count is the useful part when tools ran; the bare time
+          // is all there is when it only thought. settle() takes the final
+          // wording because step() is deliberately a no-op once settled.
+          var secs = line.seconds();
+          line.settle(done
+            ? "Did " + done + " step" + (done > 1 ? "s" : "") + " in " + secs + "s"
+            : null);
         },
-        remove: function () { block.remove(); },
+        remove: function () { line.remove(); },
       };
     }
 

@@ -104,6 +104,104 @@
     return root;
   };
 
+  /* ================= ThoughtLine ========================================
+     The one-line "thinking" indicator an AI chat is expected to have: a
+     sparkle, a breathing label that names what is happening right now, and
+     on finish a settle into "Thought for 12s".
+
+     Ported from the React Bits component's prop contract (working, steps,
+     label, doneLabel, glyph, breathPeriod, breathDepth, settleDuration,
+     settleBlur, collapsible, collapseOnSettle, showTimer, onSettle).
+
+     Two things are deliberately not the component's defaults:
+
+     - `steps` in the original is a fixed list the line cycles through on a
+       timer. Here the steps arrive from the server as the tools actually
+       start, so the line never claims to be doing something it isn't. A
+       timer-driven fake would be the easiest thing in the world to write and
+       would be a lie on every turn.
+     - The timer is real elapsed wall-clock, not an estimate.
+
+     The detailed step list is kept, collapsed behind the line. The default
+     view is the single line; the rows with their tick/cross are one click
+     away, because "which tools ran, and did they work" is the honest record
+     and worth keeping.
+  ===================================================================== */
+  HL.thoughtLine = function (o) {
+    o = o || {};
+    var started = Date.now();
+    var settled = false;
+
+    var root = HL.el("div", "tline");
+    root.style.setProperty("--tl-breath", (o.breathPeriod || 1.6) + "s");
+    root.style.setProperty("--tl-depth", String(1 - (o.breathDepth == null ? 0.45 : o.breathDepth)));
+    root.style.setProperty("--tl-settle", (o.settleDuration || 350) + "ms");
+    root.style.setProperty("--tl-blur", (o.settleBlur == null ? 2 : o.settleBlur) + "px");
+    if (o.fontSize) root.style.setProperty("--tl-font", o.fontSize + "px");
+
+    var head = HL.el("button", "tline-head");
+    head.type = "button";
+    var glyph = HL.el("span", "tline-glyph");
+    glyph.innerHTML = ICONS.spark;
+    glyph.setAttribute("aria-hidden", "true");
+    head.appendChild(glyph);
+
+    var text = HL.el("span", "tline-text", o.label || "Thinking…");
+    head.appendChild(text);
+
+    var chev = HL.el("span", "tline-chev");
+    chev.innerHTML = ICONS.chev;
+    chev.hidden = true;
+    head.appendChild(chev);
+    root.appendChild(head);
+
+    var body = HL.el("div", "tline-body");
+    var list = HL.el("div", "tline-list");
+    body.appendChild(list);
+    root.appendChild(body);
+
+    var hasRows = false;
+    if (o.collapsible !== false) {
+      head.addEventListener("click", function () {
+        if (!hasRows) return;
+        root.toggleAttribute("data-open");
+      });
+    }
+
+    root.working = function (on) {
+      root.toggleAttribute("data-working", on);
+    };
+    root.working(o.working !== false);
+
+    // What is happening right now. Driven by real events, never a timer.
+    root.step = function (label) { if (!settled) text.textContent = label; };
+
+    root.addRow = function (el) {
+      list.appendChild(el);
+      if (!hasRows) { hasRows = true; chev.hidden = false; }
+      return el;
+    };
+
+    /* Finish: blur-settle, swap to the elapsed time, collapse. Returns the
+       seconds so the caller can log or display them. */
+    root.settle = function (word) {
+      if (settled) return 0;
+      settled = true;
+      var secs = Math.max(1, Math.round((Date.now() - started) / 1000));
+      root.removeAttribute("data-working");
+      root.setAttribute("data-settling", "");
+      setTimeout(function () { root.removeAttribute("data-settling"); }, (o.settleDuration || 350) + 20);
+      text.textContent = word || ((o.doneLabel || "Thought for") + " " +
+        (o.showTimer === false ? "" : secs + "s")).trim();
+      if (o.collapseOnSettle !== false) root.removeAttribute("data-open");
+      if (o.onSettle) o.onSettle(secs);
+      return secs;
+    };
+
+    root.seconds = function () { return Math.max(1, Math.round((Date.now() - started) / 1000)); };
+    return root;
+  };
+
   /* ================= PromptBar ==========================================
      The field, the tool bar under it, the menus above it, and the send tile
      whose arrow morphs into a stop square.
