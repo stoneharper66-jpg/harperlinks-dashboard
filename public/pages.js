@@ -2597,6 +2597,33 @@
         bar.appendChild(add);
         root.appendChild(bar);
 
+        // Quick stats about upcoming appointments
+        if (appts.length > 0) {
+          var now = new Date();
+          var weekFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+          var upcomingCount = appts.filter(function (a) {
+            if (a.status === "cancelled" || a.status === "completed") return false;
+            var d = new Date(a.startsAt);
+            return d > now && d <= weekFromNow;
+          }).length;
+          if (upcomingCount > 0) {
+            var stats = HL.el("div");
+            stats.style.cssText = "display:flex;gap:16px;margin-bottom:14px;flex-wrap:wrap";
+            var card = HL.el("div");
+            card.style.cssText = "flex:1;min-width:200px;background:#f0f8ff;border-radius:6px;padding:12px 14px;border:1px solid #d0e8ff";
+            var label = HL.el("div");
+            label.style.cssText = "font-size:11px;text-transform:uppercase;color:#0A84FF;font-weight:500;margin-bottom:4px";
+            label.textContent = "This week";
+            card.appendChild(label);
+            var value = HL.el("div");
+            value.style.cssText = "font-size:24px;font-weight:600;color:#333";
+            value.textContent = upcomingCount + " " + (upcomingCount === 1 ? "booking" : "bookings");
+            card.appendChild(value);
+            stats.appendChild(card);
+            root.appendChild(stats);
+          }
+        }
+
         // Show what's missing to unlock full features
         if (!hasServices || !hasStaff || !hasHours) {
           var missing = [];
