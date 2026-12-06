@@ -5403,3 +5403,63 @@ body { background: var(--bg); }
 .soc-plat.instagram,
 .plat-g.instagram,
 .set-nav-h.hq{ color:var(--accent-ink) }
+
+/* ==========================================================================
+   LESS BLUE
+   The bold pass gave every stat tile a tinted wash, a coloured bar across
+   the top, a coloured number and a solid-filled icon chip. That was built
+   when those were five different hues and the colour was doing work —
+   telling four cards apart at a glance. Collapsing the palette to one blue
+   took the work away but left the paint, so every tile on every page turned
+   out the same shade of blue and the whole app read as blue-on-blue.
+
+   So the colour comes off the surfaces. White card, near-black number, grey
+   label, and the depth carried by the shadow and the lit top edge, which is
+   what was wanted from this in the first place.
+
+   Blue stays where blue means something: a button, a link, the active nav
+   row, the chart series, and the small icon chip on each card. Those are
+   the things you press or read as data, and against white cards they are
+   now the only colour on the page — which is the point of having one.
+   ========================================================================== */
+
+/* ---- surfaces go white ---- */
+.d2-right .metric,
+.skpi, .ana-card, .appt-stat, .stat, .today-cell, .wf-cell{
+  background:var(--panel);
+  border-color:var(--border);
+  box-shadow:var(--sheen), var(--e-card);
+}
+.d2-right .metric.go:hover,
+.skpi:hover, .ana-card.can-open:hover, .appt-stat:hover, .stat:hover,
+.today-cell:hover{
+  border-color:var(--border-strong);
+  box-shadow:var(--sheen), var(--e-hover);
+}
+
+/* ---- the hue bar across the top goes entirely ---- */
+.d2-right .metric::before,
+.skpi::before, .ana-card::before, .appt-stat::before, .stat::before{ display:none }
+.skpi, .crm-kpi .skpi{ border-top-width:1px; border-top-color:var(--border) }
+
+/* ---- numbers are the loud thing; loud is size and weight, not colour ---- */
+.d2-right .m-val b,
+.skpi b, .wf-cell b, .stat .s-value, .appt-stat .n, .ana-card .ana-value,
+.today-cell b{ color:var(--text) }
+
+/* ---- icon chips: a tint and a blue glyph, not a filled blue block.
+       Thirteen filled chips down a page was most of the blue. ---- */
+.d2-right .m-ico,
+.d2-right .m-ico.blue, .d2-right .m-ico.green,
+.d2-right .m-ico.violet, .d2-right .m-ico.pink,
+.ana-ic, .appt-ic, .int-ic, .app-ic, .conn-ic, .brand-ic{
+  color:var(--accent-ink);
+  background:color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow:none;
+}
+
+/* The CRM KPI row scopes its own number colours at line 4361 (0,3,1), which
+   outranks the list above. Same treatment, stated at the same weight. */
+.crm-kpi .skpi.ok b,
+.crm-kpi .skpi.warn b,
+.crm-kpi .skpi.bad b{ color:var(--text) }
