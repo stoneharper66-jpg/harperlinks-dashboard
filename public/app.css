@@ -2907,8 +2907,8 @@ body { background: var(--bg); }
   content: ""; flex: 1; height: 1px; background: var(--border);
 }
 .set-note { font: 400 13.5px/1.6 var(--body); color: var(--muted); margin: 0 0 12px; }
-.set-note.ok { color: #0E7A55; }
-.set-note.warn { color: #8A5B12; }
+.set-note.ok { color: var(--ok-ink); }
+.set-note.warn { color: var(--warn-ink); }
 
 /* ---- a list of rows, instead of pipe-separated text --------------------- */
 .rowsf { margin-bottom: 18px; }
@@ -4924,4 +4924,110 @@ body { background: var(--bg); }
     -webkit-text-fill-color:currentColor}
   .tline[data-settling] .tline-text{filter:none;transition:opacity var(--tl-settle) ease}
   .tline-body,.tline-chev{transition:none}
+}
+
+/* ==========================================================================
+   ELEVATION PASS
+   The app had been flattened three times over — a "depth pass" set
+   --lift-1 to `none`, then two "Minimal pass" blocks stripped box-shadow
+   from 22 card families and killed every hover, on the doctrine that "a card
+   is a hairline, not a shadow". With a #FFFFFF card on a #F6F8FC page that
+   is a contrast of 1.06:1, so the whole dashboard read as one white sheet.
+
+   This restores depth. It sits last on purpose, the same way those blocks
+   did, so it wins the cascade without re-editing 33 box-shadow:none rules —
+   several of which are correct and stay (a filled button with a drop shadow
+   looks dated, and those are left flat).
+
+   Three things make a light surface read as raised, and all three are used:
+     1. the page is deeper, so a white card has something to sit on
+     2. a soft shadow underneath, close and low-opacity
+     3. a 1px white inner top edge — the highlight. On a white card it is
+        nearly invisible on its own; against the shadow below it, it is what
+        makes the edge look lit rather than drawn.
+   ========================================================================== */
+:root{
+  /* 1.13:1 against a white card, up from 1.06. Still light, but a card now
+     has an edge without needing a hard border. Checked for text: --dim is
+     5.05:1 on this and --muted 5.64:1, both clear of AA. */
+  --bg:#EDF1F8;
+
+  /* --ink-soft is the recessed wash: chips, zebra rows, hovers. It was
+     #F2F5F9, which is now LIGHTER than the deeper page, so a chip sitting
+     on the page read as raised instead of sunken. Nudged below the page
+     while staying clearly a chip on a white card. --dim still clears AA on
+     it at 4.87:1. */
+  --ink-soft:#E9EDF5;
+
+  --sheen:inset 0 1px 0 rgba(255,255,255,.95);   /* the lit top edge */
+  --e-card:0 1px 2px rgba(14,17,22,.05), 0 4px 10px -2px rgba(14,17,22,.06);
+  --e-hover:0 2px 4px rgba(14,17,22,.06), 0 10px 22px -4px rgba(14,17,22,.11);
+  --e-float:0 16px 40px -10px rgba(14,17,22,.20), 0 3px 8px rgba(14,17,22,.07);
+
+  /* the old names kept pointing somewhere real, since ~10 rules still set
+     box-shadow:var(--lift-1) and removing the token would invalidate them */
+  --lift-1:var(--e-card);
+  --lift-2:var(--e-card);
+  --lift-3:var(--e-hover);
+  --shadow:var(--e-card);
+}
+
+/* --- resting surfaces ----------------------------------------------------- */
+.panel, .stat, .metric, .tmini, .wfc, .kan-card, .skpi, .prev-card, .perf,
+.act-list, .soc-row, .soc-rec, .attn, .crm-fu, .cp-fu, .perm-blk, .empo-hero,
+.setup, .brief, .crm-tw, .sec-fail, .q-item, .ana-card, .bill-plan, .int-card,
+.app-card, .appt-stat, .lrow, .kcol, .bigcal-grid, .attn-clear,
+/* containers, not their segments: .wf-sum is a joined bar of .wf-cell, so
+   the bar lifts as one piece and the cells stay flush inside it */
+.wf-sum, .wf-how, .conn-list, .soc-connect, .int-list, .tbl-wrap,
+.flow-hero, .tt{
+  box-shadow:var(--sheen), var(--e-card);
+}
+
+/* --- things that float above the page ------------------------------------- */
+.modal, .pbar-menu, .toast, .hl-fab-panel, .menu, .dropdown{
+  box-shadow:var(--e-float);
+}
+
+/* --- the composer is the one control that should feel liftable ------------ */
+.pbar-field{box-shadow:var(--sheen), var(--e-card)}
+.pbar-field:focus-within{
+  box-shadow:var(--sheen), var(--e-hover), 0 0 0 3px var(--accent-tint);
+}
+
+/* --- hover: lift, don't just tint ----------------------------------------- */
+.metric.go:hover, .tmini:hover, .wfc:hover, .app-card:hover, .int-card:hover,
+.prev-card:hover, .kan-card:hover, .ana-card:hover, .bill-plan:hover,
+.panel.is-link:hover, .lrow:hover{
+  transform:translateY(-1px);
+  box-shadow:var(--sheen), var(--e-hover);
+  border-color:var(--border-strong);
+}
+.metric, .tmini, .wfc, .app-card, .int-card, .prev-card, .kan-card,
+.ana-card, .bill-plan, .lrow{
+  transition:transform var(--t-2) var(--ease-out),
+             box-shadow var(--t-2) var(--ease),
+             border-color var(--t-2) var(--ease);
+}
+
+/* .empty-note keeps its dashed border and stays flat on purpose: a dashed
+   edge is the convention for "there is nothing here yet", and lifting an
+   empty box off the page would give weight to the one thing with none. */
+
+/* A sticky save bar is chrome, not a card: it sits at the foot of a panel
+   with content scrolling under it, so the shadow points UP. */
+.set-bar{box-shadow:0 -1px 0 var(--border-soft), 0 -8px 18px -10px rgba(14,17,22,.10)}
+
+/* --- chrome separates from the page too ----------------------------------- */
+.sidebar{box-shadow:1px 0 0 var(--border-soft), 4px 0 18px -6px rgba(14,17,22,.05)}
+.os-topbar{box-shadow:0 1px 0 var(--border-soft), 0 4px 14px -8px rgba(14,17,22,.06)}
+
+/* A card that is already carrying an accent edge keeps it — the shadow goes
+   underneath rather than replacing the thing that gives it meaning. */
+.attn{box-shadow:var(--sheen), var(--e-card)}
+
+@media (prefers-reduced-motion:reduce){
+  .metric.go:hover, .tmini:hover, .wfc:hover, .app-card:hover, .int-card:hover,
+  .prev-card:hover, .kan-card:hover, .ana-card:hover, .bill-plan:hover,
+  .lrow:hover{transform:none}
 }
