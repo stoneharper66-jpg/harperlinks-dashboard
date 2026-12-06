@@ -2144,7 +2144,10 @@ app.get("/api/workflow-options", (_req, res) => {
   // connector, so the builder reads "Send the event to Zapier" not jargon
   const actions = events.ACTIONS.filter((a) => a.id !== "send_webhook")
     .concat(connectors.listPublic().map((c) => ({ id: `send_webhook:${c.id}`, label: `Send the event to ${c.name}`, local: true })));
-  res.json({ triggers: events.TRIGGERS, actions });
+  // `staff` is the engine's own map of which employee performs which step.
+  // The AI Team page reads it from here so "whose workflow is this?" is
+  // answered by the thing that enforces it, not a second copy in the client.
+  res.json({ triggers: events.TRIGGERS, actions, staff: events.STAFF });
 });
 
 // ---- custom connectors (webhooks) -------------------------------------------

@@ -45,21 +45,53 @@
   var TEAM_PAL = {
     social:      { B: "#22C55E", L: "#7DE6A8", D: "#168945", P: "#3E7BEA" }, // Sage — green
     sales:       { B: "#F59E0B", L: "#FBC55A", D: "#C57F07", P: "#E84393" }, // Flynn
-    receptionist:{ B: "#3E7BEA", L: "#82ACF6", D: "#2E5BC2", P: "#E84393" }, // Harper — blue
+    // Harper — blue through and through. Her trim used to be the house pink,
+    // which read as somebody else's colour on the one employee who wears a
+    // crown; the crown is the warm note now, so the rest of her matches.
+    receptionist:{ B: "#3E7BEA", L: "#82ACF6", D: "#2E5BC2", P: "#2E5BC2" }, // Harper — blue
     manager:     { B: "#8B5CF6", L: "#B39BF8", D: "#6A3ED2", P: "#E84393" }, // Darcy
     support:     { B: "#EF4444", L: "#F79090", D: "#BE2626", P: "#3E7BEA" }, // Riley — red
     web:         { B: "#E84393", L: "#F27DB8", D: "#BE2A72", P: "#3E7BEA" }, // Indi — pink
   };
+
+  // Who wears the crown. Harper is the one a customer meets first — she
+  // answers the phone and the front desk is the business's face — so she
+  // gets the same gold the assistant wears, drawn as pixels in the same
+  // grid rather than an emoji stuck on top. Drawing it inside botFace means
+  // every place that renders her gets it: the team cards, her own page, the
+  // bench on Home, her avatar in chat.
+  var CROWNED = { receptionist: true };
+  var GOLD = "#F6C445", GOLD_DEEP = "#D79B12", GEM = "#E84393";
+
+  function px(x, y, fill) {
+    return '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + fill + '"/>';
+  }
+
+  // Three points, a band, and a gem in the middle — rows 0-2, columns 9-17.
+  function crownPixels() {
+    var out = "", x;
+    [9, 13, 17].forEach(function (p) { out += px(p, 0, GOLD); });
+    for (x = 9; x <= 17; x++) out += px(x, 1, GOLD);
+    for (x = 9; x <= 17; x++) out += px(x, 2, x === 13 ? GEM : GOLD_DEEP);
+    return out;
+  }
+  HL.crownPixels = crownPixels;
+
   HL.botFace = function (id) {
     var ink = Object.assign({}, INK, TEAM_PAL[id] || {});
+    var crowned = !!CROWNED[id];
     var out = "";
     ART.forEach(function (row, y) {
       for (var x = 0; x < row.length; x++) {
         var ch = row[x];
         if (ch === ".") continue;
-        out += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + ink[ch] + '"/>';
+        // The aerial on top of the head is where the crown sits, so it comes
+        // off rather than poking through between the points.
+        if (crowned && ch === "P" && y <= 2) continue;
+        out += px(x, y, ink[ch]);
       }
     });
+    if (crowned) out += crownPixels();
     return '<svg viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true">' + out + "</svg>";
   };
 
@@ -100,15 +132,12 @@
         '<g>' + body + '</g><g class="face-normal">' + face + '</g><g class="face-hurt">' + hurt + '</g><g class="px-arm">' + arm + "</g></svg>";
     }
     fab.innerHTML = '<span class="px-wrap"><span class="fab-spark s1"></span><span class="fab-spark s2"></span><span class="fab-spark s3"></span>' + botSVG() + "</span>" + '<span class="fab-tip">Ask HarperLinks</span>';
-    // the crown: three points, a band, a gem — the boss is recognisable at a glance
+    // the crown: three points, a band, a gem — the boss is recognisable at a
+    // glance. Same pixels Harper wears; one definition, up in crownPixels.
     (function () {
       var g = fab.querySelector("svg g") || fab.querySelector("svg");
       if (!g) return;
-      var GOLD = "#F6C445", DEEP = "#D79B12", GEM = "#E84393", out = "", x;
-      [9, 13, 17].forEach(function (px) { out += '<rect x="' + px + '" y="0" width="1" height="1" fill="' + GOLD + '"/>'; });
-      for (x = 9; x <= 17; x++) out += '<rect x="' + x + '" y="1" width="1" height="1" fill="' + GOLD + '"/>';
-      for (x = 9; x <= 17; x++) out += '<rect x="' + x + '" y="2" width="1" height="1" fill="' + (x === 13 ? GEM : DEEP) + '"/>';
-      g.insertAdjacentHTML("beforeend", out);
+      g.insertAdjacentHTML("beforeend", crownPixels());
     })();
     document.body.appendChild(fab);
 

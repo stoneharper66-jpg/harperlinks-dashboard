@@ -34,6 +34,21 @@ const ACTIONS = [
   { id: "send_email", label: "Send an email (needs Gmail/SMTP)", local: false, needs: "Email" },
 ];
 
+// Which employee does each step. AI-powered steps are staffed: Flynn handles
+// lead outreach, Sage drafts content. If that employee is switched off the
+// step waits honestly instead of running — see runAction below.
+//
+// This is also the only honest answer to "whose workflow is this?", so the
+// AI Team page reads it through /api/workflow-options rather than keeping a
+// second copy that would drift from the one the engine enforces.
+const STAFF = {
+  draft_reply: "sales",
+  create_followup: "sales",
+  draft_social_post: "social",
+  generate_image: "social",
+  publish_everywhere: "social",
+};
+
 async function runAction(action, event, payload, workflow) {
   // Every workflow step that actually fires is a billable run. Flynn's
   // follow-up draft is priced separately on top, because the spec lists it
@@ -44,9 +59,6 @@ async function runAction(action, event, payload, workflow) {
     const f = await charge.run("crm.follow_up", { refId: workflow && workflow.id }, async () => true);
     if (!f.ok) return { ok: false, detail: f.reason };
   }
-  // AI-powered steps are staffed: Flynn handles lead outreach, Sage drafts content.
-  // If that employee is switched off, the step waits honestly instead of running.
-  const STAFF = { draft_reply: "sales", create_followup: "sales", draft_social_post: "social", generate_image: "social", publish_everywhere: "social" };
   const staffId = STAFF[action.type];
   if (staffId) {
     const emp = employees.getState(staffId);
@@ -211,4 +223,4 @@ async function emit(event, payload) {
   store.saveCol("workflows", workflows);
 }
 
-module.exports = { emit, TRIGGERS, ACTIONS };
+module.exports = { emit, TRIGGERS, ACTIONS, STAFF };
