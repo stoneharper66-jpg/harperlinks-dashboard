@@ -48,30 +48,73 @@ a{color:inherit;text-decoration:none}
 .brand .logo-mark{width:28px;height:28px;display:block;color:var(--text);filter:drop-shadow(0 0 10px rgba(10,132,255,.35)) drop-shadow(0 0 16px rgba(255,45,146,.25))}
 .brand .logo-word{font-family:var(--head);font-weight:700;font-size:16px}
 .brand .logo-word b{color:var(--text);font-weight:800}
-.side-nav{flex:1;padding:4px 10px 10px;display:flex;flex-direction:column;gap:1px}
-.side-link{display:flex;align-items:center;gap:11px;padding:8.5px 12px;border-radius:var(--r-sm);color:var(--muted);
-  font-size:13.5px;font-weight:500;font-family:var(--head);cursor:pointer;transition:background var(--t-1),color var(--t-1);position:relative}
-.side-link svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-.side-link:hover{background:var(--card);color:var(--text)}
-.side-link.active{background:var(--accent-tint);color:var(--accent)}
-.side-link.active::before{content:"";position:absolute;left:-10px;top:20%;bottom:20%;width:3px;border-radius:var(--r-xs);background:var(--grad)}
-.side-link .nbadge{margin-left:auto;font-size:10.5px;font-weight:600;background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent2);
+/* ===== the branched menu =====
+   Ported from React Bits' BranchedMenu. The rail runs down the left, each open
+   section grows a trunk with curved branches, and an accent line travels to
+   the current page. --bm-line is deliberately a solid colour, not an alpha —
+   translucent strokes double up where the branch meets the trunk and the
+   joints read darker than the rest of the line. */
+.side-nav{--bm-line:#D3DAE4;--bm-row:34px;--bm-indent:38px;--bm-fold:300ms;--bm-rail:18px;
+  position:relative;flex:1;display:flex;flex-direction:column;font-family:var(--head);
+  /* the rail sits at --bm-rail, lined up under the brand mark above it, and
+     the rows start 14px further in — flush to the window edge read as a stray
+     border rather than part of the menu */
+  padding:6px 10px 10px calc(var(--bm-rail) + 14px)}
+
+.bm-marker{position:absolute;left:var(--bm-rail);top:-1px;z-index:1;width:2px;height:16px;border-radius:1px;
+  background:var(--accent);opacity:0;
+  transition:top 220ms var(--ease-out),opacity 150ms ease}
+.bm-marker[data-on]{opacity:1}
+/* the rail itself, fading out at the bottom like the original */
+.side-nav::before{content:"";position:absolute;left:var(--bm-rail);top:10px;bottom:10px;width:2px;border-radius:1px;
+  background:linear-gradient(to bottom,var(--bm-line) 0%,var(--bm-line) 55%,transparent 100%)}
+
+.bm-sec{display:flex;flex-direction:column}
+.bm-head{display:flex;align-items:center;gap:10px;margin:0;padding:9px 0;border:0;background:none;
+  color:var(--muted);font:inherit;font-size:13.5px;font-weight:500;text-align:left;cursor:pointer;
+  outline:none;-webkit-tap-highlight-color:transparent;transition:color var(--t-2) ease}
+.bm-sec[data-open]>.bm-head,.bm-head[data-active]{color:var(--text)}
+.bm-head:hover{color:var(--text)}
+.bm-head:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-xs)}
+/* top-level leaves (Home, AI Team) keep their icon and sit on the rail */
+.bm-leaf{position:relative;text-decoration:none}
+.bm-leaf[data-active]{color:var(--accent);font-weight:600}
+.bm-leaf svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;transition:transform var(--t-2) var(--ease-out)}
+.bm-leaf:hover svg{transform:scale(1.12) rotate(-4deg)}
+
+/* the fold: a 0fr → 1fr grid, so it animates without a hardcoded max-height */
+.bm-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--bm-fold) var(--ease-out)}
+.bm-sec[data-open] .bm-body{grid-template-rows:1fr}
+.bm-fold{min-height:0;overflow:hidden}
+.bm-tree{position:relative;padding:6px 0;box-sizing:border-box}
+
+.bm-lines{position:absolute;top:0;left:0;overflow:visible;opacity:0;pointer-events:none;
+  transition:opacity 200ms ease}
+.bm-sec[data-open] .bm-lines{opacity:1;transition:opacity 250ms ease 100ms}
+.bm-base,.bm-reach{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.bm-base{stroke:var(--bm-line)}
+.bm-reach{stroke:var(--accent);transition:stroke-dashoffset 400ms var(--ease-out)}
+
+.bm-item{position:relative;display:flex;align-items:center;gap:9px;width:100%;height:var(--bm-row);
+  margin:0;padding:0 0 0 var(--bm-indent);border:0;background:none;color:var(--muted);
+  font:inherit;font-size:13.5px;text-align:left;text-decoration:none;cursor:pointer;outline:none;
+  box-sizing:border-box;-webkit-tap-highlight-color:transparent;transition:color var(--t-2) ease}
+.bm-item:hover{color:var(--text)}
+.bm-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r-xs)}
+.bm-item[data-active]{color:var(--accent);font-weight:600}
+.bm-item svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.bm-label{white-space:nowrap}
+.bm-item .nbadge,.bm-leaf .nbadge{margin-left:auto;font-size:10.5px;font-weight:600;
+  background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent);
   border:1px solid color-mix(in srgb, var(--accent) 20%, transparent);padding:1px 7px;border-radius:var(--r-pill)}
-.side-sep{margin:10px 12px 6px;font-size:10.5px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;font-family:var(--head)}
 .side-foot{padding:14px 16px;border-top:1px solid var(--border)}
-/* the "Coming soon" drawer */
-button.side-soon{display:flex;align-items:center;gap:6px;width:calc(100% - 24px);background:none;border:none;
-  cursor:pointer;text-align:left;transition:color var(--t-2)}
-button.side-soon:hover{color:var(--muted)}
-button.side-soon svg{transition:transform var(--t-2) var(--ease-out)}
-button.side-soon.open svg{transform:rotate(180deg)}
-.soon-wrap{display:flex;flex-direction:column;gap:1px;overflow:hidden;max-height:0;
-  transition:max-height var(--t-3) var(--ease-out)}
-.soon-wrap.open{max-height:160px}
-.soon-wrap .side-link{opacity:0;transform:translateY(-4px);transition:opacity var(--t-2),transform var(--t-2)}
-.soon-wrap.open .side-link{opacity:1;transform:none}
-.soon-wrap.open .side-link:nth-child(2){transition-delay:var(--t-1)}
-.soon-wrap.open .side-link:nth-child(3){transition-delay:var(--t-1)}
+
+@media (prefers-reduced-motion:reduce){
+  .bm-marker{transition:opacity 150ms ease}
+  .bm-body,.bm-reach,.bm-leaf svg{transition:none}
+}
 
 .os-main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
 .os-main::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;transform:translateZ(0);
@@ -634,9 +677,6 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 .side-nav>*:nth-child(19){animation-delay:0.142s}.side-nav>*:nth-child(20){animation-delay:0.150s}
 .side-nav>*:nth-child(21){animation-delay:0.158s}.side-nav>*:nth-child(22){animation-delay:0.165s}
 .side-nav>*:nth-child(23){animation-delay:0.172s}
-.side-link{transition:background var(--t-1),color var(--t-1),transform var(--t-1) var(--ease-out),box-shadow var(--t-2)}
-.side-link:hover{transform:translateX(3px)}
-.side-link.active{box-shadow:0 0 18px color-mix(in srgb, var(--accent) 14.000000000000002%, transparent),inset 0 0 0 1px color-mix(in srgb, var(--accent) 14.000000000000002%, transparent)}
 
 /* page content: staggered entrance */
 .view>*{animation:pageFade .5s var(--ease-out) both}
@@ -1237,9 +1277,9 @@ body:has(.work-pill:not([hidden])) .toast-wrap{bottom:76px}
 .side-nav>*:nth-child(n+10){animation-delay:0.068s}
 @keyframes navIn2{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 /* nav icons react */
-.side-link svg{transition:transform var(--t-2) var(--ease-out)}
-.side-link:hover svg{transform:scale(1.18) rotate(-5deg)}
-.side-link.active svg{transform:scale(1.1)}
+.bm-item svg{transition:transform var(--t-2) var(--ease-out)}
+.bm-item:hover svg{transform:scale(1.14) rotate(-4deg)}
+.bm-item[data-active] svg,.bm-leaf[data-active] svg{transform:scale(1.08)}
 /* page title crossfades on navigation */
 .page-title.tswap{animation:tswap .32s var(--ease-out)}
 @keyframes tswap{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -1270,7 +1310,7 @@ body:has(.work-pill:not([hidden])) .toast-wrap{bottom:76px}
 @media(prefers-reduced-motion:reduce){
   .view>*,.rowlist>.lrow,.grid>*,.side-nav>*,.page-title.tswap,.modal,.modal-backdrop,
   .hl-fab.idle-wave .px-arm,.hl-fab.idle-hop .px-bot,.hl-fab.idle-look .px-wrap{animation:none!important}
-  .btn,.stat,.side-link svg{transition:none!important}
+  .btn,.stat,.bm-item svg,.bm-leaf svg{transition:none!important}
 }
 
 /* ===================== HQ: accounts, subscriptions, impersonation ===================== */
@@ -2144,7 +2184,7 @@ body{overflow-x:hidden}
   .btn { padding: 12px 16px; min-height: 44px; }
   .input, .select, .textarea { min-height: 44px; padding: 12px 14px; font-size: 16px; }
   button { min-height: 44px; min-width: 44px; }
-  .side-link { padding: 10px 12px; border-radius:var(--r-md); }
+  .side-nav{ --bm-row:40px; }
 }
 
 /* ---- the setup checklist ------------------------------------------------- */
@@ -3156,7 +3196,9 @@ body { background: var(--bg); }
 @media (hover:none){
   /* a real phone: go the whole way to 44 */
   .btn,.conn-btn,.seg-btn,.crm-chip,.chip,.rowsf-add,.rowsf-x,.q-actions button{min-height:44px}
-  .side-link{min-height:44px}
+  /* the row height drives the SVG geometry, so raise it rather than the box */
+  .side-nav{--bm-row:44px}
+  .bm-head{min-height:44px}
 }
 /* #4,#5,#7 — individually-failing text, raised to AA */
 .credit-chip{color:var(--text)}
@@ -3166,7 +3208,6 @@ body { background: var(--bg); }
 .emp-state{color:var(--muted)}
 .emp-state.on{color:#0E7A55}/* #8 — a failed post should be the most legible badge on the page */
 .pill-st.red,.pill-st.fail{color:#A62121}/* #29,#30 — section headers and calendar dates are content, not decoration */
-.side-sep{color:var(--muted)}
 .bigcal-dow,.dnum{color:var(--muted)}
 /* ---- dark: text on SOLID accent surfaces --------------------------------
    The dark accent is a light blue, so white-on-accent measured 2.84:1 —
@@ -3197,7 +3238,12 @@ body { background: var(--bg); }
      viewport instead of being pushed under it by a long rail */
   height:100%;min-height:500px;
   transition:grid-template-columns .42s var(--ease-out)}
-.d2-left{display:flex;flex-direction:column;justify-content:flex-end;gap:22px;min-width:0;min-height:0}
+/* Centred, not floored: sitting the block hard on the bottom edge left a tall
+   void above it. Centring splits that space top and bottom so it reads as
+   breathing room rather than a gap. Engaged overrides it — once there's a
+   transcript the column needs the height and the composer drops back down. */
+.d2-left{display:flex;flex-direction:column;justify-content:center;gap:22px;min-width:0;min-height:0}
+.dash2.engaged .d2-left{justify-content:flex-end}
 /* the rail carries its own scroll so its length can never move the composer */
 .d2-right{display:flex;flex-direction:column;gap:28px;min-width:0;min-height:0;
   padding-top:4px;overflow-y:auto;overscroll-behavior:contain;

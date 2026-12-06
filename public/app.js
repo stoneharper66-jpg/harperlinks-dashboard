@@ -143,7 +143,7 @@
     return p;
   }
   function navDot(page, on) {
-    var link = document.querySelector('.side-link[data-page="' + page + '"]');
+    var link = document.querySelector('#sideNav [data-page="' + page + '"]');
     if (!link) return;
     var dot = link.querySelector(".workdot");
     var busyHere = Object.keys(JOBS).some(function (k) { return JOBS[k].page === page; });
@@ -741,51 +741,196 @@
   // don't work yet, which is an odd thing to show someone paying you.
   HL.OFF_NAV = ["team", "inbox", "phone", "email", "usage", "employee"];
 
-  function renderNav() {
-    var nav = HL.$("sideNav");
-    nav.innerHTML = "";
-    var isAdmin = HL.user && HL.user.role === "admin";
-    var soonOpen = false;
-    try { soonOpen = localStorage.getItem("hl-nav-more") === "1"; } catch (e) { /* ignore */ }
-    // Never collapse the drawer over the page being viewed.
-    var here = (location.hash || "").replace(/^#\//, "").split("?")[0];
-    if (HL.NAV.some(function (n) { return n.drawer && n.id === here; })) soonOpen = true;
-    var soonWrap = null;
+  /* ---------- the sidebar: a branched menu ----------
+     A port of React Bits' BranchedMenu. Same geometry — a trunk line down the
+     open section, a curved branch out to each row, and an accent line that
+     travels from the top of the trunk to whichever page you're on — but built
+     with plain DOM and inline SVG, because this frontend has no build step and
+     adding React for one component would be a rewrite.
 
+     Sections fold. The one holding the current page is always opened, so you
+     can never be looking at a page whose section is shut. */
+  var BM = { pad: 6, trunk: 13, radius: 9, mark: 16 };
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  /* Row height and indent come from CSS, not from constants here: the
+     stylesheet raises them for touch, and these paths have to land on the
+     rows they point at. Reading them back keeps one source of truth. */
+  function bmVar(name, fallback) {
+    var nav = HL.$("sideNav");
+    var v = nav && parseFloat(getComputedStyle(nav).getPropertyValue(name));
+    return v && isFinite(v) ? v : fallback;
+  }
+
+  // The curve maths, lifted from the component so the shapes match.
+  function bmGeom() {
+    var row = bmVar("--bm-row", 34), indent = bmVar("--bm-indent", 38);
+    var r = Math.min(BM.radius, row / 2 - 2);
+    var endX = indent - 8;
+    var rowY = function (k) { return BM.pad + k * row + row / 2; };
+    var arc = function (k) {
+      return " A " + r + " " + r + " 0 0 0 " + (BM.trunk + r) + " " + rowY(k) + " H " + endX;
+    };
+    return {
+      row: row, indent: indent, r: r, rowY: rowY,
+      spine: function (n) { return "M " + BM.trunk + " 0 V " + (rowY(n - 1) - r); },
+      branch: function (k) { return "M " + BM.trunk + " " + (rowY(k) - r) + arc(k); },
+      // the accent runs from the top of the trunk, so it reads as travel
+      reach: function (k) { return "M " + BM.trunk + " 0 V " + (rowY(k) - r) + arc(k); },
+      len: function (k) { return rowY(k) - r + (Math.PI * r) / 2 + (endX - BM.trunk - r); },
+    };
+  }
+
+  function path(cls, d) {
+    var p = document.createElementNS(SVGNS, "path");
+    p.setAttribute("class", cls);
+    p.setAttribute("d", d);
+    return p;
+  }
+
+  // HL.NAV stays a flat list — it's the lookup other code uses for id → label.
+  // The tree is derived from its `sep` markers rather than stored twice.
+  function navGroups(isAdmin) {
+    var groups = [], cur = null;
     HL.NAV.forEach(function (item) {
       if (item.admin && !isAdmin) return; // customers never see HQ pages
-
-      if (item.sep && item.drawer) {
-        // the "Coming soon" drawer: a toggle plus a collapsible container
-        var tog = HL.el("button", "side-sep side-soon" + (soonOpen ? " open" : ""));
-        tog.type = "button";
-        tog.innerHTML = item.sep + ' <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
-        soonWrap = HL.el("div", "soon-wrap" + (soonOpen ? " open" : ""));
-        // bind THIS wrap element — the shared `soonWrap` variable gets reset
-        // by the next section header, which would null out the handler
-        var thisWrap = soonWrap;
-        tog.addEventListener("click", function () {
-          var open = !thisWrap.classList.contains("open");
-          thisWrap.classList.toggle("open", open);
-          tog.classList.toggle("open", open);
-          try { localStorage.setItem("hl-nav-more", open ? "1" : "0"); } catch (e) { /* ignore */ }
-        });
-        nav.appendChild(tog);
-        nav.appendChild(soonWrap);
-        return;
-      }
-      if (item.sep) {
-        soonWrap = null;
-        nav.appendChild(HL.el("div", "side-sep", item.sep));
-        return;
-      }
-
-      var a = HL.el("a", "side-link");
-      a.href = "#/" + item.id;
-      a.dataset.page = item.id;
-      a.innerHTML = item.icon + "<span>" + item.label + "</span>" + (item.badge ? '<span class="nbadge">' + item.badge + "</span>" : "");
-      (item.drawer && soonWrap ? soonWrap : nav).appendChild(a);
+      if (item.sep) { cur = { label: item.sep, kids: [] }; groups.push(cur); return; }
+      if (!cur) { groups.push({ leaf: item }); return; } // Home and AI Team
+      cur.kids.push(item);
     });
+    return groups.filter(function (g) { return g.leaf || g.kids.length; });
+  }
+
+  function navLink(item, cls) {
+    var a = HL.el("a", cls);
+    a.href = "#/" + item.id;
+    a.dataset.page = item.id;
+    a.innerHTML = item.icon + '<span class="bm-label">' + HL.esc(item.label) + "</span>" +
+      (item.badge ? '<span class="nbadge">' + HL.esc(item.badge) + "</span>" : "");
+    return a;
+  }
+
+  function renderNav() {
+    var nav = HL.$("sideNav");
+    // remember which sections were open so a re-render (a niche rename, an
+    // admin flag landing) doesn't fold the menu back up under the user
+    var wasOpen = {};
+    nav.querySelectorAll(".bm-sec[data-open]").forEach(function (s) {
+      wasOpen[s.dataset.sec] = true;
+    });
+    nav.innerHTML = "";
+    var bm = bmGeom();
+    var marker = HL.el("span", "bm-marker");
+    marker.setAttribute("aria-hidden", "true");
+    nav.appendChild(marker);
+
+    navGroups(HL.user && HL.user.role === "admin").forEach(function (grp) {
+      if (grp.leaf) { nav.appendChild(navLink(grp.leaf, "bm-head bm-leaf")); return; }
+
+      var sec = HL.el("div", "bm-sec");
+      sec.dataset.sec = grp.label;
+      if (wasOpen[grp.label]) sec.setAttribute("data-open", "");
+      var head = HL.el("button", "bm-head");
+      head.type = "button";
+      head.textContent = grp.label;
+      head.setAttribute("aria-expanded", wasOpen[grp.label] ? "true" : "false");
+      sec.appendChild(head);
+
+      var tree = HL.el("div", "bm-tree");
+      var h = BM.pad * 2 + grp.kids.length * bm.row;
+      tree.style.height = h + "px";
+
+      var svg = document.createElementNS(SVGNS, "svg");
+      svg.setAttribute("class", "bm-lines");
+      svg.setAttribute("width", bm.indent);
+      svg.setAttribute("height", h);
+      svg.setAttribute("aria-hidden", "true");
+      svg.appendChild(path("bm-base", bm.spine(grp.kids.length)));
+      grp.kids.forEach(function (kid, k) { svg.appendChild(path("bm-base", bm.branch(k))); });
+      grp.kids.forEach(function (kid, k) {
+        var p = path("bm-reach", bm.reach(k));
+        // dasharray + a full offset means "drawn but retracted"; syncNav sets
+        // the offset to 0 on the active row and the line travels there.
+        p.style.strokeDasharray = bm.len(k);
+        p.style.strokeDashoffset = bm.len(k);
+        p.dataset.for = kid.id;
+        svg.appendChild(p);
+      });
+      tree.appendChild(svg);
+      grp.kids.forEach(function (kid) { tree.appendChild(navLink(kid, "bm-item")); });
+
+      var fold = HL.el("div", "bm-fold");
+      fold.appendChild(tree);
+      var body = HL.el("div", "bm-body");
+      body.appendChild(fold);
+      sec.appendChild(body);
+
+      head.addEventListener("click", function () {
+        var open = !sec.hasAttribute("data-open");
+        sec.toggleAttribute("data-open", open);
+        head.setAttribute("aria-expanded", open ? "true" : "false");
+        syncMarker();
+      });
+      nav.appendChild(sec);
+    });
+
+    syncNav();
+  }
+
+  HL.renderNav = renderNav;
+
+  /* The paths are drawn from the CSS row height, and the stylesheet raises it
+     for touch. Redraw when that breakpoint flips so the branches keep landing
+     on their rows instead of pointing into the gaps. */
+  if (window.matchMedia) {
+    var coarse = window.matchMedia("(hover:none)");
+    var onCoarse = function () { if (HL.$("sideNav")) renderNav(); };
+    if (coarse.addEventListener) coarse.addEventListener("change", onCoarse);
+    else if (coarse.addListener) coarse.addListener(onCoarse);
+  }
+
+  /* Reflects the current route into the menu: opens the section that owns it,
+     marks the row, and sends the accent line to it. */
+  function syncNav() {
+    var nav = HL.$("sideNav");
+    if (!nav || !nav.querySelector(".bm-marker")) return;
+    var id = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
+
+    var link = nav.querySelector('[data-page="' + id + '"]');
+    var sec = link && link.closest(".bm-sec");
+    if (sec && !sec.hasAttribute("data-open")) {
+      sec.setAttribute("data-open", "");
+      sec.querySelector(".bm-head").setAttribute("aria-expanded", "true");
+    }
+    nav.querySelectorAll(".bm-reach").forEach(function (p) {
+      p.style.strokeDashoffset = p.dataset.for === id ? 0 : p.style.strokeDasharray;
+    });
+    nav.querySelectorAll("[data-page]").forEach(function (a) {
+      a.toggleAttribute("data-active", a.dataset.page === id);
+    });
+    syncMarker();
+  }
+
+  // The marker rides the rail beside whatever is current — a top-level leaf,
+  // or the header of the open section holding the current page.
+  function syncMarker() {
+    var nav = HL.$("sideNav");
+    var m = nav && nav.querySelector(".bm-marker");
+    if (!m) return;
+    var active = nav.querySelector("[data-page][data-active]");
+    var anchor = null;
+    if (active && active.classList.contains("bm-leaf")) anchor = active;
+    else if (active) {
+      var sec = active.closest(".bm-sec");
+      if (sec && sec.hasAttribute("data-open")) anchor = sec.querySelector(".bm-head");
+    }
+    if (!anchor) { m.removeAttribute("data-on"); return; }
+    // Measured off rects, not offsetTop: the nav's entrance animation leaves a
+    // transform on each section, which makes the section itself the
+    // offsetParent and reports every header's offsetTop as 0.
+    var a = anchor.getBoundingClientRect(), n = nav.getBoundingClientRect();
+    m.style.top = (a.top - n.top + (a.height - BM.mark) / 2) + "px";
+    m.setAttribute("data-on", "");
   }
 
   /* ---------- router ---------- */
@@ -797,9 +942,7 @@
     // lets the stylesheet give each page its own accent wash, so they don't
     // all read as the same sheet of white
     document.body.dataset.page = id;
-    document.querySelectorAll(".side-link").forEach(function (a) {
-      a.classList.toggle("active", a.dataset.page === id);
-    });
+    syncNav();
     var titleEl = HL.$("pageTitle");
     // A page can name itself after the trade — "Jobs" for a builder, "Clients"
     // for a salon — by giving a function instead of a string.

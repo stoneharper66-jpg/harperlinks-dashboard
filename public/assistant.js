@@ -535,8 +535,9 @@
     // Where on screen that part of the app lives right now. The sidebar link
     // is the honest answer — it's the thing you'd click to go there.
     function homeTarget(page) {
-      var link = document.querySelector('.side-link[data-page="' + page + '"]');
+      var link = document.querySelector('#sideNav [data-page="' + page + '"]');
       if (!link) return null;
+      // a row inside a folded section has no box — nothing to walk to
       var r = link.getBoundingClientRect();
       if (!r.width) return null;
       return { x: r.right + 14, y: r.top + r.height / 2 - fab.offsetHeight / 2 };
