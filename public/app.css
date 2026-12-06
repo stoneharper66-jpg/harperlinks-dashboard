@@ -4440,3 +4440,94 @@ body { background: var(--bg); }
    beside it — at four-panel width "Connect my domain" wrapped onto three
    lines. Same treatment as .ingest-btn, nothing moves. */
 .wsite .ingest-row .btn{flex:none;white-space:nowrap}
+/* ===================== appointments =====================
+   One column, generous spacing, very few lines. Separation comes from
+   whitespace rather than borders, and the accent appears once per row (the
+   time) instead of on every surface. All tokens — nothing hardcoded here, so
+   the page follows the theme like the rest of the dashboard. */
+.appt{display:flex;flex-direction:column;gap:18px}
+
+/* toolbar — what the page does, and the one primary action */
+.appt-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.appt-bar p{margin:0;font-size:13.5px;color:var(--muted);max-width:62ch}
+
+/* the counts. three tiles, one weight of emphasis, tabular figures so the
+   numbers don't jiggle when they change */
+.appt-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.appt-stat{background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--r-lg);
+  padding:15px 18px;min-width:0}
+.appt-stat .n{font-family:var(--head);font-size:27px;font-weight:600;letter-spacing:-.03em;
+  line-height:1.15;color:var(--dim);font-variant-numeric:tabular-nums}
+.appt-stat.on .n{color:var(--text)}
+.appt-stat .l{font-size:12px;color:var(--dim);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* what isn't built yet — stated once, quietly, next to the way to fix it */
+.appt-note{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+  background:var(--ink-soft);border-radius:var(--r-md);padding:11px 15px;
+  font-size:12.5px;line-height:1.5;color:var(--muted)}
+.appt-note span{flex:1;min-width:16ch}
+.appt-note b{color:var(--text);font-weight:600}
+.appt-note a{color:var(--accent);font-weight:600;white-space:nowrap}
+.appt-note a:hover{text-decoration:underline}
+
+/* calendar: the month and its arrows sit in the panel head, so the body is
+   nothing but the grid */
+.appt-cal-nav{display:flex;align-items:center;gap:7px;margin-left:auto}
+.appt-cal-nav .m{font-family:var(--head);font-size:13px;font-weight:600;color:var(--muted);
+  margin-right:2px;font-variant-numeric:tabular-nums}
+.appt-cal-nav button{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;
+  justify-content:center;border:1px solid var(--border);background:var(--panel);
+  border-radius:var(--r-sm);color:var(--muted);font-size:15px;line-height:1;cursor:pointer;
+  transition:border-color var(--t-1),color var(--t-1)}
+.appt-cal-nav button:hover{border-color:var(--accent-border);color:var(--accent)}
+
+/* upcoming — grouped by day, one row per booking */
+.appt-day{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;
+  padding:14px 0;border-top:1px solid var(--border-soft)}
+.appt-day:first-child{border-top:none;padding-top:0}
+.appt-day:last-child{padding-bottom:0}
+.appt-dlabel{font-family:var(--head);padding-top:8px}
+.appt-dlabel b{display:block;font-size:13px;font-weight:600;color:var(--text)}
+.appt-dlabel span{display:block;font-size:11.5px;color:var(--dim);margin-top:1px}
+
+.appt-rows{display:flex;flex-direction:column;gap:1px;min-width:0}
+.appt-row{display:flex;align-items:center;gap:14px;min-width:0;
+  padding:8px 10px;border-radius:var(--r-sm);
+  transition:background var(--t-1)}
+.appt-row:hover{background:var(--ink-soft)}
+.appt-time{font-family:var(--head);font-size:12.5px;font-weight:600;color:var(--accent);
+  flex:none;width:66px;text-align:right;font-variant-numeric:tabular-nums}
+.appt-date{font-family:var(--head);font-size:12px;font-weight:600;color:var(--dim);
+  flex:none;width:92px;text-align:left;font-variant-numeric:tabular-nums}
+.appt-who{min-width:0;flex:1}
+.appt-who .n{font-size:13.5px;font-weight:500;line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appt-who .s{font-size:12px;color:var(--dim);line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appt-row.off .appt-time{color:var(--dim)}
+.appt-row.off .appt-who .n{color:var(--muted)}
+
+/* actions stay out of the way until the row is pointed at — but never on
+   touch, where there is no hover to reveal them with */
+.appt-act{display:flex;gap:6px;flex:none;opacity:0;transition:opacity var(--t-1)}
+.appt-row:hover .appt-act,.appt-row:focus-within .appt-act{opacity:1}
+@media (hover:none){.appt-act{opacity:1}}
+
+/* booking shortcuts — pills that wrap, rather than a fixed grid that clips */
+.appt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
+.appt-chips button{font-size:12px;padding:5px 11px;border-radius:var(--r-pill);
+  border:1px solid var(--border);background:var(--panel);color:var(--muted);cursor:pointer;
+  transition:border-color var(--t-1),color var(--t-1)}
+.appt-chips button:hover{border-color:var(--accent-border);color:var(--accent)}
+.appt-tz{font-size:11.5px;color:var(--dim);margin:-4px 0 2px}
+
+@media (max-width:760px){
+  .appt-stat{padding:13px 14px}
+  .appt-stat .n{font-size:22px}
+  .appt-stat .l{font-size:11.5px;white-space:normal}
+  .appt-day{grid-template-columns:minmax(0,1fr);gap:7px}
+  .appt-dlabel{padding-top:0;display:flex;align-items:baseline;gap:7px}
+  .appt-dlabel span{margin-top:0}
+  .appt-date{width:76px}
+}
