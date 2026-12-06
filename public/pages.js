@@ -2721,6 +2721,62 @@
         renderCal();
         root.appendChild(cal);
 
+        // 7-day agenda view if there are upcoming appointments
+        var upcomingAppts = appts.filter(function (a) {
+          if (a.status === "cancelled" || a.status === "completed") return false;
+          var d = new Date(a.startsAt);
+          var now = new Date();
+          return d >= now && d <= new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+        }).sort(function (a, b) { return new Date(a.startsAt) - new Date(b.startsAt); });
+
+        if (upcomingAppts.length > 0) {
+          var agenda = HL.panel("Next 7 Days", "");
+          agenda.style.marginTop = "16px";
+          var agBody = HL.el("div");
+          var dayGroups = {};
+          upcomingAppts.forEach(function (a) {
+            var d = new Date(a.startsAt);
+            var dayKey = d.toDateString();
+            if (!dayGroups[dayKey]) dayGroups[dayKey] = [];
+            dayGroups[dayKey].push(a);
+          });
+          Object.keys(dayGroups).forEach(function (dayKey) {
+            var dayDiv = HL.el("div");
+            dayDiv.style.cssText = "margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #e5e5e5";
+            var dayLabel = HL.el("div");
+            dayLabel.style.cssText = "font-weight:500;color:#666;font-size:12px;margin-bottom:6px;text-transform:uppercase";
+            var d = new Date(dayKey);
+            var dayOfWeek = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()];
+            dayLabel.textContent = dayOfWeek + ", " + d.toLocaleDateString(undefined, {month:"short", day:"numeric"});
+            dayDiv.appendChild(dayLabel);
+            dayGroups[dayKey].forEach(function (a) {
+              var item = HL.el("div");
+              item.style.cssText = "padding:6px 0;font-size:13px;display:flex;gap:12px;align-items:flex-start";
+              var time = HL.el("div");
+              time.style.cssText = "min-width:50px;color:#0A84FF;font-weight:500;font-size:12px";
+              time.textContent = HL.fmtTime(a.startsAt);
+              item.appendChild(time);
+              var details = HL.el("div");
+              details.style.cssText = "flex:1;min-width:0";
+              var name = HL.el("div");
+              name.style.cssText = "font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+              name.textContent = a.customer_name;
+              details.appendChild(name);
+              if (a.service) {
+                var svc = HL.el("div");
+                svc.style.cssText = "font-size:12px;color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+                svc.textContent = a.service;
+                details.appendChild(svc);
+              }
+              item.appendChild(details);
+              dayDiv.appendChild(item);
+            });
+            agBody.appendChild(dayDiv);
+          });
+          agenda.appendChild(agBody);
+          root.appendChild(agenda);
+        }
+
         // upcoming list
         var up = HL.panel("Upcoming & recent", "");
         up.style.marginTop = "16px";
