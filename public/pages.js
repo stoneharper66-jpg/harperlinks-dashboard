@@ -2566,10 +2566,32 @@
           var service = HL.input("Service / reason", appt ? appt.service : "");
           var when = HL.input("e.g. Tuesday 2pm, tomorrow 10am", "");
           var dur = HL.select([{value:30,label:"30 min"},{value:60,label:"1 hour"},{value:90,label:"1.5 hours"},{value:120,label:"2 hours"}], appt ? appt.durationMinutes : 60);
+
+          // Quick time buttons for faster booking
+          var quickTimes = !appt ? (function() {
+            var div = HL.el("div");
+            div.style.cssText = "display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:12px;font-size:12px";
+            var now = new Date();
+            var times = [
+              {label: "Tomorrow 10am", text: "tomorrow 10am"},
+              {label: "Tomorrow 2pm", text: "tomorrow 2pm"},
+              {label: "Next Monday", text: "monday 10am"},
+              {label: "Next Friday", text: "friday 2pm"}
+            ];
+            times.forEach(function (t) {
+              var btn = HL.el("button", "btn ghost sm", t.label);
+              btn.type = "button";
+              btn.style.cssText = "font-size:12px;padding:6px 8px";
+              btn.addEventListener("click", function (e) { e.preventDefault(); when.value = t.text; when.focus(); });
+              div.appendChild(btn);
+            });
+            return div;
+          })() : null;
           var r1 = HL.el("div", "frow"); r1.appendChild(HL.field("Customer", name)); r1.appendChild(HL.field("Phone", phone));
           body.appendChild(r1);
           var r2 = HL.el("div", "frow"); r2.appendChild(HL.field("Service", service)); r2.appendChild(HL.field("Duration", dur));
           body.appendChild(r2);
+          if (quickTimes) body.appendChild(quickTimes);
           var whenField = HL.field(appt ? "New time (leave blank to keep " + HL.fmtWhen(appt.startsAt) + ")" : "When", when);
           body.appendChild(whenField);
           if (profile.timezone) {
