@@ -5031,3 +5031,123 @@ body { background: var(--bg); }
   .prev-card:hover, .kan-card:hover, .ana-card:hover, .bill-plan:hover,
   .lrow:hover{transform:none}
 }
+
+/* ==========================================================================
+   HOME — the bold pass
+   The Minimal pass had three rules that between them made this page bland:
+   headings small and quiet, no gradients outside the logo, and colour used
+   "sparingly, never as decoration" — which in practice meant the numbers
+   went near-black and every card looked the same. This reverses all three,
+   on Home first.
+
+   Colour here is not decoration: each metric owns a hue, and that same hue
+   runs through its icon, its number and its edge, so the four cards are
+   told apart at a glance instead of being read one at a time.
+   ========================================================================== */
+
+/* ---- the greeting carries the page ---- */
+.d2-greet h2{
+  font-size:clamp(34px,4.6vw,52px);letter-spacing:-0.035em;line-height:1.04;
+  font-weight:800;
+}
+.d2-greet h2 .g-name{
+  background:linear-gradient(104deg,var(--accent) 0%,var(--spark) 52%,var(--accent) 100%);
+  background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:greetSheen 9s ease-in-out infinite;
+}
+@keyframes greetSheen{50%{background-position:100% 0}}
+.d2-greet p{font-size:16.5px;font-weight:500;color:var(--muted);margin-top:11px}
+.dash2.engaged .d2-greet h2{font-size:clamp(19px,2.1vw,24px);font-weight:700}
+
+/* ---- today: three live numbers above the composer ---- */
+.today{display:flex;gap:10px;flex-wrap:wrap;margin:-2px 0 2px}
+.today-cell{display:flex;align-items:baseline;gap:7px;padding:9px 15px;border:0;cursor:pointer;
+  border-radius:var(--r-pill);font:inherit;text-align:left;
+  background:color-mix(in srgb, var(--tc) 13%, var(--panel));
+  box-shadow:var(--sheen),0 1px 2px rgba(14,17,22,.05),
+             0 6px 16px -6px color-mix(in srgb, var(--tc) 50%, transparent);
+  transition:transform var(--t-2) var(--ease-out),box-shadow var(--t-2) var(--ease)}
+.today-cell:hover{transform:translateY(-1px);
+  box-shadow:var(--sheen),0 2px 5px rgba(14,17,22,.06),
+             0 10px 22px -6px color-mix(in srgb, var(--tc) 62%, transparent)}
+.today-cell b{font-family:var(--head);font-size:20px;font-weight:800;letter-spacing:-0.02em;
+  color:var(--tc-ink)}
+.today-cell span{font-size:12.5px;font-weight:600;color:var(--muted)}
+.today-cell.upcoming {--tc:var(--ok);     --tc-ink:var(--ok-ink)}
+.today-cell.scheduled{--tc:var(--accent2);--tc-ink:#A8155A}
+.today-cell.new      {--tc:var(--accent); --tc-ink:var(--accent-ink)}
+
+/* ---- metric cards: each one owns a colour ---- */
+.d2-right .metric{position:relative;overflow:hidden;
+  background:linear-gradient(168deg,
+    color-mix(in srgb, var(--tc) 9%, var(--panel)) 0%,
+    var(--panel) 62%);
+  border-color:color-mix(in srgb, var(--tc) 26%, transparent);
+  box-shadow:var(--sheen),0 1px 2px rgba(14,17,22,.05),
+             0 8px 20px -8px color-mix(in srgb, var(--tc) 45%, transparent)}
+/* the hue as a bar across the top, so the four read apart instantly */
+.d2-right .metric::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;
+  background:linear-gradient(90deg,var(--tc),color-mix(in srgb, var(--tc) 35%, transparent))}
+.d2-right .metric.go:hover{transform:translateY(-2px);
+  border-color:color-mix(in srgb, var(--tc) 46%, transparent);
+  box-shadow:var(--sheen),0 3px 6px rgba(14,17,22,.06),
+             0 16px 32px -10px color-mix(in srgb, var(--tc) 62%, transparent)}
+.metric.t-blue  {--tc:var(--accent); --tc-ink:var(--accent-ink)}
+.metric.t-green {--tc:var(--ok);     --tc-ink:var(--ok-ink)}
+.metric.t-violet{--tc:var(--spark);  --tc-ink:var(--spark-ink)}
+.metric.t-pink  {--tc:var(--accent2);--tc-ink:#A8155A}
+
+/* the number is the loud thing, and now it is also coloured */
+.d2-right .m-val b{font-size:38px;font-weight:800;letter-spacing:-0.035em;color:var(--tc-ink)}
+.d2-right .m-label{font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;
+  color:var(--muted)}
+/* a filled icon chip rather than a faint tint */
+.d2-right .m-ico{width:34px;height:34px;border-radius:11px;color:#fff;
+  background:linear-gradient(145deg,var(--tc),color-mix(in srgb, var(--tc) 72%, #000));
+  box-shadow:0 4px 10px -3px color-mix(in srgb, var(--tc) 70%, transparent)}
+.d2-right .m-ico svg{width:18px;height:18px;stroke-width:2.1}
+.d2-right .m-ico.blue,.d2-right .m-ico.green,
+.d2-right .m-ico.violet,.d2-right .m-ico.pink{background:linear-gradient(145deg,var(--tc),
+  color-mix(in srgb, var(--tc) 72%, #000))}
+
+/* ---- section headings with presence ---- */
+.d2-right .sec-ht h3{font-size:19px;font-weight:750;letter-spacing:-0.018em;color:var(--text)}
+.d2-right .sec-ht p{font-size:12.5px;color:var(--dim);margin-top:2px}
+
+/* ---- the team strip ----
+   Under the composer, six across. It fills the one genuinely dead area of
+   the page, and it disappears the moment a conversation starts — the
+   transcript needs that height more than the roster does. */
+.d2-team{margin-top:4px}
+.dash2.engaged .d2-team,
+/* the today pills go the same way as the team strip once a conversation
+   starts — the transcript needs that height more than a summary does */
+.dash2.engaged .today{display:none}
+.tstrip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.tsm{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 6px 9px;
+  border:1px solid var(--border-soft);border-radius:var(--r-md);background:var(--panel);
+  font:inherit;cursor:pointer;text-align:center;
+  box-shadow:var(--sheen),var(--e-card);
+  transition:transform var(--t-2) var(--ease-out),box-shadow var(--t-2) var(--ease),
+             border-color var(--t-2) var(--ease)}
+.tsm:hover{transform:translateY(-2px);box-shadow:var(--sheen),var(--e-hover);
+  border-color:var(--border-strong)}
+.tsm-face{width:36px;height:36px;display:grid;place-items:center}
+.tsm-face svg{width:36px;height:36px}
+.tsm b{font-size:12.5px;font-weight:700;color:var(--text);line-height:1.2}
+.tsm i{font-size:10.5px;font-style:normal;font-weight:650;line-height:1.2}
+.tsm[data-state="on"]   i{color:var(--ok-ink)}
+.tsm[data-state="off"]  i{color:var(--dim)}
+.tsm[data-state="wait"] i{color:var(--warn-ink)}
+.tsm[data-state="on"]{border-color:color-mix(in srgb, var(--ok) 30%, transparent)}
+
+@media (prefers-reduced-motion:reduce){
+  .d2-greet h2 .g-name{animation:none}
+  .today-cell:hover,.d2-right .metric.go:hover,.tsm:hover{transform:none}
+}
+@media (max-width:1040px){ .tstrip{grid-template-columns:repeat(6,minmax(0,1fr))} }
+@media (max-width:620px){
+  .tstrip{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .d2-right .m-val b{font-size:31px}
+}

@@ -289,15 +289,32 @@
     var attnSlot = HL.el("section", "d2-sec");
     right.appendChild(attnSlot);
 
+    // The team strip goes in the LEFT column, under the composer. That is
+    // where the dead space was, and six faces is the most colour and
+    // character on the page. It earns the room: it answers "is anyone
+    // actually working right now".
+    var teamSlot = HL.el("section", "d2-sec d2-team");
+
     return HL.api("/api/profile").then(function (profile) {
       buildHero(left, profile, root);
+      // after the composer, not above the greeting — buildHero is what puts
+      // the greeting and the composer in, so this has to follow it
+      left.appendChild(teamSlot);
 
       HL.api("/api/stats?days=30")
-        .then(function (s) { buildMetrics(metricSlot, s); buildAttention(attnSlot, s); })
+        .then(function (s) {
+          buildMetrics(metricSlot, s);
+          buildAttention(attnSlot, s);
+          buildToday(left, s);
+        })
         .catch(function () {
           failSection(metricSlot, "Business overview", "Couldn't load your numbers.");
           attnSlot.remove();
         });
+
+      HL.api("/api/employees")
+        .then(function (emps) { buildTeamStrip(teamSlot, emps); })
+        .catch(function () { teamSlot.remove(); });
 
       HL.api("/api/checklist")
         .then(function (ck) { buildSetup(setupSlot, ck); })
@@ -305,6 +322,55 @@
 
       return root;
     });
+  }
+
+  /* The three things that are true about today, above the composer. Every
+     number is a stored count; a figure with nothing behind it is left out
+     rather than shown as a zero. */
+  function buildToday(left, s) {
+    var t = s.totals, ser = s.series;
+    var items = [
+      { k: "upcoming", n: t.upcoming, label: t.upcoming === 1 ? "booking ahead" : "bookings ahead", go: "#/appointments" },
+      { k: "scheduled", n: t.postsScheduled, label: "posts queued", go: "#/social" },
+      { k: "new", n: sumDays(ser, "leads", 7, 0), label: "new this week", go: "#/crm" },
+    ].filter(function (i) { return i.n; });
+    if (!items.length) return;
+
+    var row = HL.el("div", "today");
+    items.forEach(function (i) {
+      var c = HL.el("button", "today-cell " + i.k);
+      c.type = "button";
+      c.appendChild(HL.el("b", null, String(i.n)));
+      c.appendChild(HL.el("span", null, i.label));
+      c.addEventListener("click", function () { location.hash = i.go; });
+      row.appendChild(c);
+    });
+    // above the composer, below the greeting
+    var chat = left.querySelector(".d2-chat");
+    left.insertBefore(row, chat);
+  }
+
+  /* The workforce, compact. Face, name, and a dot that means what it says. */
+  function buildTeamStrip(slot, emps) {
+    slot.innerHTML = "";
+    var on = emps.filter(function (e) { return e.enabled; }).length;
+    slot.appendChild(sectionHead("Your AI team", on + " of " + emps.length + " on duty",
+      linkBtn("Manage \u2192", "#/employees")));
+    var grid = HL.el("div", "tstrip");
+    emps.forEach(function (e) {
+      var c = HL.el("button", "tsm");
+      c.type = "button";
+      c.dataset.state = e.enabled ? "on" : e.ready ? "off" : "wait";
+      var face = HL.el("span", "tsm-face");
+      face.innerHTML = HL.botFace ? HL.botFace(e.id) : "";
+      c.appendChild(face);
+      c.appendChild(HL.el("b", null, e.name));
+      c.appendChild(HL.el("i", null, e.enabled ? "On duty" : e.ready ? "Paused" : "Setup"));
+      c.title = e.role;
+      c.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
+      grid.appendChild(c);
+    });
+    slot.appendChild(grid);
   }
 
   function failSection(slot, title, msg) {
@@ -327,26 +393,20 @@
     var who = HL.user && HL.user.name ? HL.user.name.split(" ")[0] : null;
 
     var txt = HL.el("div", "d2-greet");
-    txt.appendChild(HL.el("h2", null, kick + (who ? ", " + who : "") + "."));
+    var h = HL.el("h2");
+    h.appendChild(document.createTextNode(kick + (who ? ", " : "")));
+    // the name takes the gradient, so the sentence has one bright word in it
+    if (who) h.appendChild(HL.el("span", "g-name", who));
+    h.appendChild(document.createTextNode("."));
+    txt.appendChild(h);
     txt.appendChild(HL.el("p", null, profile.configured && profile.name
       ? profile.name
       : "Tell me about your business and the team can start working."));
     wrap.appendChild(txt);
 
-    // The operational indicator reports two things we genuinely know: whether
-    // the brain is live, and how many employees are on duty.
-    var pill = HL.el("div", "dh-status");
-    pill.innerHTML = '<i class="dh-dot"></i><span>Checking…</span>';
-    txt.appendChild(pill);
-    HL.api("/api/employees").then(function (emps) {
-      var on = emps.filter(function (e) { return e.enabled; }).length;
-      pill.className = "dh-status" + (on ? " live" : " idle");
-      pill.innerHTML = '<i class="dh-dot"></i><span>' +
-        (on ? on + " of " + emps.length + " on duty" : "Everyone paused") + "</span>";
-      pill.title = on ? "Your AI team is working" : "No employee is switched on";
-      pill.style.cursor = "pointer";
-      pill.addEventListener("click", function () { location.hash = "#/employees"; });
-    }).catch(function () { pill.remove(); });
+    /* The duty pill used to sit here. The team strip below the composer now
+       says "4 of 6 on duty" AND shows which four are on, so keeping the pill
+       meant printing the same sentence twice on one screen. */
 
     // The command bar is the existing chat, unchanged — same thread, same
     // streaming, same tool steps. Only the frame around it is new.
@@ -373,7 +433,7 @@
 
   /* ---- four metric cards ---- */
   function metricCard(opt) {
-    var c = HL.el("button", "metric" + (opt.go ? " go" : ""));
+    var c = HL.el("button", "metric" + (opt.go ? " go" : "") + " t-" + opt.tone);
     c.type = "button";
     var top = HL.el("div", "m-top");
     top.innerHTML = '<span class="m-ico ' + opt.tone + '">' + opt.icon + "</span>";
@@ -432,7 +492,7 @@
     // Every state here is a stored status, and a failure carries its reason.
     // Nothing is inferred.
     grid.appendChild(metricCard({
-      label: "Posts published", tone: "pink", icon: ICO.spark, value: t.postsPublished,
+      label: "Published", tone: "pink", icon: ICO.spark, value: t.postsPublished,
       trend: trendOf(ser, "published"), go: "#/social",
       empty: "Nothing published yet",
       parts: [
