@@ -1933,6 +1933,7 @@
   var CRM_TABS = [
     { id: "overview", label: "Overview" },
     { id: "contacts", label: "All Contacts" },
+    { id: "companies", label: "Companies" },
     { id: "pipeline", label: "Pipeline" },
     { id: "followups", label: "Follow-ups" },
     { id: "activity", label: "Activity" },
@@ -2271,6 +2272,7 @@
             pane.innerHTML = "";
             if (id === "overview") pane.appendChild(viewOverview());
             else if (id === "contacts") pane.appendChild(viewContacts());
+            else if (id === "companies") pane.appendChild(viewCompanies());
             else if (id === "pipeline") pane.appendChild(viewPipeline());
             else if (id === "followups") pane.appendChild(viewFollowups());
             else if (id === "activity") pane.appendChild(viewActivity());
@@ -2432,6 +2434,70 @@
             }
             q.addEventListener("input", rows);
             stageF.addEventListener("change", rows);
+            rows();
+            return v;
+          }
+
+          /* ---- companies grouped view ---- */
+          function viewCompanies() {
+            var v = HL.el("div", "soc-pane");
+            var bar = HL.el("div", "crm-bar");
+            var q = HL.el("input", "input");
+            q.placeholder = "Search company…";
+            bar.appendChild(q);
+            v.appendChild(bar);
+
+            var tableWrap = HL.el("div", "crm-tw");
+            v.appendChild(tableWrap);
+
+            function rows() {
+              var term = q.value.trim().toLowerCase();
+              var companies = {};
+              leads.forEach(function (l) {
+                var co = (l.company || "No company").trim();
+                if (!companies[co]) {
+                  companies[co] = { name: co, leads: [], open: 0, won: 0, value: 0, lost: 0 };
+                }
+                companies[co].leads.push(l);
+                if (OPEN_STAGES.indexOf(l.status) >= 0) companies[co].open += 1;
+                if (l.status === "won") companies[co].won += 1;
+                if (l.status === "lost") companies[co].lost += 1;
+                if (l.value) companies[co].value += l.value;
+              });
+              var list = Object.keys(companies).filter(function (name) {
+                return !term || name.toLowerCase().indexOf(term) >= 0;
+              }).sort();
+              tableWrap.innerHTML = "";
+              if (!list.length) {
+                var n = HL.el("div", "empty-note");
+                n.appendChild(HL.el("b", null, leads.length ? "Nothing matches that" : "No companies yet"));
+                n.appendChild(HL.el("p", null, leads.length
+                  ? "Try a different search."
+                  : "Companies appear here as leads are added."));
+                tableWrap.appendChild(n);
+                return;
+              }
+              var t = HL.el("table", "crm-table");
+              var th = HL.el("tr");
+              ["Company", "Leads", "Open", "Won", "Value", "Conversion"].forEach(function (h) {
+                th.appendChild(HL.el("th", null, h));
+              });
+              t.appendChild(th);
+              list.forEach(function (name) {
+                var c = companies[name];
+                var tr = HL.el("tr");
+                tr.appendChild(HL.el("td", null, name));
+                tr.appendChild(HL.el("td", null, String(c.leads.length)));
+                tr.appendChild(HL.el("td", null, String(c.open)));
+                tr.appendChild(HL.el("td", null, String(c.won)));
+                tr.appendChild(HL.el("td", null, money(c.value) || "—"));
+                var closed = c.won + c.lost;
+                tr.appendChild(HL.el("td", null, closed ? Math.round((c.won / closed) * 100) + "%" : "—"));
+                t.appendChild(tr);
+              });
+              tableWrap.appendChild(t);
+            }
+            q.addEventListener("input", rows);
             rows();
             return v;
           }
