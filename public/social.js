@@ -828,31 +828,64 @@
   /* ======================================================================
      SOCIAL — six rooms behind one route.
 
-     #/social?tab=overview | studio | calendar | queue | analytics | brand
+     #/social?tab=overview | inbox | studio | calendar | queue | analytics
 
-     The split follows the data, not the diagram. Overview, Studio, Calendar,
-     Queue and Brand all sit on records this app genuinely keeps, so they
-     work. Analytics does not: reach, impressions, followers, likes, saves
-     and profile visits exist nowhere in the product, and `engagement` is
-     only ever typed in by hand. That tab says what's missing instead of
+     The split follows the data, not the diagram. Overview, Messages, Studio,
+     Calendar and Queue all sit on records that genuinely exist — the first
+     two read live out of the publishing engine, the rest out of this app's
+     own posts. Analytics does not: reach, impressions, followers, likes,
+     saves and profile visits exist nowhere in the product, and `engagement`
+     is only ever typed in by hand. That tab says what's missing instead of
      charting invented numbers.
+
+     Brand voice isn't a tab. It's one form in Settings, linked to from the
+     tab bar, because two places to edit a brand voice is worse than one
+     place in the wrong spot.
   ====================================================================== */
   var TABS = [
     { id: "overview", label: "Overview" },
-    { id: "studio", label: "Content Studio" },
+    { id: "inbox", label: "Messages" },
+    { id: "studio", label: "Studio" },
     { id: "calendar", label: "Calendar" },
-    { id: "queue", label: "Publishing Queue" },
+    { id: "queue", label: "Queue" },
     { id: "analytics", label: "Analytics" },
-    { id: "brand", label: "Brand Profile" },
   ];
 
+  /* The platforms' own marks. Four of them already live in HL.PLAT_ICONS and
+     are reused rather than redrawn; YouTube isn't there and app.js isn't this
+     file's to edit, so it's added here in the same line-art weight. */
+  var SOC_ICONS = {
+    instagram: HL.PLAT_ICONS.instagram,
+    facebook: HL.PLAT_ICONS.facebook,
+    tiktok: HL.PLAT_ICONS.tiktok,
+    linkedin: HL.PLAT_ICONS.linkedin,
+    youtube: '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.6 9.7l4.8 2.3-4.8 2.3z"/></svg>',
+  };
+
+  /* Each platform's real colour. Spent only on a mark that is genuinely
+     live — a grey mark means "not connected", so colour carries information
+     instead of decorating five identical tiles. */
+  var SOC_BRAND = {
+    instagram: "#D62976", facebook: "#1877F2", tiktok: "#111111",
+    linkedin: "#0A66C2", youtube: "#FF0000",
+  };
+
   var SOC_PLATFORMS = [
-    { id: "instagram", label: "Instagram", glyph: "IG" },
-    { id: "facebook", label: "Facebook", glyph: "FB" },
-    { id: "tiktok", label: "TikTok", glyph: "TT" },
-    { id: "linkedin", label: "LinkedIn", glyph: "IN" },
-    { id: "youtube", label: "YouTube", glyph: "YT" },
+    { id: "instagram", label: "Instagram" },
+    { id: "facebook", label: "Facebook" },
+    { id: "tiktok", label: "TikTok" },
+    { id: "linkedin", label: "LinkedIn" },
+    { id: "youtube", label: "YouTube" },
   ];
+
+  /** One platform mark, tinted when it's live and grey when it isn't. */
+  function socMark(platform, live) {
+    var el = HL.el("span", "soc-mark" + (live ? " live" : ""));
+    el.innerHTML = SOC_ICONS[platform] || SOC_ICONS.instagram;
+    if (live && SOC_BRAND[platform]) el.style.color = SOC_BRAND[platform];
+    return el;
+  }
 
   function tabFromHash() {
     var m = (location.hash.split("?")[1] || "").match(/tab=([a-z]+)/);
@@ -878,124 +911,389 @@
     }).sort(function (a, b) { return new Date(a.scheduledAt) - new Date(b.scheduledAt); });
   }
 
-  /* Recommendations, every one derived from a real record. No "your audience
-     may respond well to video" — we have no engagement data to say that. */
-  function recommendations(posts, profile, conn) {
-    var out = [];
-    var soon = futureScheduled(posts).filter(function (p) {
-      return new Date(p.scheduledAt).getTime() < Date.now() + 7 * 86400e3;
-    });
-    var drafts = countBy(posts, "draft");
+  /* The one thing most worth saying, or nothing at all. This was a list of
+     five sentences; four of them were restating what the numbers above
+     already showed. One line that needs acting on is worth more. */
+  function topAlert(posts, profile) {
     var failed = countBy(posts, "failed");
-
-    if (!profile.configured) out.push({ tone: "warn",
-      text: "Sage hasn't learned your business yet, so content comes out generic.",
-      cta: "Fill in your brand profile", tab: "brand" });
-    if (failed) out.push({ tone: "bad",
-      text: failed + " post" + (failed > 1 ? "s" : "") + " failed to publish — each one records why.",
-      cta: "Open the queue", tab: "queue" });
-    if (drafts) out.push({ tone: "warn",
-      text: drafts + " piece" + (drafts > 1 ? "s" : "") + " of content is waiting on your approval.",
-      cta: "Review drafts", tab: "queue" });
-    if (!soon.length) out.push({ tone: "",
-      text: "Nothing is scheduled for the next seven days.",
-      cta: "Write something", tab: "studio" });
-    if (conn && (!conn.configured || !(conn.platforms || []).length)) out.push({ tone: "",
-      text: "No social account is connected, so posts run as previews instead of going out.",
-      cta: "Connect an account", go: "#/integrations" });
-    if (!out.length) out.push({ tone: "ok",
-      text: soon.length + " post" + (soon.length > 1 ? "s" : "") + " lined up this week and nothing waiting on you.",
-      cta: "See the calendar", tab: "calendar" });
-    return out;
+    if (failed) return { tone: "bad", tab: "queue",
+      text: failed + (failed > 1 ? " posts failed" : " post failed") + " to publish" };
+    var drafts = countBy(posts, "draft");
+    if (drafts) return { tone: "warn", tab: "queue",
+      text: drafts + (drafts > 1 ? " drafts need" : " draft needs") + " your approval" };
+    if (!profile.configured) return { tone: "warn", go: "#/settings",
+      text: "Sage hasn't learned your business yet" };
+    return null;
   }
 
-  /* ---- OVERVIEW ---- */
-  function buildOverview(posts, profile, conn, go) {
-    var root = HL.el("div", "soc-pane");
-    var published = countBy(posts, "published");
-    var previews = posts.filter(function (p) { return p.status === "published" && p.simulated; }).length;
-    var scheduled = countBy(posts, "scheduled");
-    var drafts = countBy(posts, "draft");
-    var failed = countBy(posts, "failed");
-    var next = futureScheduled(posts)[0];
-
-    var kpi = HL.el("div", "soc-kpi");
-    [
-      { label: "Published", value: published, tone: "blue",
-        note: published && previews === published ? "all previews — nothing connected" : "through the pipeline" },
-      { label: "Scheduled", value: scheduled, tone: "violet",
-        note: next ? "next " + fmtDay(next.scheduledAt) : "nothing queued" },
-      { label: "Awaiting you", value: drafts, tone: drafts ? "warn" : "blue",
-        note: drafts ? "won't go out until approved" : "nothing waiting" },
-      { label: "Failed", value: failed, tone: failed ? "bad" : "blue",
-        note: failed ? "each records a reason" : "none" },
-    ].forEach(function (k) {
-      var c = HL.el("div", "skpi " + k.tone);
-      c.appendChild(HL.el("span", "skpi-l", k.label));
-      c.appendChild(HL.el("b", null, String(k.value)));
-      c.appendChild(HL.el("span", "skpi-n", k.note));
-      kpi.appendChild(c);
+  /* ---- ACCOUNTS ----
+     Drawn from /api/integrations, which asks GoHighLevel live and comes back
+     with the real account names. /api/connections was the easier call and the
+     wrong one: it reads a cache that can say "connected" long after an account
+     has gone, and it only keeps platform names, never whose account it is. */
+  function socialRows(integrations) {
+    var byId = {};
+    (integrations || []).forEach(function (it) {
+      if (it.group === "social") byId[it.id] = it;
     });
-    root.appendChild(kpi);
+    return SOC_PLATFORMS.map(function (p) {
+      var it = byId[p.id] || {};
+      return {
+        id: p.id,
+        label: p.label,
+        connected: !!it.connected,
+        connectable: !!it.connectable,
+        accounts: it.accounts || [],
+        how: it.how || "",
+        desc: it.desc || "",
+      };
+    });
+  }
 
-    // Reach / engagement / followers have no source. One honest card beats
-    // three fabricated ones.
-    if (!conn || !conn.configured || !(conn.platforms || []).length) {
-      var cn = HL.el("div", "soc-connect");
-      var ct = HL.el("div");
-      ct.appendChild(HL.el("b", null, "Reach, engagement and followers aren't tracked yet"));
-      ct.appendChild(HL.el("p", null, "Those numbers come from the platforms. Nothing is connected, so they " +
-        "don't exist — and a guess on your first screen is worse than a gap."));
-      cn.appendChild(ct);
-      var cb = HL.el("button", "btn sm", "Connect an account");
-      cb.addEventListener("click", function () { location.hash = "#/integrations"; });
-      cn.appendChild(cb);
-      root.appendChild(cn);
+  /* The three steps that actually happen, drawn rather than described. This
+     is the real flow in public/pages.js: the platform's own sign-in, its
+     consent screen, then picking which page or channel to post to. It is a
+     diagram and not a screenshot on purpose — a screenshot of Instagram's
+     login goes stale the week they restyle it, and a stale one teaches the
+     wrong thing. */
+  function connectDiagram() {
+    var wrap = HL.el("div", "cg-dia");
+    wrap.innerHTML =
+      '<svg class="cg-svg" viewBox="0 0 420 108" role="img" aria-label="Three steps: sign in on the platform, tap authorise, then choose which page to post to">' +
+      /* 1 — sign in */
+      '<g><rect x="1" y="1" width="112" height="72" rx="9"/><path d="M1 14h112"/>' +
+      '<circle class="cg-dot" cx="9" cy="7.5" r="1.7"/><circle class="cg-dot" cx="15" cy="7.5" r="1.7"/>' +
+      '<rect class="cg-field" x="16" y="26" width="82" height="9" rx="4.5"/>' +
+      '<rect class="cg-field" x="16" y="40" width="82" height="9" rx="4.5"/>' +
+      '<rect class="cg-cta" x="16" y="56" width="38" height="11" rx="5.5"/></g>' +
+      '<path class="cg-arrow" d="M122 37h22m0 0l-5-4m5 4l-5 4"/>' +
+      /* 2 — authorise */
+      '<g><rect x="154" y="1" width="112" height="72" rx="9"/><path d="M154 14h112"/>' +
+      '<circle class="cg-dot" cx="162" cy="7.5" r="1.7"/>' +
+      '<circle class="cg-tick-ring" cx="210" cy="36" r="13"/>' +
+      '<path class="cg-tick" d="M204.5 36l4 4 7.5-8"/>' +
+      '<rect class="cg-cta" x="191" y="58" width="38" height="11" rx="5.5"/></g>' +
+      '<path class="cg-arrow" d="M275 37h22m0 0l-5-4m5 4l-5 4"/>' +
+      /* 3 — pick the page */
+      '<g><rect x="307" y="1" width="112" height="72" rx="9"/><path d="M307 14h112"/>' +
+      '<circle class="cg-dot" cx="315" cy="7.5" r="1.7"/>' +
+      '<rect class="cg-row" x="318" y="23" width="90" height="12" rx="6"/>' +
+      '<rect class="cg-sel" x="318" y="39" width="90" height="12" rx="6"/>' +
+      '<rect class="cg-row" x="318" y="55" width="90" height="12" rx="6"/></g>' +
+      '<text x="57" y="92" text-anchor="middle">Sign in</text>' +
+      '<text x="210" y="92" text-anchor="middle">Authorise</text>' +
+      '<text x="363" y="92" text-anchor="middle">Pick the page</text>' +
+      "</svg>";
+    return wrap;
+  }
+
+  /** One platform, up close: what's connected, or what to do about it. */
+  function accountSheet(row) {
+    var body = HL.el("div", "cg");
+
+    // The modal's own title already says which platform this is, so the
+    // header carries the state and what the platform is for instead.
+    var head = HL.el("div", "cg-head");
+    head.appendChild(socMark(row.id, row.connected));
+    var ht = HL.el("div");
+    ht.appendChild(HL.el("b", null,
+      row.connected ? "Connected" : row.connectable ? "Not connected" : "Unavailable"));
+    if (row.desc) ht.appendChild(HL.el("span", "cg-sub", row.desc));
+    head.appendChild(ht);
+    body.appendChild(head);
+
+    if (row.connected) {
+      var live = HL.el("div", "cg-live");
+      row.accounts.forEach(function (a) {
+        var r = HL.el("div", "cg-acct");
+        r.appendChild(HL.el("span", "cg-dotok"));
+        r.appendChild(HL.el("span", "cg-acct-n", a.name || "Unnamed account"));
+        live.appendChild(r);
+      });
+      if (!row.accounts.length) live.appendChild(HL.el("span", "fine", "Connected, but the engine didn't name the account."));
+      body.appendChild(live);
+      var mg = HL.el("button", "btn ghost sm", "Manage in Connections");
+      mg.type = "button";
+      mg.addEventListener("click", function () { HL.closeModal(); location.hash = "#/integrations"; });
+      body.appendChild(mg);
+      return body;
     }
 
+    body.appendChild(connectDiagram());
+
+    if (row.connectable) {
+      body.appendChild(HL.el("p", "cg-note", "No password is shared with HarperLinks."));
+      var go = HL.el("button", "btn", "Connect " + row.label);
+      go.type = "button";
+      // The working OAuth lives on the Connections page. A second copy of a
+      // popup-plus-postMessage handshake is a second thing to keep correct,
+      // so this hands over rather than forks it.
+      go.addEventListener("click", function () { HL.closeModal(); location.hash = "#/integrations"; });
+      body.appendChild(go);
+    } else {
+      // `how` is the server's own sentence about why it can't finish. The two
+      // socialplanner OAuth scopes are the usual reason and they're ours to
+      // fix, so there is deliberately no button here to press.
+      var blocked = HL.el("div", "cg-blocked");
+      blocked.appendChild(HL.el("span", "cg-dotwarn"));
+      blocked.appendChild(HL.el("span", null, row.how || "This can't be connected yet."));
+      body.appendChild(blocked);
+    }
+    return body;
+  }
+
+  function buildAccountStrip(rows) {
+    var sec = HL.el("section", "soc-sec soc-accts");
+    var h = HL.el("div", "soc-accts-h");
+    h.appendChild(HL.el("h3", "soc-h", "Accounts"));
+    var n = rows.filter(function (r) { return r.connected; }).length;
+    h.appendChild(HL.el("span", "soc-count", n + " of " + rows.length + " live"));
+    sec.appendChild(h);
+
+    var strip = HL.el("div", "acct-strip");
+    rows.forEach(function (r) {
+      var card = HL.el("button", "acct" + (r.connected ? " on" : ""));
+      card.type = "button";
+      card.appendChild(socMark(r.id, r.connected));
+      card.appendChild(HL.el("span", "acct-n", r.label));
+      card.appendChild(HL.el("span", "acct-s",
+        r.connected
+          ? (r.accounts[0] && r.accounts[0].name) || "Connected"
+          : r.connectable ? "Connect" : "Unavailable"));
+      card.setAttribute("aria-label", r.label + " — " +
+        (r.connected ? "connected" : "not connected, open setup"));
+      card.addEventListener("click", function () {
+        HL.modal(r.label, accountSheet(r));
+      });
+      strip.appendChild(card);
+    });
+    sec.appendChild(strip);
+
+    if (!n) {
+      var note = HL.el("button", "acct-cta");
+      note.type = "button";
+      note.innerHTML = '<span class="acct-cta-t">Nothing is connected — posts run as previews</span>' +
+        '<span class="acct-cta-g">Set one up</span>';
+      note.addEventListener("click", function () {
+        var first = rows.filter(function (r) { return r.connectable; })[0] || rows[0];
+        HL.modal(first.label, accountSheet(first));
+      });
+      sec.appendChild(note);
+    }
+    return sec;
+  }
+
+  /* ---- OVERVIEW ----
+     Accounts first, because "is my Instagram actually on?" is the question
+     people open this page with. Then three numbers, then the week. */
+  function buildOverview(posts, profile, rows, go) {
+    var root = HL.el("div", "soc-pane");
+    root.appendChild(buildAccountStrip(rows));
+
+    var alert = topAlert(posts, profile);
+    if (alert) {
+      var a = HL.el("button", "soc-alert " + alert.tone);
+      a.type = "button";
+      a.appendChild(HL.el("span", "soc-alert-d"));
+      a.appendChild(HL.el("span", "soc-alert-t", alert.text));
+      a.appendChild(HL.el("span", "soc-alert-g", "›"));
+      a.addEventListener("click", function () {
+        if (alert.tab) go(alert.tab); else location.hash = alert.go;
+      });
+      root.appendChild(a);
+    }
+
+    var next = futureScheduled(posts)[0];
+    var stats = HL.el("div", "soc-stats");
+    [
+      { n: countBy(posts, "published"), l: "Published" },
+      { n: countBy(posts, "scheduled"), l: "Scheduled",
+        sub: next ? HL.fmtDay(next.scheduledAt) : null },
+      { n: countBy(posts, "draft"), l: "Drafts" },
+    ].forEach(function (s) {
+      var c = HL.el("div", "soc-stat");
+      c.appendChild(HL.el("b", null, String(s.n)));
+      c.appendChild(HL.el("span", "soc-stat-l", s.l));
+      if (s.sub) c.appendChild(HL.el("span", "soc-stat-s", s.sub));
+      stats.appendChild(c);
+    });
+    root.appendChild(stats);
+
     var up = HL.el("section", "soc-sec");
-    up.appendChild(HL.el("h3", "soc-h", "Upcoming content"));
-    var next5 = futureScheduled(posts).slice(0, 5);
-    if (!next5.length) {
-      var e1 = HL.el("div", "empty-note");
-      e1.appendChild(HL.el("b", null, "Your calendar is clear"));
-      e1.appendChild(HL.el("p", null, "Let Sage plan your next week of content, or write one yourself in the Studio."));
-      var e1b = HL.el("button", "btn sm", "Open Content Studio");
+    var uh = HL.el("div", "soc-accts-h");
+    uh.appendChild(HL.el("h3", "soc-h", "Next up"));
+    var next4 = futureScheduled(posts).slice(0, 4);
+    if (next4.length) {
+      var all = HL.el("button", "soc-link", "Calendar ›");
+      all.type = "button";
+      all.addEventListener("click", function () { go("calendar"); });
+      uh.appendChild(all);
+    }
+    up.appendChild(uh);
+
+    if (!next4.length) {
+      var e1 = HL.el("div", "soc-empty");
+      e1.appendChild(HL.el("span", "soc-empty-t", "Nothing scheduled"));
+      var e1b = HL.el("button", "btn sm", "Write a post");
       e1b.addEventListener("click", function () { go("studio"); });
       e1.appendChild(e1b);
       up.appendChild(e1);
     } else {
       var list = HL.el("div", "soc-list");
-      next5.forEach(function (p) {
-        var row = HL.el("div", "soc-row");
-        row.appendChild(HL.el("span", "soc-plat " + (p.platform || ""), (p.platform || "?").slice(0, 2).toUpperCase()));
+      next4.forEach(function (p) {
+        var row = HL.el("button", "soc-row");
+        row.type = "button";
+        row.appendChild(socMark(p.platform, true));
         var body = HL.el("div", "soc-rb");
-        body.appendChild(HL.el("span", "soc-cap", (p.content || "").slice(0, 130)));
+        body.appendChild(HL.el("span", "soc-cap", (p.content || "").slice(0, 110)));
         body.appendChild(HL.el("span", "soc-when", fmtDay(p.scheduledAt)));
         row.appendChild(body);
-        var ed = HL.el("button", "btn ghost sm", "Manage");
-        ed.addEventListener("click", function () { go("queue"); });
-        row.appendChild(ed);
+        row.addEventListener("click", function () { postEditor(p, function () { go("overview"); }); });
         list.appendChild(row);
       });
       up.appendChild(list);
     }
     root.appendChild(up);
+    return root;
+  }
 
-    var rec = HL.el("section", "soc-sec");
-    rec.appendChild(HL.el("h3", "soc-h", "Sage recommends"));
-    var rl = HL.el("div", "soc-list");
-    recommendations(posts, profile, conn).forEach(function (r) {
-      var row = HL.el("div", "soc-rec " + (r.tone || ""));
-      row.appendChild(HL.el("span", "soc-rec-dot"));
-      row.appendChild(HL.el("span", "soc-rec-t", r.text));
-      var b = HL.el("button", "btn ghost sm", r.cta);
-      b.addEventListener("click", function () { if (r.tab) go(r.tab); else location.hash = r.go; });
-      row.appendChild(b);
-      rl.appendChild(row);
+  /* ---- MESSAGES ----
+     Real DMs out of /api/inbox: Instagram and Facebook conversations, plus
+     SMS, WhatsApp and email on the same wire. It refuses on a shared
+     GoHighLevel location — see src/inbox.js, where one business's messages
+     can't be told from another's — and that refusal is shown as written
+     rather than softened into an empty list. */
+  var CHAN_LABEL = {
+    instagram: "Instagram", facebook: "Facebook", whatsapp: "WhatsApp",
+    sms: "SMS", email: "Email", webchat: "Web chat", call: "Call",
+    google: "Google", review: "Review",
+  };
+
+  function chanMark(channel) {
+    if (SOC_ICONS[channel]) return socMark(channel, true);
+    var el = HL.el("span", "soc-mark chan");
+    el.textContent = (CHAN_LABEL[channel] || channel || "?").slice(0, 2);
+    return el;
+  }
+
+  function threadSheet(conv, canReply) {
+    var body = HL.el("div", "dm");
+    var log = HL.el("div", "dm-log");
+    log.appendChild(HL.el("span", "fine", "Loading…"));
+    body.appendChild(log);
+
+    HL.api("/api/inbox/" + encodeURIComponent(conv.id)).then(function (out) {
+      log.innerHTML = "";
+      if (!out.ok) { log.appendChild(HL.el("span", "fine", out.message || "Couldn't open that.")); return; }
+      if (!(out.messages || []).length) { log.appendChild(HL.el("span", "fine", "No messages in this thread.")); return; }
+      out.messages.forEach(function (m) {
+        var b = HL.el("div", "dm-msg " + (m.inbound ? "in" : "out"));
+        if (m.call) {
+          b.classList.add("dm-call");
+          b.textContent = "Call — " + m.call.status +
+            (m.call.seconds ? " (" + m.call.seconds + "s)" : "");
+        } else {
+          b.textContent = m.body || "(no text)";
+        }
+        log.appendChild(b);
+      });
+      log.scrollTop = log.scrollHeight;
+    }).catch(function (e) {
+      log.innerHTML = "";
+      log.appendChild(HL.el("span", "fine", e.message || "Couldn't open that."));
     });
-    rec.appendChild(rl);
-    root.appendChild(rec);
+
+    if (canReply && conv.contactId) {
+      var form = HL.el("form", "dm-send");
+      var inp = HL.el("input", "input");
+      inp.placeholder = "Reply on " + (CHAN_LABEL[conv.channel] || conv.channel) + "…";
+      var send = HL.el("button", "btn sm", "Send");
+      send.type = "submit";
+      form.appendChild(inp);
+      form.appendChild(send);
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var text = inp.value.trim();
+        if (!text) return;
+        send.disabled = true;
+        HL.post("/api/inbox/reply", { contactId: conv.contactId, channel: conv.channel, message: text })
+          .then(function (out) {
+            send.disabled = false;
+            if (!out.ok) return HL.toast(out.error || "Couldn't send that", true);
+            inp.value = "";
+            var b = HL.el("div", "dm-msg out", text);
+            log.appendChild(b);
+            log.scrollTop = log.scrollHeight;
+          })
+          .catch(function (err) { send.disabled = false; HL.toast(err.message || "Couldn't send that", true); });
+      });
+      body.appendChild(form);
+    } else {
+      body.appendChild(HL.el("p", "fine", "Reading only — replying isn't permitted on this account yet."));
+    }
+    return body;
+  }
+
+  function buildInbox(rows) {
+    var root = HL.el("div", "soc-pane");
+    var sec = HL.el("section", "soc-sec");
+    var h = HL.el("div", "soc-accts-h");
+    h.appendChild(HL.el("h3", "soc-h", "Messages"));
+    var count = HL.el("span", "soc-count", "");
+    h.appendChild(count);
+    sec.appendChild(h);
+    var list = HL.el("div", "soc-list");
+    list.appendChild(HL.el("div", "soc-empty", "Loading…"));
+    sec.appendChild(list);
+    root.appendChild(sec);
+
+    HL.api("/api/inbox?limit=25").then(function (out) {
+      list.innerHTML = "";
+      if (!out.ok) {
+        var box = HL.el("div", "soc-blocked");
+        box.appendChild(HL.el("span", "cg-dotwarn"));
+        var bt = HL.el("div");
+        bt.appendChild(HL.el("span", "soc-blocked-t", out.message || "Messages aren't available yet."));
+        box.appendChild(bt);
+        if (out.reason === "no-engine") {
+          var cb = HL.el("button", "btn sm", "Connect an account");
+          cb.addEventListener("click", function () {
+            var first = rows.filter(function (r) { return r.connectable; })[0] || rows[0];
+            HL.modal(first.label, accountSheet(first));
+          });
+          box.appendChild(cb);
+        }
+        list.appendChild(box);
+        return;
+      }
+      var convs = out.conversations || [];
+      var unread = convs.reduce(function (s, c) { return s + (c.unread || 0); }, 0);
+      count.textContent = unread ? unread + " unread" : convs.length + " conversations";
+      if (!convs.length) {
+        list.appendChild(HL.el("div", "soc-empty", "No messages yet"));
+        return;
+      }
+      convs.forEach(function (c) {
+        var row = HL.el("button", "soc-row dm-row" + (c.unread ? " unread" : ""));
+        row.type = "button";
+        row.appendChild(chanMark(c.channel));
+        var body = HL.el("div", "soc-rb");
+        var top = HL.el("div", "dm-top");
+        top.appendChild(HL.el("span", "dm-name", c.name));
+        top.appendChild(HL.el("span", "dm-chan", CHAN_LABEL[c.channel] || c.channel));
+        body.appendChild(top);
+        body.appendChild(HL.el("span", "soc-cap", (c.lastMessage || "").slice(0, 110) || "—"));
+        row.appendChild(body);
+        if (c.unread) row.appendChild(HL.el("span", "dm-badge", String(c.unread)));
+        row.addEventListener("click", function () {
+          HL.modal(c.name, threadSheet(c, out.canReply));
+        });
+        list.appendChild(row);
+      });
+    }).catch(function (e) {
+      list.innerHTML = "";
+      list.appendChild(HL.el("div", "soc-empty", e.message || "Couldn't load messages"));
+    });
     return root;
   }
 
@@ -1011,12 +1309,22 @@
     SOC_PLATFORMS.forEach(function (p) {
       var b = HL.el("button", "plat");
       b.type = "button";
-      b.appendChild(HL.el("span", "plat-g " + p.id, p.glyph));
+      var mark = socMark(p.id, false);
+      b.appendChild(mark);
       b.appendChild(document.createTextNode(p.label));
       b.addEventListener("click", function () {
         var i = picked.indexOf(p.id);
-        if (i >= 0) { picked.splice(i, 1); b.classList.remove("on"); }
-        else { picked.push(p.id); b.classList.add("on"); }
+        if (i >= 0) {
+          picked.splice(i, 1);
+          b.classList.remove("on");
+          mark.classList.remove("live");
+          mark.style.color = "";
+        } else {
+          picked.push(p.id);
+          b.classList.add("on");
+          mark.classList.add("live");
+          if (SOC_BRAND[p.id]) mark.style.color = SOC_BRAND[p.id];
+        }
         paintPreview();
       });
       plats.appendChild(b);
@@ -1074,8 +1382,7 @@
     acts.appendChild(schedB);
     left.appendChild(acts);
     left.appendChild(HL.el("p", "fine",
-      "Nothing here publishes on its own. A scheduled post goes into the queue and only leaves it at the " +
-      "time you set — and only to a platform you've actually connected."));
+      "Nothing publishes on its own, and only to a platform you've connected."));
     root.appendChild(left);
 
     var right = HL.el("div", "studio-prev");
@@ -1106,23 +1413,18 @@
   function buildAnalytics(posts) {
     var root = HL.el("div", "soc-pane");
     var box = HL.el("div", "empty-note");
-    box.appendChild(HL.el("b", null, "No performance data to show"));
+    box.appendChild(HL.el("b", null, "No performance data yet"));
     box.appendChild(HL.el("p", null,
-      "Reach, impressions, followers, likes, comments, shares, saves, profile visits and link clicks all come " +
-      "from the platforms. HarperLinks doesn't receive any of them, and nothing in the app stores them, so " +
-      "there is nothing real to chart."));
-    box.appendChild(HL.el("p", null,
-      "Two things are needed: a connected account with read permission, and a sync that pulls performance " +
-      "back in. The first is in Connections. The second isn't built yet — I'd rather say that than draw you " +
-      "a graph of numbers I made up."));
-    var b = HL.el("button", "btn sm", "Go to Connections");
+      "Reach, followers and engagement come from the platforms. Nothing sends them to us, so there is " +
+      "nothing real to chart. It needs a connected account plus a sync that pulls performance back — " +
+      "the sync isn't built."));
+    var b = HL.el("button", "btn sm", "Connections");
     b.addEventListener("click", function () { location.hash = "#/integrations"; });
     box.appendChild(b);
     root.appendChild(box);
 
     var mine = HL.el("section", "soc-sec");
-    mine.appendChild(HL.el("h3", "soc-h", "What we can tell you"));
-    mine.appendChild(HL.el("p", "fine", "From HarperLinks' own publishing records, not from any platform."));
+    mine.appendChild(HL.el("h3", "soc-h", "From our own records"));
     var grid = HL.el("div", "perf-grid");
     [["Posts written", posts.length], ["Published", countBy(posts, "published")],
      ["Scheduled ahead", countBy(posts, "scheduled")], ["Failed", countBy(posts, "failed")]]
@@ -1147,72 +1449,6 @@
     return root;
   }
 
-  /* ---- BRAND PROFILE — real, and saved ---- */
-  function buildBrand(profile, knowledge) {
-    var root = HL.el("div", "soc-pane");
-    root.appendChild(HL.el("p", "fine",
-      "Sage writes from this. It's saved to your account and used automatically, so you shouldn't have to " +
-      "explain your business in the chat twice."));
-
-    var form = HL.el("div", "brand-grid");
-    var fields = [];
-    function field(key, label, hint, kind, source, isList) {
-      var wrap = HL.el("div", "fld" + (kind === "area" ? " wide" : ""));
-      wrap.appendChild(HL.el("label", "fld-l", label));
-      var el = kind === "area" ? document.createElement("textarea") : document.createElement("input");
-      if (kind === "area") el.rows = 3;
-      el.className = "input";
-      var val = source[key];
-      el.value = Array.isArray(val) ? val.join(", ") : (val == null ? "" : val);
-      if (hint) el.placeholder = hint;
-      wrap.appendChild(el);
-      form.appendChild(wrap);
-      fields.push({ key: key, el: el, list: !!isList, target: source === profile ? "p" : "k" });
-    }
-    function heading(t) { form.appendChild(HL.el("h4", "brand-h", t)); }
-
-    heading("Business");
-    field("name", "Business name", "Rosie's Florist", "text", profile);
-    field("businessType", "Industry", "Florist", "text", profile);
-    field("location", "Location", "Perth, WA", "text", profile);
-    field("tagline", "Tagline", "Flowers that say it properly", "text", profile);
-    field("services", "Products and services", "bouquets, weddings, same-day delivery", "text", profile, true);
-    field("audience", "Target audience", "who you're actually selling to", "area", profile);
-
-    heading("Voice");
-    field("tone", "Brand voice", "warm, plain-spoken, never salesy", "area", profile);
-    field("brandVoice", "Writing style notes", "short sentences, Australian spelling", "area", knowledge);
-    field("keywords", "Words to lean on", "handmade, local, seasonal", "text", profile, true);
-
-    heading("Detail Sage can quote");
-    field("description", "Business description", "what you do, in a sentence or two", "area", knowledge);
-    field("policies", "Policies", "refunds, delivery, cancellations", "area", knowledge);
-    field("locations", "Locations", "where you operate", "area", knowledge);
-    root.appendChild(form);
-
-    var bar = HL.el("div", "brand-bar");
-    var saveB = HL.el("button", "btn", "Save brand profile");
-    saveB.addEventListener("click", function () {
-      var p = {}, k = {};
-      fields.forEach(function (f) {
-        var v = f.el.value;
-        var out = f.list ? v.split(",").map(function (s) { return s.trim(); }).filter(Boolean) : v.trim();
-        (f.target === "p" ? p : k)[f.key] = out;
-      });
-      saveB.disabled = true; saveB.textContent = "Saving…";
-      Promise.all([HL.post("/api/profile", p, "PUT"), HL.post("/api/knowledge", k, "PUT")])
-        .then(function () { HL.toast("Saved — Sage writes from this now"); })
-        .catch(function (err) { HL.toast(err.message || "Couldn't save", true); })
-        .then(function () { saveB.disabled = false; saveB.textContent = "Save brand profile"; });
-    });
-    bar.appendChild(saveB);
-    if (profile.sourceUrl) {
-      bar.appendChild(HL.el("span", "fine", "Last learned from " + profile.sourceUrl +
-        (profile.ingestedAt ? " on " + new Date(profile.ingestedAt).toLocaleDateString() : "")));
-    }
-    root.appendChild(bar);
-    return root;
-  }
 
   HL.pages.social = {
     title: "Social",
@@ -1220,17 +1456,17 @@
       return Promise.all([
         HL.api("/api/posts"),
         HL.api("/api/profile"),
-        HL.api("/api/connections").catch(function () { return null; }),
-        HL.api("/api/knowledge").catch(function () { return {}; }),
+        // Live, and it names the accounts. /api/connections reads a cache that
+        // can still say "connected" after an account is gone.
+        HL.api("/api/integrations").catch(function () { return []; }),
       ]).then(function (res) {
         postsCache = res[0];
-        var profile = res[1], conn = res[2], knowledge = res[3];
+        var profile = res[1], rows = socialRows(res[2]);
         var root = HL.el("div", "soc");
 
         var head = HL.el("div", "soc-head");
         var ht = HL.el("div");
-        ht.appendChild(HL.el("h2", null, "Social Media"));
-        ht.appendChild(HL.el("p", null, "Manage your content, campaigns and social presence with Sage."));
+        ht.appendChild(HL.el("h2", null, "Social"));
         head.appendChild(ht);
         var mk = HL.el("button", "btn", "Create post");
         mk.addEventListener("click", function () { show("studio"); });
@@ -1254,12 +1490,12 @@
             c.classList.toggle("on", c.dataset.tab === id);
           });
           pane.innerHTML = "";
-          if (id === "overview") pane.appendChild(buildOverview(postsCache, profile, conn, show));
+          if (id === "overview") pane.appendChild(buildOverview(postsCache, profile, rows, show));
+          else if (id === "inbox") pane.appendChild(buildInbox(rows));
           else if (id === "studio") pane.appendChild(buildStudio(profile, refresh));
           else if (id === "calendar") pane.appendChild(buildCalendar());
           else if (id === "queue") pane.appendChild(buildQueue(refresh));
           else if (id === "analytics") pane.appendChild(buildAnalytics(postsCache));
-          else if (id === "brand") pane.appendChild(buildBrand(profile, knowledge));
         }
 
         // Tabs are real URLs so they're linkable and the back button works.
@@ -1290,22 +1526,25 @@
           nav.appendChild(b);
         });
 
+        // Brand voice is one form in Settings now, not a second copy here.
+        // Styled as a link out, because pressing it leaves this page and a
+        // tab that teleports you somewhere else is a trap.
+        var bl = HL.el("button", "soc-tab out", "Brand voice ↗");
+        bl.type = "button";
+        bl.title = "Opens Settings → Business Profile";
+        bl.addEventListener("click", function () { location.hash = "#/settings?s=profile"; });
+        nav.appendChild(bl);
+
         paint(current);
 
         // Sage stays on every tab — she's the point of the section, not a
         // panel you have to go back to the Overview for.
         var sage = HL.el("section", "soc-sec soc-sage");
-        sage.appendChild(HL.el("h3", "soc-h", "Sage — your social media manager"));
+        sage.appendChild(HL.el("h3", "soc-h", "Sage"));
         sage.appendChild(HL.buildChat({
           employee: "social",
-          greet: "G'day! I write posts and video scripts in your brand voice, plan the week and run the calendar.",
-          chips: [
-            "Create my content plan for next week",
-            "Give me 10 viral TikTok ideas",
-            "Write 5 Instagram posts",
-            "Create a promotional campaign",
-            "Help me grow my audience",
-          ],
+          greet: "I write posts in your brand voice and plan the week.",
+          chips: ["Plan next week", "5 Instagram posts", "10 TikTok ideas"],
           placeholder: "Message Sage…",
           onWorkDone: refresh,
         }));
