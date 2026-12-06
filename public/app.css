@@ -4316,3 +4316,127 @@ body { background: var(--bg); }
 .cp-meta{ grid-template-columns:repeat(2,minmax(0,1fr)) }
 .cp-meta .input, .cp-meta .select{ width:100%;min-width:0;box-sizing:border-box }
 .cp-add .input{ min-width:0 }
+/* ======================= Website page — vibrance pass =======================
+   Scoped to .wsite throughout, because every other page shares .btn, .panel
+   and .wchip. A global edit here would silently restyle the whole dashboard;
+   the brief was this page only.
+
+   Layout is deliberately untouched — no widths, no grids, no flex, no margins.
+   What changes is colour, border, depth and hover. Colours come from the
+   tokens (--accent is #0A6DD8), so this stays the brand blue rather than
+   introducing a second one.
+========================================================================== */
+
+/* ---- status chips ---- the state should be readable across the room */
+.wsite .wchip{padding:6px 13px;font-weight:700}
+.wsite .wchip.live{color:#0B6B4F;background:color-mix(in srgb,var(--ok) 14%,#FFFFFF);
+  border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.wsite .wchip.draft{color:#8A5A12;background:color-mix(in srgb,var(--warn) 15%,#FFFFFF);
+  border-color:color-mix(in srgb,var(--warn) 48%,transparent)}
+.wsite .wchip.ext{color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,#FFFFFF);
+  border-color:color-mix(in srgb,var(--accent) 38%,transparent)}
+.wsite .wchip.none{color:var(--muted);background:var(--ink-soft);border-color:var(--border)}
+
+/* ---- device switcher ---- a proper segmented control: the selected device
+   rides on a raised white pill instead of a flat tint */
+.wsite .wdevs{background:var(--ink-soft);border-color:var(--border)}
+.wsite .wdev:hover{background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--accent)}
+.wsite .wdev.on{background:var(--panel);color:var(--accent);
+  box-shadow:0 1px 3px rgba(14,17,22,.16),0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent)}
+
+/* ---- the stage ---- a warmer, wider halo and a crisper edge */
+.wsite .wstage{border-color:color-mix(in srgb,var(--accent) 16%,var(--border));
+  box-shadow:0 1px 2px rgba(14,17,22,.05),0 30px 76px rgba(14,17,22,.14)}
+.wsite .wstage::after{
+  background:radial-gradient(ellipse 60% 70% at 28% 8%,color-mix(in srgb,var(--accent) 34%,transparent),transparent 70%),
+             radial-gradient(ellipse 60% 70% at 78% 92%,color-mix(in srgb,var(--accent2) 24%,transparent),transparent 70%);
+  filter:blur(38px)}
+
+/* ---- browser chrome ---- reads as real chrome, not a grey strip */
+.wsite .wbar{background:linear-gradient(180deg,#FFFFFF 0%,var(--ink-soft) 100%)}
+.wsite .wdots i:nth-child(1){background:#FF5F56}
+.wsite .wdots i:nth-child(2){background:#FFBD2E}
+.wsite .wdots i:nth-child(3){background:#27C93F}
+.wsite .waddr{background:#FFFFFF;border:1px solid var(--border);color:var(--muted);
+  box-shadow:inset 0 1px 2px rgba(14,17,22,.05)}
+
+/* ---- the two icon buttons in the chrome ---- */
+.wsite .wact{background:#FFFFFF;border-color:var(--border);box-shadow:0 1px 2px rgba(14,17,22,.05)}
+.wsite .wact:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent);
+  background:color-mix(in srgb,var(--accent) 9%,#FFFFFF);
+  box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 22%,transparent)}
+
+/* ---- buttons ---- primary keeps the brand gradient and gains real depth;
+   ghost stops being a flat white rectangle */
+.wsite .btn{box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 30%,transparent),
+  inset 0 1px 0 rgba(255,255,255,.26)}
+.wsite .btn:hover{box-shadow:0 12px 28px color-mix(in srgb,var(--accent) 38%,transparent),
+  inset 0 1px 0 rgba(255,255,255,.3)}
+.wsite .btn:disabled{box-shadow:none}
+.wsite .btn.ghost{background:linear-gradient(180deg,#FFFFFF 0%,var(--ink-soft) 100%);
+  border-color:var(--border);color:var(--text);box-shadow:0 1px 2px rgba(14,17,22,.06)}
+.wsite .btn.ghost:hover{color:var(--accent);
+  border-color:color-mix(in srgb,var(--accent) 42%,transparent);
+  background:linear-gradient(180deg,#FFFFFF 0%,color-mix(in srgb,var(--accent) 10%,#FFFFFF) 100%);
+  box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 18%,transparent)}
+.wsite .ingest-btn{box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 30%,transparent),
+  inset 0 1px 0 rgba(255,255,255,.26)}
+.wsite .ingest-btn:hover{box-shadow:0 12px 28px color-mix(in srgb,var(--accent) 38%,transparent)}
+
+/* ---- the scan verdict line ---- the verdict should carry its own colour */
+.wsite .wscan-line.ok{background:color-mix(in srgb,var(--ok) 9%,#FFFFFF);
+  border-color:color-mix(in srgb,var(--ok) 42%,transparent)}
+.wsite .wscan-line.warn{background:color-mix(in srgb,var(--warn) 10%,#FFFFFF);
+  border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.wsite .wscan-line.bad{background:color-mix(in srgb,var(--bad) 9%,#FFFFFF);
+  border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+
+/* ---- the composer ---- its animated ring was almost invisible at 90% */
+.wsite .wask-form{box-shadow:0 20px 54px rgba(14,17,22,.10),
+  0 0 44px color-mix(in srgb,var(--accent) 16%,transparent),inset 0 1px 0 rgba(255,255,255,.6)}
+.wsite .wask-form::before{opacity:1;
+  filter:drop-shadow(0 0 7px color-mix(in srgb,var(--accent) 60%,transparent))}
+.wsite .wask-form:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,transparent);
+  box-shadow:0 22px 58px rgba(14,17,22,.13),0 0 56px color-mix(in srgb,var(--accent) 26%,transparent)}
+
+/* ---- suggestion chips ---- they were white-on-white */
+.wsite .wchip-s{background:linear-gradient(180deg,#FFFFFF 0%,var(--ink-soft) 100%);
+  border-color:var(--border);color:var(--muted);box-shadow:0 1px 2px rgba(14,17,22,.05)}
+.wsite .wchip-s:hover{color:var(--accent);
+  border-color:color-mix(in srgb,var(--accent) 45%,transparent);
+  background:linear-gradient(180deg,#FFFFFF 0%,color-mix(in srgb,var(--accent) 12%,#FFFFFF) 100%);
+  box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 20%,transparent)}
+
+/* ---- the lower panels ---- a brand hairline along the top edge, a tinted
+   surface and a real shadow, so they read as cards rather than outlines */
+.wsite .wtools .panel{position:relative;
+  background:linear-gradient(180deg,#FFFFFF 0%,color-mix(in srgb,var(--accent) 3%,#FFFFFF) 100%);
+  border-color:color-mix(in srgb,var(--accent) 15%,var(--border));
+  box-shadow:0 1px 2px rgba(14,17,22,.04),0 12px 30px rgba(14,17,22,.07)}
+.wsite .wtools .panel::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;
+  border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--grad);opacity:.75;pointer-events:none}
+.wsite .wtools .panel:hover{border-color:color-mix(in srgb,var(--accent) 28%,transparent);
+  box-shadow:0 2px 4px rgba(14,17,22,.05),0 18px 40px color-mix(in srgb,var(--accent) 14%,transparent)}
+.wsite .wtools .panel-head h2{font-weight:700;color:var(--text)}
+
+/* ---- panel internals ---- */
+/* the version divider was #FFFFFF on #FFFFFF, so it never drew at all */
+.wsite .wver{border-bottom-color:var(--border-soft)}
+.wsite .dom-row code{background:color-mix(in srgb,var(--accent) 10%,#FFFFFF);color:var(--accent);
+  border:1px solid color-mix(in srgb,var(--accent) 28%,transparent);font-weight:600}
+.wsite .pf-tag{background:color-mix(in srgb,var(--accent) 10%,#FFFFFF);
+  border-color:color-mix(in srgb,var(--accent) 30%,transparent);font-weight:600}
+.wsite .input{background:#FFFFFF;border-color:var(--border);
+  box-shadow:inset 0 1px 2px rgba(14,17,22,.05)}
+.wsite .input:focus{border-color:color-mix(in srgb,var(--accent) 50%,transparent);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 12%,transparent)}
+
+/* ---- the two empty / not-embeddable states ---- */
+.wsite .wempty h3{letter-spacing:-.02em}
+.wsite .wsc-globe{filter:none}
+
+/* The domain row's button is a .btn, not the .ingest-btn next to it, so it
+   never got the flex-shrink:0 that stops a button being crushed by the input
+   beside it — at four-panel width "Connect my domain" wrapped onto three
+   lines. Same treatment as .ingest-btn, nothing moves. */
+.wsite .ingest-row .btn{flex:none;white-space:nowrap}
