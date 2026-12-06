@@ -2570,7 +2570,14 @@
           body.appendChild(r1);
           var r2 = HL.el("div", "frow"); r2.appendChild(HL.field("Service", service)); r2.appendChild(HL.field("Duration", dur));
           body.appendChild(r2);
-          body.appendChild(HL.field(appt ? "New time (leave blank to keep " + HL.fmtWhen(appt.startsAt) + ")" : "When", when));
+          var whenField = HL.field(appt ? "New time (leave blank to keep " + HL.fmtWhen(appt.startsAt) + ")" : "When", when);
+          body.appendChild(whenField);
+          if (profile.timezone) {
+            var tzNote = HL.el("div");
+            tzNote.style.cssText = "font-size:11px;color:#666;margin-top:-8px;padding:0 2px";
+            tzNote.textContent = "Times are in " + profile.timezone;
+            body.appendChild(tzNote);
+          }
 
           HL.modal(appt ? "Reschedule / edit" : "Book appointment", body, function () {
             if (appt) {
