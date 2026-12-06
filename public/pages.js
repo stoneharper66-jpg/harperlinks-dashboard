@@ -743,7 +743,57 @@
 
   function statusOf(e) {
     if (!e.ready) return { cls: "wait", label: "Setup needed" };
-    return e.enabled ? { cls: "ok", label: "On duty" } : { cls: "off", label: "Paused" };
+    if (!e.enabled) return { cls: "off", label: "Paused" };
+    // Switched on but outside their hours. Saying "On duty" here would be a
+    // lie the guard would then contradict, so the card says what's true.
+    if (e.onDuty === false) return { cls: "rest", label: "Off shift" };
+    return { cls: "ok", label: "On duty" };
+  }
+
+  /* ---- reading workflows as an employee's work -------------------------
+     `staff` is the engine's own map of which step runs as which employee,
+     served by /api/workflow-options. Everything below is derived from it and
+     from the run history the engine actually writes — there is no
+     per-employee workflow record to read, and inventing one would put a
+     confident number on the page that nothing backs. */
+
+  function staffOf(actionType, staff) {
+    return (staff || {})[String(actionType || "").split(":")[0]] || null;
+  }
+
+  // The steps in this workflow that run as this employee.
+  function stepsFor(wf, empId, staff) {
+    return (wf.actions || []).filter(function (a) { return staffOf(a.type, staff) === empId; });
+  }
+
+  function workflowsFor(empId, workflows, staff) {
+    return (workflows || []).filter(function (w) { return stepsFor(w, empId, staff).length > 0; });
+  }
+
+  // Steps this employee actually performed in the last `days` days. Counts
+  // results, not runs: one run of a two-step workflow is two pieces of work,
+  // and a step that failed is not a step that happened.
+  function runStats(empId, workflows, staff, days) {
+    var since = Date.now() - days * 86400e3;
+    var ok = 0, failed = 0;
+    (workflows || []).forEach(function (w) {
+      (w.runs || []).forEach(function (r) {
+        if (new Date(r.at).getTime() < since) return;
+        (r.results || []).forEach(function (s) {
+          if (staffOf(s.action, staff) !== empId) return;
+          if (s.ok) ok++; else failed++;
+        });
+      });
+    });
+    return { ok: ok, failed: failed, total: ok + failed };
+  }
+
+  // Does any automation step at all run as this employee? Four of the six
+  // have none in this build, and a "0" would read as "ran nothing this week"
+  // rather than "this doesn't apply to them".
+  function isStaffed(empId, staff) {
+    for (var k in staff) if (staff[k] === empId) return true;
+    return false;
   }
 
   /* The autonomy selector: three real choices, each explained, saving to the
@@ -787,31 +837,68 @@
     return wrap;
   }
 
+  /* ================= THE TEAM ===============================================
+     Six cards, and on each one the four things an owner actually wants to
+     know before touching anything: how much it decides alone, when it works,
+     how much of the business runs through it, and whether that worked.
+
+     Every one of those is read from a stored record. Where a number doesn't
+     exist for an employee — four of the six staff no automated step in this
+     build — the cell says so instead of printing a confident zero.
+  ========================================================================= */
+
+  // The pipeline, said once, in the order it actually happens. Each step is a
+  // real stage in src/guard.js and src/events.js, which is why it can be
+  // written this plainly.
+  var HOW_IT_WORKS = [
+    { n: "1", t: "Something happens",
+      d: "A lead lands, a post goes out, an appointment is booked — or you just ask in chat." },
+    { n: "2", t: "The right specialist picks it up",
+      d: "Flynn takes leads, Sage takes content. The automation engine decides who, from the step itself." },
+    { n: "3", t: "Their autonomy is checked",
+      d: "Asks first, routine alone, or full autonomy. You set it per employee, and it's a ceiling, not a suggestion." },
+    { n: "4", t: "Their hours are checked",
+      d: "Off shift, the work waits until they're back on. Looking things up is always allowed." },
+    { n: "5", t: "It gets done — or it comes to you",
+      d: "Anything above their level stops and asks instead of happening quietly." },
+  ];
+
   HL.pages.employees = {
     title: "AI Team",
     render: function () {
-      return HL.api("/api/employees").then(function (emps) {
+      return Promise.all([
+        HL.api("/api/employees"),
+        HL.api("/api/workflows").catch(function () { return []; }),
+        HL.api("/api/workflow-options").catch(function () { return {}; }),
+      ]).then(function (res) {
+        var emps = res[0] || [];
+        var workflows = res[1] || [];
+        var staff = (res[2] || {}).staff || {};
         var root = HL.el("div", "wf");
 
         var head = HL.el("div", "wf-head");
-        var ht = HL.el("div");
-        ht.appendChild(HL.el("h2", null, "Your AI Workforce"));
-        ht.appendChild(HL.el("p", null, "Manage your employees, control their autonomy and see what's happening across your business."));
-        head.appendChild(ht);
+        head.appendChild(HL.el("h2", null, "Your AI team"));
+        head.appendChild(HL.el("p", null,
+          "Six specialists. You decide how much each one does on its own, and when. " +
+          "Everything below is read from what they've actually done."));
         root.appendChild(head);
 
-        // Compact summary. "Working" is deliberately absent: there is no
-        // server-side record of an employee mid-task, so a count would be
-        // invented. The three states below are the ones that persist.
-        var on = emps.filter(function (x) { return x.enabled; }).length;
-        var setup = emps.filter(function (x) { return !x.ready; }).length;
+        /* ---- the strip ----
+           "Working" is deliberately absent: nothing records an employee
+           mid-task, so a count would be invented. These five all persist. */
+        var onDuty = emps.filter(function (x) { return x.enabled && x.onDuty !== false; }).length;
+        var offShift = emps.filter(function (x) { return x.enabled && x.onDuty === false; }).length;
         var paused = emps.filter(function (x) { return x.ready && !x.enabled; }).length;
+        var setup = emps.filter(function (x) { return !x.ready; }).length;
+        var liveFlows = workflows.filter(function (w) { return w.enabled; }).length;
+
         var sum = HL.el("div", "wf-sum");
         [
-          { n: emps.length, l: "employees", c: "" },
-          { n: on, l: "on duty", c: "ok" },
+          { n: onDuty, l: "on duty", c: onDuty ? "ok" : "" },
+          { n: offShift, l: offShift === 1 ? "off shift" : "off shift", c: offShift ? "rest" : "" },
           { n: paused, l: "paused", c: "" },
           { n: setup, l: "awaiting setup", c: setup ? "wait" : "" },
+          { n: liveFlows, l: liveFlows === 1 ? "automation running" : "automations running", c: "" },
         ].forEach(function (s) {
           var cell = HL.el("div", "wf-cell " + s.c);
           cell.appendChild(HL.el("b", null, String(s.n)));
@@ -820,10 +907,35 @@
         });
         root.appendChild(sum);
 
+        /* ---- how it works ---- */
+        var how = HL.el("section", "wf-how");
+        var howHead = HL.el("div", "wf-how-h");
+        howHead.appendChild(HL.el("b", null, "How your team works"));
+        howHead.appendChild(HL.el("span", null, "The same five steps, every time, for every employee."));
+        how.appendChild(howHead);
+        var steps = HL.el("div", "wf-steps");
+        HOW_IT_WORKS.forEach(function (s) {
+          var st = HL.el("div", "wf-step");
+          st.appendChild(HL.el("span", "wf-step-n", s.n));
+          var b = HL.el("div", "wf-step-b");
+          b.appendChild(HL.el("b", null, s.t));
+          b.appendChild(HL.el("p", null, s.d));
+          st.appendChild(b);
+          steps.appendChild(st);
+        });
+        how.appendChild(steps);
+        how.appendChild(HL.el("p", "fine",
+          "Steps 3 and 4 run on the server before any action is taken — they're not advice the AI can talk " +
+          "itself out of. Switching an employee off, or outside its hours, still leaves it able to look " +
+          "things up and answer you."));
+        root.appendChild(how);
+
+        /* ---- the cards ---- */
         var grid = HL.el("div", "wf-grid");
         emps.forEach(function (e) {
           var st = statusOf(e);
-          var card = HL.el("div", "wfc" + (e.enabled ? " live" : "") + (e.ready ? "" : " pending"));
+          var card = HL.el("div", "wfc emp-" + e.id +
+            (e.enabled ? " live" : "") + (e.ready ? "" : " pending"));
 
           var top = HL.el("div", "wfc-top");
           var av = HL.el("div", "wfc-face");
@@ -841,14 +953,55 @@
           top.appendChild(pill);
           card.appendChild(top);
 
-          // full description — the old card clipped it mid-sentence
           card.appendChild(HL.el("p", "wfc-desc", e.description));
+
+          /* the four numbers */
+          var mine = workflowsFor(e.id, workflows, staff);
+          var ran = runStats(e.id, mine, staff, 7);
+          var staffed = isStaffed(e.id, staff);
+
+          var stats = HL.el("div", "wfc-stats");
+          function stat(label, value, opts) {
+            opts = opts || {};
+            var cell = HL.el("div", "wfs" + (opts.tone ? " " + opts.tone : "") + (opts.txt ? " txt" : ""));
+            cell.appendChild(HL.el("b", null, value));
+            cell.appendChild(HL.el("span", null, label));
+            if (opts.note) cell.appendChild(HL.el("i", null, opts.note));
+            if (opts.why) cell.title = opts.why;
+            stats.appendChild(cell);
+          }
+          stat("Autonomy", MODE_WORD[e.mode] || "—", { txt: true });
+          stat("Hours", e.scheduleLabel || "Always on", {
+            txt: true,
+            note: e.enabled && e.onDuty === false && e.nextOnDutyLabel
+              ? "Back on " + e.nextOnDutyLabel : null,
+          });
+          if (staffed) {
+            stat("Automations", String(mine.length));
+            stat("Steps this week", String(ran.total), {
+              tone: ran.failed ? "bad" : "",
+              note: ran.failed ? ran.failed + " failed" : null,
+            });
+          } else {
+            stat("Automations", "—", { why: "No automation step runs as " + e.name + " in this build." });
+            stat("Steps this week", "—", { why: "Nothing records work done by " + e.name + " yet." });
+          }
+          card.appendChild(stats);
+
+          if (!staffed) {
+            card.appendChild(HL.el("p", "wfc-note",
+              "No automated step runs as " + e.name + " yet — " + e.name.split(" ")[0] +
+              "'s work happens when you ask, in chat."));
+          }
 
           if (!e.ready && (e.needs || []).length) {
             var need = HL.el("div", "wfc-need");
-            need.appendChild(HL.el("b", null, "Can't start yet"));
-            need.appendChild(HL.el("span", null, "Needs " + e.needs[0] + "."));
+            var needT = HL.el("div", "wfc-need-t");
+            needT.appendChild(HL.el("b", null, "Can't start yet"));
+            needT.appendChild(HL.el("span", null, "Needs " + e.needs[0] + "."));
+            need.appendChild(needT);
             var fix = HL.el("button", "btn ghost sm", "Set up");
+            fix.type = "button";
             fix.addEventListener("click", function (ev) {
               ev.stopPropagation();
               location.hash = "#/integrations";
@@ -857,8 +1010,9 @@
             card.appendChild(need);
           }
 
+          /* on/off */
           var foot = HL.el("div", "wfc-foot");
-          var modeTag = HL.el("span", "wfc-mode", e.enabled ? MODE_WORD[e.mode] : "—");
+          var modeTag = HL.el("span", "wfc-mode", e.enabled ? "Switched on" : "Switched off");
           foot.appendChild(modeTag);
 
           var sw = HL.switchEl(e.enabled, function (isOn) {
@@ -871,7 +1025,7 @@
                 pill.innerHTML = "";
                 pill.appendChild(HL.el("i"));
                 pill.appendChild(document.createTextNode(s2.label));
-                modeTag.textContent = isOn ? MODE_WORD[e.mode] : "—";
+                modeTag.textContent = isOn ? "Switched on" : "Switched off";
                 HL.toast(e.name + (isOn ? " is on duty" : " paused"));
               })
               .catch(function (err) { HL.toast(err.message, true); });
@@ -883,15 +1037,21 @@
             sw.classList.add("is-locked");
             var input = sw.querySelector("input");
             if (input) { input.disabled = true; }
-            sw.title = "Harper needs a phone number connected before she can take calls.";
+            sw.title = e.name + " needs " + (e.needs || [])[0] + " before this can be switched on.";
           }
           foot.appendChild(sw);
           card.appendChild(foot);
 
-          var open = HL.el("button", "wfc-open", "Open workspace →");
+          var acts = HL.el("div", "wfc-acts");
+          var flows = HL.el("button", "btn ghost sm", "Workflows & hours");
+          flows.type = "button";
+          flows.addEventListener("click", function () { location.hash = "#/workflows?emp=" + e.id; });
+          acts.appendChild(flows);
+          var open = HL.el("button", "btn sm", "Open workspace");
           open.type = "button";
           open.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
-          card.appendChild(open);
+          acts.appendChild(open);
+          card.appendChild(acts);
 
           // the card opens the workspace, but only from the non-interactive
           // parts — clicking the switch must not also navigate
@@ -904,6 +1064,384 @@
           grid.appendChild(card);
         });
         root.appendChild(grid);
+        return root;
+      });
+    },
+  };
+
+
+  /* ================= WORKFLOWS & HOURS ======================================
+     One employee's standing work, on its own page.
+
+     Two halves, both real:
+
+       What they run   — the workflows containing a step the engine performs
+                         as this employee, with the run history it wrote.
+                         There is no per-employee workflow record, so this is
+                         derived from the same STAFF map that decides, at run
+                         time, whether a step executes. If that map changes,
+                         this page changes with it.
+
+       When they work  — the weekly grid, which is the stored schedule that
+                         src/guard.js reads before letting anything run. Edit
+                         it here and an employee genuinely stops working
+                         outside those hours.
+  ========================================================================= */
+
+  var DAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  var DAY_FULL = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday",
+    fri: "Friday", sat: "Saturday", sun: "Sunday" };
+
+  function hourText(h) {
+    if (h === 0) return "midnight";
+    if (h === 12) return "midday";
+    return h < 12 ? h + "am" : (h - 12) + "pm";
+  }
+
+  // The stored schedule -> a 7x24 grid of booleans the editor can paint on.
+  function gridFromSchedule(schedule) {
+    var grid = {};
+    DAY_ORDER.forEach(function (d) {
+      grid[d] = [];
+      for (var h = 0; h < 24; h++) {
+        if (!schedule || !schedule.days) grid[d][h] = true;         // null = always on
+        else {
+          var ranges = schedule.days[d] || [];
+          grid[d][h] = ranges.some(function (r) { return h >= r[0] && h < r[1]; });
+        }
+      }
+    });
+    return grid;
+  }
+
+  // ...and back, as the half-open ranges the server stores. The server
+  // normalises again on arrival; this just keeps the payload small.
+  function scheduleFromGrid(grid) {
+    var days = {}, every = true;
+    DAY_ORDER.forEach(function (d) {
+      var ranges = [], start = null;
+      for (var h = 0; h < 24; h++) {
+        if (grid[d][h] && start === null) start = h;
+        if ((!grid[d][h] || h === 23) && start !== null) {
+          ranges.push([start, grid[d][h] && h === 23 ? 24 : h]);
+          start = null;
+        }
+        if (!grid[d][h]) every = false;
+      }
+      days[d] = ranges;
+    });
+    return every ? null : { days: days };
+  }
+
+  // Compared through the same round trip, because the stored record omits
+  // days that are empty while the grid always emits all seven. Without this
+  // the editor opens already claiming unsaved changes.
+  function canonSchedule(s) {
+    return JSON.stringify(scheduleFromGrid(gridFromSchedule(s)));
+  }
+
+  function sameSchedule(a, b) {
+    return canonSchedule(a) === canonSchedule(b);
+  }
+
+  HL.pages.workflows = {
+    title: "Workflows & hours",
+    render: function () {
+      var q = new URLSearchParams((location.hash.split("?")[1] || ""));
+      var id = q.get("emp") || "social";
+      return Promise.all([
+        HL.api("/api/employees"),
+        HL.api("/api/workflows").catch(function () { return []; }),
+        HL.api("/api/workflow-options").catch(function () { return {}; }),
+      ]).then(function (res) {
+        var emps = res[0] || [];
+        var e = emps.find(function (x) { return x.id === id; }) || emps[0];
+        var workflows = res[1] || [];
+        var opts = res[2] || {};
+        var staff = opts.staff || {};
+        var actionLabel = {}, triggerLabel = {};
+        (opts.actions || []).forEach(function (a) { actionLabel[a.id] = a.label; });
+        (opts.triggers || []).forEach(function (t) { triggerLabel[t.id] = t.label; });
+
+        var root = HL.el("div", "wf");
+
+        var back = HL.el("button", "wf-back", "← Back to the team");
+        back.type = "button";
+        back.addEventListener("click", function () { location.hash = "#/employees"; });
+        root.appendChild(back);
+
+        /* ---- who ---- */
+        var st = statusOf(e);
+        var hero = HL.el("section", "flow-hero");
+        var av = HL.el("div", "flow-face");
+        if (HL.botFace) av.innerHTML = HL.botFace(e.id);
+        hero.appendChild(av);
+        var mid = HL.el("div", "flow-mid");
+        var nameRow = HL.el("div", "flow-name");
+        nameRow.appendChild(HL.el("h2", null, e.name));
+        var pill = HL.el("span", "wfc-st " + st.cls);
+        pill.appendChild(HL.el("i"));
+        pill.appendChild(document.createTextNode(st.label));
+        nameRow.appendChild(pill);
+        mid.appendChild(nameRow);
+        mid.appendChild(HL.el("p", "flow-role", e.role));
+        hero.appendChild(mid);
+        var toWork = HL.el("button", "btn ghost sm", "Open workspace");
+        toWork.type = "button";
+        toWork.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
+        hero.appendChild(toWork);
+        root.appendChild(hero);
+
+        /* ---- what they run ---- */
+        var mine = workflowsFor(e.id, workflows, staff);
+        var flowSec = HL.el("section", "dash-sec");
+        flowSec.appendChild(sectionHead("What " + e.name + " runs",
+          "Automations with a step the engine performs as " + e.name + ".",
+          linkBtn("Build an automation", "#/automations")));
+
+        if (!mine.length) {
+          var none = HL.el("div", "empty-note");
+          if (!isStaffed(e.id, staff)) {
+            none.appendChild(HL.el("b", null, "No automated step runs as " + e.name));
+            none.appendChild(HL.el("p", null,
+              "In this build the automation engine performs steps as Sage and Flynn only — drafting content " +
+              "and working leads. " + e.name + " does real work, but it happens when you ask, in chat, " +
+              "rather than on a trigger. Nothing here is waiting to be switched on; the steps simply " +
+              "don't exist yet."));
+          } else {
+            none.appendChild(HL.el("b", null, "Nothing scheduled for " + e.name + " yet"));
+            none.appendChild(HL.el("p", null,
+              "Automations that draft content or work leads will run as " + e.name + ". " +
+              "Build one and it'll show up here with its run history."));
+          }
+          flowSec.appendChild(none);
+        } else {
+          var list = HL.el("div", "flow-list");
+          mine.forEach(function (w) {
+            var theirs = stepsFor(w, e.id, staff);
+            var row = HL.el("div", "flow-card" + (w.enabled ? "" : " off"));
+
+            var h = HL.el("div", "flow-card-h");
+            var ht = HL.el("div", "flow-card-t");
+            ht.appendChild(HL.el("b", null, w.name));
+            ht.appendChild(HL.el("span", null,
+              "When: " + (triggerLabel[w.trigger] || w.trigger)));
+            h.appendChild(ht);
+            var state = HL.el("span", "wfc-st " + (w.enabled ? "ok" : "off"));
+            state.appendChild(HL.el("i"));
+            state.appendChild(document.createTextNode(w.enabled ? "Live" : "Paused"));
+            h.appendChild(state);
+            row.appendChild(h);
+
+            // every step, with this employee's own marked
+            var steps = HL.el("ol", "flow-steps");
+            (w.actions || []).forEach(function (a) {
+              var isMine = staffOf(a.type, staff) === e.id;
+              var li = HL.el("li", "flow-step" + (isMine ? " mine" : ""));
+              li.appendChild(HL.el("span", "flow-step-l",
+                actionLabel[a.type] || actionLabel[String(a.type).split(":")[0]] || a.type));
+              if (isMine) li.appendChild(HL.el("span", "flow-who", e.name));
+              steps.appendChild(li);
+            });
+            row.appendChild(steps);
+
+            // real run history
+            var runs = (w.runs || []).slice(-5).reverse();
+            var foot = HL.el("div", "flow-runs");
+            if (!runs.length) {
+              foot.appendChild(HL.el("span", "dim", "Hasn't fired yet."));
+            } else {
+              var last = runs[0];
+              var theirResults = (last.results || []).filter(function (r) {
+                return staffOf(r.action, staff) === e.id;
+              });
+              var failed = theirResults.filter(function (r) { return !r.ok; });
+              var dot = HL.el("span", "flow-run-dot " + (failed.length ? "bad" : "ok"));
+              foot.appendChild(dot);
+              foot.appendChild(HL.el("span", "flow-run-t",
+                "Last ran " + timeAgo(last.at) +
+                (theirResults.length
+                  ? " — " + (failed.length
+                    ? failed.length + " of " + theirResults.length + " of " + e.name + "'s steps failed"
+                    : e.name + "'s " + (theirResults.length === 1 ? "step" : theirResults.length + " steps") + " ran")
+                  : "")));
+              if (runs.length > 1) {
+                foot.appendChild(HL.el("span", "flow-run-n",
+                  runs.length + " of the last " + (w.runs || []).length + " shown"));
+              }
+              if (failed.length && failed[0].error) {
+                row.appendChild(HL.el("p", "flow-err", "Last error: " + failed[0].error));
+              }
+            }
+            row.appendChild(foot);
+            list.appendChild(row);
+          });
+          flowSec.appendChild(list);
+          flowSec.appendChild(HL.el("p", "fine",
+            "Which employee performs a step is decided by the automation engine, not set here — " +
+            "that same decision is what stops a step running when " + e.name + " is switched off."));
+        }
+        root.appendChild(flowSec);
+
+        /* ---- when they work ---- */
+        var hoursSec = HL.el("section", "dash-sec");
+        hoursSec.appendChild(sectionHead("When " + e.name + " works",
+          "Outside these hours " + e.name + " won't act — but can still look things up and answer you."));
+
+        var saved = e.schedule || null;
+        var grid = gridFromSchedule(saved);
+        var cells = {};
+
+        var tools = HL.el("div", "tt-tools");
+        var summary = HL.el("div", "tt-summary");
+        tools.appendChild(summary);
+        var presets = HL.el("div", "tt-presets");
+        [
+          { l: "Always on", fn: function () { return gridFromSchedule(null); } },
+          { l: "Business hours", fn: function () {
+            return gridFromSchedule({ days: { mon: [[9, 17]], tue: [[9, 17]], wed: [[9, 17]], thu: [[9, 17]], fri: [[9, 17]] } });
+          } },
+          { l: "Clear", fn: function () { return gridFromSchedule({ days: {} }); } },
+        ].forEach(function (p) {
+          var b = HL.el("button", "btn ghost sm", p.l);
+          b.type = "button";
+          b.addEventListener("click", function () { grid = p.fn(); paintAll(); });
+          presets.appendChild(b);
+        });
+        tools.appendChild(presets);
+        hoursSec.appendChild(tools);
+
+        /* the grid — 7 rows of 24 hours, click or drag to paint */
+        var tt = HL.el("div", "tt");
+        var headRow = HL.el("div", "tt-row tt-head");
+        headRow.appendChild(HL.el("div", "tt-day"));
+        for (var h = 0; h < 24; h++) {
+          var hl = HL.el("div", "tt-h", h % 3 === 0 ? String(h) : "");
+          headRow.appendChild(hl);
+        }
+        tt.appendChild(headRow);
+
+        var painting = false, paintTo = true;
+        function endPaint() { painting = false; }
+        document.addEventListener("pointerup", endPaint);
+
+        DAY_ORDER.forEach(function (d) {
+          var row = HL.el("div", "tt-row");
+          row.appendChild(HL.el("div", "tt-day", DAY_FULL[d].slice(0, 3)));
+          cells[d] = [];
+          for (var hh = 0; hh < 24; hh++) {
+            (function (day, hour) {
+              var c = HL.el("button", "tt-c");
+              c.type = "button";
+              c.setAttribute("aria-label", DAY_FULL[day] + " " + hourText(hour));
+              c.addEventListener("pointerdown", function (ev) {
+                ev.preventDefault();
+                painting = true;
+                paintTo = !grid[day][hour];
+                setCell(day, hour, paintTo);
+              });
+              c.addEventListener("pointerenter", function () {
+                if (painting) setCell(day, hour, paintTo);
+              });
+              // keyboard: space/enter toggles without dragging
+              c.addEventListener("click", function (ev) {
+                if (ev.detail !== 0) return;          // already handled by pointerdown
+                setCell(day, hour, !grid[day][hour]);
+              });
+              cells[day][hour] = c;
+              row.appendChild(c);
+            })(d, hh);
+          }
+          tt.appendChild(row);
+        });
+        hoursSec.appendChild(tt);
+
+        var actions = HL.el("div", "tt-actions");
+        var saveBtn = HL.el("button", "btn", "Save hours");
+        saveBtn.type = "button";
+        var resetBtn = HL.el("button", "btn ghost", "Undo changes");
+        resetBtn.type = "button";
+        actions.appendChild(saveBtn);
+        actions.appendChild(resetBtn);
+        var dirtyNote = HL.el("span", "tt-dirty", "");
+        actions.appendChild(dirtyNote);
+        hoursSec.appendChild(actions);
+
+        hoursSec.appendChild(HL.el("p", "fine",
+          "Hours are read on the server before anything runs, the same place the autonomy level is checked — " +
+          "so this isn't a reminder, it's a stop. " +
+          (e.timezone
+            ? "Times are " + e.timezone + ", your business timezone from Settings."
+            : "No business timezone is set, so these times follow the server's clock. " +
+              "Set one in Settings and they'll follow your business day instead.")));
+
+        function setCell(day, hour, on) {
+          grid[day][hour] = on;
+          cells[day][hour].classList.toggle("on", on);
+          paintSummary();
+        }
+
+        function paintAll() {
+          DAY_ORDER.forEach(function (d) {
+            for (var i = 0; i < 24; i++) cells[d][i].classList.toggle("on", grid[d][i]);
+          });
+          paintSummary();
+        }
+
+        function paintSummary() {
+          var next = scheduleFromGrid(grid);
+          var hours = 0;
+          DAY_ORDER.forEach(function (d) {
+            for (var i = 0; i < 24; i++) if (grid[d][i]) hours++;
+          });
+          summary.innerHTML = "";
+          summary.appendChild(HL.el("b", null,
+            next === null ? "Always on" : hours === 0 ? "Never on duty" : hours + " hours a week"));
+          summary.appendChild(HL.el("span", null,
+            next === null
+              ? e.name + " can work at any hour."
+              : hours === 0
+                ? e.name + " will never act — only look things up and answer you."
+                : "Selected across " + DAY_ORDER.filter(function (d) {
+                  return grid[d].some(Boolean);
+                }).length + " days."));
+          var dirty = !sameSchedule(next, saved);
+          saveBtn.disabled = !dirty;
+          resetBtn.disabled = !dirty;
+          dirtyNote.textContent = dirty ? "Unsaved changes" : "";
+        }
+
+        saveBtn.addEventListener("click", function () {
+          var next = scheduleFromGrid(grid);
+          saveBtn.disabled = true;
+          HL.post("/api/employees/" + e.id, { schedule: next }, "PATCH")
+            .then(function (updated) {
+              saved = updated.schedule || null;
+              grid = gridFromSchedule(saved);
+              e.schedule = saved;
+              e.onDuty = updated.onDuty;
+              e.nextOnDutyLabel = updated.nextOnDutyLabel;
+              paintAll();
+              var s2 = statusOf(e);
+              pill.className = "wfc-st " + s2.cls;
+              pill.innerHTML = "";
+              pill.appendChild(HL.el("i"));
+              pill.appendChild(document.createTextNode(s2.label));
+              HL.toast(e.name + "'s hours saved — " + (updated.scheduleLabel || "always on"));
+            })
+            .catch(function (err) {
+              saveBtn.disabled = false;
+              HL.toast(err.message, true);
+            });
+        });
+
+        resetBtn.addEventListener("click", function () {
+          grid = gridFromSchedule(saved);
+          paintAll();
+        });
+
+        paintAll();
+        root.appendChild(hoursSec);
         return root;
       });
     },

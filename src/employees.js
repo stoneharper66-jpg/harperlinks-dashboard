@@ -75,9 +75,22 @@ const STATE_DEFAULTS = { enabled: false, mode: "assisted", activatedAt: null, sc
 
 function getEmployees() {
   const state = store.getCol("employees", []);
+  // Resolved once, here, rather than in the browser: working out whether it
+  // is Tuesday 10am in the business's timezone is the server's job, and the
+  // page must show what the guard enforces rather than its own arithmetic.
+  let tz = null;
+  try { tz = (store.getProfile() || {}).timezone || null; } catch { tz = null; }
+  const at = new Date();
   return DEFINITIONS.map((def) => {
     const s = state.find((e) => e.id === def.id) || {};
-    return Object.assign({}, def, STATE_DEFAULTS, s);
+    const row = Object.assign({}, def, STATE_DEFAULTS, s);
+    row.scheduleLabel = schedule.describe(row.schedule);
+    row.weeklyHours = schedule.weeklyHours(row.schedule);
+    row.onDuty = schedule.isOnDuty(row.schedule, tz, at);
+    const next = row.onDuty ? null : schedule.nextOnDuty(row.schedule, tz, at);
+    row.nextOnDutyLabel = next ? next.label : null;
+    row.timezone = tz;
+    return row;
   });
 }
 
