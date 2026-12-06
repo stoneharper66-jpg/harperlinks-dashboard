@@ -2299,14 +2299,18 @@
 
             var kpi = HL.el("div", "soc-kpi crm-kpi");
             [
+              // The tone is part of the reading, not decoration: green is a
+              // result, amber is something waiting on you. A card that is
+              // merely a count stays neutral, so the coloured ones mean it.
               { l: "Contacts", n: leads.length, note: "everyone on file", tone: "blue" },
               { l: "New leads", n: inRange.length, note: "in this period", tone: "violet" },
               { l: "Open", n: open.length, note: "being worked on", tone: "blue" },
-              { l: "Won", n: won.length, note: "converted", tone: "blue" },
+              { l: "Won", n: won.length, note: "converted", tone: won.length ? "ok" : "blue" },
               { l: "Conversion", n: closed ? Math.round((won.length / closed) * 100) + "%" : "—",
-                note: closed ? "of closed enquiries" : "nothing closed yet", tone: "blue" },
+                note: closed ? "of closed enquiries" : "nothing closed yet",
+                tone: closed && won.length ? "ok" : "blue" },
               { l: "Follow-ups due", n: outstanding, note: outstanding ? "today or overdue" : "all clear",
-                tone: outstanding ? "warn" : "blue" },
+                tone: outstanding ? "warn" : "ok" },
             ].forEach(function (k) {
               var c = HL.el("div", "skpi " + k.tone);
               c.appendChild(HL.el("span", "skpi-l", k.l));
@@ -2464,15 +2468,18 @@
               var term = q.value.trim().toLowerCase();
               var companies = {};
               leads.forEach(function (l) {
-                var co = (l.company || "No company").trim();
+                var named = String(l.company || "").trim();
+                var co = named || "No company";
                 if (!companies[co]) {
-                  companies[co] = { name: co, leads: [], open: 0, won: 0, value: 0, lost: 0 };
+                  companies[co] = { name: co, unnamed: !named, leads: [], open: 0, won: 0, value: 0, lost: 0, valued: 0 };
                 }
                 companies[co].leads.push(l);
                 if (OPEN_STAGES.indexOf(l.status) >= 0) companies[co].open += 1;
                 if (l.status === "won") companies[co].won += 1;
                 if (l.status === "lost") companies[co].lost += 1;
-                if (l.value) companies[co].value += l.value;
+                // Count how many leads actually carried a value, so the Value
+                // column can tell "nobody priced this" from "priced at nil".
+                if (l.value != null) { companies[co].value += l.value; companies[co].valued += 1; }
               });
               var list = Object.keys(companies).filter(function (name) {
                 return !term || name.toLowerCase().indexOf(term) >= 0;
@@ -2493,14 +2500,37 @@
                 th.appendChild(HL.el("th", null, h));
               });
               t.appendChild(th);
+
+              // A count of nothing is dimmed rather than bolded — "0 won" and
+              // "2 won" are different news and shouldn't carry the same weight.
+              function numCell(n, tone) {
+                var td = HL.el("td");
+                td.appendChild(HL.el("span", "crm-num" + (n ? " " + tone : " zero"), String(n)));
+                return td;
+              }
+
               list.forEach(function (name) {
                 var c = companies[name];
                 var tr = HL.el("tr");
-                tr.appendChild(HL.el("td", null, name));
-                tr.appendChild(HL.el("td", null, String(c.leads.length)));
-                tr.appendChild(HL.el("td", null, String(c.open)));
-                tr.appendChild(HL.el("td", null, String(c.won)));
-                tr.appendChild(HL.el("td", null, money(c.value) || "—"));
+
+                var c1 = HL.el("td");
+                var who = HL.el("div", "crm-co-name");
+                // The catch-all bucket isn't a company, so it doesn't get a
+                // monogram — "NC" would read as a firm called that.
+                who.appendChild(HL.el("span", "crm-co-ini" + (c.unnamed ? " none" : ""),
+                  c.unnamed ? "—" : initials(name)));
+                who.appendChild(HL.el("b", null, name));
+                c1.appendChild(who);
+                tr.appendChild(c1);
+
+                // Leads is a count, not a verdict — it stays neutral so the
+                // two columns that do carry one are the ones you notice.
+                tr.appendChild(numCell(c.leads.length, "plain"));
+                tr.appendChild(numCell(c.open, "open"));
+                tr.appendChild(numCell(c.won, "won"));
+                // money(0) is "A$0", which reads as a recorded zero. No lead
+                // here carried a value at all, so say nothing rather than nil.
+                tr.appendChild(HL.el("td", null, c.valued ? money(c.value) : "—"));
                 var closed = c.won + c.lost;
                 tr.appendChild(HL.el("td", null, closed ? Math.round((c.won / closed) * 100) + "%" : "—"));
                 t.appendChild(tr);

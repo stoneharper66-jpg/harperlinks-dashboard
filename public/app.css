@@ -3773,40 +3773,42 @@ body { background: var(--bg); }
 .crm-bar .input{flex:1;min-width:200px}
 
 /* contacts table */
-.crm-tw{overflow-x:auto;border:1px solid var(--border-soft);border-radius:var(--r-lg);background:var(--panel)}
+.crm-tw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--panel)}
 .crm-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:780px}
-.crm-table th{text-align:left;font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.05em;
-  color:var(--dim);padding:11px 14px;border-bottom:1px solid var(--border-soft);white-space:nowrap}
-.crm-table td{padding:11px 14px;border-bottom:1px solid var(--border-soft);color:var(--muted);white-space:nowrap}
+.crm-table th{text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--text);background:var(--ink-soft);padding:13px 15px;border-bottom:2px solid var(--border);white-space:nowrap}
+.crm-table td{padding:12px 15px;border-bottom:1px solid var(--border-soft);color:var(--text);white-space:nowrap}
 .crm-table tr:last-child td{border-bottom:0}
-.crm-table tr:not(:first-child){cursor:pointer}
-.crm-table tr:not(:first-child):hover td{background:color-mix(in srgb, var(--accent) 4%, transparent)}
+.crm-table tr:not(:first-child){cursor:pointer;transition:background var(--t-1) var(--ease)}
+.crm-table tr:not(:first-child):hover td{background:color-mix(in srgb, var(--accent) 7%, transparent)}
 .crm-who{display:flex;align-items:center;gap:9px}
 .crm-who b{color:var(--text);font-weight:600}
 .crm-av{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;
   font-size:10.5px;font-weight:700;color:var(--on-accent);background:var(--grad)}
 
 /* pipeline */
-.crm-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border-soft);
-  border:1px solid var(--border-soft);border-radius:var(--r-lg);overflow:hidden}
-.crm-sc{background:var(--panel);padding:12px 15px}
-.crm-sc b{display:block;font-family:var(--head);font-size:20px;font-weight:700;letter-spacing:-0.02em;color:var(--text)}
-.crm-sc span{font-size:11.5px;color:var(--dim)}
+.crm-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;background:transparent;
+  border:0;border-radius:0;overflow:visible}
+.crm-sc{background:var(--panel);padding:14px 16px;border:1px solid var(--border);border-radius:var(--r-lg)}
+.crm-sc b{display:block;font-family:var(--head);font-size:22px;font-weight:700;letter-spacing:-0.02em;color:var(--text)}
+.crm-sc span{font-size:11.5px;color:var(--dim);margin-top:2px}
 .kan{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(212px,1fr);gap:11px;
   overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch}
-.kan-col{background:var(--ink-soft);border-radius:var(--r-lg);border:1px solid transparent;
-  display:flex;flex-direction:column;min-height:180px;transition:border-color var(--t-1) var(--ease)}
-.kan-col.over{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 7%, var(--ink-soft))}
-.kan-h{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;
-  border-bottom:1px solid var(--border-soft)}
-.kan-h b{font-size:12.5px;font-weight:650;color:var(--text)}
-.kan-h span{font-size:11px;font-weight:650;color:var(--dim);background:var(--panel);
-  padding:1px 7px;border-radius:var(--r-pill)}
-.kan-b{display:flex;flex-direction:column;gap:8px;padding:10px}
-.kan-card{background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--r-md);
-  padding:11px 12px;cursor:grab;display:flex;flex-direction:column;gap:4px;box-shadow:var(--lift-1)}
+.kan-col{background:var(--ink-soft);border-radius:var(--r-lg);border:1px solid var(--border);
+  display:flex;flex-direction:column;min-height:200px;transition:all var(--t-1) var(--ease)}
+.kan-col.over{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 12%, var(--ink-soft))}
+.kan-h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;
+  border-bottom:1px solid var(--border)}
+.kan-h b{font-size:12.5px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:.04em}
+.kan-h span{font-size:11px;font-weight:650;color:var(--accent);background:color-mix(in srgb, var(--accent) 15%, transparent);
+  padding:3px 8px;border-radius:var(--r-pill);border:1px solid color-mix(in srgb, var(--accent) 25%, transparent)}
+.kan-b{display:flex;flex-direction:column;gap:9px;padding:11px;flex:1}
+.kan-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r-md);
+  padding:12px 13px;cursor:grab;display:flex;flex-direction:column;gap:5px;
+  transition:border-color var(--t-1) var(--ease)}
+.kan-card:hover{border-color:var(--border-strong,rgba(14,17,22,.22))}
 .kan-card:active{cursor:grabbing}
-.kan-card.dragging{opacity:.45}
+.kan-card.dragging{opacity:.4;border-color:var(--accent)}
 .kan-card b{font-size:13px;font-weight:650;color:var(--text)}
 .kc-co{font-size:11.5px;color:var(--muted)}
 .kc-i{font-size:12px;color:var(--dim);line-height:1.45}
@@ -3819,15 +3821,17 @@ body { background: var(--bg); }
 .kan-empty{margin:0;text-align:center;color:var(--dim);font-size:16px;padding:8px 0}
 
 /* follow-ups */
-.crm-fu{display:flex;align-items:center;gap:11px;padding:11px 14px;border-radius:var(--r-md);
-  border:1px solid var(--border-soft);background:var(--panel);border-left:3px solid var(--border)}
-.crm-fu.overdue{border-left-color:var(--bad)}
-.crm-fu.today{border-left-color:var(--warn)}
-.crm-fu.done{opacity:.6}
-.crm-pri{font-size:10.5px;font-weight:650;padding:2.5px 8px;border-radius:var(--r-pill);
-  text-transform:capitalize;color:var(--muted);background:var(--ink-soft);white-space:nowrap}
-.crm-pri.high{color:var(--warn);background:color-mix(in srgb, var(--warn) 13%, transparent)}
-.crm-pri.urgent{color:var(--bad);background:color-mix(in srgb, var(--bad) 13%, transparent)}
+.crm-fu{display:flex;align-items:center;gap:11px;padding:12px 14px;border-radius:var(--r-md);
+  border:1px solid var(--border);background:var(--panel);border-left:4px solid var(--dim)}
+.crm-fu.overdue{border-left-color:var(--bad);background:color-mix(in srgb, var(--bad) 7%, var(--panel))}
+.crm-fu.today{border-left-color:var(--warn);background:color-mix(in srgb, var(--warn) 7%, var(--panel))}
+.crm-fu.upcoming{border-left-color:var(--accent)}
+.crm-fu.done{opacity:.55;border-left-color:var(--ok)}
+.crm-pri{font-size:10.5px;font-weight:650;padding:3px 9px;border-radius:var(--r-pill);
+  text-transform:uppercase;letter-spacing:.03em;color:var(--text);background:var(--ink-soft);white-space:nowrap;border:1px solid var(--border)}
+.crm-pri.medium{color:var(--accent);background:color-mix(in srgb, var(--accent) 12%, transparent);border-color:color-mix(in srgb, var(--accent) 20%, transparent)}
+.crm-pri.high{color:var(--warn);background:color-mix(in srgb, var(--warn) 15%, transparent);border-color:color-mix(in srgb, var(--warn) 25%, transparent)}
+.crm-pri.urgent{color:var(--bad);background:color-mix(in srgb, var(--bad) 15%, transparent);border-color:color-mix(in srgb, var(--bad) 25%, transparent)}
 
 /* profile panel + modal */
 .crm-ov{position:fixed;inset:0;z-index:var(--z-modal);background:rgba(10,14,20,.42);
@@ -4065,3 +4069,160 @@ body { background: var(--bg); }
 
 /* --- reduced-motion users get this anyway; now everyone does --------------- */
 .cc-logo{ animation:none }
+
+/* ==========================================================================
+   CUSTOMERS — the stage palette
+   --------------------------------------------------------------------------
+   This block sits last on purpose. The minimal pass above flattens every
+   coloured top-rule in the product, and it is right to: on Home a stripe per
+   card is decoration. But that same pass left the CRM with two problems the
+   page genuinely needs colour to solve, and the doctrine already allows it —
+   "status still earns colour, that's information, not decoration."
+
+   1. Seven pipeline stages shared five colours. `.pill-st` mapped qualified
+      and proposal to the same pink, and contacted and negotiation to the same
+      amber, so four of the seven stages read as two. A stage you can't tell
+      apart isn't colour-coded, it's just coloured.
+
+   2. Nothing carried the stage colour anywhere except the contacts table.
+      The kanban headers were seven identical grey labels.
+
+   One hue per stage, running cool → warm → resolved, so the board reads as a
+   journey left to right. Defined once here and reused by the pill, the column
+   header and the count badge, so a stage looks the same everywhere it appears.
+   ========================================================================== */
+.crm{
+  --st-new:#0A6DD8;          /* enquiry just landed — the house accent */
+  --st-contacted:#5B52E0;    /* reached out                            */
+  --st-qualified:#0E8074;    /* worth pursuing                         */
+  --st-proposal:#B7791F;     /* numbers are out                        */
+  --st-negotiation:#C2410C;  /* closest to the decision                */
+  --st-won:#17A673;          /* resolved, good                         */
+  --st-lost:#6B7280;         /* resolved, quietly — not an error       */
+}
+
+/* --- the pill, in the contacts table -------------------------------------- */
+.crm .pill-st{
+  font-weight:650;
+  border:1px solid currentColor;
+  background:color-mix(in srgb, currentColor 9%, transparent);
+  box-shadow:none;
+}
+.crm .pill-st.new{ color:var(--st-new) }
+.crm .pill-st.contacted{ color:var(--st-contacted) }
+.crm .pill-st.qualified{ color:var(--st-qualified) }
+.crm .pill-st.proposal{ color:var(--st-proposal) }
+.crm .pill-st.negotiation{ color:var(--st-negotiation) }
+.crm .pill-st.won{ color:var(--st-won) }
+.crm .pill-st.lost{ color:var(--st-lost) }
+
+/* --- the kanban column, same hue ------------------------------------------ */
+/* A 3px cap rather than a full tint: the cards are the content, the header
+   is the label. Enough colour to find a column, not enough to shout. */
+.kan-col{ border-top:3px solid var(--border); background:var(--ink-soft) }
+.kan-col .kan-h b{ color:var(--text) }
+.kan-col .kan-h span{
+  color:var(--muted);
+  background:var(--panel);
+  border:1px solid var(--border);
+}
+.kan-col[data-stage="new"]{ border-top-color:var(--st-new) }
+.kan-col[data-stage="contacted"]{ border-top-color:var(--st-contacted) }
+.kan-col[data-stage="qualified"]{ border-top-color:var(--st-qualified) }
+.kan-col[data-stage="proposal"]{ border-top-color:var(--st-proposal) }
+.kan-col[data-stage="negotiation"]{ border-top-color:var(--st-negotiation) }
+.kan-col[data-stage="won"]{ border-top-color:var(--st-won) }
+.kan-col[data-stage="lost"]{ border-top-color:var(--st-lost) }
+
+.kan-col[data-stage="new"] .kan-h span{ color:var(--st-new) }
+.kan-col[data-stage="contacted"] .kan-h span{ color:var(--st-contacted) }
+.kan-col[data-stage="qualified"] .kan-h span{ color:var(--st-qualified) }
+.kan-col[data-stage="proposal"] .kan-h span{ color:var(--st-proposal) }
+.kan-col[data-stage="negotiation"] .kan-h span{ color:var(--st-negotiation) }
+.kan-col[data-stage="won"] .kan-h span{ color:var(--st-won) }
+.kan-col[data-stage="lost"] .kan-h span{ color:var(--st-lost) }
+
+/* A column you can drop into should say so with more than a hairline. */
+.kan-col.over{
+  border-color:var(--accent);
+  background:color-mix(in srgb, var(--accent) 8%, var(--ink-soft));
+}
+
+/* --- the six KPIs --------------------------------------------------------- */
+/* Scoped to .crm-kpi so Home's deliberately flat cards stay flat. Here the
+   tone is the reading: green means won, amber means something is waiting on
+   you. A card only takes colour when its number means something. */
+.crm-kpi .skpi{ border-top-width:3px }
+.crm-kpi .skpi.blue{ border-top-color:var(--accent) }
+.crm-kpi .skpi.violet{ border-top-color:var(--st-contacted) }
+.crm-kpi .skpi.ok{ border-top-color:var(--ok) }
+.crm-kpi .skpi.warn{ border-top-color:var(--warn) }
+.crm-kpi .skpi.bad{ border-top-color:var(--bad) }
+.crm-kpi .skpi.ok b{ color:var(--ok) }
+.crm-kpi .skpi.warn b{ color:var(--warn) }
+.crm-kpi .skpi.bad b{ color:var(--bad) }
+
+/* --- the filter bar ------------------------------------------------------- */
+/* `.select` is width:100% globally, which made it eat the whole row and push
+   the search box and the button onto lines of their own. Three controls that
+   belong together were reading as three separate steps. */
+.crm-bar{ gap:10px }
+.crm-bar .select{ width:auto;min-width:148px;flex:none }
+.crm-bar .btn{ flex:none;margin-left:auto }
+
+/* --- identity chips ------------------------------------------------------- */
+/* Flat tint, not the brand gradient: "gradients are for the logo only", and
+   a wall of gradient discs in a table is the loudest thing on the page. */
+.crm-av, .cp-av{
+  background:color-mix(in srgb, var(--accent) 12%, transparent);
+  color:var(--accent);
+  border:1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* --- companies ------------------------------------------------------------ */
+/* The two columns that carry a verdict get the verdict's colour; the rest
+   stay quiet so the eye lands on them. A zero is dimmed rather than bolded —
+   nothing won is not the same news as something won. */
+.crm-co-name{ display:flex;align-items:center;gap:10px }
+.crm-co-name b{ color:var(--text);font-weight:600 }
+.crm-co-ini{
+  width:26px;height:26px;border-radius:var(--r-xs);flex:none;display:grid;place-items:center;
+  font-size:10px;font-weight:700;letter-spacing:.02em;
+  background:var(--ink-soft);color:var(--muted);border:1px solid var(--border);
+}
+.crm-num{ font-variant-numeric:tabular-nums }
+.crm-num.zero{ color:var(--dim) }
+.crm-num.won{ color:var(--ok);font-weight:600 }
+.crm-num.open{ color:var(--accent);font-weight:600 }
+
+/* --- follow-up urgency, said once ----------------------------------------- */
+/* These four already carried colour; this just makes the tint consistent
+   with the stage palette above instead of each one inventing its own. */
+.crm-fu.overdue{ border-left-color:var(--bad);background:color-mix(in srgb, var(--bad) 5%, var(--panel)) }
+.crm-fu.today{ border-left-color:var(--warn);background:color-mix(in srgb, var(--warn) 6%, var(--panel)) }
+.crm-fu.upcoming{ border-left-color:var(--accent);background:var(--panel) }
+.crm-fu.done{ border-left-color:var(--ok);background:var(--panel);opacity:.6 }
+
+/* --- needs attention ------------------------------------------------------ */
+/* Each row already knows its severity — it was spending that knowledge on a
+   6px dot. Same left rule as the follow-up list, so "something is wrong" looks
+   the same on both tabs. Scoped to .crm: Social uses .soc-rec too. */
+.crm .soc-rec{ border-left:4px solid var(--border) }
+.crm .soc-rec.bad{ border-left-color:var(--bad);background:color-mix(in srgb, var(--bad) 5%, var(--panel)) }
+.crm .soc-rec.warn{ border-left-color:var(--warn);background:color-mix(in srgb, var(--warn) 6%, var(--panel)) }
+.crm .soc-rec.ok{ border-left-color:var(--ok);background:color-mix(in srgb, var(--ok) 5%, var(--panel)) }
+.crm .soc-rec.dim{ border-left-color:var(--border);background:var(--panel) }
+.crm .soc-rec.bad .soc-rec-dot{ background:var(--bad) }
+.crm .soc-rec.warn .soc-rec-dot{ background:var(--warn) }
+.crm .soc-rec.ok .soc-rec-dot{ background:var(--ok) }
+
+.crm-co-ini.none{ background:transparent;border-color:transparent;color:var(--dim) }
+
+/* --- the contact panel, inside its own width ------------------------------ */
+/* `1fr` is really `minmax(auto,1fr)`, so neither column could shrink below
+   its input's intrinsic width and the right-hand field ran off the panel —
+   the deal value box was clipped by the window edge. minmax(0,1fr) lets the
+   tracks shrink; the controls then fill whatever they're given. */
+.cp-meta{ grid-template-columns:repeat(2,minmax(0,1fr)) }
+.cp-meta .input, .cp-meta .select{ width:100%;min-width:0;box-sizing:border-box }
+.cp-add .input{ min-width:0 }
