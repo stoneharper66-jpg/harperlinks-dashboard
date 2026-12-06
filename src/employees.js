@@ -4,6 +4,7 @@
 // this build; otherwise `needs` lists what has to be connected first.
 
 const store = require("./store");
+const schedule = require("./schedule");
 
 const DEFINITIONS = [
   {
@@ -68,7 +69,9 @@ const DEFINITIONS = [
   },
 ];
 
-const STATE_DEFAULTS = { enabled: false, mode: "assisted", activatedAt: null };
+// `schedule: null` is "always on", which is what every account had before
+// working hours existed — so adding them changed nobody's behaviour.
+const STATE_DEFAULTS = { enabled: false, mode: "assisted", activatedAt: null, schedule: null };
 
 function getEmployees() {
   const state = store.getCol("employees", []);
@@ -131,6 +134,12 @@ function updateEmployee(id, patch) {
     s.mode = patch.mode;
     store.logActivity("employee", `${def.name}'s operating mode set to ${patch.mode}`);
   }
+  // Working hours. `normalise` throws on a malformed week, which the route
+  // turns into a 400 rather than storing a schedule the guard can't read.
+  if ("schedule" in patch) {
+    s.schedule = schedule.normalise(patch.schedule);
+    store.logActivity("employee", `${def.name}'s working hours set to ${schedule.describe(s.schedule)}`);
+  }
   store.saveCol("employees", state);
   return Object.assign({}, def, STATE_DEFAULTS, s);
 }
@@ -138,11 +147,12 @@ function updateEmployee(id, patch) {
 // Quick state lookup for behaviour gating (scheduler, tools, workflows).
 function getState(id) {
   const def = DEFINITIONS.find((d) => d.id === id);
-  if (!def) return { enabled: false, mode: "assisted", name: id };
+  if (!def) return { enabled: false, mode: "assisted", schedule: null, name: id };
   const s = store.getCol("employees", []).find((e) => e.id === id) || {};
   return {
     enabled: s.enabled || false,
     mode: s.mode || "assisted",
+    schedule: s.schedule || null,
     name: def.name,
     role: def.role,
   };

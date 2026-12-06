@@ -27,6 +27,8 @@
 //   autonomous  "performs its authorised responsibilities"          -> critical
 
 const employees = require("./employees");
+const schedule = require("./schedule");
+const store = require("./store");
 
 const LEVELS = {
   read: [
@@ -89,14 +91,44 @@ function isKnown(employeeId) {
   return employees.DEFINITIONS.some((d) => d.id === employeeId);
 }
 
+// Is this employee inside its working hours right now?
+//
+// A missing schedule means always on, which is what every account had before
+// the timetable existed. If resolving the week throws — an unreadable profile,
+// an Intl zone this runtime doesn't know — we treat the employee as on duty:
+// the real wall is the autonomy ceiling below, and a clock bug must not be
+// able to brick a customer's whole team. It can never open a door the
+// ceiling closes.
+function onDutyNow(state) {
+  try {
+    if (schedule.isAlways(state.schedule)) return true;
+    const tz = (store.getProfile() || {}).timezone || null;
+    return schedule.isOnDuty(state.schedule, tz);
+  } catch {
+    return true;
+  }
+}
+
+// The single decision. `allows` and `check` are both built on this so the
+// boolean and the explanation can never drift apart.
+function verdict(employeeId, level) {
+  if (isDirectOwner(employeeId)) return { ok: true };
+  if (!isKnown(employeeId)) {
+    return rank(level) <= rank("read") ? { ok: true } : { ok: false, why: "unknown" };
+  }
+  const state = employees.getState(employeeId);
+  // Looking at something is always allowed, even when paused or off shift —
+  // being switched off should not mean going blind.
+  if (rank(level) <= rank("read")) return { ok: true };
+  if (!state.enabled) return { ok: false, why: "paused", state };
+  if (!onDutyNow(state)) return { ok: false, why: "offhours", state };
+  if (rank(level) <= rank(CEILING[state.mode] || "prepare")) return { ok: true };
+  return { ok: false, why: "mode", state };
+}
+
 // Does this employee's current state permit work at `level`?
 function allows(employeeId, level) {
-  if (isDirectOwner(employeeId)) return true;
-  if (!isKnown(employeeId)) return rank(level) <= rank("read");
-  const state = employees.getState(employeeId);
-  if (rank(level) <= rank("read")) return true;
-  if (!state.enabled) return false;
-  return rank(level) <= rank(CEILING[state.mode] || "prepare");
+  return verdict(employeeId, level).ok;
 }
 
 // The answer the engine acts on. `content` is written for the model to read
@@ -104,22 +136,37 @@ function allows(employeeId, level) {
 // refusal reads as a bug.
 function check(employeeId, tool) {
   const level = levelOf(tool);
-  if (allows(employeeId, level)) return { ok: true };
+  const out = verdict(employeeId, level);
+  if (out.ok) return { ok: true };
 
-  const state = employees.getState(employeeId);
+  const state = out.state || employees.getState(employeeId);
   const who = state.name || employeeId;
 
-  if (!isKnown(employeeId)) {
+  if (out.why === "unknown") {
     return {
       ok: false,
       content: `"${employeeId}" isn't one of this business's AI employees, so I can't run ${tool} as them.`,
     };
   }
-  if (!state.enabled) {
+  if (out.why === "paused") {
     return {
       ok: false,
       content: `${who} is switched off, so I can't do that right now — I can still look things up. ` +
         `Switch ${who} on from the AI Team page and ask me again.`,
+    };
+  }
+  if (out.why === "offhours") {
+    let next = null;
+    try {
+      const tz = (store.getProfile() || {}).timezone || null;
+      next = schedule.nextOnDuty(state.schedule, tz);
+    } catch { /* the message is still useful without it */ }
+    return {
+      ok: false,
+      content: `${who} is outside their working hours (${schedule.describe(state.schedule)}), so I'm not going to ` +
+        `do that on their behalf — I can still look things up. ` +
+        (next ? `They're next on ${next.label}. ` : "") +
+        `Change their hours on the AI Team page if this should be running now.`,
     };
   }
   const needed = level === "critical" ? "Autonomous" : "Supervised";
@@ -131,4 +178,4 @@ function check(employeeId, tool) {
   };
 }
 
-module.exports = { check, allows, levelOf, LEVELS, CEILING, ORDER };
+module.exports = { check, allows, verdict, levelOf, LEVELS, CEILING, ORDER };

@@ -2051,7 +2051,14 @@ app.patch("/api/appointments/:id", (req, res) => {
 
 app.get("/api/employees", (_req, res) => res.json(employees.getEmployees()));
 app.patch("/api/employees/:id", (req, res) => {
-  const out = employees.updateEmployee(req.params.id, req.body || {});
+  let out;
+  try {
+    out = employees.updateEmployee(req.params.id, req.body || {});
+  } catch (e) {
+    // a malformed week from the timetable editor — better a 400 than a stored
+    // schedule the guard can't read
+    return res.status(400).json({ error: e.message });
+  }
   if (!out) return res.status(404).json({ error: "Unknown employee." });
   res.json(out);
 });
