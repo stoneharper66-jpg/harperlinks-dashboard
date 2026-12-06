@@ -94,7 +94,10 @@ button.side-soon.open svg{transform:rotate(180deg)}
    underneath it — on Social that was the calendar's previous-month
    arrow. It is draggable, so this is about where the page ends rather
    than about pinning the robot somewhere. */
-.view{flex:1;padding:26px 26px 104px;max-width:1080px;width:100%;margin:0 auto}
+/* border-box matters here: there's no global reset, so width:100% plus 52px
+   of side padding made .view wider than .os-main, and .os{overflow:hidden}
+   silently clipped the right edge of every page. */
+.view{flex:1;box-sizing:border-box;padding:26px 26px 104px;max-width:1080px;width:100%;margin:0 auto}
 .view .sec-intro{text-align:center;max-width:none;margin:2px 0 26px;color:var(--dim);font-size:13px}
 
 /* boxless rows (employees, integrations) */
@@ -397,8 +400,10 @@ button.side-soon.open svg{transform:rotate(180deg)}
 .cc .think-head{padding:4px 6px}
 .cc .think-list{padding:2px 6px 8px}
 /* the glass pill composer */
+/* border-box: width:100% plus 34px of padding made the composer wider than
+   its column, so the send button sat off the right edge on a phone. */
 .cc-compose{position:relative;display:flex;align-items:center;gap:10px;width:min(840px,100%);margin:10px auto 0;
-  background:var(--panel);
+  box-sizing:border-box;background:var(--panel);
   border:1px solid var(--border);border-radius:var(--r-pill);padding:8px 8px 8px 26px;
   box-shadow:0 22px 60px rgba(14,17,22,.08),inset 0 1px 0 rgba(14,17,22,.10);
   transition:border-color var(--t-2),box-shadow var(--t-2);animation:ccIn .7s .1s var(--ease-out) both}
@@ -1515,7 +1520,9 @@ body{overflow-x:hidden}
    with no scrollbar at all. */
 .os{height:100vh;overflow:hidden}
 .os-main{height:100vh}
-.view{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+/* overflow-x:hidden because the composer's decorative glow sits 46px outside
+   its box; without this it gives the content area a horizontal scrollbar. */
+.view{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
 
 /* ===== the team strip: six of them, evenly spaced =====
    Flex + gap spaced the CELLS evenly but names of different lengths made
@@ -3177,17 +3184,85 @@ body { background: var(--bg); }
 
 .dash{max-width:1080px;margin:0 auto;padding:4px 0 72px;display:flex;flex-direction:column;gap:38px}
 
-/* ---- hero ---- */
-.dash-hero{display:flex;flex-direction:column;gap:20px}
-.dh-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
-.dh-txt h2{font-family:var(--head);font-size:clamp(23px,2.7vw,31px);font-weight:700;letter-spacing:-0.02em;margin:0;color:var(--text)}
-.dh-txt p{margin:6px 0 0;color:var(--muted);font-size:14.5px}
+/* ==========================================================================
+   HOME — two columns: the conversation left, the numbers right.
+   The composer docks at the bottom of the left column because it's the one
+   control reached for every visit. Sending slides the right rail away and
+   gives the full width to the work: reading and working are separate modes,
+   so the page only ever shows one of them.
+   ========================================================================== */
+.dash2{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,390px);
+  gap:clamp(26px,4vw,56px);align-items:stretch;
+  /* fill the scroll area exactly, so the composer lands on the floor of the
+     viewport instead of being pushed under it by a long rail */
+  height:100%;min-height:500px;
+  transition:grid-template-columns .42s var(--ease-out)}
+.d2-left{display:flex;flex-direction:column;justify-content:flex-end;gap:22px;min-width:0;min-height:0}
+/* the rail carries its own scroll so its length can never move the composer */
+.d2-right{display:flex;flex-direction:column;gap:28px;min-width:0;min-height:0;
+  padding-top:4px;overflow-y:auto;overscroll-behavior:contain;
+  transition:opacity var(--t-2) var(--ease),transform var(--t-2) var(--ease)}
+/* a rail that scrolls shouldn't show a bar until it needs one */
+.d2-right::-webkit-scrollbar{width:7px}
+.d2-right::-webkit-scrollbar-thumb{background:var(--border);border-radius:var(--r-pill)}
+.d2-right::-webkit-scrollbar-track{background:transparent}
+
+/* ---- greeting ---- */
+.d2-greet{display:flex;flex-direction:column;align-items:flex-start}
+.d2-greet h2{font-family:var(--head);font-size:clamp(26px,3.3vw,38px);font-weight:700;
+  letter-spacing:-0.028em;margin:0;color:var(--text);line-height:1.12;
+  transition:font-size var(--t-2) var(--ease)}
+.d2-greet p{margin:9px 0 0;color:var(--muted);font-size:15px;letter-spacing:-0.008em}
+.d2-greet .dh-status{margin-top:16px}
+
 .dh-status{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:var(--r-pill);
   background:var(--panel);border:1px solid var(--border);font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
 .dh-dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
 .dh-status.live .dh-dot{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent)}
 .dh-status.live{color:var(--text)}
 .dh-status.idle .dh-dot{background:var(--warn)}
+
+/* ---- the conversation column ---- */
+.d2-chat{display:flex;flex-direction:column;min-height:0}
+.d2-chat .cc-compose{margin:0;width:100%;flex:none}
+/* idle: the composer alone. engaged: transcript above it, scrolling. */
+.d2-chat .cc-chat{display:none}
+.dash2.engaged .d2-chat{flex:1;min-height:0}
+.dash2.engaged .d2-chat .cc-chat{display:flex;flex:1;min-height:0;margin-bottom:12px}
+.dash2.engaged .d2-chat .cc-scroll{display:flex;flex:1;min-height:0;overflow-y:auto}
+
+/* engaged: the rail collapses and the conversation takes the width */
+.dash2.engaged{grid-template-columns:minmax(0,1fr) 0px}
+.dash2.engaged .d2-right{opacity:0;transform:translateX(26px);pointer-events:none;overflow:hidden}
+/* the greeting shrinks so the transcript gets the room */
+.dash2.engaged .d2-greet h2{font-size:clamp(19px,2.1vw,24px)}
+.dash2.engaged .d2-greet p,.dash2.engaged .d2-greet .dh-status{display:none}
+@media (prefers-reduced-motion:reduce){
+  .dash2,.d2-right,.d2-greet h2{transition:none}
+}
+
+/* ---- rail sections ---- */
+.d2-sec{display:flex;flex-direction:column;gap:14px}
+.d2-right .metric-grid{grid-template-columns:repeat(2,1fr);gap:12px}
+/* bolder than the rest of the app on purpose: this is the first screen, and
+   colour is what makes four similar cards scannable at a glance */
+.d2-right .m-ico{width:32px;height:32px;border-radius:10px}
+.d2-right .m-ico svg{width:17px;height:17px;stroke-width:2}
+.d2-right .m-ico.blue{background:color-mix(in srgb, var(--accent) 15%, transparent)}
+.d2-right .m-ico.green{background:color-mix(in srgb, var(--ok) 17%, transparent)}
+.d2-right .m-ico.violet{background:color-mix(in srgb, #7B5CFF 17%, transparent)}
+.d2-right .m-ico.pink{background:color-mix(in srgb, var(--accent2) 16%, transparent)}
+.d2-right .m-label{font-size:12px;font-weight:650}
+.d2-right .m-val b{font-size:31px}
+.d2-right .m-foot{gap:3px 10px;font-size:12px}
+
+/* attention rows: the whole row is the target in a rail this narrow */
+.d2-right .attn{width:100%;text-align:left;font:inherit;cursor:pointer;gap:11px;padding:12px 13px;
+  transition:transform var(--t-2) var(--ease),box-shadow var(--t-2) var(--ease)}
+.d2-right .attn:hover{transform:translateX(2px);box-shadow:var(--lift-1)}
+.d2-right .attn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.attn-go{color:var(--dim);font-size:15px;flex:none;line-height:1}
+.d2-right .attn:hover .attn-go{color:var(--accent)}
 
 /* the command bar: the existing composer, reframed */
 .dh-cmd .cc-compose{margin:0;width:100%}
@@ -3357,6 +3432,16 @@ body { background: var(--bg); }
 .setup-skip:hover{color:var(--muted);text-decoration:underline}
 
 /* ---- responsive: real layouts, not a shrunken desktop ---- */
+/* Below two comfortable columns the rail stacks under the conversation
+   rather than squeezing: a 260px stat card is unreadable. */
+@media (max-width:1040px){
+  .dash2{grid-template-columns:minmax(0,1fr);gap:34px;height:auto;min-height:0}
+  .d2-left{justify-content:flex-start}
+  .d2-right{overflow:visible}
+  .dash2.engaged{grid-template-columns:minmax(0,1fr)}
+  .dash2.engaged .d2-right{display:none}
+  .dash2.engaged .d2-chat .cc-chat{max-height:60vh}
+}
 @media (max-width:1000px){
   .metric-grid{grid-template-columns:repeat(2,1fr)}
   .team-grid{grid-template-columns:repeat(2,1fr)}
@@ -3364,6 +3449,11 @@ body { background: var(--bg); }
 }
 @media (max-width:620px){
   .dash{gap:30px;padding-bottom:84px}
+  .dash2{gap:26px;padding-bottom:84px}
+  .d2-greet h2{font-size:25px}
+  .d2-right .metric-grid{gap:10px}
+  .d2-right .m-val b{font-size:27px}
+  .d2-right .attn{min-height:56px}
   .metric-grid{grid-template-columns:1fr 1fr;gap:10px}
   .metric{padding:14px}
   .m-val b{font-size:26px}
