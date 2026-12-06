@@ -1088,6 +1088,10 @@
                          outside those hours.
   ========================================================================= */
 
+  // The live pointerup handler for the hours grid, so re-rendering the page
+  // replaces it instead of adding another.
+  var ttRelease = null;
+
   var DAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   var DAY_FULL = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday",
     fri: "Friday", sat: "Saturday", sun: "Sunday" };
@@ -1321,9 +1325,15 @@
         }
         tt.appendChild(headRow);
 
+        // Releasing anywhere ends the drag, including outside the grid —
+        // otherwise re-entering it would carry on painting. The router has no
+        // teardown hook, so the previous page's listener is removed by hand
+        // rather than left to pile up one per visit.
         var painting = false, paintTo = true;
         function endPaint() { painting = false; }
-        document.addEventListener("pointerup", endPaint);
+        if (ttRelease) document.removeEventListener("pointerup", ttRelease);
+        ttRelease = endPaint;
+        document.addEventListener("pointerup", ttRelease);
 
         DAY_ORDER.forEach(function (d) {
           var row = HL.el("div", "tt-row");
@@ -1343,9 +1353,12 @@
               c.addEventListener("pointerenter", function () {
                 if (painting) setCell(day, hour, paintTo);
               });
-              // keyboard: space/enter toggles without dragging
-              c.addEventListener("click", function (ev) {
-                if (ev.detail !== 0) return;          // already handled by pointerdown
+              // Keyboard gets its own path rather than sharing click, which
+              // a touch pointerdown can also raise — that double-fire would
+              // toggle the cell straight back.
+              c.addEventListener("keydown", function (ev) {
+                if (ev.key !== " " && ev.key !== "Enter") return;
+                ev.preventDefault();
                 setCell(day, hour, !grid[day][hour]);
               });
               cells[day][hour] = c;

@@ -3405,11 +3405,12 @@ body { background: var(--bg); }
 /* ==========================================================================
    AI TEAM — the workforce page and the individual workspaces
    ========================================================================== */
-/* 1120 is the width the other pages use (.soc, .crm). Wider clips the last
-   column: the content box inside #view is about 1115. */
-/* The bottom padding clears the floating assistant, which otherwise parks
-   itself on the last card's buttons. */
-.wf{max-width:1120px;margin:0 auto;padding:2px 0 120px;display:flex;flex-direction:column;gap:26px}
+/* The content box inside #view is about 1115, so the 1120 the other pages
+   use spills a few pixels and clips whatever sits hard right — a section's
+   link, the last column of the grid. 1100 is the same width to the eye and
+   nothing gets cut. The bottom padding clears the floating assistant, which
+   otherwise parks itself on the last card's buttons. */
+.wf{max-width:1100px;margin:0 auto;padding:2px 0 120px;display:flex;flex-direction:column;gap:26px}
 .wf-head h2{font-family:var(--head);font-size:clamp(26px,3vw,34px);font-weight:700;letter-spacing:-0.025em;margin:0;color:var(--text)}
 .wf-head p{margin:8px 0 0;color:var(--muted);font-size:15px;line-height:1.6;max-width:68ch}
 
