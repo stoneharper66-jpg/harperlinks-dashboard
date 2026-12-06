@@ -2550,8 +2550,8 @@
   HL.pages.appointments = {
     title: function () { return HL.word("appointments", "Appointments"); },
     render: function () {
-      return Promise.all([HL.api("/api/appointments"), HL.api("/api/knowledge")]).then(function (res) {
-        var appts = res[0], kb = res[1];
+      return Promise.all([HL.api("/api/appointments"), HL.api("/api/knowledge"), HL.api("/api/profile")]).then(function (res) {
+        var appts = res[0], kb = res[1], profile = res[2];
         var root = HL.el("div");
 
         // Check what foundations are missing
@@ -2589,7 +2589,8 @@
         bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;flex-wrap:wrap";
         var note = HL.el("p", "sec-intro");
         note.style.margin = "0";
-        note.innerHTML = "The AI books into this calendar and checks clashes first.";
+        var tzPart = profile.timezone ? " (" + profile.timezone + ")" : "";
+        note.innerHTML = "The AI books into this calendar and checks clashes first." + tzPart;
         bar.appendChild(note);
         var add = HL.el("button", "btn", "+ Book appointment");
         add.addEventListener("click", function () { bookModal(null); });
