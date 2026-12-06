@@ -2672,7 +2672,7 @@
         tbl.className = "tbl";
         tbl.innerHTML = "<thead><tr><th>Customer</th><th>Service</th><th>When</th><th>Status</th><th></th></tr></thead>";
         var tb = document.createElement("tbody");
-        var sorted = appts.slice().sort(function (a, b) { return new Date(b.startsAt) - new Date(a.startsAt); });
+        var sorted = appts.slice().sort(function (a, b) { return new Date(a.startsAt) - new Date(b.startsAt); });
         if (!sorted.length) {
           up.appendChild(HL.blank({
             icon: HL.ICON_CAL,
