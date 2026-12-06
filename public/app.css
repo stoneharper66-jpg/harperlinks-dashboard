@@ -5151,3 +5151,84 @@ body { background: var(--bg); }
   .tstrip{grid-template-columns:repeat(3,minmax(0,1fr))}
   .d2-right .m-val b{font-size:31px}
 }
+
+/* ==========================================================================
+   THE BOLD PASS, EVERYWHERE
+   Home proved the direction; this applies the same language to the other
+   twelve pages. Nothing new is invented here — it is the Home treatment
+   expressed against the stat and card families the rest of the app already
+   uses, so the whole product reads as one thing.
+
+   The rule is the same one Home follows: colour carries meaning. A tile that
+   already declares a tone (.skpi.ok, .warn, .bad, .blue, .violet) gets that
+   hue through its number, its icon and its edge. A tile that is merely a
+   count stays neutral, so the coloured ones still mean something.
+   ========================================================================== */
+
+/* the tone each family can carry, defaulting to the accent */
+.skpi, .ana-card, .appt-stat, .stat, .wf-cell, .bill-plan, .int-card, .app-card{
+  --tc:var(--accent); --tc-ink:var(--accent-ink);
+}
+.skpi.ok,     .ana-card.ok,     .appt-stat.ok,     .stat.ok     {--tc:var(--ok);     --tc-ink:var(--ok-ink)}
+.skpi.warn,   .ana-card.warn,   .appt-stat.warn,   .stat.warn   {--tc:var(--warn);   --tc-ink:var(--warn-ink)}
+.skpi.bad,    .ana-card.bad,    .appt-stat.bad,    .stat.bad    {--tc:var(--bad);    --tc-ink:var(--bad-ink)}
+.skpi.violet, .ana-card.violet, .appt-stat.violet, .stat.violet {--tc:var(--spark);  --tc-ink:var(--spark-ink)}
+.skpi.pink,   .ana-card.pink                                    {--tc:var(--accent2);--tc-ink:#A8155A}
+
+/* the number is the loud thing, and it is coloured */
+/* each family names its number differently — .appt-stat uses .n and
+   .ana-card uses .ana-value, so matching on `b` alone missed both */
+.skpi b, .wf-cell b, .stat .s-value, .appt-stat .n, .ana-card .ana-value{
+  font-size:33px;font-weight:800;letter-spacing:-0.032em;line-height:1;color:var(--tc-ink)
+}
+.skpi-l, .appt-stat .l, .ana-card .ana-label, .wf-cell span:first-of-type{
+  font-size:11.5px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)
+}
+
+/* the same card treatment Home uses: tinted wash, coloured edge and glow,
+   a hue bar across the top */
+.skpi, .ana-card, .appt-stat, .stat{
+  position:relative;overflow:hidden;
+  background:linear-gradient(168deg, color-mix(in srgb, var(--tc) 8%, var(--panel)) 0%, var(--panel) 62%);
+  border-color:color-mix(in srgb, var(--tc) 24%, transparent);
+  box-shadow:var(--sheen),0 1px 2px rgba(14,17,22,.05),
+             0 8px 20px -8px color-mix(in srgb, var(--tc) 40%, transparent);
+}
+.skpi::before, .ana-card::before, .appt-stat::before, .stat::before{
+  content:"";position:absolute;inset:0 0 auto 0;height:3px;
+  background:linear-gradient(90deg,var(--tc),color-mix(in srgb, var(--tc) 35%, transparent))
+}
+/* .skpi already had a top border doing this job — one or the other, not both */
+.skpi, .crm-kpi .skpi{border-top-width:1px}
+
+.skpi:hover, .ana-card.can-open:hover, .appt-stat:hover, .stat:hover{
+  transform:translateY(-2px);
+  border-color:color-mix(in srgb, var(--tc) 44%, transparent);
+  box-shadow:var(--sheen),0 3px 6px rgba(14,17,22,.06),
+             0 16px 32px -10px color-mix(in srgb, var(--tc) 58%, transparent);
+}
+.skpi, .ana-card, .appt-stat, .stat{
+  transition:transform var(--t-2) var(--ease-out),box-shadow var(--t-2) var(--ease),
+             border-color var(--t-2) var(--ease)
+}
+
+/* icon chips everywhere match Home's: filled gradient, not a faint tint */
+.ana-ic, .appt-ic, .int-ic, .app-ic, .conn-ic, .brand-ic{
+  color:#fff;background:linear-gradient(145deg,var(--tc),color-mix(in srgb, var(--tc) 72%, #000));
+  box-shadow:0 4px 10px -3px color-mix(in srgb, var(--tc) 70%, transparent)
+}
+
+/* headings get the presence they lost to the quiet-headings pass */
+.sec-ht h3{font-size:19px;font-weight:750;letter-spacing:-0.018em;color:var(--text)}
+.panel-head h2, .wf-head h2, .page-title{letter-spacing:-0.024em}
+.panel-head h2, .wf-head h2{font-size:19px;font-weight:750}
+
+/* page titles carry the same weight as Home's greeting, a step down */
+.view > * > h2:first-child, .crm h2, .wf-head h2{font-weight:780}
+
+@media (prefers-reduced-motion:reduce){
+  .skpi:hover,.ana-card.can-open:hover,.appt-stat:hover,.stat:hover{transform:none}
+}
+@media (max-width:620px){
+  .skpi b, .appt-stat b, .wf-cell b, .stat .s-value{font-size:27px}
+}

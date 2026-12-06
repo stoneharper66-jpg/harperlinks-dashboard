@@ -2,6 +2,7 @@
 // Marketing site at /, business OS dashboard at /app, JSON API under /api/*.
 require("dotenv").config();
 const path = require("path");
+const fs = require("fs");
 const express = require("express");
 
 const engine = require("./src/engine");
@@ -88,7 +89,75 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: "1mb" }));
-app.use(express.static(path.join(__dirname, "public")));
+
+/* ---- compressed static assets -------------------------------------------
+   The front end ships ~785KB of CSS and JS, and express.static sends it
+   uncompressed: app.css alone was 304KB on the wire. Text compresses about
+   six to one, so this is the single biggest thing available for load time,
+   and it matters most to the person on a phone on site — which is who this
+   product is for.
+
+   Compressed once and held in memory rather than per request, keyed on the
+   file's mtime so editing a file during development still serves the new
+   one. Brotli where the browser takes it, gzip otherwise. */
+const zlib = require("zlib");
+const PUBLIC_DIR = path.join(__dirname, "public");
+const COMPRESSIBLE = /\.(css|js|html|json|svg|map|webmanifest)$/i;
+const squeezed = new Map();   // path -> { mtime, br, gz, type, etag }
+
+function compressedAsset(rel) {
+  const file = path.join(PUBLIC_DIR, rel);
+  // never let a crafted path escape the public directory
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) return null;
+  let stat;
+  try { stat = fs.statSync(file); } catch { return null; }
+  if (!stat.isFile()) return null;
+
+  const hit = squeezed.get(file);
+  if (hit && hit.mtime === stat.mtimeMs) return hit;
+
+  const raw = fs.readFileSync(file);
+  const entry = {
+    mtime: stat.mtimeMs,
+    raw,
+    br: zlib.brotliCompressSync(raw, {
+      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 10 },
+    }),
+    gz: zlib.gzipSync(raw, { level: 8 }),
+    etag: 'W/"' + stat.size.toString(16) + "-" + Math.round(stat.mtimeMs).toString(16) + '"',
+  };
+  squeezed.set(file, entry);
+  return entry;
+}
+
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  if (!COMPRESSIBLE.test(req.path)) return next();
+  let rel;
+  // a malformed escape like %zz throws in here; that's a bad path, not a crash
+  try { rel = decodeURIComponent(req.path.replace(/^\//, "")); } catch { return next(); }
+  const entry = compressedAsset(rel);
+  if (!entry) return next();
+
+  res.setHeader("Vary", "Accept-Encoding");
+  res.setHeader("ETag", entry.etag);
+  // Revalidate rather than cache hard: these filenames carry no version, so
+  // a long max-age would pin customers to a stale build after a deploy. A
+  // 304 is one small round trip and always correct.
+  res.setHeader("Cache-Control", "no-cache");
+  if (req.headers["if-none-match"] === entry.etag) return res.status(304).end();
+
+  const accept = String(req.headers["accept-encoding"] || "");
+  let body = entry.raw;
+  if (/\bbr\b/.test(accept)) { res.setHeader("Content-Encoding", "br"); body = entry.br; }
+  else if (/\bgzip\b/.test(accept)) { res.setHeader("Content-Encoding", "gzip"); body = entry.gz; }
+
+  res.setHeader("Content-Type", express.static.mime.lookup(req.path) + "; charset=utf-8");
+  res.setHeader("Content-Length", body.length);
+  return req.method === "HEAD" ? res.end() : res.end(body);
+});
+
+app.use(express.static(PUBLIC_DIR));
 
 // Public liveness probe for the host's health checks — no auth, no data.
 app.get("/healthz", (_req, res) => res.json({ ok: true }));
