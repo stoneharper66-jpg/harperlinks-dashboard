@@ -2550,8 +2550,14 @@
   HL.pages.appointments = {
     title: function () { return HL.word("appointments", "Appointments"); },
     render: function () {
-      return HL.api("/api/appointments").then(function (appts) {
+      return Promise.all([HL.api("/api/appointments"), HL.api("/api/knowledge")]).then(function (res) {
+        var appts = res[0], kb = res[1];
         var root = HL.el("div");
+
+        // Check what foundations are missing
+        var hasServices = kb.services && kb.services.length > 0;
+        var hasStaff = kb.staff && kb.staff.length > 0;
+        var hasHours = kb.hours && Object.keys(kb.hours).length > 0;
 
         function bookModal(appt) {
           var body = HL.el("div");
@@ -2589,6 +2595,26 @@
         add.addEventListener("click", function () { bookModal(null); });
         bar.appendChild(add);
         root.appendChild(bar);
+
+        // Show what's missing to unlock full features
+        if (!hasServices || !hasStaff || !hasHours) {
+          var missing = [];
+          if (!hasServices) missing.push("Services");
+          if (!hasStaff) missing.push("Staff");
+          if (!hasHours) missing.push("Business hours");
+          var info = HL.el("div");
+          info.className = "info-panel";
+          info.style.cssText = "background:#f5f5f5;border-left:3px solid #0A84FF;padding:12px 14px;margin-bottom:14px;border-radius:4px";
+          var p = HL.el("p");
+          p.style.cssText = "margin:0 0 8px 0;font-size:13px;color:#333";
+          p.innerHTML = "<b>To unlock availability rules and automation:</b> Set up " + missing.join(", ").toLowerCase() + " in <a href='#/settings' style='color:#0A84FF;text-decoration:none'>Settings &gt; Knowledge Centre</a>.";
+          info.appendChild(p);
+          var p2 = HL.el("p");
+          p2.style.cssText = "margin:0;font-size:12px;color:#666";
+          p2.textContent = "For now, you can still book appointments manually—just enter customer details and pick a time.";
+          info.appendChild(p2);
+          root.appendChild(info);
+        }
 
         // month calendar with events
         var cal = HL.panel("Calendar", "");
