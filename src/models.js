@@ -54,6 +54,58 @@ const MODELS = [
   },
 ];
 
+/* ---- effort -------------------------------------------------------------
+   output_config.effort decides how hard the model works a turn: how many
+   tool calls it makes, how thorough it is, how much it writes. Low really
+   does do a lesser job, and max really does grind — that is the point of
+   exposing it.
+
+   Three things make this more than a dropdown:
+
+   1. Haiku 4.5 REJECTS output_config outright. The control is hidden for any
+      model with effort:false, and the engine omits the parameter.
+   2. Effort changes token spend substantially, and the ledger prices a turn.
+      Billing a `max` turn at the `low` rate would make the monthly cap
+      meaningless, so each level carries a multiplier on the model's price.
+      The model prices were measured at `high`, so high is 1x by definition.
+   3. A harder turn needs somewhere to put the extra work. max_tokens is
+      raised for the top two levels — but only to 21,000, because the SDK
+      refuses a NON-STREAMING request whose estimated time exceeds ten
+      minutes, and its formula (60min x max_tokens / 128000) crosses that at
+      21,333. The engine calls messages.create without streaming, so 21,000
+      is the ceiling until that changes. Asking for 32k here would throw
+      before the request was ever sent.
+
+   `api` is the real API value; `name` is what the owner sees. "Ultracode" is
+   Stone's name for the genuine ceiling, which the API calls `max`. */
+const EFFORTS = [
+  { id: "low",       api: "low",    name: "Low",       blurb: "Quick and cheap. Does the obvious thing and stops.", mult: 0.45, maxTokens: 16000 },
+  { id: "medium",    api: "medium", name: "Medium",    blurb: "Balanced. Fine for everyday jobs.",                  mult: 0.7,  maxTokens: 16000 },
+  { id: "high",      api: "high",   name: "High",      blurb: "Thorough. The standard setting.",                    mult: 1,    maxTokens: 16000 },
+  { id: "max",       api: "xhigh",  name: "Max",       blurb: "Works much harder. Best for multi-step jobs.",       mult: 1.8,  maxTokens: 21000 },
+  { id: "ultracode", api: "max",    name: "Ultracode", blurb: "Everything it has. Slow and dear, but it grinds.",   mult: 3,    maxTokens: 21000 },
+];
+
+const EFFORT_BY_ID = {};
+EFFORTS.forEach((e) => { EFFORT_BY_ID[e.id] = e; });
+
+// The level the install runs at when nobody picks. EFFORT= still wins.
+const DEFAULT_EFFORT = (function () {
+  const want = String(process.env.EFFORT || "high").toLowerCase();
+  return EFFORT_BY_ID[want] ? want
+    : (EFFORTS.filter((e) => e.api === want)[0] || {}).id || "high";
+})();
+
+/** The chosen effort, or the default. The value arrives from the request
+ *  body, so anything unrecognised falls back rather than reaching the API. */
+function resolveEffort(id) {
+  return EFFORT_BY_ID[id] || EFFORT_BY_ID[DEFAULT_EFFORT] || EFFORTS[2];
+}
+
+function listEfforts() {
+  return EFFORTS.map((e) => Object.assign({}, e, { default: e.id === DEFAULT_EFFORT }));
+}
+
 const BY_ID = {};
 MODELS.forEach((m) => { BY_ID[m.id] = m; });
 
@@ -77,4 +129,7 @@ function list() {
   return MODELS.map((m) => Object.assign({}, m, { default: m.id === DEFAULT_ID }));
 }
 
-module.exports = { MODELS, list, resolve, DEFAULT_ID };
+module.exports = {
+  MODELS, list, resolve, DEFAULT_ID,
+  EFFORTS, listEfforts, resolveEffort, DEFAULT_EFFORT,
+};

@@ -87,6 +87,52 @@ test("recording a turn without a model still bills, at the default rate", () => 
   assert.ok(withNone > 0, "an unpriced turn is never free");
 }));
 
+/* ---------- effort ---------- */
+
+test("the five levels map to the real API values, with Ultracode at the ceiling", () => {
+  const got = models.listEfforts().map((e) => e.id + "=" + e.api).join(",");
+  assert.equal(got, "low=low,medium=medium,high=high,max=xhigh,ultracode=max");
+});
+
+test("max_tokens never crosses the SDK's non-streaming ceiling", () => {
+  // The SDK throws before sending if 60min * max_tokens / 128000 > 10min,
+  // which is 21,333 tokens. The engine calls messages.create non-streaming,
+  // so anything above that is an exception, not a slow request.
+  for (const e of models.listEfforts()) {
+    const estimatedMinutes = (60 * e.maxTokens) / 128000;
+    assert.ok(estimatedMinutes <= 10, e.name + " at " + e.maxTokens + " would make the SDK throw");
+  }
+});
+
+test("harder effort costs more, and high stays the measured baseline", () => inAccount(() => {
+  const at = (eff) => budget.canSpend("claude.message", 1, "claude-opus-4-8", eff).cost;
+  assert.ok(at("low") < at("medium"), "low < medium");
+  assert.ok(at("medium") < at("high"), "medium < high");
+  assert.ok(at("high") < at("max"), "high < max");
+  assert.ok(at("max") < at("ultracode"), "max < ultracode");
+  // the model prices were measured at high, so high must be unchanged
+  assert.equal(at("high"), budget.canSpend("claude.message", 1, "claude-opus-4-8").cost);
+  assert.ok(at("ultracode") / at("low") > 5, "the range is wide enough to matter to the cap");
+}));
+
+test("effort does not change the price of a model that cannot use it", () => inAccount(() => {
+  const low = budget.canSpend("claude.message", 1, "claude-haiku-4-5", "low").cost;
+  const ultra = budget.canSpend("claude.message", 1, "claude-haiku-4-5", "ultracode").cost;
+  assert.equal(low, ultra, "Haiku ignores effort, so it cannot be billed for it");
+}));
+
+test("an unknown effort from the request body falls back to the default", () => {
+  assert.equal(models.resolveEffort("turbo").id, models.DEFAULT_EFFORT);
+  assert.equal(models.resolveEffort(undefined).id, models.DEFAULT_EFFORT);
+  assert.equal(models.resolveEffort(null).id, models.DEFAULT_EFFORT);
+});
+
+test("exactly one effort level is the default, and it is one of the five", () => {
+  const list = models.listEfforts();
+  assert.equal(list.filter((e) => e.default).length, 1);
+  assert.ok(list.some((e) => e.id === models.DEFAULT_EFFORT));
+});
+
 /* ---------- routing ---------- */
 
 test("content work routes to Sage when she is on duty", () => inAccount(() => {

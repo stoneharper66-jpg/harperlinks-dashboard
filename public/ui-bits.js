@@ -6,17 +6,15 @@
    What was deliberately left out of PromptBar, and why — the rule on this
    product is that a control either changes behaviour or it doesn't ship:
 
-     effort slider  output_config.effort is env-level, and per-request effort
-                    has a cost implication nobody has signed off. It is also
-                    rejected outright by Haiku 4.5 — see src/models.js.
      attachments    /api/chat/stream takes a string. There is no upload path.
      mic            no speech-to-text anywhere in the product.
 
    What stayed is real: the @ menu routes the turn to one of the six employees
    (src/guard.js enforces what that employee may do), the model picker chooses
-   which Claude model runs the turn (src/models.js — the catalogue, the
-   per-model price, and which ones accept `effort`), the / menu writes a real
-   instruction into the draft, and Stop aborts the stream. */
+   which Claude model runs the turn, the effort slider sets how hard it works
+   it — both read from src/models.js, which also owns the per-model and
+   per-effort price and which models accept `effort` at all — the / menu
+   writes a real instruction into the draft, and Stop aborts the stream. */
 (function () {
   "use strict";
   var HL = window.HL;
@@ -129,6 +127,7 @@
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     at: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>',
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l1.7 4.7 4.7 1.7-4.7 1.7L12 15.4l-1.7-4.7L5.6 9l4.7-1.7z"/><path d="M18.4 14.8l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>',
     tick: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>',
   };
 
@@ -164,6 +163,7 @@
     }
 
     function openMenu(kind, query, start) {
+      if (kind === "effort") return openEffort();
       var src = kind === "at" ? (o.sources || [])
         : kind === "model" ? (o.models || [])
         : (o.commands || []);
@@ -263,10 +263,21 @@
 
     var LINE = 22, MAXROWS = o.maxRows || 5;
     function grow() {
+      // The PLACEHOLDER is measured by scrollHeight too. These placeholders
+      // cycle and some are long, so on a narrow field they wrap to many lines
+      // and the empty composer grows to its five-row maximum for no reason —
+      // at width 0 it wraps to one character a line and reports 660px. Blank
+      // it for the measurement and put it straight back.
+      var ph = input.placeholder;
+      input.placeholder = "";
+      input.style.overflowY = "hidden";
       input.style.height = "0px";
       var max = LINE * MAXROWS;
-      input.style.height = Math.min(input.scrollHeight, max) + "px";
-      input.style.overflowY = input.scrollHeight > max ? "auto" : "hidden";
+      var need = input.scrollHeight;
+      // never below one row, never above the cap
+      input.style.height = Math.max(LINE, Math.min(need, max)) + "px";
+      input.style.overflowY = need > max ? "auto" : "hidden";
+      input.placeholder = ph;
     }
 
     /* ---- the bar under the field ---- */
@@ -313,6 +324,23 @@
       input.focus();
     });
     bar.appendChild(modelBtn);
+
+    /* ---- effort ----
+       How hard the model works the turn. Hidden for a model that rejects
+       output_config (Haiku 4.5), because there would be nothing to set. */
+    var efforts = o.efforts || [];
+    var effort = null;
+    var effortBtn = HL.el("button", "pbar-pick pbar-effort");
+    effortBtn.type = "button";
+    effortBtn.setAttribute("aria-label", "How hard to work this one");
+    effortBtn.hidden = true;
+    effortBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    effortBtn.addEventListener("click", function () {
+      if (openKind === "effort") { closeMenu(); return; }
+      openMenu("effort");
+      input.focus();
+    });
+    bar.appendChild(effortBtn);
 
     bar.appendChild(HL.el("span", "pbar-spacer"));
 
@@ -376,6 +404,110 @@
     }
 
     /* ---- state ---- */
+    /* The effort popover: a labelled slider, not a list. Built once and
+       re-shown, because the thumb animates between positions. */
+    var effortPane = null, effortTrack = null, effortFill = null, effortThumb = null, effortLevel = null;
+    function buildEffortPane() {
+      effortPane = HL.el("div", "pbar-eff");
+      var head = HL.el("div", "pbar-eff-head");
+      head.appendChild(HL.el("span", "pbar-eff-title", "Effort"));
+      effortLevel = HL.el("b", "pbar-eff-level");
+      head.appendChild(effortLevel);
+      effortPane.appendChild(head);
+
+      var blurb = HL.el("p", "pbar-eff-blurb");
+      effortPane.appendChild(blurb);
+      effortPane._blurb = blurb;
+
+      var ends = HL.el("div", "pbar-eff-ends");
+      ends.appendChild(HL.el("span", null, "Faster, cheaper"));
+      ends.appendChild(HL.el("span", null, "Harder, dearer"));
+      effortPane.appendChild(ends);
+
+      effortTrack = HL.el("div", "pbar-eff-track");
+      effortTrack.setAttribute("role", "slider");
+      effortTrack.tabIndex = 0;
+      effortTrack.setAttribute("aria-label", "Effort");
+      effortFill = HL.el("span", "pbar-eff-fill");
+      effortTrack.appendChild(effortFill);
+      efforts.forEach(function (e, i) {
+        var dot = HL.el("i", "pbar-eff-dot");
+        dot.style.left = stepAt(i);
+        effortTrack.appendChild(dot);
+      });
+      effortThumb = HL.el("span", "pbar-eff-thumb");
+      effortTrack.appendChild(effortThumb);
+      effortPane.appendChild(effortTrack);
+
+      var ticks = HL.el("div", "pbar-eff-ticks");
+      efforts.forEach(function (e) { ticks.appendChild(HL.el("span", null, e.name)); });
+      effortPane.appendChild(ticks);
+
+      function fromPointer(ev) {
+        var r = effortTrack.getBoundingClientRect();
+        var k = (ev.clientX - r.left - 11) / Math.max(1, r.width - 22);
+        setEffort(efforts[Math.max(0, Math.min(efforts.length - 1, Math.round(k * (efforts.length - 1))))]);
+      }
+      effortTrack.addEventListener("pointerdown", function (ev) {
+        if (ev.button) return;
+        try { effortTrack.setPointerCapture(ev.pointerId); } catch (e) { /* older browser */ }
+        effortTrack.focus({ preventScroll: true });
+        fromPointer(ev);
+      });
+      effortTrack.addEventListener("pointermove", function (ev) { if (ev.buttons & 1) fromPointer(ev); });
+      effortTrack.addEventListener("keydown", function (ev) {
+        var i = efforts.indexOf(effort);
+        var step = (ev.key === "ArrowRight" || ev.key === "ArrowUp") ? 1
+          : (ev.key === "ArrowLeft" || ev.key === "ArrowDown") ? -1 : 0;
+        if (step) { ev.preventDefault(); setEffort(efforts[Math.max(0, Math.min(efforts.length - 1, i + step))]); }
+        else if (ev.key === "Home") { ev.preventDefault(); setEffort(efforts[0]); }
+        else if (ev.key === "End") { ev.preventDefault(); setEffort(efforts[efforts.length - 1]); }
+        else if (ev.key === "Escape") { closeMenu(); input.focus(); }
+      });
+      return effortPane;
+    }
+    function stepAt(i) {
+      return "calc(11px + (100% - 22px) * " + (i / Math.max(1, efforts.length - 1)) + ")";
+    }
+    function openEffort() {
+      openKind = "effort";
+      Array.prototype.slice.call(menu.querySelectorAll(".pbar-row,.pbar-empty")).forEach(function (n) { n.remove(); });
+      if (!effortPane) buildEffortPane();
+      if (effortPane.parentNode !== menu) menu.appendChild(effortPane);
+      glow.style.opacity = "0";
+      menu.hidden = false;
+      menu.dataset.kind = "effort";
+      paintEffort();
+    }
+    function paintEffort() {
+      if (!effort) return;
+      var i = efforts.indexOf(effort);
+      var top = i === efforts.length - 1;
+      effortBtn.innerHTML = "";
+      var ic = HL.el("span", "pbar-eff-ic");
+      ic.innerHTML = ICONS.spark;
+      effortBtn.appendChild(ic);
+      effortBtn.appendChild(HL.el("span", null, effort.name));
+      effortBtn.toggleAttribute("data-top", top);
+      effortBtn.title = effort.blurb || "";
+      form.toggleAttribute("data-top-effort", top);
+      if (!effortPane) return;
+      effortLevel.textContent = effort.name;
+      effortPane._blurb.textContent = effort.blurb || "";
+      effortFill.style.width = i === efforts.length - 1 ? "100%" : "calc(" + stepAt(i) + " + 7px)";
+      effortThumb.style.left = stepAt(i);
+      effortPane.toggleAttribute("data-top", top);
+      effortTrack.setAttribute("aria-valuemin", "0");
+      effortTrack.setAttribute("aria-valuemax", String(efforts.length - 1));
+      effortTrack.setAttribute("aria-valuenow", String(i));
+      effortTrack.setAttribute("aria-valuetext", effort.name);
+    }
+    function setEffort(e) {
+      if (!e || e === effort) return;
+      effort = e;
+      paintEffort();
+    }
+
     var model = null;
     function setModel(m) {
       model = m;
@@ -386,6 +518,11 @@
       chev.innerHTML = ICONS.chev;
       modelBtn.appendChild(chev);
       modelBtn.title = m.blurb || "";
+      // A model that rejects output_config has no effort to offer. Hiding the
+      // control is the honest move — leaving it there would be a slider that
+      // silently does nothing, or worse, a 400.
+      effortBtn.hidden = !(m.effort && efforts.length);
+      if (effortBtn.hidden && openKind === "effort") closeMenu();
     }
     // Called once the model list has actually loaded (and never, in demo mode,
     // where no model runs and the button stays hidden).
@@ -394,6 +531,10 @@
       if (!list.length) return;
       modelBtn.hidden = false;
       if (!model) setModel(list.filter(function (m) { return m.default; })[0] || list[0]);
+      if (!effort && efforts.length) {
+        effort = efforts.filter(function (e) { return e.default; })[0] || efforts[2] || efforts[0];
+        paintEffort();
+      }
     }
     modelsReady();
 
@@ -420,6 +561,7 @@
     };
     form.setWho = setWho;
     form.setModel = setModel;
+    form.setEffort = setEffort;
     form.modelsReady = modelsReady;
     form.input = input;
     form.clear = function () { input.value = ""; grow(); sync(); closeMenu(); };
@@ -458,6 +600,7 @@
       if (o.onSend) o.onSend(text, {
         employee: who ? who.key : null,
         model: model ? model.id : null,
+        effort: effort && model && model.effort ? effort.id : null,
       });
     });
 

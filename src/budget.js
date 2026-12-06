@@ -81,12 +81,21 @@ function status() {
 // `modelId` only applies to claude.message, where the per-turn cost depends
 // entirely on which model ran it. Without it a Haiku turn would be billed at
 // the Opus rate — five times over — which would punish picking the cheap one.
-function estimate(kind, units = 1, modelId) {
+function estimate(kind, units = 1, modelId, effortId) {
   let unit = PRICES[kind];
   if (unit === undefined) return 0;
-  if (kind === "claude.message" && modelId) {
-    const m = require("./models").resolve(modelId);
+  if (kind === "claude.message" && (modelId || effortId)) {
+    const models = require("./models");
+    const m = models.resolve(modelId);
     if (m && typeof m.price === "number") unit = m.price;
+    // Effort moves token spend a long way — an Ultracode turn is several
+    // times a Low one. Without this the monthly cap would mean nothing at
+    // the top of the range. Model prices were measured at `high`, so the
+    // high multiplier is 1 and this is a no-op for an unchanged setting.
+    if (m && m.effort) {
+      const e = models.resolveEffort(effortId);
+      if (e && typeof e.mult === "number") unit *= e.mult;
+    }
   }
   return unit * units;
 }
@@ -95,8 +104,8 @@ function estimate(kind, units = 1, modelId) {
  * Ask permission before doing something that costs money.
  * Returns { ok: true } or { ok: false, reason } — callers must respect it.
  */
-function canSpend(kind, units = 1, modelId) {
-  const cost = estimate(kind, units, modelId);
+function canSpend(kind, units = 1, modelId, effortId) {
+  const cost = estimate(kind, units, modelId, effortId);
   const s = status();
   if (cost === 0) return { ok: true, cost: 0 };
   if (s.exhausted) {
@@ -117,8 +126,8 @@ function canSpend(kind, units = 1, modelId) {
 }
 
 /** Record money actually spent. Call this AFTER the work succeeds. */
-function record(kind, units = 1, note, modelId) {
-  const cost = estimate(kind, units, modelId);
+function record(kind, units = 1, note, modelId, effortId) {
+  const cost = estimate(kind, units, modelId, effortId);
   if (cost === 0) return status();
   const before = status();
   const entries = ledger();

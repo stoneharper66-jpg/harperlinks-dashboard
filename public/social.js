@@ -323,7 +323,7 @@
 
     var sending = false;
     var firstSent = false;
-    function send(text, addressed, modelId) {
+    function send(text, addressed, modelId, effortId) {
       if (sending || !text.trim()) return;
       sending = true;
       if (!firstSent) {
@@ -336,7 +336,10 @@
 
       // Who answers: this workspace's employee, or whoever the @ menu named.
       var who = opts.employee || addressed || undefined;
-      var payload = { thread: thread, message: text.trim(), employee: who, model: modelId || undefined };
+      var payload = {
+        thread: thread, message: text.trim(), employee: who,
+        model: modelId || undefined, effort: effortId || undefined,
+      };
       var live = startLiveThinking();
       var settled = false;
       var startPage = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
@@ -463,7 +466,10 @@
       sources: opts.employee ? null : HL.chatSources(),
       commands: HL.chatCommands(),
       models: HL.chatModels(function () { if (panel._bar) panel._bar.modelsReady(); }),
-      onSend: function (text, meta) { send(text, meta && meta.employee, meta && meta.model); },
+      efforts: HL.chatEfforts(),
+      onSend: function (text, meta) {
+        send(text, meta && meta.employee, meta && meta.model, meta && meta.effort);
+      },
       onStop: function () { if (panel._abort) panel._abort(); },
     });
     panel.appendChild(form);
@@ -496,6 +502,11 @@
      prices can't drift from what src/models.js will actually accept. Filled in
      place like the employee roster. Empty in demo mode: with no API key no
      model runs, so there is nothing to choose between and the button hides. */
+  // The effort levels come down with the models on the same call, so this
+  // just reads what that fetch already cached.
+  var effortCache = [];
+  HL.chatEfforts = function () { return effortCache; };
+
   var modelCache = null;
   HL.chatModels = function (onReady) {
     var list = [];
@@ -507,6 +518,7 @@
     HL.api("/api/models").then(function (d) {
       if (!d.live) return;              // demo mode — no model to pick
       modelCache = d.models || [];
+      (d.efforts || []).forEach(function (e) { effortCache.push(e); });
       fill(modelCache);
     }).catch(function () {});
     return list;

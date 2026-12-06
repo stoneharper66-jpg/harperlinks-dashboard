@@ -16,12 +16,6 @@ const models = require("./models");
 
 const HAS_KEY = !!process.env.ANTHROPIC_API_KEY;
 const MODEL = models.DEFAULT_ID;
-// "low" makes the model consolidate and finish early — fine for a one-shot
-// answer, wrong for multi-step work (read the page → edit it → report back),
-// where it would describe the change instead of making it. "high" is the
-// right default now the AI genuinely builds things; the spend cap is the
-// guardrail, and EFFORT= can still override per install.
-const EFFORT = process.env.EFFORT || "high";
 
 let anthropic = null;
 if (HAS_KEY) {
@@ -71,12 +65,16 @@ function trimHistory(history, max = 24) {
 
 // ---- LIVE ------------------------------------------------------------------
 
-async function respondLive(session, userMessage, employeeId, onStep, modelId) {
+async function respondLive(session, userMessage, employeeId, onStep, modelId, effortId) {
   const emit = typeof onStep === "function" ? onStep : () => {};
   const model = models.resolve(modelId);
+  // A model that rejects output_config has no effort to speak of, so the
+  // level is pinned to the default and never sent.
+  const effort = model.effort ? models.resolveEffort(effortId) : null;
   // Paid work — check the monthly ceiling before calling out. Priced per
-  // model: a flat rate would bill a Haiku turn as if it were an Opus one.
-  const allowed = budget.canSpend("claude.message", 1, model.id);
+  // model AND per effort: a flat rate would bill a Haiku turn as if it were
+  // an Opus one, and an Ultracode turn as if it were a Low one.
+  const allowed = budget.canSpend("claude.message", 1, model.id, effort && effort.id);
   if (!allowed.ok) {
     return {
       reply: `I've hit the spend limit, so I can't think properly right now. ${allowed.reason}`,
@@ -105,13 +103,15 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId) {
       // Big enough to write a whole web page in one tool call. At 2048 the
       // model would start a build_website/edit_website call, run out of room
       // mid-HTML, and we'd hand back its preamble as if it were the answer.
-      max_tokens: 16000,
+      // The harder effort levels get more room — capped at 21,000 because
+      // this is a non-streaming call; see the note in src/models.js.
+      max_tokens: effort ? effort.maxTokens : 16000,
       system,
       tools: empTools,
       messages: session.history,
     // output_config.effort is rejected outright by Haiku 4.5, so it is sent
     // only for the models that accept it rather than always.
-    }, model.effort ? { output_config: { effort: EFFORT } } : {}));
+    }, effort ? { output_config: { effort: effort.api } } : {}));
 
     session.history.push({ role: "assistant", content: resp.content });
 
@@ -119,7 +119,7 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId) {
     // thought as a completed job.
     if (resp.stop_reason === "max_tokens") {
       const partial = resp.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-      budget.record("claude.message", 1, "chat turn (hit output limit)", model.id);
+      budget.record("claude.message", 1, "chat turn (hit output limit)", model.id, effort && effort.id);
       return {
         reply: (partial ? partial + "\n\n" : "") +
           "— I ran out of room part-way through that one and stopped rather than leave it half-done. Ask me again, or break it into smaller changes.",
@@ -157,7 +157,7 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId) {
     }
 
     const reply = resp.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-    budget.record("claude.message", 1, "chat turn", model.id);
+    budget.record("claude.message", 1, "chat turn", model.id, effort && effort.id);
     // Riley answering a customer IS the support reply — it isn't a tool call,
     // it's the turn itself. Essential, so it keeps working on the buffer.
     if (employeeId === "support") {
@@ -358,8 +358,8 @@ function whenPhrase(message) {
 
 // onStep (optional) is called as the work happens, for the streaming route.
 // Callers that just want the finished answer can ignore it entirely.
-async function respond(session, userMessage, employeeId, onStep, modelId) {
-  if (HAS_KEY) return respondLive(session, userMessage, employeeId, onStep, modelId);
+async function respond(session, userMessage, employeeId, onStep, modelId, effortId) {
+  if (HAS_KEY) return respondLive(session, userMessage, employeeId, onStep, modelId, effortId);
   // The demo brain runs the same tools without an API call, so there is no
   // model to pick and nothing to bill — modelId is simply not used here.
   return respondDemo(session, userMessage, onStep, employeeId);

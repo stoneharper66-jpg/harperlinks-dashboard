@@ -1372,7 +1372,11 @@ function pickEmployee(body, text) {
 }
 
 // The models a customer may choose between, and which one is the default.
-app.get("/api/models", (_req, res) => res.json({ models: aiModels.list(), live: engine.mode() === "live" }));
+app.get("/api/models", (_req, res) => res.json({
+  models: aiModels.list(),
+  efforts: aiModels.listEfforts(),
+  live: engine.mode() === "live",
+}));
 
 app.post("/api/chat", async (req, res) => {
   const { message } = req.body || {};
@@ -1382,7 +1386,7 @@ app.post("/api/chat", async (req, res) => {
     const session = getSession(req.user.accountId, thread);
     const text = String(message).slice(0, 4000);
     const picked = pickEmployee(req.body, text);
-    const out = await engine.respond(session, text, picked.employee, null, (req.body || {}).model);
+    const out = await engine.respond(session, text, picked.employee, null, (req.body || {}).model, (req.body || {}).effort);
     keepTurn(thread, session, text, out);
     res.json({
       reply: out.reply, actions: out.actions, steps: out.steps || [],
@@ -1431,7 +1435,8 @@ app.post("/api/chat/stream", async (req, res) => {
       text,
       picked.employee,
       (ev) => { if (!gone) send(ev); },
-      (req.body || {}).model
+      (req.body || {}).model,
+      (req.body || {}).effort
     );
     keepTurn(thread, session, text, out);
     send({ phase: "done", reply: out.reply, actions: out.actions, steps: out.steps || [], mode: engine.mode() });
