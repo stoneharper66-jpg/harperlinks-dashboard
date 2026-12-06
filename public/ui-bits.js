@@ -1,0 +1,407 @@
+/* HarperLinks — ports of two React Bits components: StatusMark and PromptBar.
+   Ported rather than installed: this frontend has no bundler and no React, so
+   the originals can't run here. The geometry, the timings and the behaviour
+   are the components'; only the implementation is plain DOM.
+
+   What was deliberately left out of PromptBar, and why — the rule on this
+   product is that a control either changes behaviour or it doesn't ship:
+
+     model picker   one model, fixed in env (ANTHROPIC_MODEL). Nothing to pick.
+     effort slider  output_config.effort is also env-level and per-request
+                    effort has a cost implication nobody has signed off.
+     attachments    /api/chat/stream takes a string. There is no upload path.
+     mic            no speech-to-text anywhere in the product.
+
+   What stayed is real: the @ menu routes the turn to one of the six employees
+   (the server already accepts `employee`, and src/guard.js enforces what that
+   employee may do), the / menu writes a real instruction into the draft, and
+   Stop aborts the stream. */
+(function () {
+  "use strict";
+  var HL = window.HL;
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  /* ================= StatusMark =========================================
+     A ring that morphs between five states. Idle it's a dashed circle; running
+     the dashes fuse into a spinning arc; done or failed it closes into a solid
+     ring and draws a check or a cross.
+
+     The dash maths is the component's: a ring of radius 10 - strokeWidth/2 in
+     a 24 box, split into `dashes` periods, interpolating between an idle
+     fraction of one period and a share of the whole circumference. Here it's
+     done by swapping stroke-dasharray and letting CSS transition it, instead
+     of driving a motion value per frame.
+  ===================================================================== */
+  var SM = { check: "M7.5 12.25 10.5 15.25 16.75 8.75", cross: "M8.5 8.5 15.5 15.5M15.5 8.5 8.5 15.5" };
+
+  function el(tag, cls) {
+    var n = document.createElementNS(SVGNS, tag);
+    if (cls) n.setAttribute("class", cls);
+    return n;
+  }
+
+  /* statusMark({status,label,size,strokeWidth,dashes,arcLength})
+     → element, with .set(status) and .setLabel(text). */
+  HL.statusMark = function (o) {
+    o = o || {};
+    var size = o.size || 18, sw = o.strokeWidth || 2, dashes = o.dashes || 8;
+    var arcLength = o.arcLength == null ? 0.68 : o.arcLength;
+    var r = 10 - sw / 2;
+    var C = 2 * Math.PI * r;
+    var P = C / Math.max(1, dashes);
+    var IDLE = 0.3;
+
+    var root = HL.el("span", "smark" + (o.className ? " " + o.className : ""));
+    root.style.setProperty("--sm-size", size + "px");
+    root.style.setProperty("--sm-stroke", sw);
+    if (o.fontSize) root.style.setProperty("--sm-font", o.fontSize + "px");
+
+    var svg = el("svg", "smark-glyph");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", size);
+    svg.setAttribute("height", size);
+    svg.setAttribute("aria-hidden", "true");
+
+    var track = el("circle", "smark-track");
+    var ring = el("circle", "smark-ring");
+    [track, ring].forEach(function (c) {
+      c.setAttribute("cx", "12"); c.setAttribute("cy", "12"); c.setAttribute("r", r);
+      c.setAttribute("transform", "rotate(-90 12 12)");
+    });
+    var check = el("path", "smark-check"); check.setAttribute("d", SM.check); check.setAttribute("pathLength", "1");
+    var cross = el("path", "smark-cross"); cross.setAttribute("d", SM.cross); cross.setAttribute("pathLength", "1");
+    svg.appendChild(track); svg.appendChild(ring); svg.appendChild(check); svg.appendChild(cross);
+    root.appendChild(svg);
+
+    var labelWrap = null, labelText = null;
+    if (o.label != null) {
+      labelWrap = HL.el("span", "smark-label");
+      labelText = document.createTextNode(o.label);
+      labelWrap.appendChild(labelText);
+      labelWrap.appendChild(HL.el("span", "smark-strike"));
+      root.appendChild(labelWrap);
+    }
+
+    // dash pair for each state: pending stays a dashed ring, running fuses
+    // into one arc, finished closes the circle completely.
+    function dashFor(status) {
+      if (status === "running") return [arcLength * C, (1 - arcLength) * C];
+      if (status === "done" || status === "failed") return [C, 0];
+      return [IDLE * P, (1 - IDLE) * P];
+    }
+    function set(status) {
+      root.dataset.status = status;
+      var d = dashFor(status);
+      ring.setAttribute("stroke-dasharray", Math.max(0, d[0]) + " " + Math.max(0, d[1]));
+      root.setAttribute("aria-label", ({
+        pending: "Pending", running: "In progress", done: "Completed",
+        failed: "Failed", cancelled: "Cancelled",
+      })[status] || status);
+    }
+    set(o.status || "pending");
+
+    root.set = set;
+    root.setLabel = function (t) { if (labelText) labelText.nodeValue = t; };
+    return root;
+  };
+
+  /* ================= PromptBar ==========================================
+     The field, the tool bar under it, the menus above it, and the send tile
+     whose arrow morphs into a stop square.
+  ===================================================================== */
+  var ARROW = [12, 4.5, 18.5, 11, 14.25, 11, 14.25, 19.5, 9.75, 19.5, 9.75, 11, 5.5, 11];
+  var SQUARE = [12, 6, 18, 6, 18, 12, 18, 18, 6, 18, 6, 12, 6, 6];
+  var EASE = function (t) { // the component's cubic-bezier(.77,0,.175,1), close enough sampled
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+
+  function pathAt(a, b, t) {
+    var d = "";
+    for (var i = 0; i < a.length; i += 2) {
+      d += (i ? "L" : "M") + (a[i] + (b[i] - a[i]) * t).toFixed(2) + " " +
+        (a[i + 1] + (b[i + 1] - a[i + 1]) * t).toFixed(2);
+    }
+    return d + "Z";
+  }
+
+  var ICONS = {
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    at: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
+    tick: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>',
+  };
+
+  /* promptBar({placeholder, placeholders, sources, commands, onSend, onStop})
+     Returns the form element. `busy(bool)` flips the tile to a stop square. */
+  HL.promptBar = function (o) {
+    o = o || {};
+    var form = HL.el("form", "pbar" + (o.className ? " " + o.className : ""));
+
+    /* ---- menus, above the field ---- */
+    var menu = HL.el("div", "pbar-menu");
+    menu.hidden = true;
+    var glow = HL.el("span", "pbar-glow");
+    menu.appendChild(glow);
+    form.appendChild(menu);
+
+    var openKind = null, rows = [], cursor = 0, tokenStart = -1;
+
+    function closeMenu() {
+      if (!openKind) return;
+      openKind = null; rows = []; menu.hidden = true;
+      plus.removeAttribute("data-on");
+    }
+
+    function moveGlow(fresh) {
+      var row = rows[cursor] && rows[cursor].el;
+      if (!row) { glow.style.opacity = "0"; return; }
+      if (fresh) glow.style.transition = "none";
+      glow.style.top = row.offsetTop + "px";
+      glow.style.height = row.offsetHeight + "px";
+      glow.style.opacity = "1";
+      if (fresh) { void glow.offsetHeight; glow.style.transition = ""; }
+    }
+
+    function openMenu(kind, query, start) {
+      var src = kind === "at" ? (o.sources || []) : (o.commands || []);
+      var q = (query || "").toLowerCase();
+      var list = src.filter(function (s) {
+        return kind === "at"
+          ? s.name.toLowerCase().indexOf(q) >= 0
+          : s.name.replace(/^\//, "").toLowerCase().indexOf(q) === 0;
+      });
+      var fresh = openKind !== kind;
+      openKind = kind; tokenStart = start; cursor = 0;
+      // keep the glow, rebuild the rows
+      Array.prototype.slice.call(menu.querySelectorAll(".pbar-row,.pbar-empty")).forEach(function (n) { n.remove(); });
+      rows = list.map(function (item, i) {
+        var b = HL.el("button", "pbar-row");
+        b.type = "button";
+        if (kind === "at" && item.icon) {
+          var ic = HL.el("span", "pbar-row-ico");
+          ic.innerHTML = item.icon;
+          b.appendChild(ic);
+        }
+        b.appendChild(HL.el("span", "pbar-row-name", item.name));
+        if (item.description) b.appendChild(HL.el("span", "pbar-row-desc", item.description));
+        b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        b.addEventListener("pointerenter", function () { cursor = i; paintCursor(); });
+        b.addEventListener("click", function () { pick(item); });
+        menu.appendChild(b);
+        return { el: b, item: item };
+      });
+      if (!rows.length) menu.appendChild(HL.el("div", "pbar-empty", "No matches for “" + query + "”"));
+      menu.hidden = false;
+      menu.dataset.kind = kind;
+      paintCursor(fresh);
+    }
+
+    function paintCursor(fresh) {
+      rows.forEach(function (r, i) { r.el.toggleAttribute("data-on", i === cursor); });
+      moveGlow(fresh);
+    }
+
+    function pick(item) {
+      var head = tokenStart >= 0 ? input.value.slice(0, tokenStart) : input.value;
+      if (openKind === "at") {
+        // Addressing the turn is state, not text: the name goes on a chip and
+        // the id is sent as `employee`. Writing "@Sage" into the draft would
+        // only have put the word in the prompt.
+        input.value = head;
+        setWho(item);
+      } else {
+        input.value = head + (item.insert != null ? item.insert : item.name) + " ";
+      }
+      closeMenu();
+      input.focus();
+      grow();
+      sync();
+    }
+
+    // @ or / at a word boundary opens the matching menu, exactly as the
+    // component's parseToken does.
+    function scanToken() {
+      var m = /(^|\s)([@/])([\w-]*)$/.exec(input.value.slice(0, input.selectionStart));
+      if (!m) { if (openKind !== "plus") closeMenu(); return; }
+      openMenu(m[2] === "@" ? "at" : "slash", m[3], m.index + m[1].length);
+    }
+
+    /* ---- the field ---- */
+    var field = HL.el("div", "pbar-field");
+    var input = document.createElement("textarea");
+    input.className = "pbar-input";
+    input.rows = 1;
+    input.setAttribute("aria-label", o.placeholder || "Ask anything");
+    input.placeholder = o.placeholder || "Ask anything";
+    field.appendChild(input);
+
+    // cycle the suggested placeholders, as the old composer did
+    if (o.placeholders && o.placeholders.length > 1) {
+      var pi = 0;
+      setInterval(function () {
+        if (input.value || document.activeElement === input) return;
+        pi = (pi + 1) % o.placeholders.length;
+        input.placeholder = o.placeholders[pi];
+      }, 4200);
+    }
+
+    var LINE = 22, MAXROWS = o.maxRows || 5;
+    function grow() {
+      input.style.height = "0px";
+      var max = LINE * MAXROWS;
+      input.style.height = Math.min(input.scrollHeight, max) + "px";
+      input.style.overflowY = input.scrollHeight > max ? "auto" : "hidden";
+    }
+
+    /* ---- the bar under the field ---- */
+    var bar = HL.el("div", "pbar-bar");
+    var plus = HL.el("button", "pbar-tool");
+    plus.type = "button";
+    plus.setAttribute("aria-label", "Choose who answers");
+    plus.innerHTML = ICONS.at;
+    // No sources at all means this chat is already somebody's — an employee's
+    // own workspace. A button that can only ever say "no matches" doesn't ship.
+    // (An empty array that fills from the server later is still a list.)
+    if (!o.sources) plus.hidden = true;
+    plus.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    plus.addEventListener("click", function () {
+      if (openKind) { closeMenu(); return; }
+      tokenStart = -1;
+      openMenu("at", "", -1);
+      plus.setAttribute("data-on", "");
+      input.focus();
+    });
+    bar.appendChild(plus);
+
+    // who the turn is addressed to, when it isn't the whole team
+    var whoChip = HL.el("button", "pbar-pick");
+    whoChip.type = "button";
+    whoChip.hidden = true;
+    whoChip.addEventListener("click", function () { setWho(null); input.focus(); });
+    bar.appendChild(whoChip);
+
+    bar.appendChild(HL.el("span", "pbar-spacer"));
+
+    var send = HL.el("button", "pbar-send");
+    send.type = "submit";
+    send.setAttribute("aria-label", "Send");
+    var glyphSvg = el("svg", "pbar-glyph");
+    glyphSvg.setAttribute("viewBox", "0 0 24 24");
+    glyphSvg.setAttribute("aria-hidden", "true");
+    glyphSvg.setAttribute("fill", "currentColor");
+    glyphSvg.setAttribute("stroke", "currentColor");
+    glyphSvg.setAttribute("stroke-width", "2");
+    glyphSvg.setAttribute("stroke-linejoin", "round");
+    var glyphPath = el("path");
+    glyphPath.setAttribute("d", pathAt(ARROW, SQUARE, 0));
+    glyphSvg.appendChild(glyphPath);
+    send.appendChild(glyphSvg);
+    bar.appendChild(send);
+
+    field.appendChild(bar);
+    form.appendChild(field);
+
+    /* ---- the arrow → square morph ----
+       rAF rather than CSS: `d` isn't reliably interpolable, and the component
+       also squashes and tilts the glyph through the middle of the morph. */
+    var morphT = 0, morphRAF = 0, isBusy = false;
+    var DUR = o.morphDuration || 240, SQUASH = o.squash == null ? 0.12 : o.squash, TILT = o.tilt == null ? 8 : o.tilt;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+    var morphTimer = 0;
+    function morphTo(target) {
+      cancelAnimationFrame(morphRAF);
+      clearTimeout(morphTimer);
+      var dir = target > morphT ? 1 : -1;
+      if (reduce) { morphT = target; paintGlyph(dir); return; }
+      var from = morphT, t0 = performance.now();
+      (function step(now) {
+        var k = Math.min(1, (now - t0) / DUR);
+        morphT = from + (target - from) * EASE(k);
+        paintGlyph(dir);
+        if (k < 1) morphRAF = requestAnimationFrame(step);
+      })(t0);
+      // rAF is paused in a background tab, so the tween alone would leave the
+      // tile showing an arrow for the whole turn and only catch up when the
+      // tab is looked at. A timer still fires there, so it settles the end
+      // state regardless of whether a single frame was ever painted.
+      morphTimer = setTimeout(function () {
+        if (morphT === target) return;
+        cancelAnimationFrame(morphRAF);
+        morphT = target;
+        paintGlyph(dir);
+      }, DUR + 60);
+    }
+    function paintGlyph(dir) {
+      glyphPath.setAttribute("d", pathAt(ARROW, SQUARE, morphT));
+      var goo = reduce ? 0 : Math.sin(morphT * Math.PI);
+      var sx = 1 - SQUASH * goo;
+      glyphSvg.style.transform = goo
+        ? "rotate(" + (dir * TILT * goo) + "deg) scale(" + sx + "," + (1 / sx) + ")"
+        : "";
+    }
+
+    /* ---- state ---- */
+    var who = null;
+    function setWho(emp) {
+      who = emp;
+      whoChip.hidden = !emp;
+      if (emp) whoChip.textContent = emp.name + " ×";
+      form.dataset.who = emp ? emp.key : "";
+    }
+    function sync() {
+      var armed = input.value.trim().length > 0 || isBusy;
+      send.toggleAttribute("data-armed", armed);
+      send.disabled = !armed;
+    }
+
+    form.busy = function (on) {
+      if (on === isBusy) return;
+      isBusy = on;
+      form.toggleAttribute("data-busy", on);
+      send.setAttribute("aria-label", on ? "Stop" : "Send");
+      morphTo(on ? 1 : 0);
+      sync();
+    };
+    form.setWho = setWho;
+    form.input = input;
+    form.clear = function () { input.value = ""; grow(); sync(); closeMenu(); };
+
+    /* ---- events ---- */
+    input.addEventListener("input", function () { grow(); sync(); scanToken(); });
+    input.addEventListener("keydown", function (e) {
+      if (openKind && rows.length) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          cursor = (cursor + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length;
+          paintCursor();
+          return;
+        }
+        if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
+          e.preventDefault(); pick(rows[cursor].item); return;
+        }
+      }
+      if (e.key === "Escape") { if (openKind) { e.preventDefault(); closeMenu(); } return; }
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", { cancelable: true }));
+      }
+    });
+    field.addEventListener("click", function (e) { if (e.target === field) input.focus(); });
+    document.addEventListener("pointerdown", function (e) {
+      if (!form.contains(e.target)) closeMenu();
+    });
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (isBusy) { if (o.onStop) o.onStop(); return; }
+      var text = input.value.trim();
+      if (!text) return;
+      form.clear();
+      if (o.onSend) o.onSend(text, { employee: who ? who.key : null });
+    });
+
+    sync();
+    return form;
+  };
+})();

@@ -167,7 +167,7 @@
         // chat + composer live in one column so the composer docks at the bottom
         var main = HL.el("div", "cc-main");
         main.appendChild(chat);
-        main.appendChild(chat.querySelector(".cc-compose"));
+        main.appendChild(chat.querySelector(".pbar"));
         root.appendChild(main);
 
         /* Home is the hero and nothing else: the mark, a greeting, one
@@ -352,7 +352,7 @@
     // at the bottom of the column in both modes.
     var col = HL.el("div", "d2-chat");
     col.appendChild(chat);
-    col.appendChild(chat.querySelector(".cc-compose"));
+    col.appendChild(chat.querySelector(".pbar"));
     wrap.appendChild(col);
   }
 
@@ -525,7 +525,7 @@
       if (!st.done) row.addEventListener("click", function () {
         if (st.go) location.hash = st.go;
         else if (st.chat) {
-          var input = document.querySelector(".cc-compose input");
+          var input = document.querySelector(".pbar-input");
           if (input) { input.value = st.chat; input.focus(); }
         }
       });

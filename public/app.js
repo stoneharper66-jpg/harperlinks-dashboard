@@ -92,7 +92,10 @@
   // POST that reads server-sent events back as they arrive. onEvent fires per
   // event; the promise settles when the stream closes. Rejects if the browser
   // can't stream, so callers can fall back to a plain POST.
-  HL.stream = function (path, body, onEvent) {
+  // `signal` lets the caller abort a turn. It stops the stream being read and
+  // closes the connection; the server notices and stops writing. Work already
+  // handed to a tool still finishes — see the note where Stop is wired up.
+  HL.stream = function (path, body, onEvent, signal) {
     if (!window.ReadableStream || !window.TextDecoder) {
       return Promise.reject(new Error("no streaming"));
     }
@@ -100,6 +103,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body || {}),
+      signal: signal,
     }).then(function (r) {
       if (!r.ok || !r.body) throw new Error("Request failed");
       var reader = r.body.getReader();

@@ -95,8 +95,10 @@
       var list = HL.el("div", "think-list");
       steps.forEach(function (s) {
         var r = HL.el("div", "think-row");
-        r.innerHTML = (s.ok ? '<span class="tok">✓</span>' : '<span class="tbad">!</span>') +
-          "<span>" + HL.esc(HL.STEP_LABELS[s.tool] || s.tool) + "</span>";
+        r.appendChild(HL.statusMark({
+          status: s.ok ? "done" : "failed",
+          label: HL.STEP_LABELS[s.tool] || s.tool,
+        }));
         list.appendChild(r);
       });
       block.appendChild(headEl);
@@ -122,25 +124,38 @@
       scroll.appendChild(block);
       scroll.scrollTop = scroll.scrollHeight;
 
-      var waiting = {}; // tool name → rows started but not yet finished
+      var waiting = {}; // tool name → marks started but not yet finished
+      var live = [];    // every mark, so a stop can settle the unfinished ones
       var done = 0;
-      function label(tool) { return HL.esc(HL.STEP_LABELS[tool] || tool); }
+      function label(tool) { return HL.STEP_LABELS[tool] || tool; }
 
       return {
         head: function (t) { headEl.querySelector(".thead-text").textContent = t; },
         toolStart: function (tool) {
-          var r = HL.el("div", "think-row pending");
-          r.innerHTML = '<span class="tspin"></span><span>' + label(tool) + "</span>";
+          var r = HL.el("div", "think-row");
+          var mark = HL.statusMark({ status: "running", label: label(tool) });
+          r.appendChild(mark);
           list.appendChild(r);
-          (waiting[tool] = waiting[tool] || []).push(r);
+          (waiting[tool] = waiting[tool] || []).push(mark);
+          live.push(mark);
           scroll.scrollTop = scroll.scrollHeight;
         },
+        // A stopped turn leaves rows mid-flight. They aren't failures — the
+        // work may well have finished server-side — so they read as cancelled.
+        stopHere: function () {
+          live.forEach(function (m) { if (m.dataset.status === "running") m.set("cancelled"); });
+          headEl.querySelector(".thead-text").textContent = "Stopped";
+        },
         stepDone: function (tool, ok) {
-          var r = (waiting[tool] || []).shift();
-          if (!r) { r = HL.el("div", "think-row"); list.appendChild(r); }
-          r.className = "think-row";
-          r.innerHTML = (ok ? '<span class="tok">✓</span>' : '<span class="tbad">!</span>') +
-            "<span>" + label(tool) + "</span>";
+          var mark = (waiting[tool] || []).shift();
+          if (!mark) {
+            var row = HL.el("div", "think-row");
+            mark = HL.statusMark({ status: "pending", label: label(tool) });
+            row.appendChild(mark);
+            list.appendChild(row);
+            live.push(mark);
+          }
+          mark.set(ok ? "done" : "failed");
           done++;
           scroll.scrollTop = scroll.scrollHeight;
         },
@@ -298,7 +313,7 @@
 
     var sending = false;
     var firstSent = false;
-    function send(text) {
+    function send(text, addressed) {
       if (sending || !text.trim()) return;
       sending = true;
       if (!firstSent) {
@@ -306,20 +321,41 @@
         if (opts.onFirstSend) opts.onFirstSend();
       }
       addMsg("user", text.trim());
-      input.value = "";
       benchStatus(true);
+      if (panel._bar) panel._bar.busy(true);
 
-      var payload = { thread: thread, message: text.trim(), employee: opts.employee || undefined };
+      // Who answers: this workspace's employee, or whoever the @ menu named.
+      var who = opts.employee || addressed || undefined;
+      var payload = { thread: thread, message: text.trim(), employee: who };
       var live = startLiveThinking();
       var settled = false;
       var startPage = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
       var job = HL.jobStart ? HL.jobStart(startPage, text.trim().slice(0, 42)) : null;
 
+      /* Stop. Aborting closes the connection and the server stops writing —
+         but a tool already running finishes, because engine.respond has no
+         cancel. So the transcript says so rather than implying the work was
+         undone. */
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var stopped = false;
+      panel._abort = function () {
+        if (settled || stopped) return;
+        stopped = true;
+        if (ctrl) ctrl.abort();
+        live.stopHere();
+        addMsg("bot", "Stopped. Anything already underway will still finish.");
+        settled = true;
+        benchStatus(false);
+        release();
+        if (job) HL.jobDone(job, "Stopped: " + text.trim().slice(0, 36), false);
+      };
+
       function release() {
         sending = false;
-        input.focus();
+        panel._abort = null;
+        if (panel._bar) { panel._bar.busy(false); panel._bar.input.focus(); }
         if (HL.buddy) HL.buddy.done();
-        HL.employeeBusy && HL.employeeBusy(opts.employee, false);
+        HL.employeeBusy && HL.employeeBusy(who, false);
       }
       function land(out) {
         settled = true;
@@ -361,7 +397,7 @@
           live.head("Working…"); live.toolStart(ev.tool);
           if (job) HL.jobStep(job, (HL.STEP_LABELS[ev.tool] || ev.tool.replace(/_/g, " ")) + "…");
           if (HL.buddy) HL.buddy.tool(ev.tool, HL.STEP_LABELS[ev.tool]);
-          HL.employeeBusy && HL.employeeBusy(opts.employee, true);
+          HL.employeeBusy && HL.employeeBusy(who, true);
         }
         else if (ev.phase === "step") {
           live.stepDone(ev.tool, ev.ok);
@@ -369,15 +405,16 @@
         }
         else if (ev.phase === "done") land(ev);
         else if (ev.phase === "error") fail(ev.error);
-      })
+      }, ctrl && ctrl.signal)
         .then(function () {
           // stream closed without a final event — say so rather than hang
           if (!settled) fail("the connection dropped mid-answer.");
         })
         .catch(function () {
+          // an abort is the user's own doing — _abort already settled it
+          if (settled || stopped) return;
           // older browser, or the stream never opened: fall back to the plain
           // endpoint, which still works — just without live progress
-          if (settled) return;
           live.remove();
           HL.post("/api/chat", payload)
             .then(function (out) { addThinking(out.steps); land(out); })
@@ -395,42 +432,65 @@
       panel.appendChild(chips);
     }
 
-    var form = HL.el("form", opts.bare ? "cc-compose" : "composer");
-    var input = document.createElement("input");
-    input.setAttribute("aria-label", opts.placeholder || "Tell your AI team what to do…");
-    // bare mode: suggestions live on their own hint layer and crossfade
-    // cleanly. The old approach dimmed the INPUT itself to swap the
-    // placeholder attribute — caret and all — which looked broken mid-fade.
-    if (opts.bare && Array.isArray(opts.placeholders) && opts.placeholders.length) {
-      var hint = HL.el("span", "ph-hint", opts.placeholders[0]);
-      form.appendChild(hint);
-      var phI = 0;
-      function syncHint() { hint.classList.toggle("hidden", !!input.value); }
-      input.addEventListener("input", syncHint);
-      setInterval(function () {
-        if (document.activeElement === input || input.value) return;
-        hint.classList.add("out");
-        setTimeout(function () {
-          phI = (phI + 1) % opts.placeholders.length;
-          hint.textContent = opts.placeholders[phI];
-          hint.classList.remove("out");
-          hint.classList.add("in");
-          setTimeout(function () { hint.classList.remove("in"); }, 420);
-        }, 380);
-      }, 3800);
-    } else {
-      input.placeholder = opts.placeholder || "Tell your AI team what to do…";
-    }
-    var btn = HL.el("button", "send-btn");
-    btn.type = "submit";
-    btn.setAttribute("aria-label", "Send");
-    btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
-    form.appendChild(input);
-    form.appendChild(btn);
-    form.addEventListener("submit", function (e) { e.preventDefault(); send(input.value); });
+    /* The composer is the ported PromptBar. Only the controls that do
+       something are present: the @ menu addresses the turn to one employee
+       (the server takes `employee`, and src/guard.js enforces what that
+       employee is allowed to do), the / menu writes a real instruction, and
+       the send tile morphs into a stop square that aborts the stream.
+       See public/ui-bits.js for what was left out, and why. */
+    var form = HL.promptBar({
+      className: opts.bare ? "pbar-bare" : "pbar-panel",
+      placeholder: opts.placeholder || "Tell your AI team what to do…",
+      placeholders: opts.bare ? opts.placeholders : null,
+      // Addressing a turn only makes sense where the chat isn't already
+      // somebody's — an employee's own workspace is scoped to them already.
+      sources: opts.employee ? null : HL.chatSources(),
+      commands: HL.chatCommands(),
+      onSend: function (text, meta) { send(text, meta && meta.employee); },
+      onStop: function () { if (panel._abort) panel._abort(); },
+    });
     panel.appendChild(form);
-    panel._send = send;
+    panel._bar = form;
+    panel._send = function (t) { send(t); };
     return panel;
+  };
+
+  /* The @ menu: the six employees, read from the server so the list can never
+     drift from who actually exists. The array is returned now and filled in
+     place when the fetch lands, so the menu picks it up without a rebuild. */
+  var empCache = null;
+  HL.chatSources = function () {
+    var list = [];
+    function fill(emps) {
+      emps.forEach(function (e) {
+        list.push({
+          key: e.id, name: e.name, insert: "",
+          description: e.role + (e.enabled ? "" : " · paused"),
+          icon: HL.botFace ? HL.botFace(e.id) : "",
+        });
+      });
+    }
+    if (empCache) { fill(empCache); return list; }
+    HL.api("/api/employees").then(function (emps) { empCache = emps; fill(emps); }).catch(function () {});
+    return list;
+  };
+
+  /* The / menu writes a real instruction into the draft. These aren't hidden
+     commands — what it inserts is what gets sent, and the model reads it as a
+     sentence. Each one maps to work the tools can actually do. */
+  HL.chatCommands = function () {
+    return [
+      { key: "week", name: "/plan-week", description: "Plan next week's content",
+        insert: "Plan next week's content and schedule it." },
+      { key: "catchup", name: "/catch-up", description: "What's happened lately",
+        insert: "What's happened across the business since yesterday?" },
+      { key: "chase", name: "/chase", description: "Chase uncontacted customers",
+        insert: "Which customers haven't been contacted, and draft a follow-up for each." },
+      { key: "book", name: "/book", description: "Take a booking",
+        insert: "Book " },
+      { key: "learn", name: "/learn-site", description: "Learn the business from a site",
+        insert: "Ingest " },
+    ];
   };
 
   /* ================= SOCIAL MEDIA PAGE ================= */
@@ -624,7 +684,7 @@
         body: "Everything Sage writes waits here so you can read it before it goes out. Nothing publishes without your say-so.",
         action: "Ask Sage for a week of posts",
         onAction: function () { location.hash = "#/overview"; setTimeout(function () {
-          var i = document.querySelector(".cc-compose input, .cc-compose textarea");
+          var i = document.querySelector(".pbar-input");
           if (i) { i.value = "Write me 5 posts for next week"; i.focus(); }
         }, 400); },
         aside: "Or write one myself",
