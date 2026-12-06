@@ -38,30 +38,37 @@
     ".........DDDD..DDDD........."
   ];
 
-  var INK = { B: "#5B4BE8", L: "#9A90F5", D: "#3E2FC7", S: "#0E1430", C: "#5FE9F7", U: "#5FE9F7", P: "#E84393" };
+  var INK = { B: "#0071E3", L: "#67AEF4", D: "#00458F", S: "#0B1C2E", C: "#A8D5FF", U: "#A8D5FF", P: "#00336B" };
 
   // One pixel body, many coats of paint — the AI Employees page uses this
-  // to give every employee their own face in their own colour.
+  // to give every employee their own face.
+  //
+  // That used to be their own HUE: green, amber, red, violet, pink. Six
+  // robots in six colours were the loudest thing on the dashboard, so they
+  // are now six depths of the one blue. It costs less than it sounds — the
+  // body (B), its highlight (L) and its shade (D) move together, so each
+  // face still reads as a distinct character at 28px, which is the only size
+  // these are ever drawn at. Ordered light to dark, and no two adjacent.
   var TEAM_PAL = {
-    social:      { B: "#22C55E", L: "#7DE6A8", D: "#168945", P: "#3E7BEA" }, // Sage — green
-    sales:       { B: "#F59E0B", L: "#FBC55A", D: "#C57F07", P: "#E84393" }, // Flynn
-    // Harper — blue through and through. Her trim used to be the house pink,
-    // which read as somebody else's colour on the one employee who wears a
-    // crown; the crown is the warm note now, so the rest of her matches.
-    receptionist:{ B: "#3E7BEA", L: "#82ACF6", D: "#2E5BC2", P: "#2E5BC2" }, // Harper — blue
-    manager:     { B: "#8B5CF6", L: "#B39BF8", D: "#6A3ED2", P: "#E84393" }, // Darcy
-    support:     { B: "#EF4444", L: "#F79090", D: "#BE2626", P: "#3E7BEA" }, // Riley — red
-    web:         { B: "#E84393", L: "#F27DB8", D: "#BE2A72", P: "#3E7BEA" }, // Indi — pink
+    social:      { B: "#5AA9F8", L: "#A6CFFB", D: "#2E7FD0", P: "#00336B" }, // Sage   — lightest
+    sales:       { B: "#2E90F5", L: "#8DC3FA", D: "#0A63C9", P: "#00336B" }, // Flynn
+    receptionist:{ B: "#0071E3", L: "#67AEF4", D: "#00458F", P: "#00336B" }, // Harper — the house blue
+    manager:     { B: "#0A5FBF", L: "#4D96E4", D: "#003B7A", P: "#00336B" }, // Darcy
+    support:     { B: "#00458F", L: "#3D7FC0", D: "#002B5C", P: "#5AA9F8" }, // Riley
+    web:         { B: "#00336B", L: "#2E6AA3", D: "#001F42", P: "#5AA9F8" }, // Indi   — darkest
   };
 
   // Who wears the crown. Harper is the one a customer meets first — she
   // answers the phone and the front desk is the business's face — so she
-  // gets the same gold the assistant wears, drawn as pixels in the same
+  // gets the same crown the assistant wears, drawn as pixels in the same
   // grid rather than an emoji stuck on top. Drawing it inside botFace means
   // every place that renders her gets it: the team cards, her own page, the
   // bench on Home, her avatar in chat.
   var CROWNED = { receptionist: true };
-  var GOLD = "#F6C445", GOLD_DEEP = "#D79B12", GEM = "#E84393";
+  // The crown was gold with a pink gem, which is now the only warm thing left
+  // on the page. White is the better answer anyway: every robot it sits on is
+  // blue, so white is the one colour guaranteed to read against all of them.
+  var GOLD = "#FFFFFF", GOLD_DEEP = "#BBD5F0", GEM = "#00336B";
 
   function px(x, y, fill) {
     return '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + fill + '"/>';
@@ -107,7 +114,7 @@
 
     /* The mascot: a pixel robot drawn cell-by-cell from this map, so it stays
        crisp at any size and we can animate parts (arm wave, cursor blink).
-       B blue · L highlight · D shade · S screen · C cyan · U blinking cursor */
+       B blue · L highlight · D shade · S screen · C face · U blinking cursor */
 
     function botSVG() {
       var body = "", arm = "", face = "";
@@ -126,7 +133,7 @@
       var hurt = "";
       [[6,9],[6,11],[7,10],[8,9],[8,11],  [6,14],[6,16],[7,15],[8,14],[8,16],
        [10,11],[10,12],[10,13],[10,14]].forEach(function (c) {
-        hurt += '<rect x="' + c[1] + '" y="' + c[0] + '" width="1" height="1" fill="#FF6B81"/>';
+        hurt += '<rect x="' + c[1] + '" y="' + c[0] + '" width="1" height="1" fill="#A8D5FF"/>';
       });
       return '<svg class="px-bot" viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true">' +
         '<g>' + body + '</g><g class="face-normal">' + face + '</g><g class="face-hurt">' + hurt + '</g><g class="px-arm">' + arm + "</g></svg>";
@@ -338,7 +345,7 @@
        animates them off the main thread — the trail costs the flight loop
        nothing. Little squares, to match the pixel art. */
     var dustLayer = null;
-    var DUST_INKS = ["#4D7CF0", "#8FB2F8", "#5FE9F7", "#D81B72"];
+    var DUST_INKS = ["#0071E3", "#67AEF4", "#A8D5FF", "#00336B"];
     function dust(cx, cy, dvx, dvy, n, spread) {
       if (!dustLayer) {
         dustLayer = document.createElement("div");

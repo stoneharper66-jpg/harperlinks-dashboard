@@ -38,7 +38,7 @@
     document.documentElement.removeAttribute("data-theme");
     try { localStorage.removeItem("hl-theme"); } catch (e) { /* private mode */ }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", "#F6F8FC");
+    if (meta) meta.setAttribute("content", "#F5F5F7");
   };
 
   // The greyed-out example in a form field, in this trade's own language.
