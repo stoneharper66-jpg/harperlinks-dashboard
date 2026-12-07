@@ -2005,6 +2005,148 @@
     return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   }
 
+  /* ======================================================================
+     METRIC DRILL-DOWN
+
+     Every number on the Overview is clickable and opens the records behind
+     it. The point is answerability: "7 open" is a claim, and the panel is
+     where you check it.
+
+     The motion is deliberate rather than decorative — the panel eases in,
+     then the rows arrive on a stagger, so your eye lands on the first one
+     before the last exists. Anyone who's asked their system not to animate
+     gets the same content with none of it.
+  ====================================================================== */
+  var STILL = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Reveal children one after another. Returns the handle so a panel closing
+  // mid-stagger can stop it rather than touching detached nodes.
+  function stagger(nodes, step) {
+    if (STILL) { nodes.forEach(function (n) { n.classList.add("in"); }); return null; }
+    var i = 0;
+    var t = setInterval(function () {
+      if (i >= nodes.length) { clearInterval(t); return; }
+      nodes[i].classList.add("in");
+      i += 1;
+    }, step || 34);
+    return t;
+  }
+
+  // Type a line out. Chunked rather than per-character: one character per
+  // frame is slower than reading and looks like lag, not like writing.
+  function typeOut(el, text, done) {
+    if (STILL) { el.textContent = text; if (done) done(); return null; }
+    el.textContent = "";
+    el.classList.add("typing");
+    var i = 0;
+    var t = setInterval(function () {
+      i = Math.min(text.length, i + 2);
+      el.textContent = text.slice(0, i);
+      if (i >= text.length) {
+        clearInterval(t);
+        el.classList.remove("typing");
+        if (done) done();
+      }
+    }, 16);
+    return t;
+  }
+
+  // One centred panel, built from a spec: a headline number and a list of
+  // real records under it. `rows` are already-shaped, so this knows nothing
+  // about leads or follow-ups — it just renders.
+  function openMetric(spec) {
+    var timers = [];
+    var wrap = HL.el("div", "mx-ov");
+    var box = HL.el("div", "mx");
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
+    requestAnimationFrame(function () { wrap.classList.add("in"); });
+
+    function close() {
+      timers.forEach(clearInterval);
+      wrap.classList.remove("in");
+      // let the fade finish before the node goes, or it vanishes mid-flight
+      setTimeout(function () { wrap.remove(); }, STILL ? 0 : 200);
+      document.removeEventListener("keydown", onKey);
+    }
+    function onKey(e) { if (e.key === "Escape") close(); }
+    document.addEventListener("keydown", onKey);
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) close(); });
+
+    var head = HL.el("div", "mx-h");
+    var ht = HL.el("div", "mx-ht");
+    var kic = HL.el("div", "mx-k " + (spec.tone || ""));
+    kic.appendChild(HL.el("i"));
+    kic.appendChild(HL.el("span", null, spec.label));
+    ht.appendChild(kic);
+    ht.appendChild(HL.el("b", "mx-n", String(spec.value)));
+    var sub = HL.el("span", "mx-sub");
+    ht.appendChild(sub);
+    head.appendChild(ht);
+    var x = HL.el("button", "mx-x", "✕");
+    x.setAttribute("aria-label", "Close");
+    x.addEventListener("click", close);
+    head.appendChild(x);
+    box.appendChild(head);
+
+    var body = HL.el("div", "mx-b");
+    box.appendChild(body);
+
+    function paintRows() {
+      body.innerHTML = "";
+      var rows = spec.rows();
+      if (!rows.length) {
+        var e = HL.el("div", "mx-empty");
+        e.appendChild(HL.el("div", null, spec.empty || "Nothing here yet."));
+        body.appendChild(e);
+        return;
+      }
+      if (spec.sectionLabel) body.appendChild(HL.el("div", "mx-sec", spec.sectionLabel));
+      var nodes = [];
+      rows.forEach(function (r) {
+        var row = HL.el("div", "mx-row");
+        row.appendChild(HL.el("span", "mx-av", initials(r.title)));
+        var rb = HL.el("div", "mx-rb");
+        rb.appendChild(HL.el("span", "mx-rt", r.title));
+        rb.appendChild(HL.el("span", "mx-rs", r.sub || ""));
+        row.appendChild(rb);
+        var rr = HL.el("div", "mx-rr");
+        if (r.right) rr.appendChild(HL.el("span", "mx-val", r.right));
+        if (r.pill) rr.appendChild(HL.el("span", "pill-st " + (r.pillTone || ""), r.pill));
+        if (r.action) {
+          var ab = HL.el("button", "mx-act", r.action.label);
+          ab.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            ab.disabled = true;
+            ab.textContent = "…";
+            r.action.run().then(function () { paintRows(); });
+          });
+          rr.appendChild(ab);
+        }
+        row.appendChild(rr);
+        if (r.open) row.addEventListener("click", function () { close(); r.open(); });
+        body.appendChild(row);
+        nodes.push(row);
+      });
+      timers.push(stagger(nodes));
+    }
+
+    // Caption first, rows just behind it — they overlap slightly so the panel
+    // feels like it's filling rather than running a queue of steps.
+    timers.push(typeOut(sub, spec.caption || ""));
+    setTimeout(paintRows, STILL ? 0 : 90);
+
+    if (spec.footer) {
+      var f = HL.el("div", "mx-f");
+      f.appendChild(HL.el("p", "fine", spec.footer.note || ""));
+      var go = HL.el("button", "btn sm", spec.footer.label);
+      go.addEventListener("click", function () { close(); spec.footer.run(); });
+      f.appendChild(go);
+      box.appendChild(f);
+    }
+    return { close: close };
+  }
+
   /* ---- contact profile: everything we know, in one panel ---- */
   function openProfile(lead, reload) {
     var wrap = HL.el("div", "crm-ov");
@@ -2294,6 +2436,10 @@
             var fus = allFollowUps(leads).filter(function (f) { return !f.fu.done; });
             var outstanding = fus.filter(function (f) { return fuBucket(f) !== "upcoming"; }).length;
             var closed = leads.filter(function (l) { return l.status === "won" || l.status === "lost"; }).length;
+            // Summed here because the Won drill-down quotes it too, and the
+            // two must never disagree about what has been won.
+            var wonValue = won.filter(function (l) { return l.value != null; })
+              .reduce(function (a, l) { return a + l.value; }, 0);
 
             var sel = HL.el("div", "crm-period");
             PERIODS.forEach(function (p) {
@@ -2303,25 +2449,137 @@
             });
             v.appendChild(sel);
 
-            var kpi = HL.el("div", "soc-kpi crm-kpi");
-            [
-              // The tone is part of the reading, not decoration: green is a
-              // result, amber is something waiting on you. A card that is
-              // merely a count stays neutral, so the coloured ones mean it.
-              { l: "Contacts", n: leads.length, note: "everyone on file", tone: "blue" },
-              { l: "New leads", n: inRange.length, note: "in this period", tone: "violet" },
-              { l: "Open", n: open.length, note: "being worked on", tone: "blue" },
-              { l: "Won", n: won.length, note: "converted", tone: won.length ? "ok" : "blue" },
-              { l: "Conversion", n: closed ? Math.round((won.length / closed) * 100) + "%" : "—",
+            // One record, shaped for the drill-down list.
+            function leadRow(l) {
+              return {
+                title: l.name,
+                sub: [l.company, l.email || l.phone].filter(Boolean).join(" · ") ||
+                     (l.interest ? l.interest.slice(0, 60) : "No contact details yet"),
+                right: l.value != null ? money(l.value) : "",
+                pill: STAGE_LABEL[l.status] || l.status,
+                pillTone: l.status,
+                open: function () { openProfile(l, reload); },
+              };
+            }
+            function byNewest(a, b) { return new Date(b.createdAt) - new Date(a.createdAt); }
+            function plural(n, one, many) { return n === 1 ? one : many; }
+
+            var periodWord = PERIODS.filter(function (p) { return p.id === period; })[0].label.toLowerCase();
+
+            // Each card is a question and the panel is the answer. The caption
+            // is written in full sentences on purpose — it's the one place the
+            // page explains how a number was arrived at.
+            var METRICS = [
+              {
+                l: "Contacts", n: leads.length, note: "everyone on file", tone: "blue",
+                caption: leads.length
+                  ? "Everyone on file, newest first — " + leads.length + " in total."
+                  : "Nobody on file yet.",
+                empty: "No contacts yet. Enquiries from your website land here automatically, and you can add one by hand.",
+                rows: function () { return leads.slice().sort(byNewest).map(leadRow); },
+                footer: { label: "All contacts", note: "Search and filter the full list", run: function () { show("contacts"); } },
+              },
+              {
+                l: "New leads", n: inRange.length, note: "in this period", tone: "violet",
+                caption: inRange.length
+                  ? inRange.length + " " + plural(inRange.length, "enquiry", "enquiries") + " arrived in the last " + periodWord + "."
+                  : "No new enquiries in the last " + periodWord + ".",
+                empty: "Nothing arrived in this period. Try a longer window.",
+                rows: function () {
+                  var days = PERIODS.filter(function (p) { return p.id === period; })[0].days;
+                  return leads.filter(function (l) { return inPeriod(l.createdAt, days); }).sort(byNewest).map(leadRow);
+                },
+                footer: { label: "All contacts", run: function () { show("contacts"); } },
+              },
+              {
+                l: "Open", n: open.length, note: "being worked on", tone: "blue",
+                caption: open.length
+                  ? open.length + " " + plural(open.length, "enquiry is", "enquiries are") + " still in play — won and lost are excluded."
+                  : "Nothing open. Every enquiry has been won or lost.",
+                empty: "No open enquiries.",
+                rows: function () {
+                  return leads.filter(function (l) { return OPEN_STAGES.indexOf(l.status) >= 0; })
+                    .sort(byNewest).map(leadRow);
+                },
+                footer: { label: "Open the pipeline", note: "Drag to move a stage", run: function () { show("pipeline"); } },
+              },
+              {
+                l: "Won", n: won.length, note: "converted", tone: won.length ? "ok" : "blue",
+                caption: won.length
+                  ? won.length + " " + plural(won.length, "enquiry has", "enquiries have") + " been won" +
+                    (wonValue ? ", worth " + money(wonValue) + " in recorded value." : ". No deal values recorded on them.")
+                  : "Nothing won yet.",
+                empty: "No won enquiries yet. Move one to Won on the pipeline and it'll show up here.",
+                rows: function () {
+                  return leads.filter(function (l) { return l.status === "won"; }).sort(byNewest).map(leadRow);
+                },
+                footer: { label: "Open the pipeline", run: function () { show("pipeline"); } },
+              },
+              {
+                l: "Conversion", n: closed ? Math.round((won.length / closed) * 100) + "%" : "—",
                 note: closed ? "of closed enquiries" : "nothing closed yet",
-                tone: closed && won.length ? "ok" : "blue" },
-              { l: "Follow-ups due", n: outstanding, note: outstanding ? "today or overdue" : "all clear",
-                tone: outstanding ? "warn" : "ok" },
-            ].forEach(function (k) {
-              var c = HL.el("div", "skpi " + k.tone);
-              c.appendChild(HL.el("span", "skpi-l", k.l));
+                tone: closed && won.length ? "ok" : "blue",
+                caption: closed
+                  ? won.length + " won out of " + closed + " closed. Open enquiries are left out — counting them would drag the rate down for work still in progress."
+                  : "Nothing has closed yet, so there's no rate to report.",
+                empty: "Nothing has been won or lost yet, so there's no conversion rate to show.",
+                sectionLabel: "Closed enquiries",
+                rows: function () {
+                  return leads.filter(function (l) { return l.status === "won" || l.status === "lost"; })
+                    .sort(byNewest).map(leadRow);
+                },
+                footer: { label: "All contacts", run: function () { show("contacts"); } },
+              },
+              {
+                l: "Follow-ups due", n: outstanding, note: outstanding ? "today or overdue" : "all clear",
+                tone: outstanding ? "warn" : "ok",
+                caption: outstanding
+                  ? outstanding + " " + plural(outstanding, "follow-up is", "follow-ups are") + " due today or already past."
+                  : "Nothing due today and nothing overdue.",
+                empty: "Nothing due. Anything you schedule will appear here on the day it's due.",
+                rows: function () {
+                  return allFollowUps(leads)
+                    .filter(function (f) { return !f.fu.done && fuBucket(f) !== "upcoming"; })
+                    .map(function (item) {
+                      return {
+                        title: item.lead.name,
+                        sub: item.fu.note + " · due " + crmDate(item.fu.due),
+                        pill: fuBucket(item) === "overdue" ? "Overdue" : "Today",
+                        pillTone: fuBucket(item) === "overdue" ? "overdue" : "today",
+                        action: {
+                          label: "Mark done",
+                          run: function () {
+                            return HL.post("/api/leads/" + item.lead.id + "/followups/" + item.fu.id,
+                              { done: true }, "PATCH").then(reload);
+                          },
+                        },
+                        open: function () { openProfile(item.lead, reload); },
+                      };
+                    });
+                },
+                footer: { label: "All follow-ups", run: function () { show("followups"); } },
+              },
+            ];
+
+            var kpi = HL.el("div", "soc-kpi crm-kpi");
+            METRICS.forEach(function (k) {
+              // A button, not a div: this is a control, so it should be
+              // reachable by keyboard and announce itself as one.
+              var c = HL.el("button", "skpi " + k.tone);
+              c.type = "button";
+              c.setAttribute("aria-label", k.l + ": " + k.n + ". Show the records behind this.");
+              var lab = HL.el("span", "skpi-l");
+              lab.appendChild(HL.el("i", "skpi-dot"));
+              lab.appendChild(HL.el("span", null, k.l));
+              c.appendChild(lab);
               c.appendChild(HL.el("b", null, String(k.n)));
               c.appendChild(HL.el("span", "skpi-n", k.note));
+              c.addEventListener("click", function () {
+                openMetric({
+                  label: k.l, value: k.n, tone: k.tone, caption: k.caption,
+                  empty: k.empty, rows: k.rows, sectionLabel: k.sectionLabel, footer: k.footer,
+                });
+              });
               kpi.appendChild(c);
             });
             v.appendChild(kpi);
@@ -2329,13 +2587,12 @@
             // Pipeline value, only from deal values actually recorded.
             var valued = open.filter(function (l) { return l.value != null; });
             var pv = valued.reduce(function (a, l) { return a + l.value; }, 0);
-            var wonv = won.filter(function (l) { return l.value != null; }).reduce(function (a, l) { return a + l.value; }, 0);
             var pvBox = HL.el("div", "soc-connect");
             var pvt = HL.el("div");
             if (valued.length) {
               pvt.appendChild(HL.el("b", null, money(pv) + " in open opportunities"));
               pvt.appendChild(HL.el("p", null, valued.length + " of " + open.length + " open enquiries have a value on them" +
-                (wonv ? ", and " + money(wonv) + " has been won." : ". Add values to the rest for a full picture.")));
+                (wonValue ? ", and " + money(wonValue) + " has been won." : ". Add values to the rest for a full picture.")));
             } else {
               pvt.appendChild(HL.el("b", null, "No deal values recorded yet"));
               pvt.appendChild(HL.el("p", null, "Open a contact and put a value on the enquiry — pipeline worth is summed " +
@@ -2362,7 +2619,13 @@
               return Date.now() - since.getTime() > 7 * 86400e3;
             });
             if (stale.length) items.push({ tone: "warn", t: stale.length + " enquir" + (stale.length > 1 ? "ies have" : "y has") + " sat in Proposal or Negotiation over a week.", tab: "pipeline" });
-            if (!items.length) items.push({ tone: "ok", t: "Nothing overdue and every new enquiry has a next step.", tab: "pipeline" });
+            // With no leads at all, "every enquiry has a next step" is true
+            // but reads as though there are some. Say the plain thing.
+            if (!items.length) {
+              items.push(leads.length
+                ? { tone: "ok", t: "Nothing overdue and every new enquiry has a next step.", tab: "pipeline" }
+                : { tone: "dim", t: "No enquiries yet. When one arrives it'll show up here.", tab: "contacts" });
+            }
             items.forEach(function (i) {
               var row = HL.el("div", "soc-rec " + i.tone);
               row.appendChild(HL.el("span", "soc-rec-dot"));
