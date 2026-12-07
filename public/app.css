@@ -5627,3 +5627,44 @@ body { background: var(--bg); }
    min-width, so the automatic minimum is the placeholder's min-content. */
 .wask-form{box-sizing:border-box}
 .wask-input{min-width:0}
+
+/* ==========================================================================
+   SKILL CHECKBOXES
+   The permissions block on an employee's page was a read-only list of pills.
+   It is the editor now, so each pill became a real checkbox — same place,
+   same grouping by what the skill can reach, one extra affordance.
+
+   The level heading still says whether that whole group is permitted at the
+   employee's current autonomy, because ticking a box and being allowed to
+   use it are two different things and the page has to keep saying so.
+   ========================================================================== */
+.perm{display:inline-flex;align-items:center;gap:7px;cursor:pointer;
+  padding:5px 11px 5px 8px;border:1px solid transparent;
+  transition:background var(--t-1),border-color var(--t-1),color var(--t-1)}
+.perm input{appearance:none;-webkit-appearance:none;margin:0;flex:none;
+  width:15px;height:15px;border-radius:5px;border:1.5px solid var(--border-strong);
+  background:var(--panel);cursor:pointer;position:relative;
+  transition:background var(--t-1),border-color var(--t-1)}
+.perm input:checked{background:var(--accent);border-color:var(--accent)}
+.perm input:checked::after{content:"";position:absolute;left:4px;top:1px;
+  width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(42deg)}
+.perm input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.perm:hover{border-color:var(--border-strong)}
+.perm.on{background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--text);
+  border-color:color-mix(in srgb, var(--accent) 26%, transparent)}
+/* the floor: visibly granted, visibly not yours to change */
+.perm.locked{cursor:default;opacity:.75}
+.perm.locked:hover{border-color:transparent}
+.perm.locked input{cursor:default;background:var(--off-bg);border-color:var(--border-strong)}
+.perm.locked input:checked{background:var(--dim);border-color:var(--dim)}
+
+/* granted, but the autonomy ceiling stops short of it */
+.perm-warn{flex:none;font-style:normal;font-size:10px;font-weight:700;
+  padding:1px 6px;border-radius:var(--r-pill);background:var(--off-bg);color:var(--off-ink)}
+
+.perm-sub{margin:-4px 0 9px;font-size:11.5px;color:var(--dim);line-height:1.45}
+.perm-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  flex-wrap:wrap;margin-top:12px}
+/* while a save is in flight the whole block stops taking input, so two fast
+   clicks can't race each other to a different answer */
+[data-saving]{opacity:.6;pointer-events:none}

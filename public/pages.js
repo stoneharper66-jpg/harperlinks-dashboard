@@ -1626,42 +1626,135 @@
           pbox.appendChild(HL.el("p", "dim pad-sm", "Couldn't load performance."));
         });
 
-        /* ---- E. permissions — the real allowlist, not switches ---- */
+        /* ---- E. skills — the real allowlist, and it is editable ----
+           This was a read-only receipt with a note explaining that it
+           deliberately wasn't editable. It is now, because the allowlist
+           moved into storage: ticking a box PATCHes the employee's skill
+           list, which is the same list the model is handed next turn and
+           the same list the router scores on when it picks who takes a job.
+
+           What is still NOT editable here is how far a skill may go. That
+           is the autonomy ceiling in src/guard.js, set by the picker higher
+           up this page — so a skill can be ticked and still be refused, and
+           the level headings say exactly when. */
         var permSec = HL.el("section", "dash-sec");
-        permSec.appendChild(sectionHead("What " + e.name + " can access",
-          "Enforced on the server before anything runs."));
+        permSec.appendChild(sectionHead("What " + e.name + " can do",
+          "Tick what they're allowed to use. Enforced on the server before anything runs."));
         var permBox = HL.el("div");
         permBox.appendChild(HL.el("div", "sk-line"));
         permSec.appendChild(permBox);
         root.appendChild(permSec);
 
+        var permSaving = false;
+
+        function saveSkills(next, note) {
+          permSaving = true;
+          permBox.setAttribute("data-saving", "");
+          return HL.post("/api/employees/" + e.id, { tools: next }, "PATCH")
+            .then(function () { if (note) HL.toast(note); })
+            .catch(function (err) { HL.toast(err.message || "Couldn't save that.", true); })
+            .then(function () {
+              permSaving = false;
+              permBox.removeAttribute("data-saving");
+              // repaint from the server rather than from what we hoped —
+              // it cleans and dedupes, and the counts have to match it
+              paintPerms();
+            });
+        }
+
         function paintPerms() {
           HL.api("/api/employees/" + e.id + "/permissions").then(function (p) {
             permBox.innerHTML = "";
             var LEVEL_TITLE = {
-              read: "Can always look at",
-              prepare: "Can prepare",
-              act: "Can act on",
-              critical: "Needs full autonomy",
+              read: "Looking things up",
+              prepare: "Drafting and preparing",
+              act: "Acting for real",
+              critical: "Can't be undone",
             };
+            var LEVEL_SUB = {
+              read: "Never needs permission — reading can't change anything.",
+              prepare: "Makes things, but nothing reaches a customer without you.",
+              act: "Puts things on the schedule and in the diary for real.",
+              critical: "Publishes, or changes another employee. No undo.",
+            };
+
+            var granted = [];
+            p.groups.forEach(function (g) {
+              g.abilities.forEach(function (a) { if (a.granted) granted.push(a.key); });
+            });
+
             p.groups.forEach(function (g) {
               var blk = HL.el("div", "perm-blk" + (g.allowedNow ? "" : " locked"));
               var h = HL.el("div", "perm-h");
               h.appendChild(HL.el("b", null, LEVEL_TITLE[g.level] || g.level));
-              h.appendChild(HL.el("span", "perm-tag", g.allowedNow ? "Allowed now" : "Blocked at this level"));
+              h.appendChild(HL.el("span", "perm-tag", g.allowedNow
+                ? "Allowed in " + p.mode
+                : "Needs a higher autonomy"));
               blk.appendChild(h);
+              blk.appendChild(HL.el("p", "perm-sub", LEVEL_SUB[g.level] || ""));
+
               var ul = HL.el("div", "perm-list");
               g.abilities.forEach(function (a) {
-                var li = HL.el("span", "perm", a.label);
-                ul.appendChild(li);
+                var lab = HL.el("label", "perm" + (a.granted ? " on" : ""));
+                var box = HL.el("input");
+                box.type = "checkbox";
+                box.checked = a.granted;
+                box.disabled = permSaving;
+                box.addEventListener("change", function () {
+                  if (permSaving) { box.checked = a.granted; return; }
+                  var next = box.checked
+                    ? granted.concat([a.key])
+                    : granted.filter(function (k) { return k !== a.key; });
+                  saveSkills(next, box.checked
+                    ? e.name + " can now " + a.label.toLowerCase()
+                    : e.name + " can no longer " + a.label.toLowerCase());
+                });
+                lab.appendChild(box);
+                lab.appendChild(HL.el("span", null, a.label));
+                // ticked but out of reach — the state that otherwise looks
+                // configured and quietly does nothing
+                if (a.granted && !g.allowedNow) lab.appendChild(HL.el("i", "perm-warn", "needs sign-off"));
+                ul.appendChild(lab);
               });
               blk.appendChild(ul);
               permBox.appendChild(blk);
             });
-            permBox.appendChild(HL.el("p", "fine",
-              "These aren't switches, and that's deliberate: this is the actual allowlist the server checks " +
-              "before " + e.name + " runs anything. " + p.deniedCount + " other abilities exist in HarperLinks that " +
-              e.name + " can't touch at any autonomy level."));
+
+            /* the floor, shown rather than hidden */
+            var floor = HL.el("div", "perm-blk floor");
+            var fh = HL.el("div", "perm-h");
+            fh.appendChild(HL.el("b", null, "Everyone has these"));
+            fh.appendChild(HL.el("span", "perm-tag", "Always on"));
+            floor.appendChild(fh);
+            floor.appendChild(HL.el("p", "perm-sub",
+              "The basics of being useful at all. None of them can change anything a customer sees, so they can't be turned off."));
+            var fl = HL.el("div", "perm-list");
+            p.shared.forEach(function (a) {
+              var lab = HL.el("label", "perm locked");
+              var box = HL.el("input");
+              box.type = "checkbox"; box.checked = true; box.disabled = true;
+              lab.appendChild(box);
+              lab.appendChild(HL.el("span", null, a.label));
+              fl.appendChild(lab);
+            });
+            floor.appendChild(fl);
+            permBox.appendChild(floor);
+
+            var foot = HL.el("div", "perm-foot");
+            foot.appendChild(HL.el("span", "fine",
+              p.grantedCount + " of " + (p.grantedCount + (p.groups.reduce(function (n, g) {
+                return n + g.abilities.filter(function (a) { return !a.granted; }).length;
+              }, 0))) + " optional skills on"
+              + (p.customised ? " · changed from the preset" : " · still on the preset")));
+            if (p.customised) {
+              var rst = HL.el("button", "btn ghost sm", "Reset to preset");
+              rst.type = "button";
+              rst.addEventListener("click", function () {
+                saveSkills(null, e.name + "'s skills reset to the preset");
+              });
+              foot.appendChild(rst);
+            }
+            permBox.appendChild(foot);
           }).catch(function () {
             permBox.innerHTML = "";
             permBox.appendChild(HL.el("p", "dim pad-sm", "Couldn't load permissions."));
@@ -1669,15 +1762,27 @@
         }
         paintPerms();
 
-        /* ---- schedules: not built, and said so ---- */
+        /* ---- working hours ----
+           This block used to say there was no working-hours system and that
+           building the controls first would be a settings page that does
+           nothing. Both were true when it was written and neither is now:
+           there is a real 7x24 editor on the workflows page, the schedule is
+           stored per employee, and src/guard.js refuses an off-shift action.
+           A note explaining that a built feature doesn't exist is worse than
+           no note, so it reports the actual schedule and links to the editor. */
         var schSec = HL.el("section", "dash-sec");
         schSec.appendChild(sectionHead("Working hours", "When " + e.name + " is allowed to work."));
         var sbox = HL.el("div", "empty-note");
-        sbox.appendChild(HL.el("b", null, "Always on"));
-        sbox.appendChild(HL.el("p", null,
-          "There's no working-hours system yet, and no timezone stored for your business — so " + e.name +
-          " works whenever there's something to do. Building the controls before the backend enforces them " +
-          "would just be a settings page that does nothing."));
+        sbox.appendChild(HL.el("b", null, e.scheduleLabel || "Always on"));
+        var sline = e.onDuty
+          ? e.name + " is on shift right now."
+          : (e.nextOnDutyLabel ? e.name + " is off shift — back " + e.nextOnDutyLabel + "." : e.name + " is off shift.");
+        if (e.timezone) sline += " Times are " + e.timezone + ".";
+        sbox.appendChild(HL.el("p", null, sline +
+          " Outside these hours the server refuses anything " + e.name + " tries to do, so this is a real fence rather than a label."));
+        var schLink = HL.el("a", "btn ghost sm", "Edit hours");
+        schLink.href = "#/workflows?emp=" + e.id;
+        sbox.appendChild(schLink);
         schSec.appendChild(sbox);
         root.appendChild(schSec);
 

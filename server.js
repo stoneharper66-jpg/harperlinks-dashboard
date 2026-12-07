@@ -2198,25 +2198,33 @@ app.get("/api/employees/:id/permissions", (req, res) => {
   if (!def) return res.status(404).json({ error: "Unknown employee." });
 
   const state = employees.getState(id);
-  const names = engine.toolsFor(id).map((t) => t.name);
+  const granted = new Set(skills.forEmployee(id));
   const ceiling = guard.CEILING[state.mode] || "prepare";
 
+  // Every editable skill, granted or not, grouped by what it can reach.
+  // Sending the ungranted ones is what makes this an editor rather than a
+  // receipt: you cannot add an ability to someone if the page only ever
+  // lists the ones they already have.
   const groups = guard.ORDER.map((level) => ({
     level,
-    // what the level means, in the owner's words not ours
     allowedNow: guard.ORDER.indexOf(level) <= guard.ORDER.indexOf(ceiling),
-    abilities: names
+    abilities: skills.editableTools()
       .filter((n) => guard.levelOf(n) === level)
-      .map((n) => ({ key: n, label: TOOL_LABELS[n] || n }))
+      .map((n) => ({ key: n, label: TOOL_LABELS[n] || n, granted: granted.has(n) }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   })).filter((g) => g.abilities.length);
 
   res.json({
     id, name: def.name, mode: state.mode, enabled: state.enabled,
     ceiling, groups,
-    // everything NOT on their list — the honest other half of "what can this
-    // employee access", which a list of granted abilities alone never shows
-    deniedCount: Object.keys(TOOL_LABELS).length - names.length,
+    grantedCount: granted.size,
+    customised: skills.isCustomised(id),
+    generalist: skills.isGeneralist(id),
+    // The ten everybody holds. Shown rather than hidden, so "where did Read
+    // the knowledge base go?" has an answer on the page.
+    shared: skills.SHARED
+      .map((n) => ({ key: n, label: TOOL_LABELS[n] || n, level: guard.levelOf(n) }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
   });
 });
 

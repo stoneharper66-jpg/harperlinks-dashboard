@@ -67,3 +67,51 @@ test("a locked employee is reported as unable to act", () => {
   assert.equal(guard.allows("receptionist", "act"), false,
     "a disabled employee must not be permitted to act, whatever the UI shows");
 });
+
+/* ---- the block is an editor now ----------------------------------------
+   It used to be a receipt: a list of what the employee already had, with a
+   note saying it deliberately wasn't editable. The allowlist moved into
+   storage, so these pin the two things that turns it into a working editor
+   without turning it into a lie. */
+
+test("the editor is sent the skills the employee does NOT have", () => {
+  // A list of only-granted abilities can't be an editor — there would be
+  // nothing to tick. This is the difference between the old block and the
+  // new one, so it gets its own test.
+  const skills = require("../src/skills");
+  const tenant = require("../src/tenant");
+  tenant.run("perm-edit", () => {
+    const granted = new Set(skills.forEmployee("support"));   // Riley: one skill
+    const offered = skills.editableTools();
+    assert.ok(offered.length > granted.size,
+      "there must be skills left to add, or the checkboxes are all ticked and inert");
+    assert.ok(offered.includes("create_post") && !granted.has("create_post"),
+      "a skill Riley lacks has to be offered");
+  });
+});
+
+test("ticking a box is the same write the health page reads back", () => {
+  // The editor PATCHes tools; the health page reports blocked skills from
+  // the same resolved list. If those ever diverge the owner ticks something
+  // and the health card disagrees with them.
+  const skills = require("../src/skills");
+  const health = require("../src/health");
+  const tenant = require("../src/tenant");
+  tenant.run("perm-edit2", () => {
+    employees.updateEmployee("support", { enabled: true, mode: "assisted", tools: ["publish_website"] });
+    assert.deepEqual(skills.forEmployee("support"), ["publish_website"]);
+    const card = health.teamHealth().team.find((t) => t.id === "support");
+    assert.equal(card.skillCount, 1);
+    assert.ok(card.blocked.some((b) => b.key === "publish_website"),
+      "the health page must show what the editor just granted, including that it can't run yet");
+  });
+});
+
+test("the shared floor is offered as granted and never as editable", () => {
+  const skills = require("../src/skills");
+  for (const name of skills.SHARED) {
+    assert.ok(!skills.editableTools().includes(name),
+      `${name} must not appear among the tickable skills`);
+  }
+  assert.equal(skills.SHARED.length, 10);
+});
