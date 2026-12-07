@@ -62,7 +62,11 @@
   --c1:#0071E3; --c2:#00336B; --c3:#5AA9F8; --c4:#8E9BAD;
   /* surfaces that used to be hardcoded white — one dark block flips them all */
   --glass:rgba(255,255,255,.88); --glass-top:rgba(245,245,247,.9); --modal-bg:rgba(255,255,255,.97);
-  --white-line:#FFFFFF; --border-soft:#E8E8ED; --dots:rgba(0,0,0,.045); --field-bg:#FFFFFF;
+  --white-line:#FFFFFF; --border-soft:#E8E8ED; --field-bg:#FFFFFF;
+  /* the dot field behind every page. --dots is the fine grid, --dot-major
+     every fourth crossing — a touch stronger and a touch blue, which is what
+     stops the majors reading as dirt on the screen. */
+  --dots:rgba(0,0,0,.055); --dot-major:color-mix(in srgb, var(--accent) 22%, transparent);
   color-scheme:light;
   /* ---- the scale ----
      30 radius values and 18 durations had accumulated; both collapse here.
@@ -792,9 +796,11 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 }
 
 /* ===================== command-centre enhancements ===================== */
-/* drifting dot field */
-@keyframes dotDrift{0%{background-position:0 0}100%{background-position:44px 88px}}
-.os-main::before{animation:dotDrift 60s linear infinite}
+/* The dot field used to drift 44x88px on a 60s loop, which also meant its
+   background-position was owned by an animation and the static `center`
+   below never took effect — so the grid was anchored to the top-left and
+   sat off-centre at most widths. It is a measured grid now, and a measured
+   grid that slides is just a grid you can't trust. Removed, not slowed. */
 /* employee sub-line under the title */
 .cc-sub{color:var(--dmuted, #A3A8B8);color:var(--muted);font-size:14.5px;margin:-22px 0 30px;text-align:center;
   animation:ccIn .7s .1s var(--ease-out) both;max-width:52ch}
@@ -2324,8 +2330,9 @@ body { background: var(--ground); }
     radial-gradient(ellipse 80% 40% at 50% 104%, color-mix(in srgb, var(--accent) 7.000000000000001%, transparent), transparent 72%);
   transition: background var(--t-4) var(--ease);
 }
-/* the dot grid, a touch more present against the deeper ground */
-.os-main::before { background-image: radial-gradient(var(--dots) 1px, transparent 1.4px); }
+/* The single-layer dot grid that used to be restated here is now the two-layer
+   field at the bottom of this file, which wins on order anyway — leaving this
+   in would only be a second answer to the same question. */
 
 /* each page its own light */
 body[data-page="overview"]     { --pg-a: rgba(46,124,246,.17);  --pg-b: rgba(96,171,251,.13); }
@@ -4830,70 +4837,45 @@ body { background: var(--bg); }
 }
 
 /* ==========================================================================
-   STARFIELD
-   Behind every page, because it lives on the app shell rather than on any
-   one view. Two fixed layers that drift at different speeds, so it reads as
-   depth rather than wallpaper.
+   THE DOT FIELD
+   Behind every page, because it belongs to the app shell rather than to any
+   one view. This replaces the starfield that was here: stars were scattered
+   at hand-picked percentages and drifted, which read as weather. A dashboard
+   someone leaves open all day wants a surface, not weather — and a regular
+   grid is what makes the white above it look deliberately placed rather than
+   just empty.
 
-   It is CSS, not a canvas: a canvas starfield means a requestAnimationFrame
-   loop running forever on every page, and this is a dashboard people leave
-   open all day. Two transform animations are GPU-composited and cost
-   essentially nothing.
+   Two aligned grids rather than one, which is the whole difference between
+   this and wallpaper:
+     · a fine 26px grid of 1px dots — the texture
+     · a 104px grid of slightly larger, slightly bluer dots — every 4th
+       crossing of the fine one, since 104 is exactly 4 x 26 and both are
+       centred, so the majors land ON minors instead of beating against them
 
-   Tuned for a LIGHT theme. Real stars are light-on-dark; on #F6F8FC that is
-   invisible, so these are tinted dots in the brand hues at very low alpha —
-   close to the dot grid this replaces, but with depth and a slow twinkle.
-   Loud would look cheap on a business dashboard, so it is deliberately near
-   the threshold of noticing.
+   That 4:1 rhythm is what a drawing grid does, and it is why the field reads
+   as measured at a glance without anyone working out why.
+
+   Masked so it fades toward the bottom and the far edges. Tiling a texture
+   edge to edge is what makes a background look like a tiled texture; letting
+   it fall away means the content sits in the dense part and the page still
+   ends in clean white.
+
+   Fixed, and not animated. It costs one paint and never repaints on scroll.
    ========================================================================== */
-.os-main::before,
-.os-main::after{
-  content:"";position:fixed;pointer-events:none;z-index:-1;
-  display:block;                      /* the Minimal pass had killed both */
-  /* oversized so a translate never exposes an edge */
-  top:-50%;left:-50%;width:200%;height:200%;inset:auto;
-  will-change:transform;
-}
-
-/* far layer — fine, dense, slow */
 .os-main::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+  display:block;                      /* the Minimal pass had killed both */
   background-image:
-    radial-gradient(1px 1px at 12% 18%, color-mix(in srgb, var(--accent) 64%, transparent), transparent),
-    radial-gradient(1px 1px at 68% 9%,  color-mix(in srgb, var(--spark) 60%, transparent), transparent),
-    radial-gradient(1px 1px at 34% 62%, color-mix(in srgb, var(--accent) 56%, transparent), transparent),
-    radial-gradient(1px 1px at 87% 44%, color-mix(in srgb, var(--spark) 56%, transparent), transparent),
-    radial-gradient(1px 1px at 52% 88%, color-mix(in srgb, var(--accent) 60%, transparent), transparent),
-    radial-gradient(1px 1px at 5%  73%, color-mix(in srgb, var(--spark) 52%, transparent), transparent),
-    radial-gradient(1px 1px at 77% 77%, color-mix(in srgb, var(--accent) 52%, transparent), transparent);
-  background-size:240px 240px;
-  opacity:.9;
-  animation:starDriftFar 150s linear infinite, starBreathe 9s ease-in-out infinite;
+    radial-gradient(circle, var(--dot-major) 1.5px, transparent 1.6px),
+    radial-gradient(circle, var(--dots) 1px, transparent 1.1px);
+  background-size:104px 104px, 26px 26px;
+  background-position:center center;
+  /* denser under the content, gone by the edges */
+  -webkit-mask-image:radial-gradient(125% 110% at 50% 0%, #000 45%, rgba(0,0,0,.35) 78%, transparent 100%);
+          mask-image:radial-gradient(125% 110% at 50% 0%, #000 45%, rgba(0,0,0,.35) 78%, transparent 100%);
 }
-
-/* near layer — larger, sparser, brighter, drifting the other way */
-.os-main::after{
-  background-image:
-    radial-gradient(1.6px 1.6px at 22% 32%, color-mix(in srgb, var(--accent) 76%, transparent), transparent),
-    radial-gradient(1.6px 1.6px at 81% 21%, color-mix(in srgb, var(--spark) 70%, transparent), transparent),
-    radial-gradient(1.6px 1.6px at 58% 70%, color-mix(in srgb, var(--accent) 66%, transparent), transparent),
-    radial-gradient(2px   2px   at 40% 12%, color-mix(in srgb, var(--spark) 60%, transparent), transparent),
-    radial-gradient(1.6px 1.6px at 9%  52%, color-mix(in srgb, var(--accent) 60%, transparent), transparent);
-  background-size:400px 400px;
-  opacity:.85;
-  animation:starDriftNear 95s linear infinite, starBreathe 7s ease-in-out infinite reverse;
-}
-
-@keyframes starDriftFar  { to { transform:translate3d(-280px, -140px, 0) } }
-@keyframes starDriftNear { to { transform:translate3d(230px,  -230px, 0) } }
-/* the twinkle: a whole-layer breath. Per-star opacity would need a canvas,
-   and two layers breathing out of phase reads the same at this scale. */
-@keyframes starBreathe   { 50% { opacity:.55 } }
-
-/* Motion is decoration here, so it goes entirely rather than being slowed.
-   The stars themselves stay — a still field is still nicer than a blank one. */
-@media (prefers-reduced-motion:reduce){
-  .os-main::before,.os-main::after{animation:none}
-}
+/* the second starfield layer has nothing to do now */
+.os-main::after{display:none}
 
 /* ==========================================================================
    ThoughtLine — the thinking indicator
@@ -5539,13 +5521,8 @@ body { background: var(--bg); }
    because this page is a diagram and a diagram wants a graph-paper backdrop,
    not weather.
    ========================================================================== */
-body[data-page="skills"] .os-main::before,
-body[data-page="skills"] .os-main::after{ display:none }   /* no starfield here */
-body[data-page="skills"] .os-main{
-  background-image:radial-gradient(circle, color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1px);
-  background-size:22px 22px;
-  background-position:center top;
-}
+/* The dot grid this page introduced is the app-wide background now, so there
+   is nothing to special-case here any more. */
 
 .sx{display:flex;flex-direction:column;gap:26px}
 
