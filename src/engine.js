@@ -11,6 +11,7 @@ const budget = require("./budget");
 const dt = require("./datetime");
 const charge = require("./credits/charge");
 const guard = require("./guard");
+const skills = require("./skills");
 
 const models = require("./models");
 
@@ -32,25 +33,22 @@ function mode() {
 // tags on one bot. Now Sage can't edit the website and Indi can't book
 // appointments — each one's powers match their charter. Darcy (and plain
 // unattributed chat, e.g. the floating assistant) keeps the full set.
-const SHARED = ["get_business_profile", "get_knowledge", "add_task", "list_tasks", "complete_task", "get_usage", "open_page", "remember", "recall", "forget"];
-const EMPLOYEE_TOOLS = {
-  social: ["ingest_website", "create_post", "schedule_post", "list_scheduled_posts", "update_post", "generate_image", "generate_video", "get_insights"],
-  support: ["create_lead"],
-  receptionist: ["book_appointment", "create_lead"],
-  sales: ["create_lead", "book_appointment"],
-  web: ["ingest_website", "get_website", "build_website", "edit_website", "publish_website", "get_website_html", "generate_image", "research_competitor"],
-  manager: null, // everything
-};
+//
+// The mapping itself moved to src/skills.js when it became editable there.
+// It resolves `stored override ?? preset`, and the presets are the list that
+// used to sit here verbatim — so an account that never opens the editor
+// behaves exactly as it did before.
+const SHARED = skills.SHARED;
 
 function toolsFor(employeeId) {
   // No id at all means the owner's own assistant panel, which is them acting
   // directly — it keeps the full toolbox on purpose.
   if (!employeeId) return toolSchemas;
-  const allow = EMPLOYEE_TOOLS[employeeId];
-  if (allow === null) return toolSchemas; // manager: deliberately everything
   // An id we don't recognise used to fall through to all 31 tools, and the id
-  // arrives straight off the request body. Unknown now means shared-only.
-  const set = new Set(SHARED.concat(allow || []));
+  // arrives straight off the request body. Unknown still means shared-only:
+  // an employee that doesn't exist has no skills, only the floor.
+  const known = Object.prototype.hasOwnProperty.call(skills.PRESETS, employeeId);
+  const set = new Set(known ? skills.grantedTo(employeeId) : SHARED);
   return toolSchemas.filter((t) => set.has(t.name));
 }
 
@@ -365,4 +363,4 @@ async function respond(session, userMessage, employeeId, onStep, modelId, effort
   return respondDemo(session, userMessage, onStep, employeeId);
 }
 
-module.exports = { respond, mode, MODEL, toolsFor, SHARED, EMPLOYEE_TOOLS };
+module.exports = { respond, mode, MODEL, toolsFor, SHARED };

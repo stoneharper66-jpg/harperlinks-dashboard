@@ -5527,3 +5527,142 @@ body { background: var(--bg); }
   .pbar-field{ flex-direction:column; align-items:stretch; padding:12px 12px 10px }
   .pbar-field > .pbar-bar{ width:100% }
 }
+
+/* ==========================================================================
+   SKILLS
+   The editor for what each employee may actually do. Every chip here is a
+   real tool, so the page is built to make two things impossible to miss:
+   who holds what, and which of those are currently out of reach.
+
+   Plain on purpose. White cards, one blue, and the only ornament is the dot
+   field behind it — which is a grid rather than the app's drifting starfield,
+   because this page is a diagram and a diagram wants a graph-paper backdrop,
+   not weather.
+   ========================================================================== */
+body[data-page="skills"] .os-main::before,
+body[data-page="skills"] .os-main::after{ display:none }   /* no starfield here */
+body[data-page="skills"] .os-main{
+  background-image:radial-gradient(circle, color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1px);
+  background-size:22px 22px;
+  background-position:center top;
+}
+
+.sx{display:flex;flex-direction:column;gap:26px}
+
+.sx-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.sx-head h2{margin:0;font-size:25px;font-weight:780;letter-spacing:-0.025em;color:var(--text)}
+.sx-head p{margin:5px 0 0;font-size:13.5px;color:var(--dim);max-width:62ch}
+
+/* ---- the tree ---- */
+.sx-tree{display:flex;flex-direction:column;align-items:stretch}
+.sx-row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:16px;
+  justify-content:center;margin:0 auto;width:100%;max-width:1020px}
+/* the root sits alone and shouldn't stretch to the full width of three */
+.sx-row:first-child{max-width:340px}
+
+.sx-branch{height:34px;margin:0 auto;width:100%;max-width:1020px;pointer-events:none}
+.sx-branch svg{display:block;width:100%;height:100%}
+.sx-wire{fill:none;stroke:var(--border-strong);stroke-width:1.4;vector-effect:non-scaling-stroke}
+
+.sx-card{display:flex;flex-direction:column;gap:11px;padding:15px 15px 12px;min-width:0;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);
+  box-shadow:var(--sheen),var(--e-card);
+  transition:border-color var(--t-2),box-shadow var(--t-2),transform var(--t-2) var(--ease-out)}
+.sx-card.root{border-color:color-mix(in srgb, var(--accent) 34%, transparent)}
+/* the live drop state — the whole card lifts, not just the list */
+.sx-card[data-over]{border-color:var(--accent);transform:translateY(-2px);
+  box-shadow:var(--sheen),0 14px 30px -10px color-mix(in srgb, var(--accent) 55%, transparent)}
+.sx-card[data-saving]{opacity:.65;pointer-events:none}
+/* while something is in hand, every card reads as a place to put it */
+body[data-sx-drag] .sx-card{border-style:dashed;border-color:color-mix(in srgb, var(--accent) 40%, transparent)}
+
+.sx-who{display:flex;align-items:center;gap:10px}
+.sx-face{display:grid;place-items:center;width:40px;height:40px;flex:none}
+.sx-face svg{width:38px;height:38px}
+.sx-who-t{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
+.sx-who-t b{font-size:15px;font-weight:700;letter-spacing:-0.012em;color:var(--text)}
+.sx-who-t span{font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx-mode{flex:none;padding:3px 9px;border-radius:var(--r-pill);background:var(--ink-soft);
+  color:var(--dim);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+
+.sx-zone{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;min-height:62px;
+  padding:9px;border-radius:var(--r-md);background:var(--ink-soft);
+  border:1px dashed transparent;transition:background var(--t-2),border-color var(--t-2)}
+.sx-card[data-over] .sx-zone{background:color-mix(in srgb, var(--accent) 9%, transparent);
+  border-color:color-mix(in srgb, var(--accent) 45%, transparent)}
+.sx-note{margin:0;padding:3px 2px;font-size:12px;line-height:1.5;color:var(--dim)}
+
+.sx-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sx-count{font-size:11.5px;font-weight:600;color:var(--dim)}
+.sx-reset{border:0;background:none;padding:2px 4px;cursor:pointer;
+  font:inherit;font-size:11.5px;font-weight:700;color:var(--accent-ink)}
+.sx-reset:hover{text-decoration:underline}
+
+/* ---- chips ---- */
+.sx-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;
+  padding:5px 8px 5px 10px;border-radius:9px;border:1px solid var(--border);
+  background:var(--panel);font:inherit;font-size:12px;font-weight:600;color:var(--text);
+  text-align:left;transition:border-color var(--t-1),box-shadow var(--t-1),transform var(--t-1)}
+.sx-chip-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx-chip.on{background:var(--panel);border-color:color-mix(in srgb, var(--accent) 30%, transparent)}
+.sx-chip.lib{cursor:grab;box-shadow:0 1px 1px rgba(0,0,0,.03)}
+.sx-chip.lib:hover{border-color:var(--accent);box-shadow:0 4px 10px -4px color-mix(in srgb, var(--accent) 50%, transparent)}
+.sx-chip.lib:active{cursor:grabbing;transform:scale(.98)}
+.sx-chip.picked{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow:0 0 0 3px var(--accent-tint)}
+.sx-chip.locked{background:var(--ink-soft);border-style:dashed;color:var(--dim);cursor:default}
+
+.sx-held{flex:none;padding:1px 6px;border-radius:var(--r-pill);background:var(--ink-soft);
+  color:var(--dim);font-size:10px;font-weight:700}
+/* a skill that reaches past "prepare" — the two levels that touch the world */
+.sx-lvl{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.sx-lvl.critical{background:var(--text)}
+/* granted, but the employee's autonomy stops short of it */
+.sx-warn{flex:none;padding:1px 6px;border-radius:var(--r-pill);background:var(--off-bg);
+  color:var(--off-ink);font-size:10px;font-weight:700;white-space:nowrap}
+
+.sx-x{display:grid;place-items:center;width:17px;height:17px;flex:none;padding:0;
+  border:0;border-radius:50%;background:transparent;color:var(--dim);
+  font-size:15px;line-height:1;cursor:pointer}
+.sx-x:hover{background:var(--text);color:#fff}
+
+/* ---- the library ---- */
+.sx-lib{display:flex;flex-direction:column;gap:16px;padding:20px;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);
+  box-shadow:var(--sheen),var(--e-card)}
+.sx-lib-h{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.sx-lib-h h3{margin:0;font-size:17px;font-weight:750;letter-spacing:-0.018em;color:var(--text)}
+.sx-lib-h p{margin:4px 0 0;font-size:12.5px;color:var(--dim);max-width:64ch}
+.sx-hint{margin:0;padding:9px 12px;border-radius:var(--r-sm);
+  background:color-mix(in srgb, var(--accent) 9%, transparent);
+  color:var(--accent-ink);font-size:12.5px;font-weight:600}
+.sx-group{display:flex;flex-direction:column;gap:9px}
+.sx-group h4{margin:0;font-size:11px;font-weight:700;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--muted)}
+.sx-grid{display:flex;flex-wrap:wrap;gap:7px}
+.sx-floor{padding-top:15px;border-top:1px solid var(--border-soft)}
+
+@media (max-width:860px){
+  /* the tree can't stay a tree on a phone — three cards across is 100px each.
+     It becomes one column, and the connectors go with it rather than drawing
+     diagonals between things that are no longer side by side. */
+  /* minmax(0,1fr) rather than 1fr: a bare 1fr track has a min-content floor,
+     so a card with a long role or skill label pushes the column wider than
+     the page and the whole view scrolls sideways. */
+  .sx-row{grid-template-columns:minmax(0,1fr);max-width:none}
+  .sx-row:first-child{max-width:none}
+  .sx-branch{height:16px}
+  .sx-branch svg{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .sx-card,.sx-chip{transition:none}
+  .sx-card[data-over]{transform:none}
+}
+
+/* Two reasons the website composer pushed the page sideways on a narrow
+   phone, both the same shape as the .view and .cc-compose bugs before it:
+   it is content-box, so its 29px of padding and 2px of border are added
+   OUTSIDE `width:min(760px,100%)`; and its input is `flex:1` with no
+   min-width, so the automatic minimum is the placeholder's min-content. */
+.wask-form{box-sizing:border-box}
+.wask-input{min-width:0}

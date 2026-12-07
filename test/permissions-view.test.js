@@ -49,13 +49,14 @@ test("raising autonomy unlocks a group, and the page can see it", () => {
 });
 
 test("every displayed ability has a human label, not a tool name", () => {
-  // The labels live in server.js; read them rather than duplicating the map.
-  const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
-  const block = src.slice(src.indexOf("const TOOL_LABELS"), src.indexOf("app.get(\"/api/employees/:id/permissions\""));
+  // The labels moved out of a hand-kept map in server.js into src/skills.js,
+  // which is now the single roster. Reading the module rather than regexing
+  // the file also means this checks what the route actually renders from.
+  const skills = require("../src/skills");
   const all = new Set(guard.ORDER.flatMap((l) => guard.LEVELS[l]));
-  const missing = [...all].filter((name) => !new RegExp("\\b" + name + ":").test(block));
+  const missing = [...all].filter((name) => !(skills.CATALOGUE[name] || {}).label);
   assert.deepEqual(missing, [],
-    "these would render as raw tool names to a customer — add them to TOOL_LABELS:\n  " + missing.join("\n  "));
+    "these would render as raw tool names to a customer — add them to skills.CATALOGUE:\n  " + missing.join("\n  "));
 });
 
 test("a locked employee is reported as unable to act", () => {

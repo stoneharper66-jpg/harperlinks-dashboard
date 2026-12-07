@@ -5,6 +5,7 @@
 
 const store = require("./store");
 const schedule = require("./schedule");
+const skills = require("./skills");
 
 const DEFINITIONS = [
   {
@@ -90,8 +91,23 @@ function getEmployees() {
     const next = row.onDuty ? null : schedule.nextOnDuty(row.schedule, tz, at);
     row.nextOnDutyLabel = next ? next.label : null;
     row.timezone = tz;
-    return row;
+    return withSkills(row, def.id);
   });
+}
+
+/**
+ * The skill fields, resolved. Separate so GET and PATCH return the same shape
+ * — the editor reads `tools` and `toolsCustomised` straight off a PATCH reply
+ * to repaint, and PATCH used to answer with neither. Resolved server-side for
+ * the same reason the schedule is: the page must show what the model will
+ * actually be handed, not its own idea of it. Notably `tools` after a reset
+ * is the PRESET, not the empty object we just deleted off disk.
+ */
+function withSkills(row, id) {
+  row.tools = skills.forEmployee(id);
+  row.toolsCustomised = skills.isCustomised(id);
+  row.generalist = skills.isGeneralist(id);
+  return row;
 }
 
 /**
@@ -153,8 +169,23 @@ function updateEmployee(id, patch) {
     s.schedule = schedule.normalise(patch.schedule);
     store.logActivity("employee", `${def.name}'s working hours set to ${schedule.describe(s.schedule)}`);
   }
+  // Skills. `null` is the reset: drop the override so the preset applies
+  // again. That is not the same as an empty list — an empty list is a
+  // deliberate "this one does nothing beyond the shared floor" — and both
+  // have to be expressible, or Reset can't be told apart from Remove all.
+  // `clean` throws on an unknown skill, which the route turns into a 400
+  // rather than storing a tool the model will never actually be handed.
+  if ("tools" in patch) {
+    if (patch.tools === null) {
+      delete s.tools;
+      store.logActivity("employee", `${def.name}'s skills reset to the preset`);
+    } else {
+      s.tools = skills.clean(patch.tools);
+      store.logActivity("employee", `${def.name} given ${s.tools.length} skill${s.tools.length === 1 ? "" : "s"}`);
+    }
+  }
   store.saveCol("employees", state);
-  return Object.assign({}, def, STATE_DEFAULTS, s);
+  return withSkills(Object.assign({}, def, STATE_DEFAULTS, s), id);
 }
 
 // Quick state lookup for behaviour gating (scheduler, tools, workflows).

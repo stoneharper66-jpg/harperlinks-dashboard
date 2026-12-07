@@ -134,13 +134,25 @@ test("the owner's own assistant is not an employee and is not gated", () => {
 
 test("toolsFor stops handing the full toolbox to an unknown id", () => {
   const engine = require("../src/engine");
-  // toolsFor isn't exported; assert through the module's observable promise
-  // instead — the allowlist lives in engine.js and is covered by the guard
-  // above, so here we only pin that the file still defines the fallback.
-  const src = fs.readFileSync(path.join(__dirname, "..", "src", "engine.js"), "utf8");
-  assert.match(src, /if \(allow === null\) return toolSchemas;/,
-    "manager must stay deliberately unrestricted and clearly marked as such");
-  assert.match(src, /SHARED\.concat\(allow \|\| \[\]\)/,
-    "an unknown employee id must fall back to shared tools, not every tool");
-  assert.ok(engine.respond, "engine still loads with the guard wired in");
+  const skills = require("../src/skills");
+  // This used to regex engine.js for two specific source lines, because
+  // toolsFor looked unreachable. It is exported, so assert the behaviour.
+  // The old version would have passed on a build where those lines existed
+  // and did nothing, and failed on a correct refactor — which is exactly
+  // what it did when the allowlist moved to src/skills.js.
+  const names = (id) => engine.toolsFor(id).map((t) => t.name);
+
+  assert.deepEqual(names("not-an-employee").slice().sort(), skills.SHARED.slice().sort(),
+    "an unknown employee id must fall back to the shared floor, not every tool");
+
+  assert.equal(names("manager").length, skills.allTools().length,
+    "the manager stays deliberately unrestricted");
+
+  assert.equal(names(null).length, skills.allTools().length,
+    "no id at all is the owner driving directly, which keeps the full toolbox");
+
+  const sage = names("social");
+  assert.ok(sage.includes("create_post"), "Sage writes posts");
+  assert.ok(!sage.includes("publish_website"), "Sage does not publish the website");
+  assert.ok(sage.length < skills.allTools().length, "a specialist is a subset");
 });

@@ -16,13 +16,15 @@
 //      means the whole team — exactly what happens today.
 //
 // Scoring reads each employee's REAL capability surface: the tool names they
-// are actually allowed to call (engine.EMPLOYEE_TOOLS) plus their stored role.
+// are actually allowed to call (skills.forEmployee) plus their stored role.
 // It is deliberately derived rather than a hand-written keyword table, so an
 // employee gaining or losing a tool changes their routing with it instead of
-// the two drifting apart.
-const engine = require("./engine");
+// the two drifting apart. That now includes skills the OWNER granted in the
+// editor — drag "Write posts" onto Riley and "write me a post" starts
+// reaching Riley, because this reads the same resolved list the model gets.
 const employees = require("./employees");
 const guard = require("./guard");
+const skills = require("./skills");
 
 // Words a tool name doesn't contain but a person would say for it. Only for
 // tools whose name is a poor search term on its own — the tool names
@@ -64,16 +66,20 @@ function route(message) {
   // weighted by rarity rather than counted flat.
   var holders = {};
   roster.forEach(function (e) {
-    (engine.EMPLOYEE_TOOLS[e.id] || []).forEach(function (t) {
+    if (skills.isGeneralist(e.id)) return;     // see below — not a specialist
+    skills.forEmployee(e.id).forEach(function (t) {
       holders[t] = (holders[t] || 0) + 1;
     });
   });
 
   roster.forEach(function (e) {
-    var allow = engine.EMPLOYEE_TOOLS[e.id];
     // The manager's toolbox is deliberately everything, so matching on it
     // would make Darcy win every turn. They're the fallback, not a specialist.
-    if (allow === null || !allow) return;
+    // Checked by id rather than by list length, so it stays true after an
+    // owner edits Darcy's skills in the editor.
+    if (skills.isGeneralist(e.id)) return;
+    var allow = skills.forEmployee(e.id);
+    if (!allow.length) return;
 
     var score = 0, matched = [];
     allow.forEach(function (tool) {

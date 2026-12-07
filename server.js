@@ -9,6 +9,7 @@ const engine = require("./src/engine");
 const aiModels = require("./src/models");
 const router = require("./src/router");
 const guard = require("./src/guard");
+const skills = require("./src/skills");
 const memory = require("./src/memory");
 const charge = require("./src/credits/charge");
 const claims = require("./src/claims");
@@ -2167,46 +2168,54 @@ app.patch("/api/employees/:id", (req, res) => {
 // What an employee is actually allowed to do, read out of the real
 // enforcement rather than described separately.
 //
-// This is deliberately NOT a set of editable switches. The permission model
-// is the tool allowlist in src/engine.js plus the level ceiling in
-// src/guard.js — both enforced server-side before any tool runs. Rendering
-// toggles over the top would imply the owner can change something they
-// can't, which is exactly the "control that looks functional but isn't"
-// problem. So: show the truth, and show what their autonomy level currently
-// permits of it.
-const TOOL_LABELS = {
-  get_business_profile: "Read your business profile",
-  get_knowledge: "Read the knowledge base",
-  get_usage: "See credit usage",
-  get_website: "Read your website",
-  get_website_html: "Read the website's code",
-  get_insights: "Read content insights",
-  list_scheduled_posts: "See scheduled posts",
-  list_tasks: "See your task list",
-  list_automations: "See your automations",
-  list_automation_options: "See automation building blocks",
-  recall: "Recall things it was told",
-  open_page: "Open a page for you",
-  ingest_website: "Learn from your website",
-  create_post: "Write posts",
-  update_post: "Edit posts",
-  add_task: "Add a task for you",
-  complete_task: "Tick off a task",
-  create_lead: "Add a customer",
-  build_website: "Build a website draft",
-  edit_website: "Edit the website draft",
-  generate_image: "Generate images",
-  generate_video: "Generate video",
-  research_competitor: "Research competitors",
-  create_automation: "Build an automation",
-  remember: "Remember something",
-  forget: "Forget something",
-  schedule_post: "Put a post on the schedule",
-  book_appointment: "Book a real appointment",
-  publish_website: "Publish the website live",
-  manage_employee: "Change another employee's settings",
-  test_automation: "Run an automation for real",
-};
+// The two halves of the permission model are now different in kind. WHICH
+// skills an employee holds is the owner's call — that is the editor on
+// #/skills, and it writes the list this view reads. HOW FAR those skills may
+// go is not: the level ceiling in src/guard.js is enforced server-side before
+// any tool runs, and no screen offers to change it. So a skill can be granted
+// and still be refused at the moment of use, which is why this view keeps
+// showing the ceiling alongside the list.
+//
+// The labels come from src/skills.js. They used to be a second hand-kept copy
+// of the roster here, which is the kind of duplicate that silently rots the
+// moment a tool is added.
+const TOOL_LABELS = Object.fromEntries(
+  Object.entries(skills.CATALOGUE).map(([k, v]) => [k, v.label])
+);
+
+/* The skill catalogue the editor drags from.
+   Every entry is a real tool. `level` and `needsMode` are read out of the
+   guard rather than restated, so the editor can warn that a skill is granted
+   but currently out of reach — a skill at "critical" sitting on an employee
+   in assisted mode is refused at the moment of use, and the owner should be
+   able to see that before they wonder why nothing happened. */
+app.get("/api/skills", (_req, res) => {
+  const needsMode = (level) =>
+    Object.keys(guard.CEILING).find(
+      (m) => guard.ORDER.indexOf(level) <= guard.ORDER.indexOf(guard.CEILING[m])
+    ) || "autonomous";
+
+  const entry = (name) => {
+    const level = guard.levelOf(name);
+    const meta = skills.CATALOGUE[name] || {};
+    return {
+      key: name,
+      label: meta.label || name,
+      group: meta.group || "Other",
+      level,
+      needsMode: needsMode(level),
+    };
+  };
+
+  res.json({
+    skills: skills.editableTools().map(entry),
+    // the floor, sent so the editor can show it as granted-and-not-removable
+    // instead of leaving the owner to wonder where those abilities went
+    shared: skills.SHARED.map(entry),
+    presets: skills.PRESETS,
+    modes: guard.CEILING,
+  });
+});
 
 app.get("/api/employees/:id/permissions", (req, res) => {
   const id = req.params.id;

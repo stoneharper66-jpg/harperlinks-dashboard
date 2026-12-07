@@ -700,6 +700,7 @@
     team: '<svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c0-3 2.7-5 6-5s6 2 6 5M13.5 15.5c.8-.3 1.6-.5 2.5-.5 3.3 0 6 2 6 5"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h.1a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     billing: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>',
+    skills: '<svg viewBox="0 0 24 24"><path d="M12 3l2.1 4.5 4.9.6-3.6 3.4.9 4.9L12 14l-4.3 2.4.9-4.9L5 8.1l4.9-.6z"/><path d="M12 18v3M8 21h8"/></svg>',
   };
 
   // The two pages every trade names differently. Done once, before the
@@ -719,6 +720,9 @@
     // important, which is the same as none of them being important.
     { id: "overview", label: "Home", icon: IC.overview },
     { id: "employees", label: "AI Team", icon: IC.employees },
+    // Sits directly under AI Team because it edits the team — what each one
+    // is allowed to do is the other half of who they are.
+    { id: "skills", label: "Skills", icon: IC.skills },
     { sep: "Your business" },
     { id: "social", label: "Social", icon: IC.social },
     { id: "crm", label: "Customers", icon: IC.crm },
