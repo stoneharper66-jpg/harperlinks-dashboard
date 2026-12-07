@@ -5463,3 +5463,67 @@ body { background: var(--bg); }
 .crm-kpi .skpi.ok b,
 .crm-kpi .skpi.warn b,
 .crm-kpi .skpi.bad b{ color:var(--text) }
+
+/* ==========================================================================
+   THE COMPOSER, AT REST
+   The field stacked its controls under the text at every size. With one line
+   of text that made an 86px box holding a sentence at the top and two small
+   controls stranded at the bottom corners — mostly empty, and the emptiness
+   was the first thing you saw on Home, where this is the main thing on the
+   page.
+
+   So it only stacks when it has to. At one row the controls sit beside the
+   text on a single line and the box is the height of its contents; past one
+   row they drop underneath, because by then the text is tall enough that
+   anything beside it is off-centre. grow() sets data-rows; no attribute
+   means one row, so this is also what renders before the first measurement.
+   ========================================================================== */
+.pbar-field{
+  flex-direction:row;
+  align-items:center;
+  gap:10px;
+  padding:9px 9px 9px 16px;
+}
+.pbar-field > .pbar-input{ flex:1 1 auto; min-width:0 }
+.pbar-field > .pbar-bar{ flex:none }
+/* once the text wraps, back to the original stacked arrangement */
+.pbar-field[data-rows="many"]{
+  flex-direction:column;
+  align-items:stretch;
+  padding:12px 12px 10px;
+}
+.pbar-field[data-rows="many"] > .pbar-bar{ width:100% }
+
+/* The send button was --ink-soft on white: a grey disc on a white card,
+   1.1:1 against its own background, which read as broken rather than as
+   waiting. Idle is now a blue tint with a blue glyph — visibly a button,
+   visibly not yet armed — and armed is the same gradient and lift the rest
+   of the app's buttons got. */
+.pbar-send{
+  width:34px;height:34px;border-radius:11px;
+  background:color-mix(in srgb, var(--accent) 10%, transparent);
+  color:var(--accent-ink);
+}
+.pbar-send[data-armed]{
+  background:var(--grad);
+  color:var(--on-accent);
+  box-shadow:0 6px 16px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+/* the who-picker was a bare glyph floating in the corner with no edge; it
+   now reads as the control it is, without competing with send */
+.pbar-tool{
+  width:34px;height:34px;border-radius:11px;
+  background:var(--ink-soft);
+  color:var(--muted);
+}
+
+/* On a phone the single row costs more than it saves: the controls take
+   110px of a 347px field, leaving too little for the placeholder to finish
+   its sentence. Below this width it stacks again, which is the arrangement
+   that was always right for narrow — the saving was only ever about the
+   dead space a wide field had. */
+@media (max-width:560px){
+  .pbar-field{ flex-direction:column; align-items:stretch; padding:12px 12px 10px }
+  .pbar-field > .pbar-bar{ width:100% }
+}

@@ -373,9 +373,17 @@
       var max = LINE * MAXROWS;
       var need = input.scrollHeight;
       // never below one row, never above the cap
-      input.style.height = Math.max(LINE, Math.min(need, max)) + "px";
+      var h = Math.max(LINE, Math.min(need, max));
+      input.style.height = h + "px";
       input.style.overflowY = need > max ? "auto" : "hidden";
       input.placeholder = ph;
+      // Publish the row count so the field can lay itself out. At one row the
+      // controls sit beside the text on a single line; past that they drop
+      // below it, which is the only arrangement that works once the text is
+      // tall enough to push them off-centre. Stacking at ONE row is what made
+      // the resting composer an 86px box with a sentence at the top and two
+      // small controls stranded at the bottom.
+      field.dataset.rows = Math.max(1, Math.round(h / LINE)) > 1 ? "many" : "1";
     }
 
     /* ---- the bar under the field ---- */
