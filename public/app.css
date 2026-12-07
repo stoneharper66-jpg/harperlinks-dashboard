@@ -3608,74 +3608,98 @@ body { background: var(--bg); }
 /* ==========================================================================
    AI TEAM — the workforce page and the individual workspaces
    ========================================================================== */
-/* The content box inside #view is about 1115, so the 1120 the other pages
-   use spills a few pixels and clips whatever sits hard right — a section's
-   link, the last column of the grid. 1100 is the same width to the eye and
-   nothing gets cut. The bottom padding clears the floating assistant, which
-   otherwise parks itself on the last card's buttons. */
+/* The AI Team board is the Team health board — `hx-*` in the section below
+   — so there is no second card design here. What is left in this block is
+   the shell the workflows page and the one-employee workspace still use.
+
+   The content box inside #view is about 1115, so the 1120 the other pages
+   use clips whatever sits hard right. 1100 is the same to the eye. The
+   bottom padding clears the floating assistant. */
 .wf{max-width:1100px;margin:0 auto;padding:6px 0 120px;display:flex;flex-direction:column;gap:30px}
+.wf-back{align-self:flex-start;background:none;border:0;font:inherit;font-size:13.5px;font-weight:600;
+  color:var(--muted);cursor:pointer;padding:6px 0;border-radius:var(--r-xs)}
+.wf-back:hover{color:var(--accent-ink)}
 
-/* The page title. One big confident line and one quiet one under it — the
-   whole page hangs off this, so it gets real size and real breathing room
-   rather than being another 26px heading among many. */
-.wf-head h2{font-family:var(--head);font-size:clamp(28px,3.2vw,37px);font-weight:700;
-  letter-spacing:-0.03em;line-height:1.1;margin:0;color:var(--text)}
-.wf-head p{margin:10px 0 0;color:var(--muted);font-size:15.5px;line-height:1.55;max-width:56ch}
-
-/* Buttons on these two pages only. The shared .btn is 9px/13.5px on a 10px
-   radius, which reads small and tinny beside a 17px card radius. Scoped so
-   the rest of the app is left exactly as it is. */
-.wf .btn, .emp-office .btn{padding:11px 18px;font-size:14px;border-radius:var(--r-md);letter-spacing:-0.01em}
+/* Buttons on these pages only. The shared .btn is 9px/13.5px on a 10px
+   radius, which reads small beside a 17px card radius. Scoped so the rest
+   of the app is left exactly as it is. */
+.wf .btn, .emp-office .btn, .mc-sheet .btn{padding:11px 18px;font-size:14px;border-radius:var(--r-md);letter-spacing:-0.01em}
 .wf .btn.sm, .emp-office .btn.sm{padding:8px 14px;font-size:13px;border-radius:var(--r-sm)}
-.wf .btn:focus-visible, .emp-office .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wf .btn:focus-visible, .emp-office .btn:focus-visible, .mc-sheet .btn:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px}
 
 /* `.dash-sec` sets display:flex, which outranks the browser's own
    [hidden]{display:none} — so a section hidden until its data arrives still
    drew its gap and left a hole in the page. */
 .dash-sec[hidden]{display:none}
-/* A lone button in a flex column stretches the full width and reads as a
+/* A lone button in a flex column stretches full width and reads as a
    banner rather than a button. */
 .emp-office .dash-sec > .btn{align-self:flex-start}
 .empo-foot{margin-top:4px}
 
-.wf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+/* ---- the team board: health's cards, this page's contents ---- */
+.hx-team .hx-card{text-align:left;font:inherit;cursor:pointer;width:100%}
+.hx-team .hx-card[data-state="resting"] .hx-state{background:var(--ink-soft);color:var(--muted)}
+.mc-card-d{margin:0;font-size:12.3px;line-height:1.5;color:var(--dim);
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.mc-facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;flex:1 1 auto}
+.mc-facts li{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.mc-facts span{font-size:11.5px;color:var(--dim);flex:none}
+.mc-facts b{font-size:12px;font-weight:650;color:var(--text);text-align:right;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* One card per person. Generous padding, one hairline, a single radius —
-   the version before this had four nested bordered blocks per card, which
-   is what made six of them read as noise. */
-.wfc{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:24px 22px 20px;
-  border-radius:var(--r-lg);border:1px solid var(--border-soft);background:var(--panel);
-  transition:border-color var(--t-2) var(--ease)}
-.wfc:hover{border-color:var(--border)}
-.wfc.pending{background:var(--ink-soft);border-style:dashed}
-.wfc-top{display:flex;align-items:center;gap:14px;width:100%}
-.wfc-face{width:54px;height:54px;flex:none;display:grid;place-items:center;
+/* ---- the sheet a card grows into ---- */
+.mc-scrim{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:24px;
+  background:rgba(11,14,18,.34);backdrop-filter:blur(3px);opacity:0;
+  transition:opacity .2s var(--ease)}
+.mc-scrim.in{opacity:1}
+body.mc-open{overflow:hidden}
+.mc-sheet{position:relative;width:min(540px,100%);max-height:min(88vh,760px);overflow-y:auto;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r-xl);
+  padding:26px 26px 22px;box-shadow:0 30px 80px rgba(11,14,18,.22);
+  display:flex;flex-direction:column;gap:14px;
+  transform-origin:center;transition:transform .26s var(--ease-out),opacity .2s var(--ease-out)}
+.mc-sheet:focus{outline:none}
+.mc-x{position:absolute;top:14px;right:14px;width:30px;height:30px;border:0;border-radius:50%;
+  background:var(--ink-soft);color:var(--muted);font-size:13px;cursor:pointer;line-height:1}
+.mc-x:hover{background:var(--border);color:var(--text)}
+.mc-x:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.mc-head{display:flex;align-items:center;gap:14px;padding-right:34px}
+.mc-face{width:56px;height:56px;flex:none;display:grid;place-items:center;
   border-radius:var(--r-md);background:var(--ink-soft)}
-.wfc.pending .wfc-face{background:var(--panel)}
-.wfc-face svg{width:50px;height:50px}
-.wfc-who b{display:block;font-family:var(--head);font-size:19px;font-weight:650;color:var(--text);
-  letter-spacing:-0.02em;line-height:1.15}
-.wfc-who span{display:block;font-size:13px;color:var(--muted)}
-.wfc-st{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:650;
-  padding:5px 11px;border-radius:var(--r-pill);white-space:nowrap}
-.wfc-st i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
-.wfc-st.ok{color:var(--ok-ink);background:color-mix(in srgb, var(--ok) 13%, transparent)}
-.wfc-st.off{color:var(--dim);background:var(--ink-soft)}
-.wfc-st.wait{color:var(--warn-ink);background:color-mix(in srgb, var(--warn) 14%, transparent)}
-/* on, but outside its hours — a hollow dot so it doesn't read as paused */
-.wfc-st.rest{color:var(--muted);background:var(--ink-soft)}
-.wfc-st.rest i{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor}
-.wfc.pending .wfc-st.wait{background:var(--panel)}
-.wfc-desc{margin:0;font-size:13.5px;line-height:1.65;color:var(--muted)}
+.mc-face svg{width:52px;height:52px}
+.mc-who{flex:1;min-width:0}
+.mc-who b{display:block;font-family:var(--head);font-size:21px;font-weight:700;letter-spacing:-0.025em;color:var(--text)}
+.mc-who span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.mc-desc{margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.mc-label{font-size:11.5px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--dim);margin-top:4px}
+.mc-row{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:var(--r-md);
+  border:1px solid var(--border-soft);background:var(--panel)}
+.mc-row-t{flex:1;min-width:0}
+.mc-row-t b{display:block;font-size:14px;font-weight:650;color:var(--text)}
+.mc-row-t span{display:block;font-size:12.3px;line-height:1.5;color:var(--muted);margin-top:3px}
+.mc-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mc-mode{text-align:left;font:inherit;cursor:pointer;padding:12px 13px;border-radius:var(--r-md);
+  border:1px solid var(--border);background:var(--panel);transition:border-color var(--t-2) var(--ease)}
+.mc-mode:hover:not(:disabled){border-color:var(--accent)}
+.mc-mode:disabled{opacity:.5;cursor:not-allowed}
+.mc-mode.on{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 7%, var(--panel))}
+.mc-mode b{display:block;font-size:13px;font-weight:650;color:var(--text)}
+.mc-mode span{display:block;font-size:11.5px;line-height:1.4;color:var(--muted);margin-top:4px}
+.mc-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:6px}
+.mc-acts .btn{width:100%}
 
-/* Harper's blocker: a line of text, not a boxed alert inside a box. */
-.wfc-need{font-size:12.5px;line-height:1.55;color:var(--warn-ink)}
-.wfc-need b{display:block;font-weight:650}
-.wfc-need span{color:var(--muted)}
-.wfc-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
-  padding-top:18px;border-top:1px solid var(--border-soft);margin-top:auto}
-.is-locked{color:var(--muted);background:var(--ink-soft);cursor:not-allowed}
-
+@media (max-width:620px){
+  .mc-scrim{padding:0;place-items:end stretch}
+  .mc-sheet{width:100%;max-height:92vh;border-radius:var(--r-xl) var(--r-xl) 0 0}
+  .mc-modes{grid-template-columns:1fr}
+  .mc-acts{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .mc-sheet,.mc-scrim{transition:none}
+}
 /* ==========================================================================
    WORKFLOWS & HOURS — one employee's standing work
    ========================================================================== */
@@ -3819,14 +3843,11 @@ body { background: var(--bg); }
   /* five across stops being readable before the grid does */
 }
 @media (max-width:1000px){
-  .wf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .auto-pick{grid-template-columns:1fr}
 }
 @media (max-width:620px){
-  .wf-grid{grid-template-columns:1fr}
   .empo-hero{flex-wrap:wrap;gap:14px}
   .empo-ctl{width:100%;justify-content:space-between;padding-top:12px;border-top:1px solid var(--border-soft)}
-  .wfc-foot{min-height:44px}
   .auto-opt{min-height:64px}
   .wf-back{min-height:44px}
 }
@@ -5694,16 +5715,6 @@ body { background: var(--bg); }
    the footer is the same height on every card and the footer lands in the
    same place across a row.
    ========================================================================== */
-/* Three lines, always. The cards sit in a stretched grid row, so the
-   tallest description would otherwise set the height for all of them. */
-.wfc-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
-  overflow:hidden}
-
-/* the name and its status share the row; the role gets the width below */
-.wfc-who{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:2px}
-.wfc-who > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wfc-st{flex:none}
-
 /* ==========================================================================
    HOME, SECOND PASS
    Nine things Stone called out. The layout ones first.
@@ -6105,9 +6116,6 @@ body { background: var(--bg); }
 }
 
 /* both carry a 1px box so the pair lines up exactly */
-.wfc-acts .btn,
-.wfc-acts .btn:not(.ghost):not(.danger){border:1px solid transparent}
-.wfc-acts .btn.ghost{border-color:var(--border)}
 
 /* ---- appointments: a day is a thing you can open -------------------------
    Every surface that represents a day carries .tap and the same affordance:

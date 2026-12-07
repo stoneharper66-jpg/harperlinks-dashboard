@@ -865,97 +865,326 @@
   }
 
   /* ================= THE TEAM ===============================================
-     A roster, not a dashboard. Six faces, who they are, whether they're on,
-     and a way in. Everything else — numbers, automations, hours, the
-     explanation of how any of it works — lives inside the employee, because
-     a list of six is for choosing one, not for reading.
+     The same board Team health draws — Harper on top wearing the crown, then
+     two, then three, joined by wires — because one product should not have
+     two ways of drawing the same six people. `health-page.js` owns the
+     `hx-*` look; this page borrows it and fills the cards with what the team
+     page is for: whether each one is on, how much rope it has, and when it
+     works.
+
+     Clicking a card expands it into a full-screen sheet rather than
+     navigating. The controls that belong to one employee are the ones in
+     that sheet; the full workspace and the hours editor are a click further
+     on, from inside it.
   ========================================================================= */
+
+  /* Same shape as the health board, so the two pages line up. */
+  var TEAM_TREE = [
+    ["receptionist"],
+    ["manager", "social"],
+    ["sales", "support", "web"],
+  ];
+
+  // The wires between rows. Lifted from health-page.js deliberately — the
+  // curve has to match exactly or the two boards look like near-misses.
+  function teamBranch(from, to) {
+    var box = HL.el("div", "hx-branch");
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 100 10");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("aria-hidden", "true");
+    var at = function (n, i) { return ((i + 0.5) / n) * 100; };
+    for (var t = 0; t < to; t++) {
+      var src = at(from, Math.min(from - 1, Math.floor(t * from / to)));
+      var dst = at(to, t);
+      var p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", "M" + src + " 0 C " + src + " 6, " + dst + " 4, " + dst + " 10");
+      p.setAttribute("class", "hx-wire");
+      svg.appendChild(p);
+    }
+    box.appendChild(svg);
+    return box;
+  }
+
+  // "working" / "paused" / "setup" — the same three words the health board
+  // uses for its card state, so a card means the same thing on both pages.
+  function teamState(e) {
+    if (!e.ready) return "setup";
+    if (!e.enabled) return "paused";
+    return e.onDuty === false ? "resting" : "working";
+  }
+
+  /* ---- the sheet a card opens into ----
+     Grows out of the card it came from: the sheet is built at its final
+     size, then transformed back onto the card's rectangle for one frame so
+     the transition to identity reads as the card expanding. Users who have
+     asked for less motion get the end state immediately. */
+  function openSheet(e, fromEl, onChanged) {
+    var scrim = HL.el("div", "mc-scrim");
+    var sheet = HL.el("div", "mc-sheet");
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-modal", "true");
+    sheet.setAttribute("aria-label", e.name + ", " + e.role);
+    sheet.tabIndex = -1;
+
+    var closed = false;
+    function close() {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", onKey);
+      scrim.classList.remove("in");
+      sheet.classList.remove("in");
+      document.body.classList.remove("mc-open");
+      window.setTimeout(function () { scrim.remove(); }, 200);
+      if (fromEl && fromEl.focus) fromEl.focus();
+    }
+    function onKey(ev) {
+      if (ev.key === "Escape") { ev.preventDefault(); close(); }
+    }
+    scrim.addEventListener("click", function (ev) { if (ev.target === scrim) close(); });
+    document.addEventListener("keydown", onKey);
+
+    var x = HL.el("button", "mc-x", "✕");
+    x.type = "button";
+    x.setAttribute("aria-label", "Close");
+    x.addEventListener("click", close);
+    sheet.appendChild(x);
+
+    /* who */
+    var head = HL.el("div", "mc-head");
+    var face = HL.el("span", "mc-face");
+    face.innerHTML = HL.botFace(e.id);
+    head.appendChild(face);
+    var who = HL.el("div", "mc-who");
+    who.appendChild(HL.el("b", null, e.name));
+    who.appendChild(HL.el("span", null, e.role));
+    head.appendChild(who);
+    var pill = HL.el("span", "hx-state", stateWord(e));
+    head.appendChild(pill);
+    sheet.appendChild(head);
+
+    sheet.appendChild(HL.el("p", "mc-desc", e.description));
+
+    /* on/off */
+    var onRow = HL.el("div", "mc-row");
+    var onT = HL.el("div", "mc-row-t");
+    var onB = HL.el("b");
+    var onS = HL.el("span");
+    // Describes the state it is in, not the one it isn't — the first draft
+    // said "Paused, …" on an employee that was plainly switched on.
+    function paintOnRow() {
+      if (!e.ready) {
+        onB.textContent = "Can't start yet";
+        onS.textContent = "Needs " + (e.needs || [])[0] + ".";
+        return;
+      }
+      onB.textContent = e.enabled ? "Switched on" : "Paused";
+      onS.textContent = e.enabled
+        ? e.name + " can act, within the limits below."
+        : e.name + " still answers questions, but takes no action.";
+    }
+    paintOnRow();
+    onT.appendChild(onB);
+    onT.appendChild(onS);
+    onRow.appendChild(onT);
+    var sw = HL.switchEl(e.enabled, function (isOn) {
+      HL.post("/api/employees/" + e.id, { enabled: isOn }, "PATCH")
+        .then(function () {
+          e.enabled = isOn;
+          pill.textContent = stateWord(e);
+          sheet.dataset.state = teamState(e);
+          paintOnRow();
+          paintModes();
+          HL.toast(e.name + (isOn ? " is on duty" : " paused"));
+          if (onChanged) onChanged();
+        })
+        .catch(function (err) { HL.toast(err.message, true); });
+    });
+    if (!e.ready) {
+      sw.classList.add("is-locked");
+      var si = sw.querySelector("input");
+      if (si) si.disabled = true;
+    }
+    onRow.appendChild(sw);
+    sheet.appendChild(onRow);
+
+    /* autonomy — the three real levels, saving straight away */
+    var modeWrap = HL.el("div", "mc-modes");
+    sheet.appendChild(HL.el("div", "mc-label", "How much it decides alone"));
+    sheet.appendChild(modeWrap);
+    function paintModes() {
+      modeWrap.innerHTML = "";
+      LEVELS.forEach(function (lv) {
+        var b = HL.el("button", "mc-mode" + (e.mode === lv.id ? " on" : ""));
+        b.type = "button";
+        b.disabled = !e.enabled || !e.ready;
+        b.appendChild(HL.el("b", null, lv.name));
+        b.appendChild(HL.el("span", null, lv.blurb));
+        b.addEventListener("click", function () {
+          if (e.mode === lv.id) return;
+          var prev = e.mode;
+          e.mode = lv.id;
+          paintModes();
+          HL.post("/api/employees/" + e.id, { mode: lv.id }, "PATCH")
+            .then(function () {
+              HL.toast(e.name + " set to " + lv.name);
+              if (onChanged) onChanged();
+            })
+            .catch(function (err) { e.mode = prev; paintModes(); HL.toast(err.message, true); });
+        });
+        modeWrap.appendChild(b);
+      });
+    }
+    paintModes();
+
+    /* hours — read from the stored schedule the guard enforces */
+    var hrs = HL.el("div", "mc-row");
+    var hrsT = HL.el("div", "mc-row-t");
+    hrsT.appendChild(HL.el("b", null, e.scheduleLabel || "Always on"));
+    hrsT.appendChild(HL.el("span", null, e.onDuty === false && e.nextOnDutyLabel
+      ? "Off shift — back " + e.nextOnDutyLabel + "."
+      : "Working hours. Outside them the server refuses anything it tries."));
+    hrs.appendChild(hrsT);
+    sheet.appendChild(HL.el("div", "mc-label", "When it works"));
+    sheet.appendChild(hrs);
+
+    /* out */
+    var acts = HL.el("div", "mc-acts");
+    if (!e.ready) {
+      var fix = HL.el("button", "btn", "Set up " + e.name);
+      fix.type = "button";
+      fix.addEventListener("click", function () { close(); location.hash = "#/integrations"; });
+      acts.appendChild(fix);
+    } else {
+      var open = HL.el("button", "btn", "Open workspace");
+      open.type = "button";
+      open.addEventListener("click", function () { close(); location.hash = "#/employee?emp=" + e.id; });
+      acts.appendChild(open);
+    }
+    var flows = HL.el("button", "btn ghost", "Hours & automations");
+    flows.type = "button";
+    flows.addEventListener("click", function () { close(); location.hash = "#/workflows?emp=" + e.id; });
+    acts.appendChild(flows);
+    sheet.appendChild(acts);
+
+    sheet.dataset.state = teamState(e);
+    scrim.appendChild(sheet);
+    document.body.appendChild(scrim);
+    document.body.classList.add("mc-open");
+
+    // grow it out of the card
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var from = fromEl && fromEl.getBoundingClientRect();
+    if (from && !reduce) {
+      var to = sheet.getBoundingClientRect();
+      var sx = Math.max(0.2, from.width / to.width);
+      var sy = Math.max(0.2, from.height / to.height);
+      var dx = (from.left + from.width / 2) - (to.left + to.width / 2);
+      var dy = (from.top + from.height / 2) - (to.top + to.height / 2);
+      sheet.style.transform = "translate(" + dx + "px," + dy + "px) scale(" + sx + "," + sy + ")";
+      sheet.style.opacity = "0";
+      // next frame, let it settle to its real place
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          sheet.style.transform = "";
+          sheet.style.opacity = "";
+          scrim.classList.add("in");
+          sheet.classList.add("in");
+        });
+      });
+    } else {
+      scrim.classList.add("in");
+      sheet.classList.add("in");
+    }
+    sheet.focus();
+    return close;
+  }
+
+  function stateWord(e) {
+    if (!e.ready) return "Setup needed";
+    if (!e.enabled) return "Paused";
+    return e.onDuty === false ? "Off shift" : "On duty";
+  }
+
   HL.pages.employees = {
     title: "AI Team",
     render: function () {
       return HL.api("/api/employees").then(function (emps) {
-        var root = HL.el("div", "wf");
+        var root = HL.el("div", "hx hx-team");
 
-        var head = HL.el("div", "wf-head");
-        head.appendChild(HL.el("h2", null, "Your AI team"));
-        head.appendChild(HL.el("p", null,
-          "Switch them on, then open one to set what it can do and give it work."));
+        var head = HL.el("div", "hx-head");
+        var left = HL.el("div");
+        left.appendChild(HL.el("h2", null, "Your AI team"));
+        left.appendChild(HL.el("p", null,
+          "Click anyone to switch them on, set how much they decide alone, and see when they work."));
+        head.appendChild(left);
+
+        var on = emps.filter(function (x) { return x.enabled && x.onDuty !== false; }).length;
+        var score = HL.el("div", "hx-score");
+        score.appendChild(HL.el("b", null, String(on)));
+        score.appendChild(HL.el("span", null, "of " + emps.length + " on duty"));
+        head.appendChild(score);
         root.appendChild(head);
 
-        var grid = HL.el("div", "wf-grid");
-        emps.forEach(function (e) {
-          var st = statusOf(e);
-          var card = HL.el("article", "wfc" + (e.enabled ? " live" : "") + (e.ready ? "" : " pending"));
+        var tree = HL.el("section", "hx-tree");
+        TEAM_TREE.forEach(function (ids, i) {
+          if (i) tree.appendChild(teamBranch(TEAM_TREE[i - 1].length, ids.length));
+          var row = HL.el("div", "hx-row");
+          row.style.setProperty("--n", ids.length);
+          ids.forEach(function (id) {
+            var e = emps.filter(function (x) { return x.id === id; })[0];
+            if (e) row.appendChild(buildTeamCard(e));
+          });
+          tree.appendChild(row);
+        });
+        root.appendChild(tree);
 
-          var top = HL.el("div", "wfc-top");
-          var av = HL.el("div", "wfc-face");
-          av.dataset.emp = e.id;
-          if (HL.botFace) av.innerHTML = HL.botFace(e.id);
-          else av.textContent = e.name.charAt(0);
-          top.appendChild(av);
-          var who = HL.el("div", "wfc-who");
+        function buildTeamCard(e) {
+          var card = HL.el("button", "hx-card mc-card");
+          card.type = "button";
+          card.dataset.state = teamState(e);
+          card.setAttribute("aria-haspopup", "dialog");
+
+          var top = HL.el("div", "hx-who");
+          var face = HL.el("span", "hx-face");
+          face.innerHTML = HL.botFace(e.id);
+          top.appendChild(face);
+          var who = HL.el("div", "hx-who-t");
           who.appendChild(HL.el("b", null, e.name));
           who.appendChild(HL.el("span", null, e.role));
           top.appendChild(who);
+          var pill = HL.el("span", "hx-state", stateWord(e));
+          top.appendChild(pill);
           card.appendChild(top);
 
-          var pill = HL.el("span", "wfc-st " + st.cls);
-          pill.appendChild(HL.el("i"));
-          pill.appendChild(document.createTextNode(st.label));
-          card.appendChild(pill);
+          card.appendChild(HL.el("p", "mc-card-d", e.description));
 
-          card.appendChild(HL.el("p", "wfc-desc", e.description));
-
-          if (!e.ready && (e.needs || []).length) {
-            var need = HL.el("div", "wfc-need");
-            need.appendChild(HL.el("b", null, "Needs setting up first"));
-            need.appendChild(HL.el("span", null, e.needs[0] + "."));
-            card.appendChild(need);
-          }
-
-          var foot = HL.el("div", "wfc-foot");
-          var sw = HL.switchEl(e.enabled, function (isOn) {
-            HL.post("/api/employees/" + e.id, { enabled: isOn }, "PATCH")
-              .then(function () {
-                e.enabled = isOn;
-                var s2 = statusOf(e);
-                card.classList.toggle("live", isOn);
-                pill.className = "wfc-st " + s2.cls;
-                pill.innerHTML = "";
-                pill.appendChild(HL.el("i"));
-                pill.appendChild(document.createTextNode(s2.label));
-                HL.toast(e.name + (isOn ? " is on duty" : " paused"));
-              })
-              .catch(function (err) { HL.toast(err.message, true); });
+          // Two facts, the same two on every card, so the row stays a board.
+          var facts = HL.el("ul", "mc-facts");
+          [
+            { l: "Decides alone", v: e.ready ? (MODE_WORD[e.mode] || "—") : "—" },
+            { l: "Works", v: e.scheduleLabel || "Always on" },
+          ].forEach(function (f) {
+            var li = HL.el("li");
+            li.appendChild(HL.el("span", null, f.l));
+            li.appendChild(HL.el("b", null, f.v));
+            facts.appendChild(li);
           });
-          // Harper has no phone backend, so switching her on would only mean
-          // an inbound caller hears silence.
-          if (!e.ready) {
-            sw.classList.add("is-locked");
-            var input = sw.querySelector("input");
-            if (input) input.disabled = true;
-            sw.title = e.name + " needs " + (e.needs || [])[0] + " before this can be switched on.";
-          }
-          foot.appendChild(sw);
+          card.appendChild(facts);
 
-          var open = HL.el("button", "btn", e.ready ? "Open" : "Set up");
-          open.type = "button";
-          open.addEventListener("click", function () {
-            location.hash = e.ready ? "#/employee?emp=" + e.id : "#/integrations";
-          });
-          foot.appendChild(open);
+          var foot = HL.el("div", "hx-foot");
+          foot.appendChild(HL.el("span", "hx-tally", e.ready
+            ? (e.enabled ? "Switched on" : "Switched off")
+            : "Needs setting up"));
+          foot.appendChild(HL.el("span", "hx-go", "Open →"));
           card.appendChild(foot);
 
-          // the whole card is a way in, except the switch
-          [top, card.querySelector(".wfc-desc")].forEach(function (zone) {
-            if (!zone) return;
-            zone.style.cursor = "pointer";
-            zone.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
+          card.addEventListener("click", function () {
+            openSheet(e, card, function () { HL.navigate(); });
           });
+          return card;
+        }
 
-          grid.appendChild(card);
-        });
-        root.appendChild(grid);
         return root;
       });
     },
