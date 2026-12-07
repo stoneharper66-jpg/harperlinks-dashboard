@@ -40,6 +40,7 @@ const website = require("./src/website");
 const baseUrl = require("./src/base-url");
 const inbox = require("./src/inbox");
 const { resolveWhen, formatWhen } = require("./src/tools");
+const appointments = require("./src/appointments");
 
 const app = express();
 // Behind Railway/Render/Fly the real client sits past one proxy hop — trust it
@@ -2097,30 +2098,14 @@ app.delete("/api/leads/:id", (req, res) => {
 app.get("/api/appointments", (_req, res) => res.json(store.getCol("appointments")));
 
 app.post("/api/appointments", (req, res) => {
-  const b = req.body || {};
-  if (!b.customer_name || !b.service || !b.when) return res.status(400).json({ error: "customer_name, service and when are required." });
-  const when = b.when.match(/^\d{4}-\d{2}-\d{2}T/) ? new Date(b.when) : resolveWhen(b.when, new Date());
-  if (!when || isNaN(when) || when <= new Date()) return res.status(400).json({ error: `Couldn't use the time "${b.when}".` });
-  const duration = b.durationMinutes || 60;
   const appts = store.getCol("appointments");
-  const start = when.getTime(), end = start + duration * 60e3;
-  const clash = appts.find((a) => {
-    if (a.status === "cancelled") return false;
-    const s = new Date(a.startsAt).getTime(), e = s + (a.durationMinutes || 60) * 60e3;
-    return s < end && e > start;
-  });
-  if (clash) return res.status(409).json({ error: `Clashes with ${clash.customer_name} at ${formatWhen(clash.startsAt)}.` });
-  const record = {
-    id: store.newId("appt"),
-    customer_name: b.customer_name,
-    phone: b.phone || "",
-    service: b.service,
-    startsAt: when.toISOString(),
-    durationMinutes: duration,
-    status: "booked",
-    createdAt: new Date().toISOString(),
-    createdBy: "manual",
-  };
+  const { record, error } = appointments.buildNew(
+    appts, req.body || {}, new Date(), () => store.newId("appt")
+  );
+  // A clash is the caller asking for a slot that's taken, not a malformed
+  // request — 409 so the UI can say "that time is gone" rather than "bad input".
+  if (error) return res.status(/^Clashes with /.test(error) ? 409 : 400).json({ error });
+
   appts.push(record);
   store.saveCol("appointments", appts);
   store.logActivity("appointment", `Appointment booked: ${record.customer_name} — ${record.service}, ${formatWhen(record.startsAt)}`, record.id);
@@ -2132,21 +2117,30 @@ app.patch("/api/appointments/:id", (req, res) => {
   const appts = store.getCol("appointments");
   const appt = appts.find((a) => a.id === req.params.id);
   if (!appt) return res.status(404).json({ error: "Appointment not found." });
-  const b = req.body || {};
-  if (b.when) {
-    const when = b.when.match(/^\d{4}-\d{2}-\d{2}T/) ? new Date(b.when) : resolveWhen(b.when, new Date());
-    if (!when || isNaN(when) || when <= new Date()) return res.status(400).json({ error: `Couldn't use the time "${b.when}".` });
-    appt.startsAt = when.toISOString();
-    appt.status = "booked";
-    store.logActivity("appointment", `Rescheduled ${appt.customer_name} to ${formatWhen(appt.startsAt)}`, appt.id);
+
+  const before = { startsAt: appt.startsAt, service: appt.service, name: appt.customer_name };
+  const { changes, error } = appointments.applyEdit(appt, appts, req.body || {}, new Date());
+  if (error) return res.status(/^Clashes with /.test(error) ? 409 : 400).json({ error });
+  if (!changes.length) return res.json(appt);
+
+  store.saveCol("appointments", appts);
+
+  // One line per thing that actually changed, so the activity feed reads like
+  // a history instead of repeating "updated" after every save.
+  if (changes.includes("time")) {
+    store.logActivity("appointment", `Rescheduled ${before.name} to ${formatWhen(appt.startsAt)}`, appt.id);
   }
-  if (b.status === "cancelled") {
-    appt.status = "cancelled";
+  if (changes.includes("status:cancelled")) {
     store.logActivity("appointment", `Cancelled ${appt.customer_name}'s ${appt.service}`, appt.id);
     events.emit("appointment.cancelled", { appointmentId: appt.id, summary: appt.customer_name });
   }
-  if (b.status === "completed") appt.status = "completed";
-  store.saveCol("appointments", appts);
+  if (changes.includes("status:completed")) {
+    store.logActivity("appointment", `Completed ${appt.customer_name} — ${appt.service}`, appt.id);
+  }
+  const detail = changes.filter((c) => ["customer_name", "phone", "service", "duration"].includes(c));
+  if (detail.length) {
+    store.logActivity("appointment", `Updated ${appt.customer_name}'s booking (${detail.join(", ")})`, appt.id);
+  }
   res.json(appt);
 });
 

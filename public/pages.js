@@ -2978,12 +2978,17 @@
   };
 
   /* ================= APPOINTMENTS =================
-     A month calendar and an upcoming list grouped by day.
+     The checkpoint page: a month calendar, and an upcoming list grouped by
+     day. Every number is counted from a stored appointment — nothing here is
+     projected.
 
-     Every number on this page is counted from a stored appointment — there
-     is no projected or estimated figure here. Services, staff and opening
-     hours don't exist as entities yet, so the page says that plainly in one
-     quiet line instead of implying availability is being enforced. */
+     The organising idea is that a day is a thing you can open. Clicking a
+     date, an event in a cell, "+2 more", a stat tile or a row in the list all
+     land in the same place: that day's sheet, with its bookings and the
+     actions you'd want on them. One destination, many doors.
+
+     Actions re-fetch and repaint in place rather than reloading the route, so
+     the sheet you're working in stays open and stays correct. */
   HL.pages.appointments = {
     title: function () { return HL.word("appointments", "Appointments"); },
     render: function () {
@@ -2996,119 +3001,279 @@
         var root = HL.el("div", "appt");
         var TZ = profile.timezone || "";
 
-        /* ---------- the real counts ---------- */
-        var now = new Date();
+        var MONTHS = ["January", "February", "March", "April", "May", "June",
+                      "July", "August", "September", "October", "November", "December"];
+        var DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+        /* ---------- derived state, recomputed after every change ---------- */
+        var now, today0, tomorrow0, week0, live, upcoming, earlier, todayCount, weekCount;
+
         function dayStart(d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
-        var today0 = dayStart(now);
-        var tomorrow0 = new Date(today0); tomorrow0.setDate(tomorrow0.getDate() + 1);
-        var week0 = new Date(today0); week0.setDate(week0.getDate() + 7);
+        function sameDay(a, b) { return dayStart(a).getTime() === dayStart(b).getTime(); }
 
-        var live = appts.filter(function (a) { return a.status !== "cancelled"; });
-        var upcoming = live
-          .filter(function (a) { return a.status !== "completed" && new Date(a.startsAt) >= now; })
-          .sort(function (a, b) { return new Date(a.startsAt) - new Date(b.startsAt); });
-        var earlier = appts
-          .filter(function (a) { return upcoming.indexOf(a) < 0; })
-          .sort(function (a, b) { return new Date(b.startsAt) - new Date(a.startsAt); });
-        var todayCount = live.filter(function (a) {
-          var d = new Date(a.startsAt);
-          return d >= today0 && d < tomorrow0;
-        }).length;
-        var weekCount = upcoming.filter(function (a) { return new Date(a.startsAt) < week0; }).length;
+        function recompute() {
+          now = new Date();
+          today0 = dayStart(now);
+          tomorrow0 = new Date(today0); tomorrow0.setDate(tomorrow0.getDate() + 1);
+          week0 = new Date(today0); week0.setDate(week0.getDate() + 7);
 
-        /* ---------- book / reschedule ---------- */
-        function bookModal(appt) {
-          var body = HL.el("div");
-          var name = HL.input("Customer name", appt ? appt.customer_name : "");
-          var phone = HL.input("Phone", appt ? appt.phone : "");
-          var service = HL.input("Service / reason", appt ? appt.service : "");
-          var when = HL.input("e.g. Tuesday 2pm, tomorrow 10am", "");
-          var dur = HL.select(
-            [{ value: 30, label: "30 min" }, { value: 60, label: "1 hour" },
-             { value: 90, label: "1.5 hours" }, { value: 120, label: "2 hours" }],
-            appt ? appt.durationMinutes : 60
-          );
+          live = appts.filter(function (a) { return a.status !== "cancelled"; });
+          upcoming = live
+            .filter(function (a) { return a.status !== "completed" && new Date(a.startsAt) >= now; })
+            .sort(function (a, b) { return new Date(a.startsAt) - new Date(b.startsAt); });
+          earlier = appts
+            .filter(function (a) { return upcoming.indexOf(a) < 0; })
+            .sort(function (a, b) { return new Date(b.startsAt) - new Date(a.startsAt); });
+          todayCount = live.filter(function (a) {
+            var d = new Date(a.startsAt);
+            return d >= today0 && d < tomorrow0;
+          }).length;
+          weekCount = upcoming.filter(function (a) { return new Date(a.startsAt) < week0; }).length;
+        }
+        recompute();
 
+        function onDay(date) {
+          return live.filter(function (a) { return sameDay(new Date(a.startsAt), date); })
+            .sort(function (a, b) { return new Date(a.startsAt) - new Date(b.startsAt); });
+        }
+
+        /* ---------- small formatters ---------- */
+        function pad(n) { return String(n).padStart(2, "0"); }
+        function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+        function hm(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+        function dur(m) {
+          m = m || 60;
+          if (m < 60) return m + " min";
+          var h = Math.floor(m / 60), r = m % 60;
+          return r ? h + "h " + r + "m" : h + (h === 1 ? " hour" : " hours");
+        }
+        function dayTitle(d) {
+          if (sameDay(d, today0)) return "Today";
+          if (sameDay(d, tomorrow0)) return "Tomorrow";
+          return DOW[d.getDay()];
+        }
+        function longDay(d) {
+          return DOW[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+        }
+
+        /* ---------- repaint after a change, without leaving the page ------- */
+        function refresh() {
+          return HL.api("/api/appointments").then(function (fresh) {
+            appts = fresh || [];
+            recompute();
+            paintStats();
+            paintNote();
+            renderCal();
+            paintList();
+          });
+        }
+
+        // Run a write, then repaint. `reopen` is the day to put back on screen
+        // so acting from inside a day sheet doesn't throw you out of it.
+        function act(promise, message, reopen) {
+          return promise
+            .then(function () { return refresh(); })
+            .then(function () {
+              if (message) HL.toast(message);
+              if (reopen) dayModal(reopen);
+              else HL.closeModal();
+            });
+        }
+
+        /* ---------- book / edit ----------
+           Date and time are native pickers rather than a text box the server
+           has to guess at. The natural-language parser still exists for the
+           phone and chat paths; it just isn't the only way in any more. */
+        function bookModal(appt, presetDate) {
+          var base = appt ? new Date(appt.startsAt)
+                   : presetDate ? (function () {
+                       var d = new Date(presetDate);
+                       d.setHours(10, 0, 0, 0);
+                       return d;
+                     })()
+                   : (function () { var d = new Date(now.getTime() + 36e5); d.setMinutes(0, 0, 0); return d; })();
+
+          var name = HL.input("Full name", appt ? appt.customer_name : "");
+          var phone = HL.input("Optional", appt ? appt.phone : "");
+          var service = HL.input("What's it for?", appt ? appt.service : "");
+          var dateI = HL.input("", ymd(base)); dateI.type = "date";
+          var timeI = HL.input("", hm(base)); timeI.type = "time";
+          var durI = HL.select([
+            { value: 15, label: "15 min" }, { value: 30, label: "30 min" },
+            { value: 45, label: "45 min" }, { value: 60, label: "1 hour" },
+            { value: 90, label: "1.5 hours" }, { value: 120, label: "2 hours" },
+            { value: 180, label: "3 hours" }, { value: 240, label: "4 hours" },
+          ], appt ? (appt.durationMinutes || 60) : 60);
+
+          var body = HL.el("div", "appt-form");
           var r1 = HL.el("div", "frow");
           r1.appendChild(HL.field("Customer", name));
           r1.appendChild(HL.field("Phone", phone));
           body.appendChild(r1);
-
+          body.appendChild(HL.field("Service", service));
           var r2 = HL.el("div", "frow");
-          r2.appendChild(HL.field("Service", service));
-          r2.appendChild(HL.field("Duration", dur));
+          r2.appendChild(HL.field("Date", dateI));
+          r2.appendChild(HL.field("Time", timeI));
+          r2.appendChild(HL.field("Length", durI));
           body.appendChild(r2);
 
-          body.appendChild(HL.field(
-            appt ? "New time — leave blank to keep " + HL.fmtWhen(appt.startsAt) : "When",
-            when
-          ));
-
-          // Shortcuts that type exactly what their label says, so there's no
-          // guessing about what landed in the field.
           if (!appt) {
             var chips = HL.el("div", "appt-chips");
-            ["tomorrow 10am", "tomorrow 2pm", "monday 10am", "friday 2pm"].forEach(function (t) {
-              var b = HL.el("button", null, t.charAt(0).toUpperCase() + t.slice(1));
-              b.type = "button";
-              b.addEventListener("click", function () { when.value = t; when.focus(); });
-              chips.appendChild(b);
-            });
+            [["Today", 0, 10], ["Tomorrow 10am", 1, 10], ["Tomorrow 2pm", 1, 14], ["Next week", 7, 10]]
+              .forEach(function (c) {
+                var b = HL.el("button", null, c[0]);
+                b.type = "button";
+                b.addEventListener("click", function () {
+                  var d = new Date(today0); d.setDate(d.getDate() + c[1]);
+                  dateI.value = ymd(d);
+                  timeI.value = pad(c[2]) + ":00";
+                });
+                chips.appendChild(b);
+              });
             body.appendChild(chips);
           }
 
-          if (TZ) body.appendChild(HL.el("div", "appt-tz", "Times are read in " + TZ + "."));
+          if (TZ) body.appendChild(HL.el("p", "appt-tz", "Saved in " + TZ + "."));
 
-          HL.modal(appt ? "Reschedule" : "Book " + HL.word("appointment", "appointment").toLowerCase(), body, function () {
-            if (appt) {
-              var patch = {};
-              if (when.value.trim()) patch.when = when.value.trim();
-              return HL.post("/api/appointments/" + appt.id, patch, "PATCH")
-                .then(function () { HL.toast("Updated"); HL.navigate(); });
-            }
-            return HL.post("/api/appointments", {
-              customer_name: name.value, phone: phone.value, service: service.value,
-              when: when.value, durationMinutes: parseInt(dur.value, 10),
-            }).then(function () { HL.toast("Booked"); HL.navigate(); });
+          HL.modal(appt ? "Edit booking" : "New booking", body, function () {
+            if (!name.value.trim()) { HL.toast("Who's it for?", true); name.focus(); return true; }
+            if (!service.value.trim()) { HL.toast("What's it for?", true); service.focus(); return true; }
+            if (!dateI.value || !timeI.value) { HL.toast("Pick a date and time", true); return true; }
+
+            var payload = {
+              customer_name: name.value.trim(),
+              phone: phone.value.trim(),
+              service: service.value.trim(),
+              when: dateI.value + "T" + timeI.value,
+              durationMinutes: parseInt(durI.value, 10),
+            };
+            var day = new Date(dateI.value + "T00:00:00");
+            return (appt
+              ? HL.post("/api/appointments/" + appt.id, payload, "PATCH")
+              : HL.post("/api/appointments", payload)
+            ).then(function () {
+              return act(Promise.resolve(), appt ? "Saved" : "Booked", day).then(function () { return true; });
+            });
           }, appt ? "Save" : "Book it");
         }
 
-        function cancel(a) {
-          HL.post("/api/appointments/" + a.id, { status: "cancelled" }, "PATCH")
-            .then(function () { HL.toast("Cancelled"); HL.navigate(); });
+        /* ---------- a day, opened ---------- */
+        function dayModal(date) {
+          var d = new Date(date);
+          var list = onDay(d);
+          var mins = list.reduce(function (n, a) { return n + (a.durationMinutes || 60); }, 0);
+
+          var body = HL.el("div", "appt-dm");
+          var sub = HL.el("p", "appt-dm-sub");
+          sub.textContent = list.length
+            ? list.length + (list.length === 1 ? " booking · " : " bookings · ") + dur(mins) + " booked"
+            : "Nothing booked.";
+          body.appendChild(sub);
+
+          if (!list.length) {
+            var none = HL.el("div", "appt-dm-none");
+            none.appendChild(HL.el("p", null, "This day is completely free."));
+            body.appendChild(none);
+          }
+
+          list.forEach(function (a) {
+            var past = new Date(a.startsAt) < now;
+            var row = HL.el("div", "appt-dm-row" + (a.status !== "booked" ? " off" : ""));
+
+            var rail = HL.el("div", "appt-dm-rail");
+            rail.appendChild(HL.el("div", "t", HL.fmtTime(a.startsAt)));
+            rail.appendChild(HL.el("div", "d", dur(a.durationMinutes)));
+            row.appendChild(rail);
+
+            var main = HL.el("div", "appt-dm-main");
+            var head = HL.el("div", "appt-dm-head");
+            head.appendChild(HL.el("span", "n", a.customer_name));
+            if (a.status !== "booked") {
+              head.appendChild(HL.el("span", "pill-st " + a.status, a.status));
+            } else if (a.createdBy === "harper") {
+              head.appendChild(HL.el("span", "appt-by", "by Harper"));
+            }
+            main.appendChild(head);
+            if (a.service) main.appendChild(HL.el("div", "s", a.service));
+            if (a.phone) main.appendChild(HL.el("div", "p", a.phone));
+
+            if (a.status === "booked") {
+              var acts = HL.el("div", "appt-dm-acts");
+              var edit = HL.el("button", "btn ghost sm", "Edit");
+              edit.addEventListener("click", function () { bookModal(a, null); });
+              acts.appendChild(edit);
+
+              if (past) {
+                var done = HL.el("button", "btn ghost sm", "Mark done");
+                done.addEventListener("click", function () {
+                  act(HL.post("/api/appointments/" + a.id, { status: "completed" }, "PATCH"), "Marked done", d);
+                });
+                acts.appendChild(done);
+              }
+
+              var cx = HL.el("button", "btn danger sm", "Cancel");
+              cx.addEventListener("click", function () {
+                act(HL.post("/api/appointments/" + a.id, { status: "cancelled" }, "PATCH"), "Cancelled", d);
+              });
+              acts.appendChild(cx);
+              main.appendChild(acts);
+            }
+            row.appendChild(main);
+            body.appendChild(row);
+          });
+
+          HL.modal(longDay(d), body, function () {
+            bookModal(null, d);
+            return true;   // the booking form replaces this sheet in place
+          }, "Book this day");
         }
 
         /* ---------- toolbar ---------- */
         var bar = HL.el("div", "appt-bar");
         bar.appendChild(HL.el("p", null,
           "Harper books into this calendar and checks for clashes first." +
-          (TZ ? " All times are " + TZ + "." : "")
-        ));
-        var add = HL.el("button", "btn", "Book " + HL.word("appointment", "appointment").toLowerCase());
-        add.addEventListener("click", function () { bookModal(null); });
+          (TZ ? " All times are " + TZ + "." : "")));
+        var add = HL.el("button", "btn", "New booking");
+        add.addEventListener("click", function () { bookModal(null, null); });
         bar.appendChild(add);
         root.appendChild(bar);
 
-        /* ---------- counts, once there is anything to count ---------- */
-        if (appts.length) {
-          var stats = HL.el("div", "appt-stats");
-          [[todayCount, todayCount === 1 ? "booking today" : "bookings today"],
-           [weekCount, "in the next 7 days"],
-           [upcoming.length, "upcoming in total"]].forEach(function (s) {
-            var c = HL.el("div", "appt-stat" + (s[0] ? " on" : ""));
-            c.appendChild(HL.el("div", "n", String(s[0])));
-            c.appendChild(HL.el("div", "l", s[1]));
-            stats.appendChild(c);
+        /* ---------- counts, each one a door into the thing it counts ------- */
+        var statsWrap = HL.el("div");
+        root.appendChild(statsWrap);
+
+        function paintStats() {
+          statsWrap.innerHTML = "";
+          if (!appts.length) return;
+          var grid = HL.el("div", "appt-stats");
+          [
+            { n: todayCount, l: todayCount === 1 ? "booking today" : "bookings today",
+              go: function () { dayModal(today0); } },
+            { n: weekCount, l: "in the next 7 days",
+              go: upcoming.length ? function () { dayModal(new Date(upcoming[0].startsAt)); } : null },
+            { n: upcoming.length, l: "upcoming in total", go: null },
+          ].forEach(function (s) {
+            var c = HL.el(s.go ? "button" : "div", "appt-stat" + (s.n ? " on" : "") + (s.go ? " tap" : ""));
+            if (s.go) { c.type = "button"; c.addEventListener("click", s.go); }
+            c.appendChild(HL.el("div", "n", String(s.n)));
+            c.appendChild(HL.el("div", "l", s.l));
+            grid.appendChild(c);
           });
-          root.appendChild(stats);
+          statsWrap.appendChild(grid);
         }
+        paintStats();
 
         /* ---------- what isn't built yet, said once ---------- */
-        var missing = [];
-        if (!(kb.services && kb.services.length)) missing.push("services");
-        if (!(kb.staff && kb.staff.length)) missing.push("staff");
-        if (!(kb.hours && Object.keys(kb.hours).length)) missing.push("opening hours");
-        if (missing.length) {
+        var noteWrap = HL.el("div");
+        root.appendChild(noteWrap);
+
+        function paintNote() {
+          noteWrap.innerHTML = "";
+          var missing = [];
+          if (!(kb.services && kb.services.length)) missing.push("services");
+          if (!(kb.staff && kb.staff.length)) missing.push("staff");
+          if (!(kb.hours && Object.keys(kb.hours).length)) missing.push("opening hours");
+          if (!missing.length) return;
           var note = HL.el("div", "appt-note");
           var txt = HL.el("span");
           txt.innerHTML = "No <b>" + missing.join(", ").replace(/, ([^,]*)$/, "</b> or <b>$1") +
@@ -3118,152 +3283,178 @@
           var link = HL.el("a", null, "Set them up");
           link.href = "#/settings?s=knowledge";
           note.appendChild(link);
-          root.appendChild(note);
+          noteWrap.appendChild(note);
         }
+        paintNote();
 
         /* ---------- month calendar ---------- */
-        var MONTHS = ["January", "February", "March", "April", "May", "June",
-                      "July", "August", "September", "October", "November", "December"];
         var cursor = new Date(); cursor.setDate(1);
-
         var cal = HL.panel("Calendar", null);
         var nav = HL.el("div", "appt-cal-nav");
         var monthLabel = HL.el("div", "m");
         var prev = HL.el("button", null, "‹"); prev.type = "button"; prev.title = "Previous month";
+        var today = HL.el("button", "wide", "Today"); today.type = "button";
         var next = HL.el("button", null, "›"); next.type = "button"; next.title = "Next month";
-        nav.appendChild(monthLabel); nav.appendChild(prev); nav.appendChild(next);
+        nav.appendChild(monthLabel); nav.appendChild(prev); nav.appendChild(today); nav.appendChild(next);
         cal.querySelector(".panel-head").appendChild(nav);
         var calBody = HL.el("div", "panel-body");
         cal.appendChild(calBody);
+        root.appendChild(cal);
 
         function renderCal() {
           monthLabel.textContent = MONTHS[cursor.getMonth()] + " " + cursor.getFullYear();
           calBody.innerHTML = "";
           var grid = HL.el("div", "bigcal-grid");
-          ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(function (d) {
-            grid.appendChild(HL.el("div", "bigcal-dow", d));
+          ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(function (w) {
+            grid.appendChild(HL.el("div", "bigcal-dow", w));
           });
 
           var y = cursor.getFullYear(), m = cursor.getMonth();
-          var lead = (new Date(y, m, 1).getDay() + 6) % 7;      // Monday-first
+          var lead = (new Date(y, m, 1).getDay() + 6) % 7;   // Monday-first
           var days = new Date(y, m + 1, 0).getDate();
           for (var i = 0; i < lead; i++) grid.appendChild(HL.el("div", "bigcal-day dim"));
 
-          for (var d = 1; d <= days; d++) {
-            var dow = (new Date(y, m, d).getDay() + 6) % 7;
-            var cell = HL.el("div", "bigcal-day" + (dow > 4 ? " wknd" : ""));
-            if (d === now.getDate() && m === now.getMonth() && y === now.getFullYear()) {
-              cell.classList.add("today");
-            }
-            cell.appendChild(HL.el("div", "dnum", String(d)));
+          for (var dd = 1; dd <= days; dd++) {
+            (function (dnum) {
+              var date = new Date(y, m, dnum);
+              var dow = (date.getDay() + 6) % 7;
+              var cell = HL.el("div", "bigcal-day tap" + (dow > 4 ? " wknd" : ""));
+              if (sameDay(date, now)) cell.classList.add("today");
 
-            var onDay = live.filter(function (a) {
-              var ad = new Date(a.startsAt);
-              return ad.getFullYear() === y && ad.getMonth() === m && ad.getDate() === d;
-            }).sort(function (a, b) { return new Date(a.startsAt) - new Date(b.startsAt); });
+              var mine = onDay(date);
+              if (mine.length) cell.classList.add("has");
 
-            if (onDay.length) cell.classList.add("has");
-            onDay.slice(0, 2).forEach(function (a) {
-              var ev = HL.el("div", "bigcal-ev" + (a.status === "completed" ? " done" : ""));
-              ev.innerHTML = '<i class="ev-dot"></i><span>' +
-                HL.esc(HL.fmtTime(a.startsAt)) + " " + HL.esc(a.customer_name) + "</span>";
-              ev.title = a.customer_name + (a.service ? " — " + a.service : "");
-              cell.appendChild(ev);
-            });
-            if (onDay.length > 2) {
-              cell.appendChild(HL.el("div", "bigcal-more", "+" + (onDay.length - 2) + " more"));
-            }
-            grid.appendChild(cell);
+              // The whole cell is the target — a date with nothing on it is
+              // still the fastest way to book into that date.
+              cell.setAttribute("role", "button");
+              cell.tabIndex = 0;
+              cell.setAttribute("aria-label", longDay(date) + " — " +
+                (mine.length ? mine.length + (mine.length === 1 ? " booking" : " bookings") : "nothing booked"));
+              function open() { dayModal(date); }
+              cell.addEventListener("click", open);
+              cell.addEventListener("keydown", function (e) {
+                if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+              });
+
+              cell.appendChild(HL.el("div", "dnum", String(dnum)));
+              mine.slice(0, 2).forEach(function (a) {
+                var ev = HL.el("div", "bigcal-ev" + (a.status === "completed" ? " done" : ""));
+                ev.innerHTML = '<i class="ev-dot"></i><span>' +
+                  HL.esc(HL.fmtTime(a.startsAt)) + " " + HL.esc(a.customer_name) + "</span>";
+                ev.title = a.customer_name + (a.service ? " — " + a.service : "");
+                cell.appendChild(ev);
+              });
+              // On a phone a cell is ~36px wide and no event label fits, so the
+              // events give way to a single count. The day is tappable either
+              // way, so nothing becomes unreachable. CSS picks which shows.
+              if (mine.length) cell.appendChild(HL.el("div", "bigcal-count", String(mine.length)));
+              if (mine.length > 2) {
+                var more = HL.el("div", "bigcal-more");
+                more.appendChild(document.createTextNode("+" + (mine.length - 2)));
+                // the word is dropped on narrow screens, where a cell is ~36px
+                more.appendChild(HL.el("span", "more-word", " more"));
+                cell.appendChild(more);
+              }
+              grid.appendChild(cell);
+            })(dd);
           }
           calBody.appendChild(grid);
         }
         prev.addEventListener("click", function () { cursor.setMonth(cursor.getMonth() - 1); renderCal(); });
         next.addEventListener("click", function () { cursor.setMonth(cursor.getMonth() + 1); renderCal(); });
+        today.addEventListener("click", function () {
+          cursor = new Date(); cursor.setDate(1); renderCal();
+        });
         renderCal();
-        root.appendChild(cal);
 
         /* ---------- upcoming, grouped by day ---------- */
-        function dayTitle(d) {
-          var s = dayStart(d).getTime();
-          if (s === today0.getTime()) return "Today";
-          if (s === tomorrow0.getTime()) return "Tomorrow";
-          return d.toLocaleDateString("en-AU", { weekday: "long" });
-        }
+        var listWrap = HL.el("div", "appt-lists");
+        root.appendChild(listWrap);
 
         function row(a, past) {
-          var r = HL.el("div", "appt-row" + (past ? " off" : ""));
+          var r = HL.el("div", "appt-row tap" + (past ? " off" : ""));
+          r.setAttribute("role", "button");
+          r.tabIndex = 0;
+          var open = function () { dayModal(new Date(a.startsAt)); };
+          r.addEventListener("click", open);
+          r.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+          });
+
+          if (past) r.appendChild(HL.el("div", "appt-date", HL.fmtDay(a.startsAt)));
           r.appendChild(HL.el("div", "appt-time", HL.fmtTime(a.startsAt)));
+
           var who = HL.el("div", "appt-who");
-          who.appendChild(HL.el("div", "n", a.customer_name));
-          var sub = [a.service, (a.durationMinutes || 60) + " min"].filter(Boolean).join(" · ");
-          who.appendChild(HL.el("div", "s", sub));
+          var nameLine = HL.el("div", "n");
+          nameLine.appendChild(document.createTextNode(a.customer_name));
+          if (a.createdBy === "harper" && !past) nameLine.appendChild(HL.el("span", "appt-by", "Harper"));
+          who.appendChild(nameLine);
+          who.appendChild(HL.el("div", "s",
+            [a.service, dur(a.durationMinutes)].filter(Boolean).join(" · ")));
           r.appendChild(who);
+
           if (a.status === "booked") {
-            var act = HL.el("div", "appt-act");
-            var edit = HL.el("button", "btn ghost sm", "Edit");
-            edit.addEventListener("click", function () { bookModal(a); });
-            act.appendChild(edit);
-            var cx = HL.el("button", "btn danger sm", "Cancel");
-            cx.addEventListener("click", function () { cancel(a); });
-            act.appendChild(cx);
-            r.appendChild(act);
+            r.appendChild(HL.el("span", "appt-chev", "›"));
           } else {
             r.appendChild(HL.el("span", "pill-st " + a.status, a.status));
           }
           return r;
         }
 
-        var up = HL.panel("Upcoming", null);
-        var upBody = HL.el("div", "panel-body");
+        function paintList() {
+          listWrap.innerHTML = "";
 
-        if (!appts.length) {
-          upBody.appendChild(HL.blank({
-            icon: HL.ICON_CAL,
-            title: "Nothing booked yet",
-            body: "Harper can take bookings over the phone and put them straight on this page — " +
-                  "or type it in plain English, like “book Jane for a consult Tuesday 2pm”.",
-            action: "Book the first one",
-            onAction: function () { bookModal(null); },
-          }));
-        } else if (!upcoming.length) {
-          upBody.appendChild(HL.el("p", "sec-intro", "Nothing coming up."));
-        } else {
-          var groups = [], index = {};
-          upcoming.forEach(function (a) {
-            var key = dayStart(new Date(a.startsAt)).getTime();
-            if (index[key] === undefined) { index[key] = groups.length; groups.push({ key: key, items: [] }); }
-            groups[index[key]].items.push(a);
-          });
-          groups.forEach(function (g) {
-            var d = new Date(g.key);
-            var day = HL.el("div", "appt-day");
-            var label = HL.el("div", "appt-dlabel");
-            label.appendChild(HL.el("b", null, dayTitle(d)));
-            label.appendChild(HL.el("span", null, d.toLocaleDateString("en-AU", { day: "numeric", month: "short" })));
-            day.appendChild(label);
-            var rows = HL.el("div", "appt-rows");
-            g.items.forEach(function (a) { rows.appendChild(row(a, false)); });
-            day.appendChild(rows);
-            upBody.appendChild(day);
-          });
-        }
-        up.appendChild(upBody);
-        root.appendChild(up);
+          var up = HL.panel("Upcoming", null);
+          var upBody = HL.el("div", "panel-body");
 
-        /* ---------- what's already been and gone ---------- */
-        if (earlier.length) {
-          var past = HL.panel("Earlier", null);
-          var pastBody = HL.el("div", "panel-body");
-          var rows2 = HL.el("div", "appt-rows");
-          earlier.slice(0, 8).forEach(function (a) {
-            var r = row(a, true);
-            r.insertBefore(HL.el("div", "appt-date", HL.fmtDay(a.startsAt)), r.firstChild);
-            rows2.appendChild(r);
-          });
-          pastBody.appendChild(rows2);
-          past.appendChild(pastBody);
-          root.appendChild(past);
+          if (!appts.length) {
+            upBody.appendChild(HL.blank({
+              icon: HL.ICON_CAL,
+              title: "Nothing booked yet",
+              body: "Harper can take bookings over the phone and put them straight on this page. " +
+                    "You can also click any date in the calendar above to book into it.",
+              action: "Make the first booking",
+              onAction: function () { bookModal(null, null); },
+            }));
+          } else if (!upcoming.length) {
+            upBody.appendChild(HL.el("p", "sec-intro", "Nothing coming up. Click a date above to book one in."));
+          } else {
+            var groups = [], index = {};
+            upcoming.forEach(function (a) {
+              var key = dayStart(new Date(a.startsAt)).getTime();
+              if (index[key] === undefined) { index[key] = groups.length; groups.push({ key: key, items: [] }); }
+              groups[index[key]].items.push(a);
+            });
+            groups.forEach(function (g) {
+              var d = new Date(g.key);
+              var day = HL.el("div", "appt-day");
+              var label = HL.el("button", "appt-dlabel");
+              label.type = "button";
+              label.addEventListener("click", function () { dayModal(d); });
+              label.appendChild(HL.el("b", null, dayTitle(d)));
+              label.appendChild(HL.el("span", null,
+                d.getDate() + " " + MONTHS[d.getMonth()].slice(0, 3)));
+              day.appendChild(label);
+              var rows = HL.el("div", "appt-rows");
+              g.items.forEach(function (a) { rows.appendChild(row(a, false)); });
+              day.appendChild(rows);
+              upBody.appendChild(day);
+            });
+          }
+          up.appendChild(upBody);
+          listWrap.appendChild(up);
+
+          if (earlier.length) {
+            var past = HL.panel("Earlier", null);
+            var pastBody = HL.el("div", "panel-body");
+            var rows2 = HL.el("div", "appt-rows");
+            earlier.slice(0, 8).forEach(function (a) { rows2.appendChild(row(a, true)); });
+            pastBody.appendChild(rows2);
+            past.appendChild(pastBody);
+            listWrap.appendChild(past);
+          }
         }
+        paintList();
 
         return root;
       });
