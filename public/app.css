@@ -6012,15 +6012,29 @@ body { background: var(--bg); }
    so nothing here deletes them. Keep this block last so it wins the cascade.
    ========================================================================== */
 
-/* platform marks — the real brand glyphs out of HL.PLAT_ICONS */
-.soc-mark{width:34px;height:34px;flex:none;border-radius:var(--r-sm);display:grid;place-items:center;
-  color:var(--dim);background:var(--ink-soft);border:1px solid transparent;
-  transition:color var(--t-2) var(--ease),background var(--t-2) var(--ease),border-color var(--t-2) var(--ease)}
-.soc-mark svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;
-  stroke-linecap:round;stroke-linejoin:round}
-.soc-mark.live{background:color-mix(in srgb, currentColor 10%, var(--panel));
-  border-color:color-mix(in srgb, currentColor 26%, transparent)}
-.soc-mark.chan{font-size:11px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+/* platform marks — the real brand glyphs, filled. Dormant is grey; live
+   wears the platform's own colour behind a white glyph, so the one thing
+   colour tells you on this page is "that account is genuinely on". */
+.soc-mark{width:36px;height:36px;flex:none;border-radius:11px;display:grid;place-items:center;
+  color:var(--dim);background:var(--ink-soft);position:relative;overflow:hidden;
+  transition:color var(--t-2) var(--ease),background var(--t-2) var(--ease),
+    box-shadow var(--t-2) var(--ease),transform var(--t-2) var(--ease-out)}
+.soc-mark svg{width:19px;height:19px;fill:currentColor;stroke:none;position:relative;z-index:1}
+.soc-mark.sm{width:28px;height:28px;border-radius:9px}
+.soc-mark.sm svg{width:15px;height:15px}
+.soc-mark.lg{width:46px;height:46px;border-radius:14px}
+.soc-mark.lg svg{width:25px;height:25px}
+
+.soc-mark.live{color:#fff;box-shadow:0 2px 8px rgba(14,17,22,.14)}
+.soc-mark.live.instagram{background:
+  radial-gradient(circle at 28% 108%, #fdf497 0%, #fd5949 42%, #d6249f 68%, #285AEB 110%)}
+.soc-mark.live.facebook{background:#0866FF}
+.soc-mark.live.tiktok{background:#111}
+.soc-mark.live.linkedin{background:#0A66C2}
+.soc-mark.live.youtube{background:#FF0000}
+.soc-mark.chan{font-size:11px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;
+  color:var(--muted);background:var(--ink-soft)}
+.soc-mark.chan svg{display:none}
 
 /* section headers with a count or a link on the right */
 .soc-accts-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
@@ -6143,9 +6157,11 @@ body { background: var(--bg); }
 .dm-send{display:flex;gap:8px}
 .dm-send .input{flex:1;min-width:0}
 
-/* fade each pane in — the tab bar changes instantly, the body shouldn't jump */
-.soc-pane{animation:socFade var(--t-3) var(--ease-out) both}
-@keyframes socFade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* A short opacity-only fade. This was 320ms with a translate, which on top
+   of the full page re-render read as lag; the render is gone and the motion
+   is now brief enough to feel like paint rather than animation. */
+.soc-pane{animation:socFade .13s linear both}
+@keyframes socFade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){
   .soc-pane{animation:none}
   .acct:hover,.soc-row:hover,.soc-alert:hover{transform:none}
@@ -6160,3 +6176,57 @@ body { background: var(--bg); }
 }
 .cg-head .soc-mark{width:42px;height:42px}
 .cg-head .soc-mark svg{width:22px;height:22px}
+
+/* ---- the setup checklist, on every Social tab ----
+   GET /api/setup. Every tick is real account state. */
+.ck{border:1px solid var(--border-soft);border-radius:var(--r-lg);background:var(--panel);
+  box-shadow:var(--shadow);overflow:hidden}
+.ck-head{display:flex;align-items:center;gap:13px;width:100%;padding:13px 16px;font:inherit;
+  text-align:left;background:none;border:0;cursor:pointer;transition:background var(--t-1) var(--ease)}
+.ck-head:hover{background:var(--ink-soft)}
+.ck-ring{--p:0;width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(var(--accent) calc(var(--p)*1%), var(--ink-soft) 0)}
+.ck-ring b{width:30px;height:30px;border-radius:50%;background:var(--panel);display:grid;
+  place-items:center;font-size:10.5px;font-weight:700;color:var(--text);font-family:var(--head)}
+.ck-ht{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ck-ht b{font-family:var(--head);font-size:13.5px;font-weight:650;color:var(--text)}
+.ck-ht span{font-size:11.5px;color:var(--dim)}
+.ck-chev{font-size:13px;color:var(--dim);transition:transform var(--t-2) var(--ease)}
+.ck.open .ck-chev{transform:rotate(180deg)}
+.ck-list{display:none;flex-direction:column;border-top:1px solid var(--border-soft)}
+.ck.open .ck-list{display:flex}
+.ck-row{display:flex;align-items:center;gap:11px;padding:11px 16px;border-bottom:1px solid var(--border-soft)}
+.ck-row:last-child{border-bottom:0}
+.ck-tick{width:19px;height:19px;flex:none;border-radius:50%;border:1.5px solid var(--border);
+  display:grid;place-items:center;background:var(--panel)}
+.ck-row.done .ck-tick{background:var(--ok);border-color:var(--ok)}
+.ck-tick svg{width:12px;height:12px;fill:none;stroke:#fff;stroke-width:3;
+  stroke-linecap:round;stroke-linejoin:round}
+.ck-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ck-t b{font-size:13px;font-weight:600;color:var(--text)}
+.ck-row.done .ck-t b{color:var(--dim);text-decoration:line-through;text-decoration-color:var(--border)}
+.ck-d{font-size:11px;color:var(--dim)}
+
+/* ---- studio platform picker ---- */
+.plat{position:relative;gap:9px;padding:9px 14px 9px 9px;border-radius:14px}
+.plat-l{font-size:13px;font-weight:600}
+.plat-tick{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--border);flex:none;
+  transition:all var(--t-2) var(--ease)}
+.plat.on .plat-tick{background:var(--accent);border-color:var(--accent);
+  box-shadow:inset 0 0 0 3px var(--panel)}
+.plat.on{border-color:var(--accent);background:var(--accent-tint);color:var(--text)}
+
+/* ---- less bland: give the live cards some depth ---- */
+.acct{position:relative;overflow:hidden}
+.acct.on{border-color:color-mix(in srgb, var(--accent) 22%, var(--border-soft))}
+.acct.on::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.055;
+  background:radial-gradient(120% 100% at 0% 0%, currentColor 0%, transparent 62%)}
+.acct.on.instagram{color:#d6249f}
+.acct.on.facebook{color:#0866FF}
+.acct.on.tiktok{color:#111}
+.acct.on.linkedin{color:#0A66C2}
+.acct.on.youtube{color:#FF0000}
+.acct-n{display:flex;align-items:center;gap:6px}
+.soc-stat{position:relative;overflow:hidden}
+.soc-stat::after{content:"";position:absolute;right:-18px;top:-18px;width:76px;height:76px;
+  border-radius:50%;background:var(--accent);opacity:.045;pointer-events:none}

@@ -271,7 +271,7 @@
       if (action.type === "post" && rec) {
         el = HL.el("div", "action-card");
         var kind = rec.isVideo ? "Video script" : rec.platform.charAt(0).toUpperCase() + rec.platform.slice(1) + " post";
-        el.innerHTML = '<div class="ac-top">' + (HL.PLAT_ICONS[rec.platform] || "") +
+        el.innerHTML = '<div class="ac-top">' + markHTML(rec.platform, true) +
           '<span class="ac-title">' + HL.esc(kind) + "</span></div>" +
           '<div class="ac-body"></div><div class="ac-meta"></div>';
         el.querySelector(".ac-body").textContent = rec.content + (rec.hashtags && rec.hashtags.length ? "\n" + rec.hashtags.map(function (h) { return "#" + h; }).join(" ") : "");
@@ -562,8 +562,9 @@
   var postsCache = [];
   var calCursor = null;
 
+  // The queue draws the same real brand marks the rest of the page does.
   function platIcon(p) {
-    return '<div class="q-plat">' + (HL.PLAT_ICONS[p] || "") + "</div>";
+    return markHTML(p, true);
   }
 
   function buildCalendar() {
@@ -851,24 +852,18 @@
     { id: "analytics", label: "Analytics" },
   ];
 
-  /* The platforms' own marks. Four of them already live in HL.PLAT_ICONS and
-     are reused rather than redrawn; YouTube isn't there and app.js isn't this
-     file's to edit, so it's added here in the same line-art weight. */
+  /* The platforms' own marks — the real brand glyphs, filled, not the
+     line-art approximations this page shipped with. Instagram, Facebook,
+     TikTok and YouTube are lifted verbatim from simple-icons 16.40.0;
+     LinkedIn was dropped from that package over trademark policy, so its
+     mark is the standard 24x24 brand path. app.js keeps HL.PLAT_ICONS for
+     everyone else — this file draws its own and doesn't reach across. */
   var SOC_ICONS = {
-    instagram: HL.PLAT_ICONS.instagram,
-    facebook: HL.PLAT_ICONS.facebook,
-    tiktok: HL.PLAT_ICONS.tiktok,
-    linkedin: HL.PLAT_ICONS.linkedin,
-    youtube: '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-      '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.6 9.7l4.8 2.3-4.8 2.3z"/></svg>',
-  };
-
-  /* Each platform's real colour. Spent only on a mark that is genuinely
-     live — a grey mark means "not connected", so colour carries information
-     instead of decorating five identical tiles. */
-  var SOC_BRAND = {
-    instagram: "#D62976", facebook: "#1877F2", tiktok: "#111111",
-    linkedin: "#0A66C2", youtube: "#FF0000",
+    instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></svg>',
+    tiktok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+    linkedin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>',
+    youtube: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
   };
 
   var SOC_PLATFORMS = [
@@ -879,12 +874,18 @@
     { id: "youtube", label: "YouTube" },
   ];
 
-  /** One platform mark, tinted when it's live and grey when it isn't. */
-  function socMark(platform, live) {
-    var el = HL.el("span", "soc-mark" + (live ? " live" : ""));
-    el.innerHTML = SOC_ICONS[platform] || SOC_ICONS.instagram;
-    if (live && SOC_BRAND[platform]) el.style.color = SOC_BRAND[platform];
+  /** One platform mark. Live wears the platform's own colour behind a white
+      glyph — Instagram gets its real gradient — and dormant stays grey, so
+      colour still only ever means "this is genuinely on". */
+  function socMark(platform, live, size) {
+    var el = HL.el("span", "soc-mark " + platform + (live ? " live" : "") + (size ? " " + size : ""));
+    el.innerHTML = SOC_ICONS[platform] || "";
     return el;
+  }
+
+  function markHTML(platform, live) {
+    return '<span class="soc-mark ' + HL.esc(platform) + (live ? " live" : "") + '">' +
+      (SOC_ICONS[platform] || "") + "</span>";
   }
 
   function tabFromHash() {
@@ -924,6 +925,83 @@
     if (!profile.configured) return { tone: "warn", go: "#/settings",
       text: "Sage hasn't learned your business yet" };
     return null;
+  }
+
+  /* ---- THE CHECKLIST ----
+     Sits on every tab so there's always a next thing to do. It's GET
+     /api/setup (server.js:1624), where every tick is computed from real
+     account state — a step goes green because the website really was read,
+     an account really is linked, a post really is scheduled. Nothing here
+     can be ticked by pretending, and the page never invents a step. */
+  var setupCache = null;
+
+  /* `expand` is only true on Overview. The checklist belongs on every tab,
+     but opened on all six it pushed the actual work below the fold — on
+     Studio you couldn't see the composer. Everywhere else it stays as the
+     one-line bar with the progress ring, and opens on click. */
+  function buildChecklist(go, expand) {
+    var box = HL.el("section", "ck");
+    // Hidden, not removed: on a repaint this node hasn't been appended yet,
+    // so remove() would be a no-op and leave an empty bordered box behind.
+    box.hidden = true;
+    if (setupCache) { paintCk(box, setupCache, go, expand); return box; }
+    HL.api("/api/setup")
+      .then(function (d) { setupCache = d; paintCk(box, d, go, expand); })
+      .catch(function () { box.hidden = true; });
+    return box;
+  }
+
+  // Which part of the app each step belongs to. A step that lands on Social
+  // switches tab instead of reloading the route.
+  var CK_TAB = { content: "queue" };
+
+  function paintCk(box, d, go, expand) {
+    box.innerHTML = "";
+    // `applies` is false on the HarperLinks HQ account — the server's rule
+    // that the team isn't onboarding itself. Honoured rather than overridden.
+    if (!d || !d.ok || !d.applies || d.dismissed) { box.hidden = true; return; }
+    var steps = d.steps || [];
+    if (!steps.length) { box.hidden = true; return; }
+    box.hidden = false;
+
+    var head = HL.el("button", "ck-head");
+    head.type = "button";
+    var pct = Math.round((d.done / d.total) * 100);
+    head.innerHTML =
+      '<span class="ck-ring" style="--p:' + pct + '"><b>' + d.done + "/" + d.total + "</b></span>" +
+      '<span class="ck-ht"><b>' + (d.complete ? "You're all set up" : "Finish setting up") + "</b>" +
+      "<span>" + (d.complete ? "Every step is done" : (d.total - d.done) + " left") + "</span></span>" +
+      '<span class="ck-chev">▾</span>';
+    box.appendChild(head);
+
+    var list = HL.el("div", "ck-list");
+    steps.forEach(function (s) {
+      var row = HL.el("div", "ck-row" + (s.done ? " done" : ""));
+      var tick = HL.el("span", "ck-tick");
+      tick.innerHTML = s.done
+        ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+        : "";
+      row.appendChild(tick);
+      var t = HL.el("div", "ck-t");
+      t.appendChild(HL.el("b", null, s.title));
+      if (s.detail) t.appendChild(HL.el("span", "ck-d", s.detail));
+      row.appendChild(t);
+      if (!s.done && s.cta) {
+        var b = HL.el("button", "btn ghost sm", s.cta);
+        b.type = "button";
+        b.addEventListener("click", function (e) {
+          e.stopPropagation();
+          if (s.page === "social" && CK_TAB[s.id]) go(CK_TAB[s.id]);
+          else location.hash = "#/" + s.page;
+        });
+        row.appendChild(b);
+      }
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+
+    if (expand && !d.complete) box.classList.add("open");
+    head.addEventListener("click", function () { box.classList.toggle("open"); });
   }
 
   /* ---- ACCOUNTS ----
@@ -1052,7 +1130,7 @@
 
     var strip = HL.el("div", "acct-strip");
     rows.forEach(function (r) {
-      var card = HL.el("button", "acct" + (r.connected ? " on" : ""));
+      var card = HL.el("button", "acct " + r.id + (r.connected ? " on" : ""));
       card.type = "button";
       card.appendChild(socMark(r.id, r.connected));
       card.appendChild(HL.el("span", "acct-n", r.label));
@@ -1311,20 +1389,16 @@
       b.type = "button";
       var mark = socMark(p.id, false);
       b.appendChild(mark);
-      b.appendChild(document.createTextNode(p.label));
+      b.appendChild(HL.el("span", "plat-l", p.label));
+      b.appendChild(HL.el("span", "plat-tick"));
+      b.setAttribute("aria-pressed", "false");
       b.addEventListener("click", function () {
         var i = picked.indexOf(p.id);
-        if (i >= 0) {
-          picked.splice(i, 1);
-          b.classList.remove("on");
-          mark.classList.remove("live");
-          mark.style.color = "";
-        } else {
-          picked.push(p.id);
-          b.classList.add("on");
-          mark.classList.add("live");
-          if (SOC_BRAND[p.id]) mark.style.color = SOC_BRAND[p.id];
-        }
+        var on = i < 0;
+        if (on) picked.push(p.id); else picked.splice(i, 1);
+        b.classList.toggle("on", on);
+        mark.classList.toggle("live", on);
+        b.setAttribute("aria-pressed", String(on));
         paintPreview();
       });
       plats.appendChild(b);
@@ -1490,6 +1564,8 @@
             c.classList.toggle("on", c.dataset.tab === id);
           });
           pane.innerHTML = "";
+          // Same checklist on every tab — there is always a next thing to do.
+          pane.appendChild(buildChecklist(show, id === "overview"));
           if (id === "overview") pane.appendChild(buildOverview(postsCache, profile, rows, show));
           else if (id === "inbox") pane.appendChild(buildInbox(rows));
           else if (id === "studio") pane.appendChild(buildStudio(profile, refresh));
@@ -1498,25 +1574,49 @@
           else if (id === "analytics") pane.appendChild(buildAnalytics(postsCache));
         }
 
-        // Tabs are real URLs so they're linkable and the back button works.
-        // Painting directly as well as setting the hash keeps it instant —
-        // the router re-renders the page on hashchange, which would also
-        // work, but would rebuild the chat below and lose the scroll.
+        /* Tabs are real URLs so they stay linkable and the back button works.
+           They move the URL with pushState, NOT by assigning location.hash.
+
+           Assigning the hash fires `hashchange`, and app.js:941 answers that
+           by running HL.navigate() — which empties #view, shows a skeleton,
+           and calls this page's render() again from scratch. So one tab click
+           was costing six API calls, a full teardown of the Sage chat and a
+           re-fetch of its history, a skeleton flash, and then a second paint
+           on top. Measured at ~1.15s and visibly janky.
+
+           pushState moves the URL without firing hashchange, so the only work
+           a tab click does is paint the pane. Back/forward still land here
+           via popstate. */
         function show(id) {
           var want = "#/social" + (id === "overview" ? "" : "?tab=" + id);
           if (location.hash !== want) {
-            suppress = true;
-            location.hash = want;
+            try {
+              history.pushState({ socTab: id }, "", want);
+            } catch (e) {
+              // No pushState (file://, ancient browser): fall back to the hash
+              // and accept the re-render rather than losing the URL.
+              suppress = true;
+              location.hash = want;
+            }
           }
           paint(id);
         }
         var suppress = false;
-        window.addEventListener("hashchange", function onHash() {
-          if (!document.body.contains(root)) { window.removeEventListener("hashchange", onHash); return; }
+        function onRoute() {
+          if (!document.body.contains(root)) {
+            window.removeEventListener("hashchange", onRoute);
+            window.removeEventListener("popstate", onRoute);
+            return;
+          }
           if (suppress) { suppress = false; return; }
+          // Only ours to handle while the route is still Social; leaving the
+          // page is the global router's job.
+          if (location.hash.indexOf("#/social") !== 0) return;
           var t = tabFromHash();
           if (t !== current) paint(t);
-        });
+        }
+        window.addEventListener("hashchange", onRoute);
+        window.addEventListener("popstate", onRoute);
 
         TABS.forEach(function (t) {
           var b = HL.el("button", "soc-tab", t.label);
