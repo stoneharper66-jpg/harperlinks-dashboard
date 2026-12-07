@@ -339,7 +339,7 @@
 
     var sending = false;
     var firstSent = false;
-    function send(text, addressed, modelId, effortId) {
+    function send(text, addressed, modelId, effortId, attachments) {
       if (sending || !text.trim()) return;
       sending = true;
       if (!firstSent) {
@@ -355,6 +355,9 @@
       var payload = {
         thread: thread, message: text.trim(), employee: who,
         model: modelId || undefined, effort: effortId || undefined,
+        // ids the server already accepted and stored; the bytes never go
+        // through this request
+        attachments: (attachments && attachments.length) ? attachments : undefined,
       };
       var live = startLiveThinking();
       var settled = false;
@@ -484,7 +487,8 @@
       models: HL.chatModels(function () { if (panel._bar) panel._bar.modelsReady(); }),
       efforts: HL.chatEfforts(),
       onSend: function (text, meta) {
-        send(text, meta && meta.employee, meta && meta.model, meta && meta.effort);
+        send(text, meta && meta.employee, meta && meta.model, meta && meta.effort,
+          meta && meta.attachments);
       },
       onStop: function () { if (panel._abort) panel._abort(); },
     });
@@ -499,7 +503,15 @@
      place when the fetch lands, so the menu picks it up without a rebuild. */
   var empCache = null;
   HL.chatSources = function () {
-    var list = [];
+    /* The first row isn't an employee — it's the attach action, which is why
+       the menu is "@" rather than "who". attach:true is what tells the
+       prompt bar this row opens the file picker instead of addressing a
+       turn to somebody. */
+    var list = [{
+      key: "files", name: "Photos & files", attach: true,
+      description: "Up to four images a message",
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.8 1.8 0 0 1-2.5-2.5l7.4-7.4"/></svg>',
+    }];
     function fill(emps) {
       emps.forEach(function (e) {
         list.push({

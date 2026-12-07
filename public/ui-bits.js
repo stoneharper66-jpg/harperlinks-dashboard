@@ -227,6 +227,8 @@
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
     spark: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l1.7 4.7 4.7 1.7-4.7 1.7L12 15.4l-1.7-4.7L5.6 9l4.7-1.7z"/><path d="M18.4 14.8l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>',
     tick: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>',
+    clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.8 1.8 0 0 1-2.5-2.5l7.4-7.4"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   };
 
   /* promptBar({placeholder, placeholders, sources, commands, onSend, onStop})
@@ -317,6 +319,17 @@
         input.focus();
         return;
       }
+      if (openKind === "at" && item.attach) {
+        // Not a person — the row that opens the file picker. The draft is
+        // left exactly as it was, minus the "@" that opened the menu.
+        input.value = head;
+        closeMenu();
+        pickFiles();
+        input.focus();
+        grow();
+        sync();
+        return;
+      }
       if (openKind === "at") {
         // Addressing the turn is state, not text: the name goes on a chip and
         // the id is sent as `employee`. Writing "@Sage" into the draft would
@@ -342,6 +355,11 @@
 
     /* ---- the field ---- */
     var field = HL.el("div", "pbar-field");
+    // thumbnails sit inside the field, above the text — the picture is part
+    // of the message you are writing, not a separate tray beside it
+    var strip = HL.el("div", "pbar-strip");
+    strip.hidden = true;
+    field.appendChild(strip);
     var input = document.createElement("textarea");
     input.className = "pbar-input";
     input.rows = 1;
@@ -388,6 +406,83 @@
 
     /* ---- the bar under the field ---- */
     var bar = HL.el("div", "pbar-bar");
+    /* ---- attachments ----------------------------------------------------
+       A real upload: the bytes go to POST /api/uploads, which identifies the
+       file by its magic bytes and refuses anything that isn't an image the
+       model can actually read. The composer holds the returned ids and sends
+       them with the message. Nothing is stored optimistically — a thumbnail
+       only appears once the server has taken the file, so what you see in
+       the strip is what the model will get.
+
+       Only built when the caller supplies onAttach or an attach: source. A
+       paperclip on a chat that can't accept files is exactly the control
+       that looks functional and isn't. */
+    var attached = [];                 // [{id,name,mime}] accepted by the server
+    /* `strip` is deliberately NOT initialised here. It is created with the
+       field further up (line ~360) and `var` hoists, so re-declaring it with
+       `= null` at this point ran AFTER that and quietly set it back to null —
+       the upload succeeded, the server returned 200, and paintStrip() bailed
+       on a null element, so no thumbnail ever appeared. */
+    var fileInput = null;
+
+    function canAttach() {
+      return !!(o.onAttach || (o.sources || []).some(function (s) { return s.attach; }));
+    }
+
+    function paintStrip() {
+      if (!strip) return;
+      strip.innerHTML = "";
+      strip.hidden = !attached.length;
+      attached.forEach(function (a) {
+        var chip = HL.el("span", "pbar-att");
+        var img = HL.el("img");
+        img.src = "/api/uploads/" + a.id;
+        img.alt = a.name;
+        chip.appendChild(img);
+        var x = HL.el("button", "pbar-att-x");
+        x.type = "button";
+        x.innerHTML = "&times;";
+        x.setAttribute("aria-label", "Remove " + a.name);
+        x.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          attached = attached.filter(function (p) { return p.id !== a.id; });
+          paintStrip(); sync();
+        });
+        chip.appendChild(x);
+        strip.appendChild(chip);
+      });
+      sync();
+    }
+
+    function takeFiles(list) {
+      var files = Array.prototype.slice.call(list || []);
+      if (!files.length) return;
+      var room = 4 - attached.length;           // the server caps at 4 per turn
+      if (room <= 0) { if (HL.toast) HL.toast("Four images a message is the limit.", true); return; }
+      files.slice(0, room).forEach(function (f) {
+        fetch("/api/uploads", {
+          method: "POST",
+          headers: { "Content-Type": f.type || "application/octet-stream", "X-Filename": f.name || "image" },
+          body: f,
+        }).then(function (r) {
+          return r.json().then(function (d) {
+            if (!r.ok) throw new Error(d.error || "Couldn't attach that.");
+            return d;
+          });
+        }).then(function (d) {
+          attached.push(d);
+          paintStrip();
+        }).catch(function (err) {
+          if (HL.toast) HL.toast(err.message || "Couldn't attach that.", true);
+        });
+      });
+    }
+
+    function pickFiles() {
+      if (o.onAttach) { o.onAttach(); return; }
+      if (fileInput) fileInput.click();
+    }
+
     var plus = HL.el("button", "pbar-tool");
     plus.type = "button";
     plus.setAttribute("aria-label", "Choose who answers");
@@ -405,6 +500,81 @@
       input.focus();
     });
     bar.appendChild(plus);
+
+    /* the paperclip */
+    if (canAttach()) {
+      fileInput = HL.el("input");
+      fileInput.type = "file";
+      fileInput.accept = "image/png,image/jpeg,image/gif,image/webp";
+      fileInput.multiple = true;
+      fileInput.hidden = true;
+      fileInput.addEventListener("change", function () { takeFiles(fileInput.files); fileInput.value = ""; });
+      form.appendChild(fileInput);
+
+      var clip = HL.el("button", "pbar-tool");
+      clip.type = "button";
+      clip.setAttribute("aria-label", "Attach an image");
+      clip.innerHTML = ICONS.clip;
+      clip.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      clip.addEventListener("click", pickFiles);
+      bar.appendChild(clip);
+    }
+
+    /* the microphone — only when the browser can actually transcribe.
+       SpeechRecognition is Chrome and Safari; Firefox has no implementation,
+       and a mic button that silently does nothing is worse than no mic. */
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var rec = null, dictating = false;
+    if (o.onDictate || SR) {
+      var mic = HL.el("button", "pbar-tool pbar-mic");
+      mic.type = "button";
+      mic.setAttribute("aria-label", "Dictate");
+      mic.innerHTML = ICONS.mic;
+      mic.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      mic.addEventListener("click", function () {
+        if (o.onDictate) { o.onDictate(); return; }
+        if (dictating) { try { rec.stop(); } catch (e) {} return; }
+        if (!rec) {
+          rec = new SR();
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.lang = navigator.language || "en-AU";
+          // Everything final is appended; the interim tail is shown but not
+          // committed, so a half-heard word never ends up in the draft.
+          var committed = "";
+          rec.addEventListener("start", function () {
+            dictating = true; committed = input.value;
+            mic.setAttribute("data-on", ""); form.setAttribute("data-dictating", "");
+          });
+          rec.addEventListener("result", function (ev) {
+            var done = "", live = "";
+            for (var i = ev.resultIndex; i < ev.results.length; i++) {
+              var t = ev.results[i][0].transcript;
+              if (ev.results[i].isFinal) done += t; else live += t;
+            }
+            if (done) committed = (committed ? committed.replace(/\s*$/, "") + " " : "") + done.trim();
+            input.value = (committed + (live ? " " + live.trim() : "")).trim();
+            grow(); sync();
+          });
+          var stop = function () {
+            dictating = false;
+            mic.removeAttribute("data-on"); form.removeAttribute("data-dictating");
+            input.focus();
+          };
+          rec.addEventListener("end", stop);
+          rec.addEventListener("error", function (e) {
+            stop();
+            if (HL.toast && e.error !== "aborted" && e.error !== "no-speech") {
+              HL.toast(e.error === "not-allowed"
+                ? "Microphone access was blocked."
+                : "Dictation stopped: " + e.error, true);
+            }
+          });
+        }
+        try { rec.start(); } catch (e) { /* already running */ }
+      });
+      bar.appendChild(mic);
+    }
 
     // who the turn is addressed to, when it isn't the whole team
     var whoChip = HL.el("button", "pbar-pick");
@@ -676,7 +846,8 @@
       form.dataset.who = emp ? emp.key : "";
     }
     function sync() {
-      var armed = input.value.trim().length > 0 || isBusy;
+      // an attached image is a message on its own
+      var armed = input.value.trim().length > 0 || attached.length > 0 || isBusy;
       send.toggleAttribute("data-armed", armed);
       send.disabled = !armed;
     }
@@ -694,7 +865,12 @@
     form.setEffort = setEffort;
     form.modelsReady = modelsReady;
     form.input = input;
-    form.clear = function () { input.value = ""; grow(); sync(); closeMenu(); };
+    form.clear = function () {
+      input.value = "";
+      // the ids have gone with the message; the files stay on the server
+      attached = []; paintStrip();
+      grow(); sync(); closeMenu();
+    };
 
     /* ---- events ---- */
     input.addEventListener("input", function () { grow(); sync(); scanToken(); });
@@ -725,12 +901,19 @@
       e.preventDefault();
       if (isBusy) { if (o.onStop) o.onStop(); return; }
       var text = input.value.trim();
-      if (!text) return;
+      // An image on its own is a real message — "what's wrong with this?"
+      // is most of why people attach a photo — so the send is armed by
+      // either. The server still needs words, so a bare image carries a
+      // plain default rather than an empty string.
+      if (!text && !attached.length) return;
+      var send = text || "Have a look at this.";
+      var files = attached.map(function (a) { return a.id; });
       form.clear();
-      if (o.onSend) o.onSend(text, {
+      if (o.onSend) o.onSend(send, {
         employee: who ? who.key : null,
         model: model ? model.id : null,
         effort: effort && model && model.effort ? effort.id : null,
+        attachments: files,
       });
     });
 

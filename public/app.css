@@ -6102,6 +6102,8 @@ body { background: var(--bg); }
   .mx-ov,.mx,.mx-row{ transition:none !important }
   .mx-row{ opacity:1 !important;transform:none !important }
   .mx-sub.typing::after{ animation:none }
+}
+
 /* both carry a 1px box so the pair lines up exactly */
 .wfc-acts .btn,
 .wfc-acts .btn:not(.ghost):not(.danger){border:1px solid transparent}
@@ -6224,4 +6226,44 @@ button.appt-dlabel:focus-visible{outline:2px solid var(--accent);outline-offset:
     font-family:var(--head);font-size:10.5px;font-weight:600;
     color:var(--accent);background:var(--accent-tint);border:1px solid var(--accent-border)}
   .bigcal-day.today .bigcal-count{color:var(--on-accent);background:var(--accent);border-color:transparent}
+}
+/* ==========================================================================
+   ATTACHMENTS AND DICTATION
+   The thumbnails sit INSIDE the field, above the text, because the picture
+   is part of the message you're writing rather than a tray beside it. They
+   only ever appear after the server has accepted the file, so what's in the
+   strip is exactly what the model will be handed.
+   ========================================================================== */
+.pbar-strip{display:flex;flex-wrap:wrap;gap:7px;width:100%;margin-bottom:9px}
+.pbar-att{position:relative;display:block;width:52px;height:52px;flex:none;
+  border-radius:10px;overflow:hidden;border:1px solid var(--border);
+  background:var(--ink-soft);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.pbar-att img{width:100%;height:100%;object-fit:cover;display:block}
+.pbar-att-x{position:absolute;top:2px;right:2px;width:17px;height:17px;padding:0;
+  display:grid;place-items:center;border:none;border-radius:50%;cursor:pointer;
+  background:rgba(0,0,0,.62);color:#fff;font-size:13px;line-height:1;
+  opacity:0;transition:opacity var(--t-1)}
+.pbar-att:hover .pbar-att-x,.pbar-att-x:focus-visible{opacity:1}
+/* no hover on a touch screen, so the remove button is always there */
+@media (hover:none){ .pbar-att-x{opacity:1} }
+
+/* the field stacks once it carries thumbnails, whatever the row rule says */
+.pbar-field:has(.pbar-strip:not([hidden])){flex-direction:column;align-items:stretch}
+.pbar-field:has(.pbar-strip:not([hidden])) > .pbar-bar{width:100%}
+
+/* recording: the mic is the only live thing on the bar, so it says so */
+.pbar-mic[data-on]{background:var(--text);color:#fff}
+.pbar-mic[data-on]::after{content:"";position:absolute;inset:-3px;border-radius:inherit;
+  border:2px solid var(--text);opacity:.35;animation:micRing 1.4s ease-out infinite}
+.pbar-mic{position:relative}
+@keyframes micRing{0%{transform:scale(1);opacity:.35}100%{transform:scale(1.35);opacity:0}}
+.pbar[data-dictating] .pbar-input::placeholder{color:var(--accent-ink)}
+
+/* the model's tag — real text from the catalogue, not decoration */
+.pbar-row-tag{margin-left:auto;padding:2px 8px;border-radius:var(--r-pill);
+  background:var(--ink-soft);color:var(--dim);
+  font-size:10.5px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+
+@media (prefers-reduced-motion:reduce){
+  .pbar-mic[data-on]::after{animation:none}
 }

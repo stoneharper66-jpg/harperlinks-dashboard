@@ -12,6 +12,7 @@ const dt = require("./datetime");
 const charge = require("./credits/charge");
 const guard = require("./guard");
 const skills = require("./skills");
+const uploads = require("./uploads");
 
 const models = require("./models");
 
@@ -52,18 +53,32 @@ function toolsFor(employeeId) {
   return toolSchemas.filter((t) => set.has(t.name));
 }
 
-// Cap history without orphaning a tool_result from its tool_use.
+/* Cap history without orphaning a tool_result from its tool_use.
+   A safe cut point is a user turn that STARTS something. That used to mean
+   "content is a string", which was true while every user turn was text —
+   but an attachment turn is an array of blocks, and so is a batch of
+   tool_results. Treating all arrays as unsafe meant a conversation carrying
+   photos could never find a boundary and never trimmed, growing without
+   limit in base64. The real distinction is whether the array is a reply to
+   the model (tool_result) or a message from the person. */
+function isTurnStart(m) {
+  if (!m || m.role !== "user") return false;
+  if (typeof m.content === "string") return true;
+  if (!Array.isArray(m.content)) return false;
+  return !m.content.some((b) => b && b.type === "tool_result");
+}
+
 function trimHistory(history, max = 24) {
   if (history.length <= max) return history;
   let start = history.length - max;
-  while (start < history.length && !(history[start].role === "user" && typeof history[start].content === "string")) start++;
+  while (start < history.length && !isTurnStart(history[start])) start++;
   if (start < history.length) history.splice(0, start);
   return history;
 }
 
 // ---- LIVE ------------------------------------------------------------------
 
-async function respondLive(session, userMessage, employeeId, onStep, modelId, effortId) {
+async function respondLive(session, userMessage, employeeId, onStep, modelId, effortId, attachments) {
   const emit = typeof onStep === "function" ? onStep : () => {};
   const model = models.resolve(modelId);
   // A model that rejects output_config has no effort to speak of, so the
@@ -86,7 +101,19 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId, ef
   const system = buildSystemPrompt(store.getProfile(), base, employeeId);
   const empTools = toolsFor(employeeId);
 
-  session.history.push({ role: "user", content: userMessage });
+  /* Attachments ride with the text as vision blocks. The image goes FIRST:
+     the API reads blocks in order, and a question that arrives before its
+     picture reads as a question about nothing.
+
+     Only this turn's images are inlined. They stay in history as base64,
+     which is what makes a follow-up ("what about the one on the left?")
+     work — and is also why trimHistory matters more now than it did: a
+     handful of photos is a far bigger context than a handful of sentences. */
+  const imgs = uploads.blocksFor(attachments);
+  session.history.push({
+    role: "user",
+    content: imgs.length ? imgs.concat([{ type: "text", text: userMessage }]) : userMessage,
+  });
   trimHistory(session.history);
   const actions = [];
   const steps = [];
@@ -195,7 +222,20 @@ function demoCaption(profile, platform, i) {
   return { content: shapes[i % shapes.length], hashtags: tags };
 }
 
-async function respondDemo(session, userMessage, onStep, employeeId) {
+async function respondDemo(session, userMessage, onStep, employeeId, attachments) {
+  /* Keyless, so there is no model and nothing can look at a photo. Saying
+     that plainly is the whole job here — accepting an upload and replying as
+     though it had been read is the one outcome worse than refusing it. */
+  const seen = uploads.describe(attachments);
+  if (seen.length) {
+    return {
+      reply: "I can see you attached " + (seen.length === 1 ? seen[0].name
+        : seen.length + " images") + ", and it's saved — but this account has no "
+        + "API key, so there's no model running that can actually look at it. "
+        + "Add a key in Settings and ask me again.",
+      actions: [], steps: [], mode: "demo",
+    };
+  }
   const emit = typeof onStep === "function" ? onStep : () => {};
   const base = dt.now();
   // The employee has to reach the handlers, not just the guard above: tools
@@ -356,11 +396,11 @@ function whenPhrase(message) {
 
 // onStep (optional) is called as the work happens, for the streaming route.
 // Callers that just want the finished answer can ignore it entirely.
-async function respond(session, userMessage, employeeId, onStep, modelId, effortId) {
-  if (HAS_KEY) return respondLive(session, userMessage, employeeId, onStep, modelId, effortId);
+async function respond(session, userMessage, employeeId, onStep, modelId, effortId, attachments) {
+  if (HAS_KEY) return respondLive(session, userMessage, employeeId, onStep, modelId, effortId, attachments);
   // The demo brain runs the same tools without an API call, so there is no
   // model to pick and nothing to bill — modelId is simply not used here.
-  return respondDemo(session, userMessage, onStep, employeeId);
+  return respondDemo(session, userMessage, onStep, employeeId, attachments);
 }
 
 module.exports = { respond, mode, MODEL, toolsFor, SHARED };

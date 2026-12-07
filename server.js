@@ -10,6 +10,7 @@ const aiModels = require("./src/models");
 const router = require("./src/router");
 const guard = require("./src/guard");
 const skills = require("./src/skills");
+const uploads = require("./src/uploads");
 const health = require("./src/health");
 const memory = require("./src/memory");
 const charge = require("./src/credits/charge");
@@ -1458,7 +1459,8 @@ app.post("/api/chat", async (req, res) => {
     const session = getSession(req.user.accountId, thread);
     const text = String(message).slice(0, 4000);
     const picked = pickEmployee(req.body, text);
-    const out = await engine.respond(session, text, picked.employee, null, (req.body || {}).model, (req.body || {}).effort);
+    const out = await engine.respond(session, text, picked.employee, null,
+      (req.body || {}).model, (req.body || {}).effort, (req.body || {}).attachments);
     keepTurn(thread, session, text, out);
     res.json({
       reply: out.reply, actions: out.actions, steps: out.steps || [],
@@ -1508,7 +1510,8 @@ app.post("/api/chat/stream", async (req, res) => {
       picked.employee,
       (ev) => { if (!gone) send(ev); },
       (req.body || {}).model,
-      (req.body || {}).effort
+      (req.body || {}).effort,
+      (req.body || {}).attachments
     );
     keepTurn(thread, session, text, out);
     send({ phase: "done", reply: out.reply, actions: out.actions, steps: out.steps || [], mode: engine.mode() });
@@ -2799,6 +2802,40 @@ app.post("/api/media/image", async (req, res) => {
 app.post("/api/media/video", async (req, res) => {
   try { res.json(await media.generateVideo(req.body || {})); }
   catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+/* ---- chat attachments ----------------------------------------------------
+   Raw body rather than multipart: the app has no multipart parser and adding
+   one for a single image route is a dependency and an attack surface for no
+   gain. The browser PUTs the bytes with the file's own Content-Type, which
+   src/uploads.js then ignores in favour of the magic bytes.
+
+   The 6MB cap is declared here as well as enforced in the module, because
+   express.raw buffers the whole body before any handler runs — a limit only
+   inside save() would mean reading 200MB into memory first and refusing it
+   afterwards. */
+app.post("/api/uploads",
+  express.raw({ type: ["image/*", "application/octet-stream"], limit: uploads.MAX_BYTES }),
+  (req, res) => {
+    try {
+      const out = uploads.save(req.body, req.get("X-Filename"));
+      store.logActivity("media", `Attached ${out.name} to a chat message`);
+      res.json(out);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+// Reading one back, for the thumbnail in the composer and the transcript.
+// find() reads this account's index, so an id from another account is a 404
+// rather than someone else's photo.
+app.get("/api/uploads/:id", (req, res) => {
+  const got = uploads.read(req.params.id);
+  if (!got) return res.status(404).json({ error: "No such attachment." });
+  res.set("Content-Type", got.row.mime);
+  res.set("Cache-Control", "private, max-age=86400");
+  res.set("Content-Disposition", "inline");
+  res.send(got.buf);
 });
 
 // The one fast path for Stone: where to open this account's publishing engine
