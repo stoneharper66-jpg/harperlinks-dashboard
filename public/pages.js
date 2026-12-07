@@ -865,109 +865,27 @@
   }
 
   /* ================= THE TEAM ===============================================
-     Six cards, and on each one the four things an owner actually wants to
-     know before touching anything: how much it decides alone, when it works,
-     how much of the business runs through it, and whether that worked.
-
-     Every one of those is read from a stored record. Where a number doesn't
-     exist for an employee — four of the six staff no automated step in this
-     build — the cell says so instead of printing a confident zero.
+     A roster, not a dashboard. Six faces, who they are, whether they're on,
+     and a way in. Everything else — numbers, automations, hours, the
+     explanation of how any of it works — lives inside the employee, because
+     a list of six is for choosing one, not for reading.
   ========================================================================= */
-
-  // The pipeline, said once, in the order it actually happens. Each step is a
-  // real stage in src/guard.js and src/events.js, which is why it can be
-  // written this plainly.
-  var HOW_IT_WORKS = [
-    { n: "1", t: "Something happens",
-      d: "A lead lands, a post goes out, an appointment is booked — or you just ask in chat." },
-    { n: "2", t: "The right specialist picks it up",
-      d: "Flynn takes leads, Sage takes content. The automation engine decides who, from the step itself." },
-    { n: "3", t: "Their autonomy is checked",
-      d: "Asks first, routine alone, or full autonomy. You set it per employee, and it's a ceiling, not a suggestion." },
-    { n: "4", t: "Their hours are checked",
-      d: "Off shift, the work waits until they're back on. Looking things up is always allowed." },
-    { n: "5", t: "It gets done — or it comes to you",
-      d: "Anything above their level stops and asks instead of happening quietly." },
-  ];
-
   HL.pages.employees = {
     title: "AI Team",
     render: function () {
-      return Promise.all([
-        HL.api("/api/employees"),
-        HL.api("/api/workflows").catch(function () { return []; }),
-        HL.api("/api/workflow-options").catch(function () { return {}; }),
-      ]).then(function (res) {
-        var emps = res[0] || [];
-        var workflows = res[1] || [];
-        var staff = (res[2] || {}).staff || {};
+      return HL.api("/api/employees").then(function (emps) {
         var root = HL.el("div", "wf");
 
         var head = HL.el("div", "wf-head");
         head.appendChild(HL.el("h2", null, "Your AI team"));
         head.appendChild(HL.el("p", null,
-          "Six specialists. You decide how much each one does on its own, and when. " +
-          "Everything below is read from what they've actually done."));
+          "Switch them on, then open one to set what it can do and give it work."));
         root.appendChild(head);
 
-        /* ---- the strip ----
-           "Working" is deliberately absent: nothing records an employee
-           mid-task, so a count would be invented. These five all persist. */
-        var onDuty = emps.filter(function (x) { return x.enabled && x.onDuty !== false; }).length;
-        var offShift = emps.filter(function (x) { return x.enabled && x.onDuty === false; }).length;
-        var paused = emps.filter(function (x) { return x.ready && !x.enabled; }).length;
-        var setup = emps.filter(function (x) { return !x.ready; }).length;
-        var liveFlows = workflows.filter(function (w) { return w.enabled; }).length;
-
-        var sum = HL.el("div", "wf-sum");
-        [
-          { n: onDuty, l: "on duty", c: onDuty ? "ok" : "" },
-          { n: offShift, l: offShift === 1 ? "off shift" : "off shift", c: offShift ? "rest" : "" },
-          { n: paused, l: "paused", c: "" },
-          { n: setup, l: "awaiting setup", c: setup ? "wait" : "" },
-          { n: liveFlows, l: liveFlows === 1 ? "automation running" : "automations running", c: "" },
-        ].forEach(function (s) {
-          var cell = HL.el("div", "wf-cell " + s.c);
-          cell.appendChild(HL.el("b", null, String(s.n)));
-          cell.appendChild(HL.el("span", null, s.l));
-          sum.appendChild(cell);
-        });
-        root.appendChild(sum);
-
-        /* ---- how it works ----
-           Five steps and a paragraph of small print: about 500px of static
-           documentation that sat between the summary and the actual team,
-           pushing six employees below the fold on a laptop. It is worth
-           reading once and never again, which is what a disclosure is for.
-           Closed by default; the summary line still says it is there. */
-        var how = HL.el("details", "wf-how");
-        var howHead = HL.el("summary", "wf-how-h");
-        howHead.appendChild(HL.el("b", null, "How your team works"));
-        howHead.appendChild(HL.el("span", null, "The same five steps, every time, for every employee."));
-        how.appendChild(howHead);
-        var steps = HL.el("div", "wf-steps");
-        HOW_IT_WORKS.forEach(function (s) {
-          var st = HL.el("div", "wf-step");
-          st.appendChild(HL.el("span", "wf-step-n", s.n));
-          var b = HL.el("div", "wf-step-b");
-          b.appendChild(HL.el("b", null, s.t));
-          b.appendChild(HL.el("p", null, s.d));
-          st.appendChild(b);
-          steps.appendChild(st);
-        });
-        how.appendChild(steps);
-        how.appendChild(HL.el("p", "fine",
-          "Steps 3 and 4 run on the server before any action is taken — they're not advice the AI can talk " +
-          "itself out of. Switching an employee off, or outside its hours, still leaves it able to look " +
-          "things up and answer you."));
-        root.appendChild(how);
-
-        /* ---- the cards ---- */
         var grid = HL.el("div", "wf-grid");
         emps.forEach(function (e) {
           var st = statusOf(e);
-          var card = HL.el("div", "wfc emp-" + e.id +
-            (e.enabled ? " live" : "") + (e.ready ? "" : " pending"));
+          var card = HL.el("article", "wfc" + (e.enabled ? " live" : "") + (e.ready ? "" : " pending"));
 
           var top = HL.el("div", "wfc-top");
           var av = HL.el("div", "wfc-face");
@@ -975,93 +893,27 @@
           if (HL.botFace) av.innerHTML = HL.botFace(e.id);
           else av.textContent = e.name.charAt(0);
           top.appendChild(av);
-          /* The status pill used to sit beside the name AND the role, which
-             left the role about 80px to live in — so "Customer Support
-             Agent" wrapped to three lines, "Website Builder" to two and
-             "Sales Agent" to one, and that alone made the cards three
-             different heights. The pill goes on the name's line (names are
-             one short word) and the role gets the full width underneath. */
           var who = HL.el("div", "wfc-who");
-          var nameRow = HL.el("div", "wfc-name");
-          nameRow.appendChild(HL.el("b", null, e.name));
-          var pill = HL.el("span", "wfc-st " + st.cls);
-          pill.appendChild(HL.el("i"));
-          pill.appendChild(document.createTextNode(st.label));
-          nameRow.appendChild(pill);
-          who.appendChild(nameRow);
+          who.appendChild(HL.el("b", null, e.name));
           who.appendChild(HL.el("span", null, e.role));
           top.appendChild(who);
           card.appendChild(top);
 
+          var pill = HL.el("span", "wfc-st " + st.cls);
+          pill.appendChild(HL.el("i"));
+          pill.appendChild(document.createTextNode(st.label));
+          card.appendChild(pill);
+
           card.appendChild(HL.el("p", "wfc-desc", e.description));
 
-          /* the four numbers */
-          var mine = workflowsFor(e.id, workflows, staff);
-          var ran = runStats(e.id, mine, staff, 7);
-          var staffed = isStaffed(e.id, staff);
-
-          var stats = HL.el("div", "wfc-stats");
-          function stat(label, value, opts) {
-            opts = opts || {};
-            var cell = HL.el("div", "wfs" + (opts.tone ? " " + opts.tone : "") + (opts.txt ? " txt" : ""));
-            cell.appendChild(HL.el("b", null, value));
-            cell.appendChild(HL.el("span", null, label));
-            if (opts.note) cell.appendChild(HL.el("i", null, opts.note));
-            if (opts.why) cell.title = opts.why;
-            stats.appendChild(cell);
-          }
-          /* An employee that can't start yet gets the blocker INSTEAD of the
-             numbers, not as well as. Its Automations and Steps are both em
-             dashes — there is nothing to count until the integration exists
-             — so stacking a "can't start yet" block on top of two empty
-             stats was both noise and the reason that row of cards was 112px
-             taller than the other. One block per card, same height. */
-          var blocked = !e.ready && (e.needs || []).length;
-
-          stat("Autonomy", MODE_WORD[e.mode] || "—", { txt: true });
-          stat("Hours", e.scheduleLabel || "Always on", {
-            txt: true,
-            note: e.enabled && e.onDuty === false && e.nextOnDutyLabel
-              ? "Back on " + e.nextOnDutyLabel : null,
-          });
-          if (staffed) {
-            stat("Automations", String(mine.length));
-            stat("Steps this week", String(ran.total), {
-              tone: ran.failed ? "bad" : "",
-              note: ran.failed ? ran.failed + " failed" : null,
-            });
-          } else {
-            stat("Automations", "—", { why: "No automation step runs as " + e.name + " in this build." });
-            stat("Steps this week", "—", { why: "Nothing records work done by " + e.name + " yet." });
-          }
-          if (!blocked) card.appendChild(stats);
-
-          /* The "no automated step runs as X yet" paragraph that used to sit
-             here said the same thing as the em-dash in Automations directly
-             above it, and only appeared on some cards — which is most of why
-             the cards were different heights. The stat keeps the full
-             sentence in its tooltip. */
-
-          if (blocked) {
+          if (!e.ready && (e.needs || []).length) {
             var need = HL.el("div", "wfc-need");
-            var needT = HL.el("div", "wfc-need-t");
-            needT.appendChild(HL.el("b", null, "Needs " + e.needs[0]));
-            need.appendChild(needT);
-            var fix = HL.el("button", "btn ghost sm", "Set up");
-            fix.type = "button";
-            fix.addEventListener("click", function (ev) {
-              ev.stopPropagation();
-              location.hash = "#/integrations";
-            });
-            need.appendChild(fix);
+            need.appendChild(HL.el("b", null, "Needs setting up first"));
+            need.appendChild(HL.el("span", null, e.needs[0] + "."));
             card.appendChild(need);
           }
 
-          /* on/off */
           var foot = HL.el("div", "wfc-foot");
-          var modeTag = HL.el("span", "wfc-mode", e.enabled ? "Switched on" : "Switched off");
-          foot.appendChild(modeTag);
-
           var sw = HL.switchEl(e.enabled, function (isOn) {
             HL.post("/api/employees/" + e.id, { enabled: isOn }, "PATCH")
               .then(function () {
@@ -1072,36 +924,29 @@
                 pill.innerHTML = "";
                 pill.appendChild(HL.el("i"));
                 pill.appendChild(document.createTextNode(s2.label));
-                modeTag.textContent = isOn ? "Switched on" : "Switched off";
                 HL.toast(e.name + (isOn ? " is on duty" : " paused"));
               })
               .catch(function (err) { HL.toast(err.message, true); });
           });
-          // An employee whose integration is missing must not look
-          // switchable: Harper has no phone backend, so turning her "on"
-          // only means an inbound caller hears silence.
+          // Harper has no phone backend, so switching her on would only mean
+          // an inbound caller hears silence.
           if (!e.ready) {
             sw.classList.add("is-locked");
             var input = sw.querySelector("input");
-            if (input) { input.disabled = true; }
+            if (input) input.disabled = true;
             sw.title = e.name + " needs " + (e.needs || [])[0] + " before this can be switched on.";
           }
           foot.appendChild(sw);
+
+          var open = HL.el("button", "btn", e.ready ? "Open" : "Set up");
+          open.type = "button";
+          open.addEventListener("click", function () {
+            location.hash = e.ready ? "#/employee?emp=" + e.id : "#/integrations";
+          });
+          foot.appendChild(open);
           card.appendChild(foot);
 
-          var acts = HL.el("div", "wfc-acts");
-          var flows = HL.el("button", "btn ghost sm", "Workflows & hours");
-          flows.type = "button";
-          flows.addEventListener("click", function () { location.hash = "#/workflows?emp=" + e.id; });
-          acts.appendChild(flows);
-          var open = HL.el("button", "btn sm", "Open workspace");
-          open.type = "button";
-          open.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
-          acts.appendChild(open);
-          card.appendChild(acts);
-
-          // the card opens the workspace, but only from the non-interactive
-          // parts — clicking the switch must not also navigate
+          // the whole card is a way in, except the switch
           [top, card.querySelector(".wfc-desc")].forEach(function (zone) {
             if (!zone) return;
             zone.style.cursor = "pointer";
@@ -1592,6 +1437,11 @@
         var e = emps.find(function (x) { return x.id === id; }) || emps[0];
         var root = HL.el("div", "emp-office");
 
+        // What this build genuinely doesn't record. Collected as the page
+        // fills and said once, quietly, at the bottom — rather than as three
+        // empty panels in the middle claiming most of the screen.
+        var notTracked = ["what " + e.name + " is working on right now — a job isn't recorded start to finish yet"];
+
         var back = HL.el("button", "wf-back", "← All employees");
         back.type = "button";
         back.addEventListener("click", function () { location.hash = "#/employees"; });
@@ -1665,98 +1515,33 @@
         paintAutonomy();
         root.appendChild(autoSec);
 
-        /* ---- B. current tasks ---- */
-        var taskSec = HL.el("section", "dash-sec");
-        taskSec.appendChild(sectionHead("Current tasks", "What " + e.name + " is working on."));
-        var tbox = HL.el("div", "empty-note");
-        tbox.appendChild(HL.el("b", null, "No task tracking yet"));
-        tbox.appendChild(HL.el("p", null,
-          "HarperLinks doesn't yet keep a record of a job from start to finish, so there's nothing " +
-          "truthful to list here. Showing invented tasks would be worse than showing none. " +
-          "What " + e.name + " has already done is in the history below."));
-        taskSec.appendChild(tbox);
-        root.appendChild(taskSec);
-
-        /* ---- C. activity history ---- */
-        var actSec = HL.el("section", "dash-sec");
-        actSec.appendChild(sectionHead("Activity history", "What " + e.name + " has done."));
-        var abox = HL.el("div");
-        abox.appendChild(HL.el("div", "sk-line"));
-        actSec.appendChild(abox);
-        root.appendChild(actSec);
-
-        HL.api("/api/activity").then(function (log) {
-          var types = EMP_ACTIVITY[e.id] || [];
-          var rows = (log || []).filter(function (a) { return types.indexOf(a.type) >= 0; }).slice(0, 12);
-          abox.innerHTML = "";
-          if (!rows.length) {
-            var n = HL.el("div", "empty-note");
-            n.appendChild(HL.el("b", null, "Nothing recorded yet"));
-            n.appendChild(HL.el("p", null, e.name + " hasn't done anything that reached the activity log."));
-            abox.appendChild(n);
-            return;
-          }
-          var list = HL.el("div", "act-list");
-          rows.forEach(function (a) {
-            var row = HL.el("div", "act");
-            row.appendChild(HL.el("span", "act-dot " + (a.type || "")));
-            var body = HL.el("div", "act-body");
-            body.appendChild(HL.el("span", "act-msg", a.message));
-            body.appendChild(HL.el("span", "act-when", timeAgo(a.at)));
-            row.appendChild(body);
-            list.appendChild(row);
-          });
-          abox.appendChild(list);
-          abox.appendChild(HL.el("p", "fine",
-            "Grouped by what the entry is about. The activity log doesn't record which employee did something — " +
-            "the name only appears inside the sentence — so this is a close match, not a signed record."));
-        }).catch(function () {
-          abox.innerHTML = "";
-          abox.appendChild(HL.el("p", "dim pad-sm", "Couldn't load the history."));
-        });
-
-        /* ---- D. performance ---- */
-        var perfSec = HL.el("section", "dash-sec");
-        perfSec.appendChild(sectionHead("Performance", "Measured from real records only."));
-        var pbox = HL.el("div");
-        pbox.appendChild(HL.el("div", "sk-line"));
-        perfSec.appendChild(pbox);
-        root.appendChild(perfSec);
-
-        var wants = [HL.api("/api/stats?days=30")];
-        wants.push(e.id === "social" ? HL.api("/api/posts") : Promise.resolve(null));
-        wants.push(e.id === "sales" ? HL.api("/api/leads") : Promise.resolve(null));
-        wants.push(e.id === "web" ? HL.api("/api/website") : Promise.resolve(null));
-        // competitor research is read through /api/insights, not a
-        // /api/competitors GET — that route is POST-only
-        wants.push(e.id === "manager"
-          ? HL.api("/api/insights").then(function (d) { return d.competitors || []; }).catch(function () { return []; })
-          : Promise.resolve(null));
-
-        Promise.all(wants).then(function (r) {
-          var perf = perfFor(e, { stats: r[0], posts: r[1], leads: r[2], website: r[3], competitors: r[4] });
-          pbox.innerHTML = "";
-          if (perf.rows.length) {
-            var grid = HL.el("div", "perf-grid");
-            perf.rows.forEach(function (row) {
-              var cell = HL.el("div", "perf" + (row.tone ? " " + row.tone : ""));
-              cell.appendChild(HL.el("b", null, String(row.value)));
-              cell.appendChild(HL.el("span", null, row.label));
-              if (row.note) cell.appendChild(HL.el("i", null, row.note));
-              grid.appendChild(cell);
-            });
-            pbox.appendChild(grid);
-          }
-          if (perf.missing) {
-            var m = HL.el("div", "empty-note" + (perf.rows.length ? " slim" : ""));
-            if (!perf.rows.length) m.appendChild(HL.el("b", null, "Nothing to measure yet"));
-            m.appendChild(HL.el("p", null, perf.missing));
-            pbox.appendChild(m);
-          }
-        }).catch(function () {
-          pbox.innerHTML = "";
-          pbox.appendChild(HL.el("p", "dim pad-sm", "Couldn't load performance."));
-        });
+        /* ---- working hours ----
+           This block used to say there was no working-hours system and that
+           building the controls first would be a settings page that does
+           nothing. Both were true when it was written and neither is now:
+           there is a real 7x24 editor on the workflows page, the schedule is
+           stored per employee, and src/guard.js refuses an off-shift action.
+           A note explaining that a built feature doesn't exist is worse than
+           no note, so it reports the actual schedule and links to the editor. */
+        var schSec = HL.el("section", "dash-sec");
+        schSec.appendChild(sectionHead("Working hours", "When " + e.name + " is allowed to act."));
+        // A fact, so it gets the panel treatment rather than `empty-note`,
+        // which is the dashed box this app uses for "there's nothing here".
+        var sbox = HL.el("div", "empo-fact");
+        sbox.appendChild(HL.el("span", "empo-fact-l", "Working hours"));
+        sbox.appendChild(HL.el("b", null, e.scheduleLabel || "Always on"));
+        var sline = e.onDuty
+          ? e.name + " is on shift right now."
+          : (e.nextOnDutyLabel ? e.name + " is off shift — back " + e.nextOnDutyLabel + "." : e.name + " is off shift.");
+        if (e.timezone) sline += " Times are " + e.timezone + ".";
+        sbox.appendChild(HL.el("p", null, sline +
+          " Outside these hours the server refuses anything " + e.name + " tries to do, so this is a real fence rather than a label."));
+        schSec.appendChild(sbox);
+        var schLink = HL.el("button", "btn ghost", "Edit hours & view automations");
+        schLink.type = "button";
+        schLink.addEventListener("click", function () { location.hash = "#/workflows?emp=" + e.id; });
+        schSec.appendChild(schLink);
+        root.appendChild(schSec);
 
         /* ---- E. skills — the real allowlist, and it is editable ----
            This was a read-only receipt with a note explaining that it
@@ -1894,41 +1679,110 @@
         }
         paintPerms();
 
-        /* ---- working hours ----
-           This block used to say there was no working-hours system and that
-           building the controls first would be a settings page that does
-           nothing. Both were true when it was written and neither is now:
-           there is a real 7x24 editor on the workflows page, the schedule is
-           stored per employee, and src/guard.js refuses an off-shift action.
-           A note explaining that a built feature doesn't exist is worse than
-           no note, so it reports the actual schedule and links to the editor. */
-        var schSec = HL.el("section", "dash-sec");
-        schSec.appendChild(sectionHead("Working hours", "When " + e.name + " is allowed to work."));
-        var sbox = HL.el("div", "empty-note");
-        sbox.appendChild(HL.el("b", null, e.scheduleLabel || "Always on"));
-        var sline = e.onDuty
-          ? e.name + " is on shift right now."
-          : (e.nextOnDutyLabel ? e.name + " is off shift — back " + e.nextOnDutyLabel + "." : e.name + " is off shift.");
-        if (e.timezone) sline += " Times are " + e.timezone + ".";
-        sbox.appendChild(HL.el("p", null, sline +
-          " Outside these hours the server refuses anything " + e.name + " tries to do, so this is a real fence rather than a label."));
-        var schLink = HL.el("a", "btn ghost sm", "Edit hours");
-        schLink.href = "#/workflows?emp=" + e.id;
-        sbox.appendChild(schLink);
-        schSec.appendChild(sbox);
-        root.appendChild(schSec);
+        /* ---- D. results — only once there are any ----
+           This used to render five zeros under a heading. An employee you
+           switched on yesterday has nothing to measure, and a panel of
+           zeros reads as "it did nothing" rather than "nothing has happened
+           yet" — so the section stays out of the page until it has
+           something, and the footnote at the bottom says it's missing. */
+        var perfSec = HL.el("section", "dash-sec");
+        perfSec.hidden = true;
+        var pbox = HL.el("div");
+        perfSec.appendChild(pbox);
+        root.appendChild(perfSec);
 
-        /* ---- the conversation ---- */
+        var wants = [HL.api("/api/stats?days=30")];
+        wants.push(e.id === "social" ? HL.api("/api/posts") : Promise.resolve(null));
+        wants.push(e.id === "sales" ? HL.api("/api/leads") : Promise.resolve(null));
+        wants.push(e.id === "web" ? HL.api("/api/website") : Promise.resolve(null));
+        // competitor research is read through /api/insights, not a
+        // /api/competitors GET — that route is POST-only
+        wants.push(e.id === "manager"
+          ? HL.api("/api/insights").then(function (d) { return d.competitors || []; }).catch(function () { return []; })
+          : Promise.resolve(null));
+
+        Promise.all(wants).then(function (r) {
+          var perf = perfFor(e, { stats: r[0], posts: r[1], leads: r[2], website: r[3], competitors: r[4] });
+          // A row counts as something to show when it isn't a zero or a "no".
+          var worth = (perf.rows || []).filter(function (row) {
+            var v = row.value;
+            if (typeof v === "number") return v > 0;
+            return v != null && v !== "" && v !== "None" && v !== "No";
+          });
+          if (!worth.length) {
+            notTracked.push(e.name + "'s results — nothing measurable has happened yet");
+            paintFootnote();
+            return;
+          }
+          perfSec.hidden = false;
+          perfSec.insertBefore(sectionHead("Results", "Counted from real records."), pbox);
+          var grid = HL.el("div", "perf-grid");
+          perf.rows.forEach(function (row) {
+            var cell = HL.el("div", "perf" + (row.tone ? " " + row.tone : ""));
+            cell.appendChild(HL.el("b", null, String(row.value)));
+            cell.appendChild(HL.el("span", null, row.label));
+            if (row.note) cell.appendChild(HL.el("i", null, row.note));
+            grid.appendChild(cell);
+          });
+          pbox.appendChild(grid);
+          if (perf.missing) pbox.appendChild(HL.el("p", "fine", perf.missing));
+        }).catch(function () { /* the footnote already covers an absent section */ });
+
+        /* ---- C. recent activity — only once there is any ---- */
+        var actSec = HL.el("section", "dash-sec");
+        actSec.hidden = true;
+        var abox = HL.el("div");
+        actSec.appendChild(abox);
+        root.appendChild(actSec);
+
+        HL.api("/api/activity").then(function (log) {
+          var types = EMP_ACTIVITY[e.id] || [];
+          var rows = (log || []).filter(function (a) { return types.indexOf(a.type) >= 0; }).slice(0, 8);
+          if (!rows.length) {
+            notTracked.push("anything " + e.name + " has done — nothing has reached the activity log");
+            paintFootnote();
+            return;
+          }
+          actSec.hidden = false;
+          actSec.insertBefore(sectionHead("Recent activity", "Grouped by subject, not signed by employee."), abox);
+          var list = HL.el("div", "act-list");
+          rows.forEach(function (a) {
+            var row = HL.el("div", "act");
+            row.appendChild(HL.el("span", "act-dot " + (a.type || "")));
+            var body = HL.el("div", "act-body");
+            body.appendChild(HL.el("span", "act-msg", a.message));
+            body.appendChild(HL.el("span", "act-when", timeAgo(a.at)));
+            row.appendChild(body);
+            list.appendChild(row);
+          });
+          abox.appendChild(list);
+          abox.appendChild(HL.el("p", "fine",
+            "The activity log doesn't record which employee did something — the name only appears inside the " +
+            "sentence — so this is a close match, not a signed record."));
+        }).catch(function () { /* the footnote already covers an absent section */ });
+
+        /* ---- the conversation ----
+           The chat panel draws its own header with its own Start fresh
+           button, so this section doesn't put a second one above it. */
         var chatSec = HL.el("section", "dash-sec");
-        chatSec.appendChild(sectionHead("Talk to " + e.name, e.role));
         chatSec.appendChild(HL.buildChat({
           tall: true,
           employee: e.id,
+          title: "Talk to " + e.name,
+          hint: e.role + " — tell it what you need and it does the work",
           greet: EMP_GREET[e.id] || e.description,
           chips: EMP_CHIPS[e.id] || [],
           placeholder: "Tell " + e.name + " what you need…",
         }));
         root.appendChild(chatSec);
+
+        /* ---- the one honest line about what isn't here ---- */
+        var foot = HL.el("p", "fine empo-foot");
+        root.appendChild(foot);
+        function paintFootnote() {
+          foot.textContent = "Not shown because HarperLinks doesn't record it yet: " + notTracked.join("; ") + ".";
+        }
+        paintFootnote();
 
         return root;
       });
