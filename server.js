@@ -10,6 +10,7 @@ const aiModels = require("./src/models");
 const router = require("./src/router");
 const guard = require("./src/guard");
 const skills = require("./src/skills");
+const health = require("./src/health");
 const memory = require("./src/memory");
 const charge = require("./src/credits/charge");
 const claims = require("./src/claims");
@@ -2183,38 +2184,12 @@ const TOOL_LABELS = Object.fromEntries(
   Object.entries(skills.CATALOGUE).map(([k, v]) => [k, v.label])
 );
 
-/* The skill catalogue the editor drags from.
-   Every entry is a real tool. `level` and `needsMode` are read out of the
-   guard rather than restated, so the editor can warn that a skill is granted
-   but currently out of reach — a skill at "critical" sitting on an employee
-   in assisted mode is refused at the moment of use, and the owner should be
-   able to see that before they wonder why nothing happened. */
-app.get("/api/skills", (_req, res) => {
-  const needsMode = (level) =>
-    Object.keys(guard.CEILING).find(
-      (m) => guard.ORDER.indexOf(level) <= guard.ORDER.indexOf(guard.CEILING[m])
-    ) || "autonomous";
-
-  const entry = (name) => {
-    const level = guard.levelOf(name);
-    const meta = skills.CATALOGUE[name] || {};
-    return {
-      key: name,
-      label: meta.label || name,
-      group: meta.group || "Other",
-      level,
-      needsMode: needsMode(level),
-    };
-  };
-
-  res.json({
-    skills: skills.editableTools().map(entry),
-    // the floor, sent so the editor can show it as granted-and-not-removable
-    // instead of leaving the owner to wonder where those abilities went
-    shared: skills.SHARED.map(entry),
-    presets: skills.PRESETS,
-    modes: guard.CEILING,
-  });
+/* Team health. Five checks per employee, each read out of a real record —
+   stored state, the working-hours calendar, the guard's own ceiling, and the
+   activity log. src/health.js does the work; see the note there about why it
+   is computed server-side rather than assembled in the browser. */
+app.get("/api/team-health", (_req, res) => {
+  res.json(health.teamHealth());
 });
 
 app.get("/api/employees/:id/permissions", (req, res) => {
