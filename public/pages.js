@@ -938,9 +938,14 @@
         });
         root.appendChild(sum);
 
-        /* ---- how it works ---- */
-        var how = HL.el("section", "wf-how");
-        var howHead = HL.el("div", "wf-how-h");
+        /* ---- how it works ----
+           Five steps and a paragraph of small print: about 500px of static
+           documentation that sat between the summary and the actual team,
+           pushing six employees below the fold on a laptop. It is worth
+           reading once and never again, which is what a disclosure is for.
+           Closed by default; the summary line still says it is there. */
+        var how = HL.el("details", "wf-how");
+        var howHead = HL.el("summary", "wf-how-h");
         howHead.appendChild(HL.el("b", null, "How your team works"));
         howHead.appendChild(HL.el("span", null, "The same five steps, every time, for every employee."));
         how.appendChild(howHead);
@@ -974,14 +979,22 @@
           if (HL.botFace) av.innerHTML = HL.botFace(e.id);
           else av.textContent = e.name.charAt(0);
           top.appendChild(av);
+          /* The status pill used to sit beside the name AND the role, which
+             left the role about 80px to live in — so "Customer Support
+             Agent" wrapped to three lines, "Website Builder" to two and
+             "Sales Agent" to one, and that alone made the cards three
+             different heights. The pill goes on the name's line (names are
+             one short word) and the role gets the full width underneath. */
           var who = HL.el("div", "wfc-who");
-          who.appendChild(HL.el("b", null, e.name));
-          who.appendChild(HL.el("span", null, e.role));
-          top.appendChild(who);
+          var nameRow = HL.el("div", "wfc-name");
+          nameRow.appendChild(HL.el("b", null, e.name));
           var pill = HL.el("span", "wfc-st " + st.cls);
           pill.appendChild(HL.el("i"));
           pill.appendChild(document.createTextNode(st.label));
-          top.appendChild(pill);
+          nameRow.appendChild(pill);
+          who.appendChild(nameRow);
+          who.appendChild(HL.el("span", null, e.role));
+          top.appendChild(who);
           card.appendChild(top);
 
           card.appendChild(HL.el("p", "wfc-desc", e.description));
@@ -1001,6 +1014,14 @@
             if (opts.why) cell.title = opts.why;
             stats.appendChild(cell);
           }
+          /* An employee that can't start yet gets the blocker INSTEAD of the
+             numbers, not as well as. Its Automations and Steps are both em
+             dashes — there is nothing to count until the integration exists
+             — so stacking a "can't start yet" block on top of two empty
+             stats was both noise and the reason that row of cards was 112px
+             taller than the other. One block per card, same height. */
+          var blocked = !e.ready && (e.needs || []).length;
+
           stat("Autonomy", MODE_WORD[e.mode] || "—", { txt: true });
           stat("Hours", e.scheduleLabel || "Always on", {
             txt: true,
@@ -1017,19 +1038,18 @@
             stat("Automations", "—", { why: "No automation step runs as " + e.name + " in this build." });
             stat("Steps this week", "—", { why: "Nothing records work done by " + e.name + " yet." });
           }
-          card.appendChild(stats);
+          if (!blocked) card.appendChild(stats);
 
-          if (!staffed) {
-            card.appendChild(HL.el("p", "wfc-note",
-              "No automated step runs as " + e.name + " yet — " + e.name.split(" ")[0] +
-              "'s work happens when you ask, in chat."));
-          }
+          /* The "no automated step runs as X yet" paragraph that used to sit
+             here said the same thing as the em-dash in Automations directly
+             above it, and only appeared on some cards — which is most of why
+             the cards were different heights. The stat keeps the full
+             sentence in its tooltip. */
 
-          if (!e.ready && (e.needs || []).length) {
+          if (blocked) {
             var need = HL.el("div", "wfc-need");
             var needT = HL.el("div", "wfc-need-t");
-            needT.appendChild(HL.el("b", null, "Can't start yet"));
-            needT.appendChild(HL.el("span", null, "Needs " + e.needs[0] + "."));
+            needT.appendChild(HL.el("b", null, "Needs " + e.needs[0]));
             need.appendChild(needT);
             var fix = HL.el("button", "btn ghost sm", "Set up");
             fix.type = "button";
