@@ -119,6 +119,7 @@
       scroll.appendChild(line);
       scroll.scrollTop = scroll.scrollHeight;
 
+      var startedAt = Date.now();
       var waiting = {}; // tool name -> marks started but not yet finished
       var live = [];    // every mark, so a stop can settle the unfinished ones
       var done = 0;
@@ -169,13 +170,25 @@
           scroll.scrollTop = scroll.scrollHeight;
         },
         finish: function () {
-          // The step count is the useful part when tools ran; the bare time
-          // is all there is when it only thought. settle() takes the final
-          // wording because step() is deliberately a no-op once settled.
-          var secs = line.seconds();
-          line.settle(done
-            ? "Did " + done + " step" + (done > 1 ? "s" : "") + " in " + secs + "s"
-            : null);
+          /* Hold the working state for a beat before settling.
+             A keyless account answers in a few hundred milliseconds, so the
+             thinking line appeared and collapsed inside one frame or two —
+             you saw a flicker and then a result, which reads as nothing
+             having happened. The floor is about how long a person needs to
+             register that a line appeared, not about pretending to work:
+             the timer still reports the real elapsed time, and if the turn
+             genuinely took longer than the floor nothing waits at all. */
+          var FLOOR = 650;
+          var wait = Math.max(0, FLOOR - (Date.now() - startedAt));
+          setTimeout(function () {
+            // The step count is the useful part when tools ran; the bare
+            // time is all there is when it only thought. settle() takes the
+            // wording because step() is a no-op once settled.
+            var secs = line.seconds();
+            line.settle(done
+              ? "Did " + done + " step" + (done > 1 ? "s" : "") + " in " + secs + "s"
+              : null);
+          }, wait);
         },
         remove: function () { line.remove(); },
       };

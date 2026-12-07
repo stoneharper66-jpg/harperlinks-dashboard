@@ -87,7 +87,11 @@
     var now = sumDays(series, key, 7, 0);
     var prev = sumDays(series, key, 14, 7);
     if (!prev && !now) return null;
-    if (!prev) return { dir: "up", label: "new this week", bare: true };
+    // No prior week means there is nothing to compare to, and a comparison
+    // badge that can't compare is noise — it rendered as "new this week"
+    // directly above a breakdown line already reading "24 new this week".
+    // The count is not lost; it is in the breakdown where it belongs.
+    if (!prev) return null;
     var pct = Math.round(((now - prev) / prev) * 100);
     if (pct === 0) return { dir: "flat", label: "level with last week" };
     return { dir: pct > 0 ? "up" : "down", label: (pct > 0 ? "+" : "") + pct + "% on last week" };
@@ -290,11 +294,10 @@
     var attnSlot = HL.el("section", "d2-sec");
     right.appendChild(attnSlot);
 
-    // The team strip goes in the LEFT column, under the composer. That is
-    // where the dead space was, and six faces is the most colour and
-    // character on the page. It earns the room: it answers "is anyone
-    // actually working right now".
-    var teamSlot = HL.el("section", "d2-sec d2-team");
+    /* The team strip used to sit under the composer. It is gone from Home:
+       there is a whole AI Team page and a Team health page, and repeating
+       six faces here cost the composer the room it wanted. Home asks the
+       team to do something; the other two pages are where you look at them. */
 
     /* The last few things that actually happened. "What has my team been
        doing" is the question the rest of the page doesn't answer — the rail
@@ -314,9 +317,6 @@
 
     return HL.api("/api/profile").then(function (profile) {
       buildHero(left, profile, root);
-      // after the composer, not above the greeting — buildHero is what puts
-      // the greeting and the composer in, so this has to follow it
-      left.appendChild(teamSlot);
 
       HL.api("/api/stats?days=30")
         .then(function (s) {
@@ -328,10 +328,6 @@
           failSection(metricSlot, "Business overview", "Couldn't load your numbers.");
           attnSlot.remove();
         });
-
-      HL.api("/api/employees")
-        .then(function (emps) { buildTeamStrip(teamSlot, emps); })
-        .catch(function () { teamSlot.remove(); });
 
       HL.api("/api/activity")
         .then(function (a) { buildLately(latelySlot, a); })

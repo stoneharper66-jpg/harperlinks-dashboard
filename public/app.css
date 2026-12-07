@@ -4880,8 +4880,9 @@ body { background: var(--bg); }
   -webkit-mask-image:radial-gradient(125% 110% at 50% 0%, #000 45%, rgba(0,0,0,.35) 78%, transparent 100%);
           mask-image:radial-gradient(125% 110% at 50% 0%, #000 45%, rgba(0,0,0,.35) 78%, transparent 100%);
 }
-/* the second starfield layer has nothing to do now */
-.os-main::after{display:none}
+/* ::after is NOT a second star layer — line 175 defines it as a soft radial
+   wash that lifts the middle of the page. Switching it off with the stars
+   was a mistake and took the depth out with them. It stays. */
 
 /* ==========================================================================
    ThoughtLine — the thinking indicator
@@ -5778,3 +5779,229 @@ body { background: var(--bg); }
 .wfc-acts .btn,
 .wfc-acts .btn:not(.ghost):not(.danger){border:1px solid transparent}
 .wfc-acts .btn.ghost{border-color:var(--border)}
+
+/* ==========================================================================
+   HOME, SECOND PASS
+   Nine things Stone called out. The layout ones first.
+
+   THE RAIL WAS CUT OFF. .dash2 was height:100% so the composer would land
+   on the floor of the viewport, and the right rail carried its own
+   overflow-y:auto so its length could never push the composer down. The
+   cost was that the rail's last card was simply chopped, with the scroll
+   living inside a column nobody thinks to scroll.
+
+   At rest the page now scrolls as one page and nothing is hidden. The
+   viewport lock is kept for the ENGAGED state, where it earns its keep: a
+   transcript does need a fixed frame with the composer pinned under it.
+   ========================================================================== */
+.dash2{height:auto;min-height:100%}
+.d2-right{overflow:visible}
+.dash2.engaged{height:100%}
+.dash2.engaged .d2-right{overflow:hidden}
+/* at rest the two columns start together rather than the short one floating
+   in the middle of a tall page */
+.dash2:not(.engaged) .d2-left{justify-content:flex-start;padding-top:8px}
+
+/* ---- the composer, bigger ----
+   It is the one control this page exists for and it was the same size as a
+   search box. Taller, roomier, and the text you type is 16px — which on iOS
+   is also the threshold below which Safari zooms the page on focus. */
+.d2-left .pbar-field{padding:13px 13px 13px 20px;border-radius:21px}
+.d2-left .pbar-input{font-size:16px}
+.d2-left .pbar-send{width:40px;height:40px;border-radius:13px}
+.d2-left .pbar-send svg{width:17px;height:17px}
+.d2-left .pbar-tool{width:40px;height:40px;border-radius:13px}
+.d2-left .pbar-pick{height:40px;border-radius:13px;font-size:13.5px}
+
+/* ---- the dot field, stronger ----
+   It was tuned to be almost subliminal, which on a white page read as
+   nothing at all. Roughly half again more contrast on the fine grid, a
+   deeper blue on the majors, and the mask carries further down the page so
+   the texture reaches the content instead of dying above it. */
+:root{
+  --dots:rgba(0,0,0,.085);
+  --dot-major:color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.os-main::before{
+  -webkit-mask-image:radial-gradient(135% 125% at 50% 0%, #000 60%, rgba(0,0,0,.45) 85%, transparent 100%);
+          mask-image:radial-gradient(135% 125% at 50% 0%, #000 60%, rgba(0,0,0,.45) 85%, transparent 100%);
+}
+
+/* ---- the page title ----
+   18px/700 in a 48px bar read as a breadcrumb rather than the name of the
+   page. It is the only thing in the top-left and it can afford to be the
+   size of a title. */
+.page-title{font-size:21px;font-weight:780;letter-spacing:-0.025em;line-height:1.1}
+.os-topbar{padding:15px 26px}
+
+/* ==========================================================================
+   THE FOUR NUMBERS
+   The cards were a label, a number and a run-on line of fragments — the
+   breakdown wrapped to two lines at this width and read as a sentence that
+   had come apart ("24 new this week  24 not contacted").
+
+   The breakdown is now rows, not a flowing line: one fact per line, number
+   right-aligned in a column so the four cards line up with each other and
+   you can read down them. Same data, no new ink.
+   ========================================================================== */
+.metric{gap:9px;padding:17px 18px 15px}
+.m-top{gap:10px}
+.m-label{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.m-val b{font-size:34px;font-weight:800;letter-spacing:-0.035em}
+
+/* the breakdown becomes a small table */
+.m-foot{display:flex;flex-direction:column;gap:0;font-size:12.5px;
+  margin-top:2px;border-top:1px solid var(--border-soft);padding-top:8px}
+.m-part{display:flex;align-items:baseline;gap:8px;padding:3px 0;color:var(--muted)}
+.m-part b{order:2;margin-left:auto;font-weight:700;color:var(--text);
+  font-variant-numeric:tabular-nums}
+.m-part.warn b{color:var(--text)}
+.m-part.dim{padding-top:1px}
+
+/* the trend sits with the number, quieter than it was */
+.m-trend{font-size:11.5px;font-weight:650;padding:2px 7px;border-radius:var(--r-pill)}
+
+/* the icon chip, a touch larger so the row has a shape to it */
+.d2-right .m-ico{width:32px;height:32px;border-radius:10px}
+
+/* ==========================================================================
+   TODAY'S PILLS
+   "7 bookings ahead · 8 posts queued · 24 new this week" sat above the
+   composer as three flat lozenges. They are the only things on Home you can
+   press to go somewhere, so they now read as pressable: a number, its
+   label, and an arrow that appears on hover.
+   ========================================================================== */
+.today{gap:9px;margin:2px 0 4px}
+.today-cell{display:inline-flex;align-items:baseline;gap:7px;
+  padding:9px 15px;border-radius:var(--r-pill);
+  background:var(--panel);border:1px solid var(--border);
+  box-shadow:var(--sheen),0 1px 2px rgba(0,0,0,.04);
+  transition:border-color var(--t-2),box-shadow var(--t-2),transform var(--t-2) var(--ease-out)}
+.today-cell b{font-size:17px;font-weight:800;letter-spacing:-0.02em;color:var(--accent-ink)}
+.today-cell span{font-size:12.5px;font-weight:600;color:var(--muted)}
+.today-cell::after{content:"→";font-size:12px;color:var(--accent-ink);
+  max-width:0;opacity:0;overflow:hidden;
+  transition:max-width var(--t-2) var(--ease-out),opacity var(--t-2)}
+.today-cell:hover{transform:translateY(-1px);border-color:var(--accent);
+  box-shadow:var(--sheen),0 6px 16px -6px color-mix(in srgb, var(--accent) 50%, transparent)}
+.today-cell:hover::after{max-width:1.2em;opacity:1}
+@media (prefers-reduced-motion:reduce){
+  .today-cell,.today-cell::after{transition:none}
+  .today-cell:hover{transform:none}
+}
+
+/* ==========================================================================
+   THE EFFORT SLIDER
+   It was a flat 22px bar with a small blue tab and five grey dots — the
+   same blue whether you picked Low or Ultracode, so the control gave no
+   sense that the right-hand end means "works much harder and costs three
+   times as much".
+
+   Now the fill deepens a step at a time (pale blue at Low, the house blue
+   in the middle, deep navy at Ultracode), the thumb is a proper handle, and
+   stepping UP into Max or Ultracode pulses the thumb and runs a sheen along
+   the fill once. Stepping back down is silent.
+   ========================================================================== */
+.pbar-eff{padding:2px 2px 4px}
+.pbar-eff-head{font-size:13.5px;line-height:20px}
+.pbar-eff-level{font-size:14px;font-weight:750;letter-spacing:-0.01em;
+  transition:color var(--t-2)}
+.pbar-eff-blurb{min-height:32px;font-size:12px;color:var(--dim)}
+
+.pbar-eff-track{height:14px;margin-top:10px;border-radius:var(--r-pill);
+  background:var(--ink-soft);box-shadow:inset 0 1px 2px rgba(0,0,0,.06);
+  cursor:pointer;touch-action:none}
+
+/* the fill, one shade per step */
+.pbar-eff-fill{border-radius:var(--r-pill);
+  background:linear-gradient(90deg,
+    color-mix(in srgb, var(--accent) 45%, #FFFFFF),
+    var(--eff-end, var(--accent)));
+  transition:width 320ms var(--ease-out), background 320ms var(--ease)}
+.pbar-eff[data-level="0"]{--eff-end:#7FB6F5}
+.pbar-eff[data-level="1"]{--eff-end:#3F93F0}
+.pbar-eff[data-level="2"]{--eff-end:#0071E3}
+.pbar-eff[data-level="3"]{--eff-end:#0A5FBF}
+.pbar-eff[data-level="4"]{--eff-end:#00336B}
+.pbar-eff[data-level="3"] .pbar-eff-level{color:#0A5FBF}
+.pbar-eff[data-level="4"] .pbar-eff-level{color:#00336B}
+
+/* the stops, sunk into the track */
+.pbar-eff-dot{width:3px;height:3px;margin:-1.5px 0 0 -1.5px;
+  background:color-mix(in srgb, var(--text) 22%, transparent)}
+
+/* a round handle with a ring, not a tab */
+.pbar-eff-thumb{top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
+  background:#FFFFFF;border:none;
+  box-shadow:0 0 0 2.5px var(--eff-end, var(--accent)), 0 3px 8px rgba(0,0,0,.22);
+  transition:left 320ms var(--ease-out), box-shadow 320ms var(--ease)}
+.pbar-eff-track:active .pbar-eff-thumb{box-shadow:0 0 0 2.5px var(--eff-end, var(--accent)),
+  0 0 0 8px color-mix(in srgb, var(--eff-end, var(--accent)) 18%, transparent), 0 3px 8px rgba(0,0,0,.22)}
+
+.pbar-eff-ticks{margin-top:9px;font-size:10.5px;font-weight:600}
+.pbar-eff-ticks span{transition:color var(--t-2),font-weight var(--t-2)}
+/* the live one is named in the header too, but the tick is where the eye is */
+.pbar-eff[data-level="0"] .pbar-eff-ticks span:nth-child(1),
+.pbar-eff[data-level="1"] .pbar-eff-ticks span:nth-child(2),
+.pbar-eff[data-level="2"] .pbar-eff-ticks span:nth-child(3),
+.pbar-eff[data-level="3"] .pbar-eff-ticks span:nth-child(4),
+.pbar-eff[data-level="4"] .pbar-eff-ticks span:nth-child(5){
+  color:var(--eff-end, var(--accent));font-weight:800}
+
+/* ---- stepping up into the expensive end ---- */
+.pbar-eff.is-boost .pbar-eff-thumb{animation:effPulse 620ms var(--ease-out)}
+@keyframes effPulse{
+  0%  {box-shadow:0 0 0 2.5px var(--eff-end), 0 0 0 0 color-mix(in srgb, var(--eff-end) 55%, transparent), 0 3px 8px rgba(0,0,0,.22)}
+  55% {box-shadow:0 0 0 2.5px var(--eff-end), 0 0 0 13px color-mix(in srgb, var(--eff-end) 0%, transparent), 0 3px 8px rgba(0,0,0,.22)}
+  100%{box-shadow:0 0 0 2.5px var(--eff-end), 0 0 0 0 color-mix(in srgb, var(--eff-end) 0%, transparent), 0 3px 8px rgba(0,0,0,.22)}
+}
+/* the sheen: a highlight that runs the length of what you just bought */
+.pbar-eff-fill{position:absolute;overflow:hidden}
+.pbar-eff.is-boost .pbar-eff-fill::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(100deg,transparent 0%,rgba(255,255,255,.75) 50%,transparent 100%);
+  transform:translateX(-100%);
+  animation:effSheen 620ms var(--ease-out)}
+@keyframes effSheen{to{transform:translateX(100%)}}
+/* and the level name lands rather than just changing */
+.pbar-eff.is-boost .pbar-eff-level{animation:effLand 420ms var(--ease-out)}
+@keyframes effLand{0%{transform:translateY(-3px) scale(.92);opacity:.4}100%{transform:none;opacity:1}}
+
+/* the button in the bar carries the same depth once you're at the top end */
+.pbar-effort[data-top]{background:color-mix(in srgb, #00336B 14%, transparent);color:#00336B}
+
+@media (prefers-reduced-motion:reduce){
+  .pbar-eff-fill,.pbar-eff-thumb{transition:none}
+  .pbar-eff.is-boost .pbar-eff-thumb,
+  .pbar-eff.is-boost .pbar-eff-fill::after,
+  .pbar-eff.is-boost .pbar-eff-level{animation:none}
+}
+
+/* The four cards stretch to the tallest in their row, and the breakdown was
+   sitting straight under the number — so a card with one fact had up to 88px
+   of hole beneath it. Number at the top, breakdown on the floor: the slack
+   lands between them and reads as spacing rather than as something missing. */
+.m-foot{margin-top:auto}
+
+/* ==========================================================================
+   THE PRESSABLE ROWS
+   Three things on this page are big buttons that didn't look like buttons —
+   the setup card, the four metrics and the "needs you" row. They all now
+   lift on hover and press in, so the page tells you what it will respond to.
+   ========================================================================== */
+.setup-h, .attn, .metric.go{
+  transition:transform var(--t-2) var(--ease-out), box-shadow var(--t-2) var(--ease),
+             border-color var(--t-2) var(--ease)}
+.setup-h:hover, .attn:hover, .metric.go:hover{
+  transform:translateY(-2px);
+  border-color:var(--border-strong);
+  box-shadow:var(--sheen), var(--e-hover)}
+.setup-h:active, .attn:active, .metric.go:active{transform:translateY(0) scale(.995)}
+.setup-h:focus-visible, .attn:focus-visible, .metric.go:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px}
+
+@media (prefers-reduced-motion:reduce){
+  .setup-h,.attn,.metric.go{transition:none}
+  .setup-h:hover,.attn:hover,.metric.go:hover,
+  .setup-h:active,.attn:active,.metric.go:active{transform:none}
+}

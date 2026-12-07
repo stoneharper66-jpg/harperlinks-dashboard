@@ -603,15 +603,39 @@
       effortFill.style.width = i === efforts.length - 1 ? "100%" : "calc(" + stepAt(i) + " + 7px)";
       effortThumb.style.left = stepAt(i);
       effortPane.toggleAttribute("data-top", top);
+      /* The level drives the look: the fill deepens step by step rather than
+         being one blue at every setting, so "harder" is visible and not just
+         a word under a thumb. */
+      effortPane.dataset.level = String(i);
       effortTrack.setAttribute("aria-valuemin", "0");
       effortTrack.setAttribute("aria-valuemax", String(efforts.length - 1));
       effortTrack.setAttribute("aria-valuenow", String(i));
       effortTrack.setAttribute("aria-valuetext", effort.name);
     }
+    /* The top two steps cost real money — Max is 1.8x a normal turn and
+       Ultracode 3x. Stepping up INTO one should feel like it: the thumb
+       pulses once and a sheen runs the length of the fill. Played by
+       re-adding a class on the next frame so it replays every time rather
+       than only the first, and skipped entirely when stepping back down —
+       a reward for choosing the expensive thing, not a tax on leaving it. */
+    var BOOST_FROM = 3;              // index of "Max"
     function setEffort(e) {
       if (!e || e === effort) return;
+      var was = efforts.indexOf(effort);
+      var now = efforts.indexOf(e);
       effort = e;
       paintEffort();
+      if (effortPane && now >= BOOST_FROM && now > was) {
+        effortPane.classList.remove("is-boost");
+        void effortPane.offsetWidth;          // force the restart
+        effortPane.classList.add("is-boost");
+        // Cleared when it finishes so the sheen element stops existing
+        // between plays, rather than sitting parked off the end of the fill.
+        clearTimeout(effortPane._boostT);
+        effortPane._boostT = setTimeout(function () {
+          effortPane.classList.remove("is-boost");
+        }, 700);
+      }
     }
 
     var model = null;
