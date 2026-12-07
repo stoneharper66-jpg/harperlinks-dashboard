@@ -296,6 +296,22 @@
     // actually working right now".
     var teamSlot = HL.el("section", "d2-sec d2-team");
 
+    /* The last few things that actually happened. "What has my team been
+       doing" is the question the rest of the page doesn't answer — the rail
+       says what needs YOU, the numbers say how the month is going, and
+       neither says what anyone did on Tuesday. Straight off the activity
+       log, so there is nothing to keep in sync.
+
+       It goes on the RIGHT rail, not under the composer where the dead space
+       was. The left column is deliberately height-locked — .dash2 is
+       height:100% so the composer lands on the floor of the viewport — and
+       .d2-chat is the only item in it that can shrink. Putting this on the
+       left pushed past the available height, collapsed .d2-chat to zero and
+       floated the composer on top of the team heading. The rail already
+       carries its own scroll for exactly this reason. */
+    var latelySlot = HL.el("section", "d2-sec d2-lately");
+    right.appendChild(latelySlot);
+
     return HL.api("/api/profile").then(function (profile) {
       buildHero(left, profile, root);
       // after the composer, not above the greeting — buildHero is what puts
@@ -316,6 +332,10 @@
       HL.api("/api/employees")
         .then(function (emps) { buildTeamStrip(teamSlot, emps); })
         .catch(function () { teamSlot.remove(); });
+
+      HL.api("/api/activity")
+        .then(function (a) { buildLately(latelySlot, a); })
+        .catch(function () { latelySlot.remove(); });
 
       HL.api("/api/checklist")
         .then(function (ck) { buildSetup(setupSlot, ck); })
@@ -349,6 +369,88 @@
     // above the composer, below the greeting
     var chat = left.querySelector(".d2-chat");
     left.insertBefore(row, chat);
+  }
+
+  /* ---- lately ----
+     The last handful of things that happened, from the activity log. Only
+     entries a person would recognise as work: the log also carries system
+     noise (backups, auth) which is true but is not what the owner means by
+     "what's been happening". */
+  var LATELY_SKIP = { system: 1, auth: 1, budget: 1 };
+
+  function agoLabel(iso) {
+    var then = Date.parse(iso);
+    if (!then) return "";
+    var mins = Math.round((Date.now() - then) / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return mins + "m ago";
+    var hrs = Math.round(mins / 60);
+    if (hrs < 24) return hrs + "h ago";
+    var days = Math.round(hrs / 24);
+    if (days === 1) return "yesterday";
+    if (days < 7) return days + " days ago";
+    return new Date(then).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+
+  /* Work arrives in bursts — an import drops 24 leads, a week's content
+     publishes in one run — and six rows of "New lead captured: <name>" is
+     six rows saying one thing. Consecutive entries of the same type collapse
+     into one line with a count, so the feed shows six EVENTS rather than the
+     last six rows. The names aren't lost; they're on the page the line
+     points at. */
+  function groupRuns(rows) {
+    var out = [];
+    rows.forEach(function (r) {
+      var last = out[out.length - 1];
+      if (last && last.type === r.type) { last.n++; return; }
+      out.push({ type: r.type, at: r.at, message: r.message, n: 1 });
+    });
+    return out;
+  }
+
+  /* "New lead captured: Mia Fletcher" x6 reads better as "6 new leads
+     captured". Falls back to the raw message plus a count for any type
+     without a phrase, so a new activity type degrades rather than breaks. */
+  var RUN_PHRASE = {
+    lead: function (n) { return n + " new " + (n === 1 ? "lead" : "leads") + " captured"; },
+    appointment: function (n) { return n + " " + (n === 1 ? "appointment" : "appointments") + " booked"; },
+    published: function (n) { return n + " " + (n === 1 ? "post" : "posts") + " published"; },
+    scheduled: function (n) { return n + " " + (n === 1 ? "post" : "posts") + " scheduled"; },
+    content: function (n) { return n + " " + (n === 1 ? "post" : "posts") + " written"; },
+    employee: function (n) { return n + " team " + (n === 1 ? "change" : "changes"); },
+  };
+
+  function runLabel(g) {
+    if (g.n === 1) return g.message;
+    var phrase = RUN_PHRASE[g.type];
+    return phrase ? phrase(g.n) : g.message + " (+" + (g.n - 1) + " more)";
+  }
+
+  function buildLately(slot, rows) {
+    var log = Array.isArray(rows) ? rows : (rows && rows.activity) || [];
+    var recent = log
+      .filter(function (r) { return r && r.message && !LATELY_SKIP[r.type]; })
+      .reverse();                       // newest first, then group downwards
+    var groups = groupRuns(recent).slice(0, 6);
+    // An empty feed is a real state on day one; removing the section beats
+    // an empty box with a heading over it.
+    if (!groups.length) { slot.remove(); return; }
+
+    slot.innerHTML = "";
+    slot.appendChild(sectionHead("Lately", "The last few things your team did.",
+      linkBtn("All activity →", "#/analytics")));
+
+    var list = HL.el("ul", "lately");
+    groups.forEach(function (g) {
+      var li = HL.el("li", "lat");
+      li.appendChild(HL.el("span", "lat-dot " + (g.type || "")));
+      var body = HL.el("span", "lat-b");
+      body.appendChild(HL.el("b", null, runLabel(g)));
+      body.appendChild(HL.el("span", null, agoLabel(g.at)));
+      li.appendChild(body);
+      list.appendChild(li);
+    });
+    slot.appendChild(list);
   }
 
   /* The workforce, compact. Face, name, and a dot that means what it says. */
@@ -457,7 +559,21 @@
       s.appendChild(document.createTextNode(" " + p.label));
       foot.appendChild(s);
     });
-    if (!foot.children.length) foot.appendChild(HL.el("span", "m-part dim", opt.empty || "Nothing yet"));
+    /* `empty` describes the METRIC being empty, not the breakdown being
+       empty, and conflating the two put "Nothing published yet" directly
+       under a headline of 8 — eight posts, all of them published, so none
+       left scheduled, awaiting or failed and every part suppressed. A card
+       that contradicts its own number in the next line is worse than a card
+       with a blank line, and it was on the first screen of the product.
+
+       So: the fallback only speaks when the headline really is nothing. A
+       card with a real number and no breakdown left to give says what the
+       number means instead. */
+    if (!foot.children.length) {
+      var blank = opt.value === 0 || opt.value === "0" || opt.value === "—" || opt.value == null;
+      foot.appendChild(HL.el("span", "m-part dim",
+        blank ? (opt.empty || "Nothing yet") : (opt.whenAll || "")));
+    }
     c.appendChild(foot);
 
     if (opt.go) c.addEventListener("click", function () { location.hash = opt.go; });
@@ -476,7 +592,7 @@
     grid.appendChild(metricCard({
       label: "Customers", tone: "blue", icon: ICO.user, value: t.leads,
       trend: trendOf(ser, "leads"), go: "#/crm",
-      empty: "No customers yet",
+      empty: "No customers yet", whenAll: "All contacted",
       parts: [
         { value: sumDays(ser, "leads", 7, 0) || null, label: "new this week" },
         { value: t.leadsNew || null, label: "not contacted", tone: t.leadsNew ? "warn" : "" },
@@ -486,7 +602,7 @@
     grid.appendChild(metricCard({
       label: "Bookings", tone: "green", icon: ICO.cal, value: t.appointments,
       trend: trendOf(ser, "appointments"), go: "#/appointments",
-      empty: "No bookings yet",
+      empty: "No bookings yet", whenAll: "All done — none still to come",
       parts: [{ value: t.upcoming || null, label: "still to come" }],
     }));
 
@@ -495,7 +611,7 @@
     grid.appendChild(metricCard({
       label: "Published", tone: "pink", icon: ICO.spark, value: t.postsPublished,
       trend: trendOf(ser, "published"), go: "#/social",
-      empty: "Nothing published yet",
+      empty: "Nothing published yet", whenAll: "All out — nothing queued or waiting",
       parts: [
         { value: t.postsScheduled || null, label: "scheduled" },
         { value: t.drafts || null, label: "awaiting you", tone: t.drafts ? "warn" : "" },
@@ -508,7 +624,7 @@
     grid.appendChild(metricCard({
       label: "Converted", tone: "violet", icon: ICO.trophy,
       value: t.conversion != null ? t.conversion + "%" : "—",
-      go: "#/crm", empty: "No customers to convert yet",
+      go: "#/crm", empty: "No customers to convert yet", whenAll: "Every enquiry closed",
       parts: [
         { value: t.won || null, label: "won" },
         { value: t.leads ? t.leads - t.won : null, label: "still open" },

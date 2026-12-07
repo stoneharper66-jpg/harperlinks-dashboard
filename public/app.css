@@ -3330,7 +3330,13 @@ body { background: var(--bg); }
 .dh-status.idle .dh-dot{background:var(--warn)}
 
 /* ---- the conversation column ---- */
-.d2-chat{display:flex;flex-direction:column;min-height:0}
+/* flex:none matters. The default 0 1 auto let this shrink, and it is the
+   only shrinkable item in a height-locked column — so anything added to the
+   left column squeezed it to zero and the composer floated on top of
+   whatever came next, silently. Now the column overflows honestly instead,
+   which is a bug you can see. The engaged rule below deliberately restores
+   flex:1, because then the transcript DOES need to take the slack. */
+.d2-chat{display:flex;flex-direction:column;min-height:0;flex:none}
 .d2-chat .pbar{margin:0;width:100%;flex:none}
 /* idle: the composer alone. engaged: transcript above it, scrolling. */
 .d2-chat .cc-chat{display:none}
@@ -5668,3 +5674,33 @@ body { background: var(--bg); }
 /* while a save is in flight the whole block stops taking input, so two fast
    clicks can't race each other to a different answer */
 [data-saving]{opacity:.6;pointer-events:none}
+
+/* ==========================================================================
+   LATELY
+   The last few things that happened, under the team on Home. It fills the
+   bottom of that column, which was empty, and answers the one question the
+   rest of the page doesn't: the right rail says what needs YOU, the numbers
+   say how the month went, neither says what anyone actually did.
+
+   Deliberately a list and not cards. Six cards would compete with the
+   metrics opposite; a list reads as a log, which is what it is.
+   ========================================================================== */
+.lately{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.lat{display:flex;align-items:flex-start;gap:10px;padding:9px 2px;
+  border-bottom:1px solid var(--border-soft)}
+.lat:last-child{border-bottom:0}
+.lat-dot{flex:none;width:7px;height:7px;margin-top:6px;border-radius:50%;
+  background:color-mix(in srgb, var(--accent) 45%, transparent)}
+/* the three that mean money or a customer get the full accent */
+.lat-dot.lead,.lat-dot.appointment,.lat-dot.published{background:var(--accent)}
+.lat-b{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  flex:1 1 auto;min-width:0}
+.lat-b b{font-size:13px;font-weight:550;color:var(--text);line-height:1.45;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lat-b span{flex:none;font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+
+@media (max-width:620px){
+  /* the time drops under the line rather than squeezing it to nothing */
+  .lat-b{flex-direction:column;gap:1px}
+  .lat-b b{white-space:normal}
+}
