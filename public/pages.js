@@ -867,10 +867,9 @@
   /* ================= THE TEAM ===============================================
      The same board Team health draws — Harper on top wearing the crown, then
      two, then three, joined by wires — because one product should not have
-     two ways of drawing the same six people. `health-page.js` owns the
-     `hx-*` look; this page borrows it and fills the cards with what the team
-     page is for: whether each one is on, how much rope it has, and when it
-     works.
+     two ways of drawing the same six people. This was the Team health
+     page's board; that page is gone and this one took it over, keeping its
+     five checks inside the sheet a card opens into.
 
      Clicking a card expands it into a full-screen sheet rather than
      navigating. The controls that belong to one employee are the ones in
@@ -885,8 +884,8 @@
     ["sales", "support", "web"],
   ];
 
-  // The wires between rows. Lifted from health-page.js deliberately — the
-  // curve has to match exactly or the two boards look like near-misses.
+  // The wires between rows, inherited from the Team health board this
+  // page absorbed.
   function teamBranch(from, to) {
     var box = HL.el("div", "hx-branch");
     var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -919,7 +918,33 @@
      size, then transformed back onto the card's rectangle for one frame so
      the transition to identity reads as the card expanding. Users who have
      asked for less motion get the end state immediately. */
-  function openSheet(e, fromEl, onChanged) {
+  var CHECK_TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+  var CHECK_DASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>';
+  var CHECK_BANG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6"/><path d="M12 16.5v.5"/></svg>';
+  var CHECK_MARK = { ok: CHECK_TICK, info: CHECK_DASH, bad: CHECK_BANG };
+
+  // The five checks, computed in src/health.js out of stored state, the
+  // working-hours calendar, the guard's ceiling and the activity log. They
+  // used to be a page of their own; they're per-employee facts, so they
+  // live with the employee.
+  function buildChecks(h) {
+    var list = HL.el("ul", "hx-checks mc-checks");
+    (h.checks || []).forEach(function (c) {
+      var li = HL.el("li", "hx-check");
+      li.dataset.tone = c.tone;
+      var ic = HL.el("span", "hx-mark");
+      ic.innerHTML = CHECK_MARK[c.tone] || CHECK_DASH;
+      li.appendChild(ic);
+      var txt = HL.el("span", "hx-check-t");
+      txt.appendChild(HL.el("b", null, c.label));
+      txt.appendChild(HL.el("span", null, c.detail));
+      li.appendChild(txt);
+      list.appendChild(li);
+    });
+    return list;
+  }
+
+  function openSheet(e, fromEl, onChanged, health) {
     var scrim = HL.el("div", "mc-scrim");
     var sheet = HL.el("div", "mc-sheet");
     sheet.setAttribute("role", "dialog");
@@ -1048,6 +1073,16 @@
     sheet.appendChild(HL.el("div", "mc-label", "When it works"));
     sheet.appendChild(hrs);
 
+    /* the five checks */
+    if (health && (health.checks || []).length) {
+      var cl = HL.el("div", "mc-label mc-label-row");
+      cl.appendChild(HL.el("span", null, "How it's doing"));
+      cl.appendChild(HL.el("b", "mc-tally" + (health.needsYou ? " needs" : ""),
+        health.ok + " of " + health.total + " clear"));
+      sheet.appendChild(cl);
+      sheet.appendChild(buildChecks(health));
+    }
+
     /* out */
     var acts = HL.el("div", "mc-acts");
     if (!e.ready) {
@@ -1109,7 +1144,14 @@
   HL.pages.employees = {
     title: "AI Team",
     render: function () {
-      return HL.api("/api/employees").then(function (emps) {
+      return Promise.all([
+        HL.api("/api/employees"),
+        HL.api("/api/team-health").catch(function () { return null; }),
+      ]).then(function (res) {
+        var emps = res[0] || [];
+        var hd = res[1];
+        var healthOf = {};
+        if (hd) (hd.team || []).forEach(function (t) { healthOf[t.id] = t; });
         var root = HL.el("div", "hx hx-team");
 
         var head = HL.el("div", "hx-head");
@@ -1119,10 +1161,15 @@
           "Click anyone to switch them on, set how much they decide alone, and see when they work."));
         head.appendChild(left);
 
+        // The headline is whatever is most worth knowing: if something needs
+        // you, that; otherwise how many are actually on.
+        var needs = hd ? hd.summary.needsYou : 0;
         var on = emps.filter(function (x) { return x.enabled && x.onDuty !== false; }).length;
-        var score = HL.el("div", "hx-score");
-        score.appendChild(HL.el("b", null, String(on)));
-        score.appendChild(HL.el("span", null, "of " + emps.length + " on duty"));
+        var score = HL.el("div", "hx-score" + (needs ? " warn" : ""));
+        score.appendChild(HL.el("b", null, String(needs || on)));
+        score.appendChild(HL.el("span", null, needs
+          ? (needs === 1 ? "needs you" : "need you")
+          : "of " + emps.length + " on duty"));
         head.appendChild(score);
         root.appendChild(head);
 
@@ -1172,15 +1219,19 @@
           });
           card.appendChild(facts);
 
+          var h = healthOf[e.id];
+          if (h && h.needsYou) card.dataset.needs = "1";
+
           var foot = HL.el("div", "hx-foot");
-          foot.appendChild(HL.el("span", "hx-tally", e.ready
-            ? (e.enabled ? "Switched on" : "Switched off")
-            : "Needs setting up"));
-          foot.appendChild(HL.el("span", "hx-go", "Open →"));
+          foot.appendChild(HL.el("span", "hx-tally", h
+            ? h.ok + "/" + h.total + " clear"
+            : (e.ready ? (e.enabled ? "Switched on" : "Switched off") : "Needs setting up")));
+          foot.appendChild(HL.el("span", "hx-go" + (h && h.needsYou ? " hx-go-act" : ""),
+            h && h.needsYou ? "Fix →" : "Open →"));
           card.appendChild(foot);
 
           card.addEventListener("click", function () {
-            openSheet(e, card, function () { HL.navigate(); });
+            openSheet(e, card, function () { HL.navigate(); }, h);
           });
           return card;
         }

@@ -5512,14 +5512,14 @@ body.mc-open{overflow:hidden}
 }
 
 /* ==========================================================================
-   TEAM HEALTH
+   THE TEAM BOARD
    Six identical cards in a 1-2-3 tree. Identical is the whole trick: every
-   card holds exactly five check rows, so the heights match without being
-   forced and the grid reads as a board rather than a pile. The skill editor
-   that used to be here had variable-length chip lists, which is why its
-   cards were all different heights and never looked settled.
+   card the same size holding the same rows is what makes the row read as a
+   board rather than a pile.
 
-   Plain, as asked: white cards, one blue, the dot field showing through.
+   This was the Team health page. That page is gone — its five checks are
+   per-employee facts, so they moved into the sheet a card opens into, and
+   the AI Team page took over the board. One board, one place to go.
    ========================================================================== */
 .hx{display:flex;flex-direction:column;gap:24px}
 
@@ -6275,3 +6275,13 @@ button.appt-dlabel:focus-visible{outline:2px solid var(--accent);outline-offset:
 @media (prefers-reduced-motion:reduce){
   .pbar-mic[data-on]::after{animation:none}
 }
+
+/* ---- the five checks, inside the sheet ---- */
+.mc-label-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.mc-tally{font-size:11.5px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--dim)}
+.mc-tally.needs{color:var(--text)}
+.mc-checks{gap:9px}
+.mc-checks .hx-check{min-height:0}
+/* a card the owner needs to look at carries a heavier edge — the one place
+   on the board where weight means something */
+.hx-team .hx-card[data-needs="1"]{border-color:var(--text)}
