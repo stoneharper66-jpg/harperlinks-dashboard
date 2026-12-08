@@ -2915,19 +2915,19 @@
             // Pipeline value, only from deal values actually recorded.
             var valued = open.filter(function (l) { return l.value != null; });
             var pv = valued.reduce(function (a, l) { return a + l.value; }, 0);
-            var pvBox = HL.el("div", "soc-connect");
-            var pvt = HL.el("div");
-            if (valued.length) {
-              pvt.appendChild(HL.el("b", null, money(pv) + " in open opportunities"));
-              pvt.appendChild(HL.el("p", null, valued.length + " of " + open.length + " open enquiries have a value on them" +
-                (wonValue ? ", and " + money(wonValue) + " has been won." : ". Add values to the rest for a full picture.")));
-            } else {
-              pvt.appendChild(HL.el("b", null, "No deal values recorded yet"));
-              pvt.appendChild(HL.el("p", null, "Open a contact and put a value on the enquiry — pipeline worth is summed " +
-                "from those, never estimated."));
-            }
-            pvBox.appendChild(pvt);
-            v.appendChild(pvBox);
+            /* This was a full-width panel whose entire content, on a new
+               account, was "no deal values recorded yet" — a box explaining
+               an absence, directly under six boxes of numbers. It is a line
+               of fine print now. It still says the same true thing; it just
+               doesn't take the second-most prominent slot on the page to
+               say it. */
+            var pvLine = HL.el("p", "crm-fine");
+            pvLine.textContent = valued.length
+              ? money(pv) + " in open opportunities, from the " + valued.length
+                + " of " + open.length + " enquiries that have a value on them"
+                + (wonValue ? ". " + money(wonValue) + " won so far." : ".")
+              : "Put a value on an enquiry when you quote it and the pipeline total appears here.";
+            v.appendChild(pvLine);
 
             // recommendations from real records
             var rec = HL.el("section", "soc-sec");
@@ -2935,18 +2935,19 @@
             var rl = HL.el("div", "soc-list");
             var items = [];
             var over = allFollowUps(leads).filter(function (f) { return fuBucket(f) === "overdue"; });
-            if (over.length) items.push({ tone: "bad", t: over.length + " follow-up" + (over.length > 1 ? "s are" : " is") + " overdue.", tab: "followups" });
+            if (over.length) items.push({ tone: "bad", t: over.length + " follow-up" + (over.length > 1 ? "s are" : " is") + " overdue.", tab: "followups",
+              who: over.map(function (f) { return f.lead || f; }) });
             var untouched = leads.filter(function (l) {
               return l.status === "new" && !(l.followUps || []).length;
             });
-            if (untouched.length) items.push({ tone: "warn", t: untouched.length + " new enquir" + (untouched.length > 1 ? "ies have" : "y has") + " no follow-up scheduled.", tab: "pipeline" });
+            if (untouched.length) items.push({ tone: "warn", t: untouched.length + " new enquir" + (untouched.length > 1 ? "ies have" : "y has") + " no follow-up scheduled.", tab: "pipeline", who: untouched });
             var stale = leads.filter(function (l) {
               if (["proposal", "negotiation"].indexOf(l.status) < 0) return false;
               var h = (l.history || []).filter(function (x) { return x.to === l.status; }).pop();
               var since = h ? new Date(h.at) : new Date(l.createdAt);
               return Date.now() - since.getTime() > 7 * 86400e3;
             });
-            if (stale.length) items.push({ tone: "warn", t: stale.length + " enquir" + (stale.length > 1 ? "ies have" : "y has") + " sat in Proposal or Negotiation over a week.", tab: "pipeline" });
+            if (stale.length) items.push({ tone: "warn", t: stale.length + " enquir" + (stale.length > 1 ? "ies have" : "y has") + " sat in Proposal or Negotiation over a week.", tab: "pipeline", who: stale });
             // With no leads at all, "every enquiry has a next step" is true
             // but reads as though there are some. Say the plain thing.
             if (!items.length) {
@@ -2957,23 +2958,81 @@
             items.forEach(function (i) {
               var row = HL.el("div", "soc-rec " + i.tone);
               row.appendChild(HL.el("span", "soc-rec-dot"));
-              row.appendChild(HL.el("span", "soc-rec-t", i.t));
-              var b = HL.el("button", "btn ghost sm", "Open");
-              b.addEventListener("click", function () { show(i.tab); });
+              var t = HL.el("span", "soc-rec-t");
+              t.appendChild(HL.el("b", null, i.t));
+              /* Name the people. "24 new enquiries have no follow-up" tells
+                 you a number; "Mia Fletcher, Tom Whitlock and 22 others"
+                 tells you whose morning it is. The list is already in hand —
+                 it is what produced the count. */
+              if (i.who && i.who.length) {
+                var names = i.who.slice(0, 2).map(function (l) { return l.name; }).filter(Boolean);
+                var rest = i.who.length - names.length;
+                if (names.length) {
+                  t.appendChild(HL.el("span", null,
+                    names.join(", ") + (rest > 0 ? " and " + rest + " other" + (rest > 1 ? "s" : "") : "")));
+                }
+              }
+              row.appendChild(t);
+              // Straight to the one person when there is only one of them.
+              var only = i.who && i.who.length === 1 ? i.who[0] : null;
+              var b = HL.el("button", "btn ghost sm", only ? "Open " + (only.name || "") : "Open");
+              b.type = "button";
+              b.addEventListener("click", function () {
+                if (only) openProfile(only, reload); else show(i.tab);
+              });
               row.appendChild(b);
               rl.appendChild(row);
             });
             rec.appendChild(rl);
             v.appendChild(rec);
 
-            var aiNote = HL.el("section", "soc-sec");
-            aiNote.appendChild(HL.el("h3", "soc-h", "AI insights"));
-            var aiList = HL.el("div", "soc-list");
-            var aiRow = HL.el("div", "soc-rec dim");
-            aiRow.appendChild(HL.el("span", null, "Lead summaries and company insights aren't wired up yet. They would live here and in each lead's profile once built."));
-            aiList.appendChild(aiRow);
-            aiNote.appendChild(aiList);
-            v.appendChild(aiNote);
+            /* An "AI insights" heading whose only content was "this isn't
+               wired up yet" has been removed. Two of the five blocks on this
+               page were about things that don't exist, and they were the
+               first thing a new customer read. The absence is still honest
+               where it belongs — inside a lead's profile, where the summary
+               would actually appear — rather than as a section heading on
+               the page you open every morning. */
+
+            /* ---- and the thing that was missing: people ----
+               The overview showed six numbers, two apologies and not one
+               customer. These are the real records, newest first, and
+               clicking one opens the same profile the contacts table does. */
+            if (leads.length) {
+              var recent = leads.slice().sort(function (a, b) {
+                return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+              }).slice(0, 6);
+
+              var lat = HL.el("section", "soc-sec");
+              var lh = HL.el("div", "crm-lat-h");
+              lh.appendChild(HL.el("h3", "soc-h", "Latest enquiries"));
+              var allBtn = HL.el("button", "btn ghost sm", "See all " + leads.length + " \u2192");
+              allBtn.type = "button";
+              allBtn.addEventListener("click", function () { show("contacts"); });
+              lh.appendChild(allBtn);
+              lat.appendChild(lh);
+
+              var list = HL.el("div", "crm-lat");
+              recent.forEach(function (l) {
+                var row = HL.el("button", "crm-lat-row");
+                row.type = "button";
+                var ini = (l.name || "?").trim().charAt(0).toUpperCase();
+                row.appendChild(HL.el("span", "crm-lat-av", ini));
+                var mid = HL.el("span", "crm-lat-m");
+                mid.appendChild(HL.el("b", null, l.name || "Unnamed enquiry"));
+                var sub = [l.note, l.email, l.phone].filter(Boolean)[0] || "No details yet";
+                mid.appendChild(HL.el("span", null, sub));
+                row.appendChild(mid);
+                var st = HL.el("span", "crm-lat-st");
+                st.textContent = STAGE_LABEL[l.status] || HL.stageLabel(l.status || "new");
+                row.appendChild(st);
+                row.appendChild(HL.el("span", "crm-lat-when", timeAgo(l.createdAt)));
+                row.addEventListener("click", function () { openProfile(l, reload); });
+                list.appendChild(row);
+              });
+              lat.appendChild(list);
+              v.appendChild(lat);
+            }
 
             return v;
           }

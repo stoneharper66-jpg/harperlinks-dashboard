@@ -6631,3 +6631,51 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
   .set-nav-h{width:100%;padding:6px 4px 2px}
   .set-pane{min-height:0}
 }
+
+/* ==========================================================================
+   CUSTOMERS — a page you can work from
+   "I have no absolute clue how to use it." The Overview showed six numbers,
+   a panel explaining that no deal values existed, and a panel explaining
+   that AI insights weren't built — and not one customer. It reported on a
+   list it never showed you.
+
+   It leads with what needs you, names the people in it, and then shows the
+   actual enquiries, newest first, each one opening the profile. The numbers
+   stay; they are just no longer the entire page.
+   ========================================================================== */
+.crm-fine{margin:-4px 0 4px;font-size:12.5px;line-height:1.5;color:var(--dim)}
+
+.crm-lat-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.crm-lat{display:flex;flex-direction:column;border:1px solid var(--border);
+  border-radius:var(--r-lg);overflow:hidden;background:var(--panel);
+  box-shadow:var(--sheen),var(--e-card)}
+.crm-lat-row{display:flex;align-items:center;gap:12px;width:100%;
+  padding:11px 14px;border:0;border-bottom:1px solid var(--border-soft);
+  background:none;font:inherit;text-align:left;cursor:pointer;
+  transition:background var(--t-1)}
+.crm-lat-row:last-child{border-bottom:0}
+.crm-lat-row:hover{background:var(--ink-soft)}
+.crm-lat-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+.crm-lat-av{flex:none;display:grid;place-items:center;width:32px;height:32px;
+  border-radius:50%;background:color-mix(in srgb, var(--accent) 12%, transparent);
+  color:var(--accent-ink);font-size:13px;font-weight:700}
+.crm-lat-m{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;gap:1px}
+.crm-lat-m b{font-size:13.5px;font-weight:650;color:var(--text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crm-lat-m span{font-size:12px;color:var(--dim);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crm-lat-st{flex:none;padding:3px 9px;border-radius:var(--r-pill);
+  background:var(--ink-soft);color:var(--dim);font-size:11px;font-weight:700}
+.crm-lat-when{flex:none;font-size:11.5px;color:var(--dim);
+  font-variant-numeric:tabular-nums;min-width:62px;text-align:right}
+
+/* the attention row now carries a name under its headline */
+.soc-rec-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.soc-rec-t b{font-size:13.5px;font-weight:650;color:var(--text)}
+.soc-rec-t span{font-size:12px;color:var(--dim);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+@media (max-width:620px){
+  .crm-lat-st,.crm-lat-when{display:none}
+}
