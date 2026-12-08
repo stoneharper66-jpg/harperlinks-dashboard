@@ -4099,14 +4099,42 @@
           barActions.appendChild(openB);
         } else {
           addr.textContent = "No website yet";
+          /* This used to be a centred icon and a paragraph in the middle of
+             a 580px-tall empty stage — the biggest thing on the page was
+             the nothing. The stage is a preview, so it previews: the four
+             sections the AI writes, in order, at page scale. The sentence
+             listing them was doing that job in prose, which is a worse way
+             to show a layout. */
           var empty = HL.el("div", "wempty");
-          empty.innerHTML =
-            '<div class="we-ic">◧</div>' +
-            "<h3>Let's build you a website</h3>" +
-            "<p>Your AI team writes the whole thing — hero, what you do, why people choose you, how to reach you — using what it knows about your business. About a minute.</p>";
+          var mock = HL.el("div", "we-mock");
+          mock.setAttribute("aria-hidden", "true");
+          [["hero", "Hero"], ["", "What you do"], ["", "Why people choose you"],
+           ["", "How to reach you"]].forEach(function (s) {
+            var sec = HL.el("div", "wm-sec " + s[0]);
+            sec.appendChild(HL.el("span", "wm-tag", s[1]));
+            sec.appendChild(HL.el("span", "wm-l a"));
+            sec.appendChild(HL.el("span", "wm-l b"));
+            mock.appendChild(sec);
+          });
+          empty.appendChild(mock);
+
+          var say = HL.el("div", "we-say");
+          say.appendChild(HL.el("h3", null, "Let's build you a website"));
+          say.appendChild(HL.el("p", null,
+            "Your AI team writes all four sections using what it already knows about " +
+            (profile && profile.name ? profile.name : "your business") + ". About a minute."));
           var mk = HL.el("button", "btn", "Build it now");
           mk.addEventListener("click", function () { askAI("Build me a website for my business"); });
-          empty.appendChild(mk);
+          say.appendChild(mk);
+          /* The question everyone has before pressing a button labelled
+             "build my website" is whether it goes out in public. */
+          say.appendChild(HL.el("span", "we-fine", "Nothing goes live until you press publish."));
+          empty.appendChild(say);
+          /* The stage is min(62vh,580px) because that's a sensible size for
+             a website preview. There's no website to preview here, so it
+             sizes to its contents instead of holding 200px of empty grey
+             open under the pitch. */
+          viewport.classList.add("is-empty");
           viewport.appendChild(empty);
         }
         root.appendChild(stage);
@@ -4226,17 +4254,24 @@
         askForm.appendChild(askBtn);
         askWrap.appendChild(askForm);
 
-        var chips = HL.el("div", "wchips");
-        (isBuilt
-          ? ["Make the hero darker", "Add our opening hours", "Add a contact section", "Make it feel more premium"]
-          : ["Build me a website", "Build a one-page site with my services", "Make me a landing page for bookings"]
-        ).forEach(function (t) {
-          var c = HL.el("button", "wchip-s", t);
-          c.type = "button";
-          c.addEventListener("click", function () { askAI(t); });
-          chips.appendChild(c);
-        });
-        askWrap.appendChild(chips);
+        /* Suggestions only when there's a site to change. The three on the
+           empty state were "Build me a website", "Build a one-page site with
+           my services" and "Make me a landing page for bookings" — three
+           wordings of the button already sitting above them, so the page
+           offered one action four times. Once a site exists the suggestions
+           are four genuinely different edits, which is when a suggestion
+           earns its place. */
+        if (isBuilt) {
+          var chips = HL.el("div", "wchips");
+          ["Make the hero darker", "Add our opening hours", "Add a contact section", "Make it feel more premium"]
+          .forEach(function (t) {
+            var c = HL.el("button", "wchip-s", t);
+            c.type = "button";
+            c.addEventListener("click", function () { askAI(t); });
+            chips.appendChild(c);
+          });
+          askWrap.appendChild(chips);
+        }
         root.appendChild(askWrap);
 
         var busy = false;

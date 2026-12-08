@@ -6938,3 +6938,56 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
    number onto its own line here — three lines of 20px, which is where the
    90px came from. Inline is what a tally needs. */
 .ana-tally b{display:inline}
+
+/* ========================= WEBSITE =========================
+   The empty state was a 580px stage holding a centred icon, two
+   sentences and a button — the largest element on the page was the
+   absence of a website. It shows the shape of what gets built now:
+   the four sections, in order, at page scale, next to the pitch. */
+.wview.is-empty{height:auto}
+.wview.is-empty .wempty{position:relative;inset:auto;min-height:340px}
+.wempty{
+  position:absolute;inset:0;z-index:4;
+  /* flex-direction MUST be stated: the earlier .wempty rule sets column,
+     and column + wrap wraps into extra COLUMNS, which put the mock and the
+     pitch side by side but each centred in its own column — diagonally
+     offset from each other, which looked like a broken centre. */
+  display:flex;flex-direction:row;align-items:center;justify-content:center;
+  gap:clamp(20px,3.5vw,44px);flex-wrap:wrap;align-content:center;
+  padding:28px clamp(18px,3vw,40px);text-align:left;
+  background:var(--bg)}
+
+/* the miniature page */
+.we-mock{
+  flex:none;width:224px;display:flex;flex-direction:column;gap:7px;
+  padding:9px;border-radius:10px;background:var(--panel);
+  border:1px solid var(--border);
+  box-shadow:0 18px 44px rgba(14,17,22,.10)}
+.wm-sec{
+  position:relative;border-radius:6px;background:var(--bg);
+  padding:9px 10px 11px;display:flex;flex-direction:column;gap:5px}
+.wm-sec.hero{background:var(--accent);padding-top:14px;padding-bottom:16px}
+.wm-tag{
+  font-size:8.5px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--dim)}
+.wm-sec.hero .wm-tag{color:rgba(255,255,255,.92)}
+/* two placeholder text lines per section, so it reads as a page and not
+   as a list of boxes */
+.wm-l{display:block;height:3px;border-radius:2px;background:var(--border)}
+.wm-l.a{width:84%}
+.wm-l.b{width:52%}
+.wm-sec.hero .wm-l{background:rgba(255,255,255,.42);height:4px}
+
+.we-say{flex:1 1 300px;min-width:230px;max-width:360px}
+.we-say h3{margin:0 0 8px;font-size:22px;letter-spacing:-.02em;line-height:1.2}
+.we-say p{margin:0 0 18px;color:var(--muted);font-size:13.5px;line-height:1.6}
+.we-say .btn{padding:11px 22px}
+.we-fine{display:block;margin-top:12px;font-size:12px;color:var(--dim)}
+
+/* stacked on narrow: the mock goes first, it's the explanation */
+@media (max-width:640px){
+  .wempty{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;
+    gap:22px;overflow:auto}
+  .we-mock{width:188px}
+  .we-say{text-align:center;max-width:none}
+}
