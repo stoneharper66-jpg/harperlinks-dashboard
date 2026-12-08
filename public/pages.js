@@ -4713,6 +4713,38 @@
             var total = (stats.series || []).reduce(function (n, d) {
               return n + keys.reduce(function (m, k) { return m + (Number(d[k]) || 0); }, 0);
             }, 0);
+            /* The period total, per series, next to the title. A month that
+               arrived in one burst is a flat line with one spike, and the
+               shape alone tells you nothing — "24 leads · 7 appointments"
+               does, whatever the line is doing. Counted from the same
+               series the chart draws, so the two can't disagree. */
+            if (total > 0) {
+              var sums = keys.map(function (k) {
+                return (stats.series || []).reduce(function (n, d) { return n + (Number(d[k]) || 0); }, 0);
+              });
+              /* Appended to the panel, NOT into .panel-head — the head is a
+                 flex row holding the title and its hint, and dropping a
+                 third item in made it wrap and left a stray dashed swatch
+                 sitting above the title. It belongs above the chart anyway:
+                 the totals are what the chart is of. */
+              var tally = HL.el("div", "ana-tally");
+              keys.forEach(function (k, i) {
+                var t = HL.el("span");
+                var dot = HL.el("i");
+                dot.style.background = colors[i];
+                dot.style.color = colors[i];
+                /* "dsh", not "dash" — bare .dash is the page wrapper
+                   (max-width, column flex, padding-bottom:72px), so a
+                   2px swatch wearing it rendered 78px tall and stretched
+                   the whole row. */
+                if (i) dot.className = "dsh";
+                t.appendChild(dot);
+                t.appendChild(HL.el("b", null, sums[i].toLocaleString("en-AU")));
+                t.appendChild(document.createTextNode(" " + labels[i].toLowerCase()));
+                tally.appendChild(t);
+              });
+              panel.appendChild(tally);
+            }
             if (total > 0) {
               panel.appendChild(HL.lineChart(stats.series, keys, colors));
               panel.appendChild(HL.legend(labels, colors));

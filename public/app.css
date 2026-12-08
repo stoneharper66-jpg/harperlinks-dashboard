@@ -6899,3 +6899,42 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
 .bill-plan .btn,
 .bill-plan .btn:not(.ghost):not(.danger){
   font-size:12.5px;padding:10px 10px;white-space:nowrap}
+
+/* ==========================================================================
+   ANALYTICS
+   The charts were readable but silent: a month that arrived in one burst
+   is a flat line with a single spike, and the shape alone says nothing.
+   Each panel now carries its period totals beside the title, and every
+   chart marks its busiest day with the number — so a quiet chart still
+   tells you what happened.
+   ========================================================================== */
+/* Plain inline text rather than nested flex. As a flex row of flex items
+   the line kept cross-sizing to 90px for one row of 23px type — not worth
+   chasing when the thing is literally a sentence with two coloured dashes
+   in it. inline-block swatches sit on the text baseline and the row is the
+   height of its line, which is what it should have been. */
+.ana-tally{padding:2px 18px 10px;line-height:1.6;font-size:12.5px;color:var(--dim)}
+.ana-tally span{margin-right:18px;white-space:nowrap}
+.ana-tally b{font-family:var(--head);font-size:15px;font-weight:750;
+  letter-spacing:-0.015em;color:var(--text);margin-right:3px}
+.ana-tally i{display:inline-block;width:16px;height:2px;border-radius:1px;
+  vertical-align:middle;margin-right:7px}
+/* The dashed swatch WAS a zero-height inline-block with a dashed
+   border-top. Its computed height was 0px and it rendered at 78px, which
+   is where the whole row's mystery height came from — a zero-height
+   inline-block is not a shape a layout engine owes you anything sensible
+   for. It is a normal 2px box with a repeating gradient painted into it
+   now: same dashes, real box. */
+.ana-tally i.dsh{
+  height:2px;border:0;
+  background-image:repeating-linear-gradient(90deg,
+    currentColor 0 4px, transparent 4px 7px) !important}
+
+/* the two chart panels were taller than their content needed */
+.ana-two .panel-body{padding-top:4px}
+.chart-wrap{margin-top:2px}
+
+/* `b` is set to display:block by several card rules, which broke every
+   number onto its own line here — three lines of 20px, which is where the
+   90px came from. Inline is what a tally needs. */
+.ana-tally b{display:inline}

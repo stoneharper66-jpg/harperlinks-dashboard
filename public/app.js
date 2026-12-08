@@ -494,6 +494,25 @@
         + (DASH[ki % 4] ? ' stroke-dasharray="' + DASH[ki % 4] + '"' : "") + "/>";
     });
 
+    /* Mark the busiest day. On a real account the line carries the story,
+       but a quiet month is mostly a flat zero with one spike — and a spike
+       with no number on it is a shape, not a fact. The peak gets its value
+       printed above it so the chart says something either way. */
+    if (max > 0 && series.length) {
+      var pk = 0;
+      series.forEach(function (d, i) {
+        var tot = keys.reduce(function (m, k) { return m + (Number(d[k]) || 0); }, 0);
+        var best = keys.reduce(function (m, k) { return m + (Number(series[pk][k]) || 0); }, 0);
+        if (tot > best) pk = i;
+      });
+      var px = L + pk * stepX;
+      var py = yOf(max);
+      var anchor = px > W - 60 ? "end" : px < L + 40 ? "start" : "middle";
+      svg += '<text x="' + px.toFixed(1) + '" y="' + Math.max(10, py - 6).toFixed(1) + '"'
+        + ' text-anchor="' + anchor + '" font-size="11" font-weight="700"'
+        + ' fill="' + colors[0] + '">' + max + "</text>";
+    }
+
     // the ends of the period, so the x axis means something
     var fmt = function (d) {
       if (!d) return "";
