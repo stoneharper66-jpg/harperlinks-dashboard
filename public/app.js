@@ -442,29 +442,61 @@
   };
 
   // Simple multi-series SVG line chart from /api/stats series.
+  /* A line chart you can actually read a number off.
+     It was drawing its gridlines in rgba(255,255,255,.06) — a dark-theme
+     leftover, so on a white page there were no gridlines at all, just two
+     lines floating in space with no scale and no dates. It now carries the
+     peak value, a zero line, and the first and last day, which is the
+     minimum needed to answer "how many, and when". */
   HL.lineChart = function (series, keys, colors, height) {
-    var W = 720, H = height || 180, PAD = 8;
+    var W = 720, H = height || 190;
+    var L = 30, R = 10, T = 12, B = 22;        // room for the labels
     var max = 1;
     series.forEach(function (d) { keys.forEach(function (k) { if (d[k] > max) max = d[k]; }); });
-    var stepX = (W - PAD * 2) / Math.max(1, series.length - 1);
-    var svg = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="chart">';
-    // gridlines
-    for (var g = 1; g <= 3; g++) {
-      var gy = PAD + ((H - PAD * 2) / 4) * g;
-      svg += '<line x1="' + PAD + '" y1="' + gy + '" x2="' + (W - PAD) + '" y2="' + gy + '" stroke="rgba(255,255,255,.06)" stroke-width="1"/>';
-    }
+    // a round number above the peak, so the top label is a figure a person
+    // would say out loud rather than whatever the busiest day happened to be
+    var step = Math.pow(10, Math.floor(Math.log10(max)));
+    var top = Math.ceil(max / step) * step;
+    if (top < 2) top = 2;
+
+    var plotW = W - L - R, plotH = H - T - B;
+    var stepX = plotW / Math.max(1, series.length - 1);
+    var yOf = function (v) { return T + plotH - (v / top) * plotH; };
+
+    var svg = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:auto;display:block"'
+      + ' role="img" aria-label="' + keys.join(" and ") + ' per day, peak ' + max + '">';
+
+    // gridlines at 0, half and the top — visible, and labelled at the ends
+    [0, top / 2, top].forEach(function (v) {
+      var y = yOf(v);
+      svg += '<line x1="' + L + '" y1="' + y.toFixed(1) + '" x2="' + (W - R) + '" y2="' + y.toFixed(1)
+        + '" stroke="var(--border)" stroke-width="1"' + (v === 0 ? "" : ' stroke-dasharray="3 4"') + "/>";
+      svg += '<text x="' + (L - 7) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end"'
+        + ' font-size="10" fill="var(--dim)">' + (Number.isInteger(v) ? v : v.toFixed(1)) + "</text>";
+    });
+
     keys.forEach(function (k, ki) {
       var pts = series.map(function (d, i) {
-        var x = PAD + i * stepX;
-        var y = H - PAD - (d[k] / max) * (H - PAD * 2 - 14);
-        return x.toFixed(1) + "," + y.toFixed(1);
+        return (L + i * stepX).toFixed(1) + "," + yOf(Number(d[k]) || 0).toFixed(1);
       });
-      svg += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + colors[ki] + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
-      // area fill for first series
       if (ki === 0) {
-        svg += '<polygon points="' + PAD + "," + (H - PAD) + " " + pts.join(" ") + " " + (W - PAD) + "," + (H - PAD) + '" fill="' + colors[ki] + '" opacity="0.07"/>';
+        svg += '<polygon points="' + L + "," + yOf(0) + " " + pts.join(" ") + " "
+          + (W - R) + "," + yOf(0) + '" fill="' + colors[ki] + '" opacity="0.08"/>';
       }
+      svg += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + colors[ki]
+        + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
     });
+
+    // the ends of the period, so the x axis means something
+    var fmt = function (d) {
+      if (!d) return "";
+      var dt = new Date(d);
+      return isNaN(dt) ? "" : dt.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    };
+    var first = fmt(series[0] && series[0].day), last = fmt(series[series.length - 1] && series[series.length - 1].day);
+    if (first) svg += '<text x="' + L + '" y="' + (H - 6) + '" font-size="10" fill="var(--dim)">' + first + "</text>";
+    if (last) svg += '<text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end" font-size="10" fill="var(--dim)">' + last + "</text>";
+
     svg += "</svg>";
     var wrap = HL.el("div", "chart-wrap");
     wrap.innerHTML = svg;

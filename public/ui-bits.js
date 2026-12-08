@@ -483,14 +483,22 @@
       if (fileInput) fileInput.click();
     }
 
+    /* The "@" button is gone from the bar. Addressing a turn to one employee
+       is still possible — typing @ in the field opens the same menu, which
+       is where anyone who wants it will look — but as a permanent button it
+       sat next to the paperclip and the mic meaning something completely
+       different from both, and most messages are for the whole team anyway.
+       The element stays so every reference to `plus` keeps working; it is
+       simply never shown. */
     var plus = HL.el("button", "pbar-tool");
     plus.type = "button";
+    plus.hidden = true;
     plus.setAttribute("aria-label", "Choose who answers");
     plus.innerHTML = ICONS.at;
     // No sources at all means this chat is already somebody's — an employee's
     // own workspace. A button that can only ever say "no matches" doesn't ship.
     // (An empty array that fills from the server later is still a list.)
-    if (!o.sources) plus.hidden = true;
+    // (kept hidden above regardless; typing "@" still opens the menu)
     plus.addEventListener("mousedown", function (e) { e.preventDefault(); });
     plus.addEventListener("click", function () {
       if (openKind) { closeMenu(); return; }
@@ -770,7 +778,15 @@
       if (!effortPane) return;
       effortLevel.textContent = effort.name;
       effortPane._blurb.textContent = effort.blurb || "";
-      effortFill.style.width = i === efforts.length - 1 ? "100%" : "calc(" + stepAt(i) + " + 7px)";
+      /* scaleX, not width. Animating width here could be left stranded
+         mid-transition — the pane is shown and hidden as the menu opens, and
+         an interrupted width transition kept reporting the old value forever,
+         so the bar stopped matching the thumb. A transform cannot get stuck
+         that way, and it doesn't make the browser re-lay-out the track on
+         every frame either. The fill is full width and scaled down. */
+      var tw = effortTrack.clientWidth || 1;
+      var want = 11 + (tw - 22) * (i / Math.max(1, efforts.length - 1)) + 7;
+      effortFill.style.transform = "scaleX(" + Math.min(1, want / tw).toFixed(4) + ")";
       effortThumb.style.left = stepAt(i);
       effortPane.toggleAttribute("data-top", top);
       /* The level drives the look: the fill deepens step by step rather than

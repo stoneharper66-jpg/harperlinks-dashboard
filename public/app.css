@@ -5853,13 +5853,16 @@ body.mc-open{overflow:hidden}
     color-mix(in srgb, var(--accent) 45%, #FFFFFF),
     var(--eff-end, var(--accent)));
   transition:width 320ms var(--ease-out), background 320ms var(--ease)}
-.pbar-eff[data-level="0"]{--eff-end:#7FB6F5}
-.pbar-eff[data-level="1"]{--eff-end:#3F93F0}
-.pbar-eff[data-level="2"]{--eff-end:#0071E3}
-.pbar-eff[data-level="3"]{--eff-end:#0A5FBF}
-.pbar-eff[data-level="4"]{--eff-end:#00336B}
-.pbar-eff[data-level="3"] .pbar-eff-level{color:#0A5FBF}
-.pbar-eff[data-level="4"] .pbar-eff-level{color:#00336B}
+/* Two ramps, not one. --eff-end is a FILL and can be as pale as it likes;
+   --eff-ink is the same step made readable, because the level name and the
+   live tick are TEXT. Using the fill for both meant Low rendered its own
+   label in #7FB6F5 — 2.48:1 on white, which is unreadable. */
+.pbar-eff[data-level="0"]{--eff-end:#8FC2F7;--eff-ink:#0A63C9}
+.pbar-eff[data-level="1"]{--eff-end:#4D9BF0;--eff-ink:#0A63C9}
+.pbar-eff[data-level="2"]{--eff-end:#0071E3;--eff-ink:#0A63C9}
+.pbar-eff[data-level="3"]{--eff-end:#0A5FBF;--eff-ink:#0A5098}
+.pbar-eff[data-level="4"]{--eff-end:#00336B;--eff-ink:#00336B}
+.pbar-eff .pbar-eff-level{color:var(--eff-ink, var(--text))}
 
 /* the stops, sunk into the track */
 .pbar-eff-dot{width:3px;height:3px;margin:-1.5px 0 0 -1.5px;
@@ -5881,7 +5884,7 @@ body.mc-open{overflow:hidden}
 .pbar-eff[data-level="2"] .pbar-eff-ticks span:nth-child(3),
 .pbar-eff[data-level="3"] .pbar-eff-ticks span:nth-child(4),
 .pbar-eff[data-level="4"] .pbar-eff-ticks span:nth-child(5){
-  color:var(--eff-end, var(--accent));font-weight:800}
+  color:var(--eff-ink, var(--accent));font-weight:800}
 
 /* ---- stepping up into the expensive end ---- */
 .pbar-eff.is-boost .pbar-eff-thumb{animation:effPulse 620ms var(--ease-out)}
@@ -6285,3 +6288,131 @@ button.appt-dlabel:focus-visible{outline:2px solid var(--accent);outline-offset:
 /* a card the owner needs to look at carries a heavier edge — the one place
    on the board where weight means something */
 .hx-team .hx-card[data-needs="1"]{border-color:var(--text)}
+/* ==========================================================================
+   PLAIN
+   Two changes Stone asked for across the whole app, both subtractive.
+
+   THE BACKGROUND. The dot field and the radial wash behind it are gone on
+   every page. They were the last decorative layer left and he's right that
+   they were doing more harm than good on a product whose whole job is to
+   be readable — a flat surface lets the white cards and the one blue carry
+   the page on their own.
+
+   THE BUTTONS. --grad was a three-stop blue, so every filled button, every
+   sent message and every progress bar had a fade across it. It is one flat
+   colour now. Redefining the token rather than editing ~14 call sites means
+   nothing can be left behind still fading, and the places that clip it to
+   text still work — a solid colour clipped to text is just that colour.
+   ========================================================================== */
+:root{
+  --grad:#0071E3;
+}
+
+/* no texture, no wash, no per-page tint */
+.os-main::before,
+.os-main::after{ display:none !important }
+.os-main{ background-image:none !important; background:var(--bg) }
+body[data-page]{ --pg-a:transparent; --pg-b:transparent }
+
+/* a flat button still has to answer when you press it — the hover was a
+   background-position slide, which does nothing once there's nothing to
+   slide, so the feedback moves to the surface and the lift */
+.btn:not(.ghost):not(.danger):hover{ background:#0A63C9 }
+.btn:not(.ghost):not(.danger):active{ background:#0A5098 }
+
+/* a caret while the answer is being typed out, so a pause reads as "still
+   coming" rather than "that's all there is" */
+.msg.bot.typing::after{
+  content:"";display:inline-block;width:2px;height:1em;margin-left:2px;
+  vertical-align:-0.15em;background:var(--accent);
+  animation:msgCaret 1s steps(2,start) infinite}
+@keyframes msgCaret{0%,50%{opacity:1}50.01%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){ .msg.bot.typing::after{display:none} }
+
+/* ==========================================================================
+   THE CHAT, LOOKING LIKE A CHAT
+   Bubbles first. The bot's reply was a bare block of text on the page
+   background, so a conversation read as one long column with the user's
+   messages the only thing that looked like a message. Both sides are
+   bubbles now — the bot on a white card with a hairline, the user in flat
+   blue — and both get a tail on the corner nearest their own side, which is
+   what makes a transcript scannable without reading any of it.
+   ========================================================================== */
+.msg{max-width:min(78%,640px);padding:11px 15px;border-radius:16px;
+  font-size:14.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.msg.bot{align-self:flex-start;background:var(--panel);color:var(--text);
+  border:1px solid var(--border);border-bottom-left-radius:6px;
+  box-shadow:var(--sheen),0 1px 2px rgba(0,0,0,.05)}
+.msg.user{align-self:flex-end;background:var(--accent);color:var(--on-accent);
+  border:1px solid transparent;border-bottom-right-radius:6px;
+  box-shadow:0 2px 8px -2px color-mix(in srgb, var(--accent) 45%, transparent)}
+.msg .small{display:block;margin-top:6px;font-size:12.5px;color:var(--dim)}
+.msg.user .small{color:color-mix(in srgb, #FFFFFF 82%, var(--accent))}
+
+/* ---- the bar ----
+   Deeper, calmer, and the focus state is the field itself rather than a
+   glow sitting outside it — which is what made it feel like a widget pasted
+   on top of the page instead of part of it. */
+.pbar-field{
+  border-radius:20px;
+  border:1px solid var(--border);
+  background:var(--panel);
+  box-shadow:var(--sheen),0 1px 2px rgba(0,0,0,.04),0 8px 24px -12px rgba(0,0,0,.14);
+  transition:border-color var(--t-2),box-shadow var(--t-2)}
+.pbar-field:focus-within{
+  border-color:var(--accent);
+  box-shadow:var(--sheen),0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent),
+             0 10px 28px -12px color-mix(in srgb, var(--accent) 40%, transparent)}
+.pbar-input::placeholder{color:var(--dim)}
+
+/* the controls read as one set: same height, same radius, same gap */
+.pbar-tool,.pbar-pick{height:34px;border-radius:11px}
+.pbar-bar{gap:7px}
+
+/* the chart under the four numbers on Home */
+.d2-chart{display:flex;flex-direction:column;gap:10px;padding:16px 18px 14px;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);
+  box-shadow:var(--sheen),var(--e-card)}
+.d2-chart .sec-h{margin:0}
+.d2-chart-empty{margin:0;font-size:12.5px;line-height:1.55;color:var(--dim)}
+
+/* ---- the setup checklist, now on the assistant ---- */
+.fab-badge{position:absolute;top:-4px;right:-4px;min-width:21px;height:21px;
+  display:grid;place-items:center;padding:0 5px;border-radius:var(--r-pill);
+  background:var(--accent);color:var(--on-accent);
+  font-family:var(--head);font-size:11px;font-weight:700;letter-spacing:-0.01em;
+  border:2px solid var(--bg);pointer-events:none;z-index:2}
+.ap-setup{padding:10px 12px 0;flex:none}
+.ap-setup .setup{margin:0}
+.ap-setup .setup-h{padding:10px 12px}
+
+/* ---- the left column follows you ----
+   With the team strip gone, the greeting and composer are short next to a
+   long rail, which left most of the column empty on a tall screen. Sticky
+   rather than filled: the thing you came to use stays in reach while the
+   numbers scroll past it, and nothing had to be invented to plug a gap. */
+@media (min-width:901px){
+  .dash2:not(.engaged) .d2-left{position:sticky;top:12px;align-self:start}
+}
+/* two pills were landing one per row by a few pixels */
+.today-cell{padding:8px 13px}
+.today-cell b{font-size:16px}
+
+/* the fill is full width and scaled, so it can never be stranded mid-width */
+.pbar-eff-fill{width:100%;transform-origin:left center;
+  transition:transform 320ms var(--ease-out), background 320ms var(--ease)}
+
+/* ---- the slider moves in steps, instantly ----
+   The fill and the thumb both carried a position transition, and both kept
+   getting stranded: the computed value stayed at the previous step while
+   the inline style said the new one, so the bar stopped lining up with its
+   own handle. getAnimations() showed nothing running, and setting the same
+   value with transitions off applied it immediately — the transition was
+   simply never completing, almost certainly because the pane is shown and
+   hidden by the menu around the moment the value changes.
+
+   A five-stop control does not need to glide between stops, and a slider
+   that lies about where it is beats one that slides. Position is exact and
+   instant; the colour still eases, and the Ultracode pulse still plays. */
+.pbar-eff-fill{transition:background 320ms var(--ease)}
+.pbar-eff-thumb{transition:box-shadow 320ms var(--ease)}

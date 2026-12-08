@@ -71,6 +71,68 @@
       return el;
     }
 
+    /* The reply arrives whole — the engine is a non-streaming call, so there
+       is a single moment where a finished paragraph appears from nothing.
+       Typing it out word by word is honest about that (the words are the
+       real answer, already decided) and makes a long reply readable as it
+       lands instead of as a wall.
+
+       Word by word rather than character by character: characters look like
+       a teletype and take far too long on a 600-word answer. The pace eases
+       off as the message grows, so a short reply feels deliberate and a long
+       one doesn't outstay its welcome.
+
+       It is interruptible. The returned handle has finish(), which the stop
+       button and a second send both call — nobody should have to watch an
+       animation to get to their own conversation. */
+    var typingNow = null;
+
+    function typeMsg(text) {
+      if (typingNow) typingNow.finish();
+      var el = HL.el("div", "msg bot typing");
+      scroll.appendChild(el);
+
+      var reduce = window.matchMedia
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // One chunk per word, keeping the whitespace so the text reflows
+      // exactly as it would have if it had been set all at once.
+      var parts = String(text).match(/\S+\s*/g) || [text];
+      if (reduce || parts.length <= 1) {
+        el.textContent = text;
+        el.classList.remove("typing");
+        scroll.scrollTop = scroll.scrollHeight;
+        return { finish: function () {} };
+      }
+
+      var i = 0, timer = null, done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        el.textContent = text;
+        el.classList.remove("typing");
+        scroll.scrollTop = scroll.scrollHeight;
+        if (typingNow && typingNow.el === el) typingNow = null;
+      }
+      function step() {
+        if (done) return;
+        el.textContent += parts[i++];
+        // follow the text down only while the reader is already at the
+        // bottom, so scrolling up to re-read something isn't yanked back
+        var atBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 60;
+        if (atBottom) scroll.scrollTop = scroll.scrollHeight;
+        if (i >= parts.length) { finish(); return; }
+        // ~18 words/second at the start, easing toward ~45 for a long answer
+        var pace = Math.max(22, 58 - parts.length * 0.35);
+        // a beat at the end of a sentence, the way a person reads
+        if (/[.!?]\s*$/.test(parts[i - 1])) pace += 180;
+        timer = setTimeout(step, pace);
+      }
+      step();
+      typingNow = { el: el, finish: finish };
+      return typingNow;
+    }
+
     /* The thread this panel is talking in. Stable (per employee, not per page
        load), so the conversation is still there after a refresh. */
     var thread = opts.thread || opts.employee || "main";
@@ -341,6 +403,10 @@
     var firstSent = false;
     function send(text, addressed, modelId, effortId, attachments) {
       if (sending || !text.trim()) return;
+      // Asking the next question finishes the last answer instantly. Waiting
+      // for an animation to catch up before you can read what it said is the
+      // fastest way to make a nice effect annoying.
+      if (typingNow) typingNow.finish();
       sending = true;
       if (!firstSent) {
         firstSent = true;
@@ -375,6 +441,7 @@
         stopped = true;
         if (ctrl) ctrl.abort();
         live.stopHere();
+        if (typingNow) typingNow.finish();
         addMsg("bot", "Stopped. Anything already underway will still finish.");
         settled = true;
         benchStatus(false);
@@ -401,7 +468,7 @@
         });
         if (nav && HL.buddy) HL.buddy.goToPage(nav.page, nav.why);
         else if (nav) location.hash = "#/" + nav.page;
-        if (out.reply) addMsg("bot", out.reply);
+        if (out.reply) typeMsg(out.reply);
         benchStatus(false);
         release();
         if (job) HL.jobDone(job, (out.steps || []).length

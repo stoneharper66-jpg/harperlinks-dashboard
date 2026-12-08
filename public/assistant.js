@@ -793,6 +793,37 @@
     // the panel follows him around
     setInterval(placeSetup, 150);
 
+    /* ---------- the setup checklist, on the assistant ----------
+       It used to open Home's right rail. It belongs here: it is the only
+       thing on Home that stops mattering after week one, and the robot is
+       already what explains the product. A small count sits on the fab so
+       you know there is something outstanding without opening anything,
+       and the list itself is pinned above the conversation until it's done
+       or dismissed — then the badge and the card both go for good. */
+    var setupSlot = null, setupBadge = null;
+
+    function paintSetup() {
+      HL.api("/api/checklist").then(function (ck) {
+        var outstanding = ck && !ck.dismissed && ck.done < ck.total;
+        if (setupBadge) setupBadge.remove();
+        setupBadge = null;
+        if (setupSlot) { setupSlot.remove(); setupSlot = null; }
+        if (!outstanding) return;
+
+        setupBadge = HL.el("span", "fab-badge", ck.done + "/" + ck.total);
+        setupBadge.title = (ck.total - ck.done) + " setup step"
+          + (ck.total - ck.done > 1 ? "s" : "") + " left";
+        fab.appendChild(setupBadge);
+
+        setupSlot = HL.el("div", "ap-setup");
+        if (HL.buildSetup) HL.buildSetup(setupSlot, ck);
+        msgs.parentNode.insertBefore(setupSlot, msgs);
+      }).catch(function () { /* no checklist, no card */ });
+    }
+    paintSetup();
+    // a completed step elsewhere should clear the badge without a reload
+    window.addEventListener("hashchange", function () { setTimeout(paintSetup, 400); });
+
     /* ---------- open / close ---------- */
     var greeted = false;
     function toggle() {

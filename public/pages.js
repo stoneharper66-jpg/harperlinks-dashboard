@@ -283,8 +283,10 @@
     // slow endpoint can't hold the whole page blank.
     // Setup sits above the numbers because on day one it's the only thing on
     // this rail that's worth doing; it removes itself once it's finished.
-    var setupSlot = HL.el("div", "d2-slot");
-    right.appendChild(setupSlot);
+    /* The setup checklist used to open this rail. It is on the assistant
+       now — Stone's call, and the right one: it is the only thing on Home
+       that stops being relevant after week one, and the robot is already
+       the thing that explains the product to you. */
 
     var metricSlot = HL.el("section", "d2-sec");
     metricSlot.appendChild(sectionHead("Business overview", "Last 30 days."));
@@ -333,10 +335,6 @@
         .then(function (a) { buildLately(latelySlot, a); })
         .catch(function () { latelySlot.remove(); });
 
-      HL.api("/api/checklist")
-        .then(function (ck) { buildSetup(setupSlot, ck); })
-        .catch(function () {});
-
       return root;
     });
   }
@@ -346,10 +344,23 @@
      rather than shown as a zero. */
   function buildToday(left, s) {
     var t = s.totals, ser = s.series;
+    /* Every label names the thing it counts. "24 new this week" was the
+       whole pill — new WHAT — and Stone said outright he didn't know what
+       the button was. The customer word comes from the trade, so a plumber
+       sees jobs and a clinic sees patients. */
+    // HL.word returns the display form ("Customers"), which reads wrong in
+    // the middle of a sentence — "24 new Customers this week".
+    var lower = function (w) { return String(w).toLowerCase(); };
+    var one = lower(HL.word("customer", "customer"));
+    var many = lower(HL.word("customers", "customers"));
+    var newLeads = sumDays(ser, "leads", 7, 0);
     var items = [
-      { k: "upcoming", n: t.upcoming, label: t.upcoming === 1 ? "booking ahead" : "bookings ahead", go: "#/appointments" },
-      { k: "scheduled", n: t.postsScheduled, label: "posts queued", go: "#/social" },
-      { k: "new", n: sumDays(ser, "leads", 7, 0), label: "new this week", go: "#/crm" },
+      { k: "upcoming", n: t.upcoming, go: "#/appointments",
+        label: (t.upcoming === 1 ? "booking" : "bookings") + " coming up" },
+      { k: "scheduled", n: t.postsScheduled, go: "#/social",
+        label: (t.postsScheduled === 1 ? "post" : "posts") + " scheduled" },
+      { k: "new", n: newLeads, go: "#/crm",
+        label: "new " + (newLeads === 1 ? one : many) + " this week" },
     ].filter(function (i) { return i.n; });
     if (!items.length) return;
 
@@ -359,6 +370,8 @@
       c.type = "button";
       c.appendChild(HL.el("b", null, String(i.n)));
       c.appendChild(HL.el("span", null, i.label));
+      // say where it goes, so it reads as a link rather than a statistic
+      c.title = "Open " + i.go.replace("#/", "");
       c.addEventListener("click", function () { location.hash = i.go; });
       row.appendChild(c);
     });
@@ -470,6 +483,7 @@
       grid.appendChild(c);
     });
     slot.appendChild(grid);
+
   }
 
   function failSection(slot, title, msg) {
@@ -628,6 +642,35 @@
     }));
 
     slot.appendChild(grid);
+
+    /* A chart under the four numbers. The cards say where the month ended;
+       this says how it got there, which is the question the numbers always
+       raise and never answer.
+
+       Customers and bookings on one axis because they are the same story —
+       an enquiry arriving and an enquiry turning into a job — and because
+       two lines is the most this column's width can carry legibly.
+
+       Drawn only when there is something to draw. An axis with a flat zero
+       line along the bottom looks like a broken chart rather than a quiet
+       month, so an empty period says so in words instead. */
+    var chartWrap = HL.el("section", "d2-chart");
+    var moved = (s.series || []).reduce(function (n, d) {
+      return n + (Number(d.leads) || 0) + (Number(d.appointments) || 0);
+    }, 0);
+    chartWrap.appendChild(sectionHead("Enquiries and bookings",
+      "Per day, over the last 30."));
+    if (moved > 0) {
+      chartWrap.appendChild(HL.lineChart(s.series, ["leads", "appointments"],
+        [COLORS[0], COLORS[1]]));
+      chartWrap.appendChild(HL.legend([HL.word("customers", "Customers"), "Bookings"],
+        [COLORS[0], COLORS[1]]));
+    } else {
+      chartWrap.appendChild(HL.el("p", "d2-chart-empty",
+        "Nothing came in over the last 30 days, so there is no line to draw yet. "
+        + "This fills in on its own as enquiries arrive and get booked."));
+    }
+    slot.appendChild(chartWrap);
   }
 
   /* ---- needs your attention ---- */
@@ -686,6 +729,11 @@
   }
 
   /* ---- setup checklist, smaller and collapsible ---- */
+  /* Exposed because the setup checklist now lives on the floating assistant
+     rather than on Home's rail. Same builder, different home — the markup
+     and the dismiss call are unchanged. */
+  HL.buildSetup = buildSetup;
+
   function buildSetup(slot, ck) {
     if (!ck || ck.dismissed || ck.done >= ck.total) return;
     var card = HL.el("div", "setup");
