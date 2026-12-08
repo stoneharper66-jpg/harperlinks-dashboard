@@ -142,9 +142,14 @@
     document.body.appendChild(fab);
 
     /* ---------- the panel ---------- */
-    // a tiny version of him for the header and beside his messages
+    // A tiny version of whoever is currently on duty, for the header and
+    // beside their messages. botFace() rather than botSVG() because botSVG
+    // is hard-coded to the house INK — using it here put the purple house
+    // robot next to a reply that Sage's green header said was Sage's.
+    // ownerNow is var-hoisted and only read at call time.
     function miniBot(px) {
-      return '<span class="ap-av" style="width:' + px + 'px;height:' + (px * 30 / 28).toFixed(0) + 'px">' + botSVG() + "</span>";
+      return '<span class="ap-av" style="width:' + px + 'px;height:' + (px * 30 / 28).toFixed(0) + 'px">' +
+        HL.botFace(ownerNow || undefined) + "</span>";
     }
     var panel = HL.el("div", "hl-apanel");
     panel.id = "hlAPanel";
@@ -833,12 +838,96 @@
       phone: "receptionist",
     };
 
-    var ownerNow = null;
+    /* ---------- who's actually talking ----------
+       The fab wore the specialist's face but the panel behind it still said
+       "HarperLinks Assistant" in house blue and opened with the same
+       sentence every time. So the face was the only thing that changed, and
+       a face on its own is decoration. Each of them has a colour, a desk and
+       a way of talking; opening them shows all three.
+
+       The colour is TEAM_PAL's B — the same paint their pixels are drawn in,
+       so the panel matches the robot that opened it rather than inventing a
+       second palette. It is used for the header band, the ring around the
+       avatar and the online dot, NOT for text or the send button: Flynn's
+       amber and Riley's red are fine as identity and fail as either a
+       readable label or an action colour. */
+    var ROSTER = {
+      social: { name: "Sage", sub: "Social · writes & schedules",
+        hi: "Sage here — posts and planning are my desk. Tell me what you want going out this week.",
+        chips: ["Write 3 posts for this week", "What should I post today?", "Plan out next month"] },
+      sales: { name: "Flynn", sub: "Sales · leads & follow-ups",
+        hi: "Flynn here. Leads, follow-ups and whoever's gone quiet — that's mine. Who do you want chased?",
+        chips: ["Who hasn't been followed up?", "Chase my quiet leads", "Add a new enquiry"] },
+      receptionist: { name: "Harper", sub: "Front desk · calls & diary",
+        hi: "Harper here. I take the calls and keep the diary straight. Want me to run through your day?",
+        chips: ["What's my day look like?", "Book someone in", "Who's coming tomorrow?"] },
+      manager: { name: "Darcy", sub: "Manager · numbers & automations",
+        hi: "Darcy here. I watch the numbers and keep the others pointed the right way. Ask me what's working.",
+        chips: ["What's working this month?", "Where am I losing money?", "Build me an automation"] },
+      support: { name: "Riley", sub: "Support · answers the awkward ones",
+        hi: "Riley here. I answer the messages you'd rather not. Want to see what's come in?",
+        chips: ["What's come in?", "Draft a reply for me", "What are people asking?"] },
+      web: { name: "Indi", sub: "Website · words & layout",
+        hi: "Indi here. Your website is mine — words, layout, the lot. Tell me what to change.",
+        chips: ["Change my homepage", "Add our opening hours", "Make it feel more premium"] },
+    };
+    var HOUSE = { name: "HarperLinks Assistant", sub: "online · does real work",
+      hi: "I'm right here. Ask me anything, or tell me to do something — write posts, build an automation, change your website.",
+      chips: ["Write 3 posts for this week", "What's my day look like?", "Build me an automation"] };
+
+    function castOf(who) { return ROSTER[who] || HOUSE; }
+    function colourOf(who) { return (TEAM_PAL[who] && TEAM_PAL[who].B) || INK.B; }
+
+    /* Whoever's face is on the fab is who greets you, in their colour, with
+       their own suggestions. The message itself still goes to the router
+       unnamed — naming an employee RESTRICTS the toolbox (see src/router.js),
+       so pinning the panel to Flynn on the Customers page would quietly take
+       away its ability to write a post. The face says whose area you're
+       standing in; it doesn't narrow what you can ask for, and the subtitle
+       says the desk rather than claiming they're the only one listening. */
+    function dressPanel(who) {
+      var c = castOf(who), col = colourOf(who);
+      panel.style.setProperty("--bot", col);
+      panel.querySelector(".ap-title").textContent = c.name;
+      var sub = panel.querySelector(".ap-sub");
+      sub.innerHTML = '<i class="ap-on"></i>';
+      sub.appendChild(document.createTextNode(c.sub));
+
+      var av = panel.querySelector(".ap-head .ap-av");
+      if (av) av.innerHTML = HL.botFace(who || undefined);
+
+      chips.innerHTML = "";
+      c.chips.forEach(function (t) {
+        var b = HL.el("button", null, t);
+        b.type = "button";
+        b.addEventListener("click", function () {
+          input.value = t;
+          form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        });
+        chips.appendChild(b);
+      });
+
+      // If the only thing said so far is a hello, it should be THIS one's
+      // hello — otherwise walking from Social to Customers leaves Sage's
+      // line sitting under Flynn's face. The little avatar beside it has to
+      // change with the words: add() paints it once, at the moment the row
+      // is built, so swapping only the text left Sage's green robot
+      // introducing itself as Flynn.
+      if (greetEl && msgs.children.length === 1) {
+        greetEl.textContent = c.hi;
+        var gav = greetEl.parentNode && greetEl.parentNode.querySelector(".ap-av");
+        if (gav) gav.innerHTML = HL.botFace(who || undefined);
+      }
+    }
+
+    var ownerNow;            // undefined, not null: an unowned page IS null,
+                             // and starting at null skipped the first dress
     function faceForPage() {
       var page = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
       var who = PAGE_OWNER[page] || null;
       if (who === ownerNow) return;
       ownerNow = who;
+      dressPanel(who);
       var wrap = fab.querySelector(".px-wrap");
       if (!wrap) return;
       var old = wrap.querySelector("svg");
@@ -851,10 +940,9 @@
       if (!next) return;
       next.setAttribute("class", "px-bot");
       if (old) wrap.replaceChild(next, old); else wrap.appendChild(next);
-      // the crown belongs to Harper wherever she turns up
-      if (who === "receptionist") next.insertAdjacentHTML("beforeend", crownPixels());
-      var name = { social: "Sage", sales: "Flynn", receptionist: "Harper",
-                   web: "Indi", manager: "Darcy", support: "Riley" }[who];
+      // botFace() already crowns Harper from CROWNED — this line used to add
+      // a second identical crown on top of the first.
+      var name = who ? castOf(who).name : null;
       var tip = fab.querySelector(".fab-tip");
       if (tip) tip.textContent = name ? "Ask " + name : "Ask HarperLinks";
       fab.setAttribute("aria-label", name ? "Ask " + name : "Ask HarperLinks");
@@ -894,7 +982,7 @@
     window.addEventListener("hashchange", function () { setTimeout(paintSetup, 400); });
 
     /* ---------- open / close ---------- */
-    var greeted = false;
+    var greeted = false, greetEl = null;
     function toggle() {
       var opening = !panel.classList.contains("open");
       if (opening) {
@@ -911,13 +999,13 @@
             .then(function (out) {
               var t = (out && out.transcript) || [];
               if (!t.length) {
-                add("bot", "I'm right here. Ask me anything, or tell me to do something — write posts, build an automation, change your website.");
+                greetEl = add("bot", castOf(ownerNow).hi);
                 return;
               }
               t.slice(-8).forEach(function (m) { if (m.text) add(m.role === "user" ? "user" : "bot", m.text); });
             })
             .catch(function () {
-              add("bot", "I'm right here. Ask me anything, or tell me to do something — write posts, build an automation, change your website.");
+              greetEl = add("bot", castOf(ownerNow).hi);
             });
         }
         setTimeout(function () { input.focus(); }, 180);
