@@ -5564,15 +5564,36 @@
             b.classList.toggle("on", b.dataset.sec === sec);
           });
           body.innerHTML = "";
-          body.appendChild(byTag[sec]);
+          var pane = HL.el("div", "set-pane");
+          pane.appendChild(byTag[sec]);
+          body.appendChild(pane);
+
+          /* replaceState, NOT location.hash — and this is the whole bug
+             Stone was describing.
+
+             Setting the hash fires `hashchange`, and HL.navigate listens on
+             that and re-renders the WHOLE page: it strips the query, sees
+             "settings", and rebuilds the entire thing from the API. So every
+             click on a tab tore the page down and built it again, which is
+             why the layout moved, the scroll jumped and the nav flickered.
+             The local `suppress` flag only ever guarded THIS file's
+             listener; it could do nothing about the router's.
+
+             replaceState updates the address bar without firing the event,
+             so the deep link still works and a refresh still lands on the
+             right section — the page just stops rebuilding itself. */
           var want = "#/settings" + (sec === available[0] ? "" : "?s=" + sec);
-          if (location.hash !== want) { suppress = true; location.hash = want; }
+          if (location.hash !== want) {
+            try { history.replaceState(null, "", want); }
+            catch (e) { /* file:// and the like — the URL simply won't update */ }
+          }
           if (body.scrollIntoView && window.innerWidth < 900) body.scrollIntoView({ block: "start" });
         }
-        var suppress = false;
+        /* Back and forward still work: a real history move fires hashchange,
+           and because we never fire it ourselves there is nothing to filter
+           out any more. */
         window.addEventListener("hashchange", function onH() {
           if (!document.body.contains(root)) { window.removeEventListener("hashchange", onH); return; }
-          if (suppress) { suppress = false; return; }
           var w = wanted();
           if (w && available.indexOf(w) >= 0) open(w);
         });

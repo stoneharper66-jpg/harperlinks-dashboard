@@ -6588,3 +6588,46 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
   background:var(--accent);color:var(--on-accent);box-shadow:none}
 .wask-form .btn:hover{background:#0949B0}
 .wask-form .btn:disabled{background:var(--off-bg);color:var(--off-ink)}
+
+/* ==========================================================================
+   SETTINGS
+   The jumping had one cause and it wasn't styling: every tab click set
+   location.hash, which fired the router and re-rendered the whole page.
+   That's fixed in pages.js. What's left is the honest version of the
+   complaint — sections are 175px and 1411px, so the page still changed
+   height under you.
+
+   A floor on the pane stops a short section collapsing the page, and the
+   nav is pinned so the thing you are clicking never moves regardless.
+   ========================================================================== */
+.set-shell{gap:30px;align-items:start}
+.set-body{min-width:0}
+.set-pane{min-height:520px}
+
+/* the nav reads as a list of places, with the current one obvious */
+.set-nav{
+  position:sticky;top:12px;gap:1px;padding:8px;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);
+  box-shadow:var(--sheen),var(--e-card)}
+.set-nav-h{padding:12px 10px 5px;font-size:10px;letter-spacing:.08em;color:var(--dim)}
+.set-nav-h:first-child{padding-top:4px}
+.set-nav-i{
+  display:flex;align-items:center;gap:9px;
+  padding:9px 11px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted);
+  transition:background var(--t-1),color var(--t-1)}
+.set-nav-i:hover{background:var(--ink-soft);color:var(--text)}
+.set-nav-i.on{background:var(--accent);color:var(--on-accent);font-weight:650}
+.set-nav-i.on:hover{background:#0949B0;color:var(--on-accent)}
+
+/* every section is one card, so moving between them doesn't also change
+   what a section LOOKS like */
+.set-pane > .panel{
+  margin:0;background:var(--panel);
+  border:1px solid var(--border);border-radius:var(--r-lg);
+  box-shadow:var(--sheen),var(--e-card)}
+
+@media (max-width:900px){
+  .set-nav{position:static;flex-direction:row;flex-wrap:wrap;gap:6px}
+  .set-nav-h{width:100%;padding:6px 4px 2px}
+  .set-pane{min-height:0}
+}
