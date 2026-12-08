@@ -6679,3 +6679,74 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
 @media (max-width:620px){
   .crm-lat-st,.crm-lat-when{display:none}
 }
+
+/* ==========================================================================
+   APPOINTMENTS — make the appointments the page
+   "Make the appointments more visible and better looking."
+
+   The order was the problem first. A month grid is 638px tall and on a
+   working account only a handful of its 32 cells have anything in them —
+   it was sitting between you and the list you actually read every morning.
+   The list is first now (pages.js); the calendar keeps its place beneath,
+   for planning rather than for looking up this afternoon.
+
+   The rest is weight. A booking is a time, a person and a job, and all
+   three were set at roughly the same size in roughly the same grey.
+   ========================================================================== */
+.appt-row{
+  display:flex;align-items:center;gap:16px;
+  padding:14px 16px;border-bottom:1px solid var(--border-soft);
+  transition:background var(--t-1)}
+.appt-row:last-child{border-bottom:0}
+.appt-row:hover{background:var(--ink-soft)}
+
+/* the time is what you scan down the column for */
+.appt-time{
+  flex:none;min-width:84px;
+  font-family:var(--head);font-size:16px;font-weight:750;letter-spacing:-0.02em;
+  color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.appt-row.off .appt-time{color:var(--dim)}
+
+/* the day, when a row carries one */
+.appt-date{flex:none;min-width:92px;font-size:12.5px;font-weight:650;color:var(--muted)}
+
+/* then who, then what */
+.appt-who{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:2px}
+.appt-who .n{font-size:14.5px;font-weight:650;color:var(--text);
+  display:flex;align-items:center;gap:8px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appt-who .s{font-size:12.5px;color:var(--dim);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appt-row.off .appt-who .n{color:var(--muted)}
+
+/* "Harper" on a booking she took is worth seeing — it is the product
+   working on its own, which is the thing being sold */
+.appt-by{
+  flex:none;padding:2px 8px;border-radius:var(--r-pill);
+  background:color-mix(in srgb, var(--accent) 12%, transparent);
+  color:var(--accent-ink);font-size:10.5px;font-weight:700;letter-spacing:.02em}
+
+/* the day heading above each group */
+.appt-dlabel,button.appt-dlabel{
+  font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--muted);padding:14px 2px 6px}
+
+/* ---- the calendar, underneath ----
+   Its events were 10.5px in an 89px box, which is unreadable at a glance
+   and was the only place a booking appeared above the fold. */
+.bigcal-ev{
+  font-size:11.5px;font-weight:600;padding:3px 6px;border-radius:6px;
+  background:color-mix(in srgb, var(--accent) 11%, transparent);
+  color:var(--accent-ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bigcal-ev.done{background:var(--ink-soft);color:var(--dim)}
+.bigcal-day{min-height:86px}
+.bigcal-day.today{background:color-mix(in srgb, var(--accent) 7%, transparent)}
+
+/* the availability note is context, not a headline */
+.appt-note,.appt-setup-note{font-size:12.5px;line-height:1.5;color:var(--dim)}
+
+@media (max-width:620px){
+  .appt-time{min-width:70px;font-size:15px}
+  .appt-date{min-width:74px}
+}

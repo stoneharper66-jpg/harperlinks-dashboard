@@ -3686,7 +3686,12 @@
         cal.querySelector(".panel-head").appendChild(nav);
         var calBody = HL.el("div", "panel-body");
         cal.appendChild(calBody);
-        root.appendChild(cal);
+        /* The calendar is appended AFTER the lists further down. On an
+           account with seven bookings it is 638px of mostly empty grid —
+           7 of 32 cells had anything in them — and it was sitting between
+           you and the only part of this page you read daily. A month view
+           is for planning; a list is for Tuesday morning. The list goes
+           first and the calendar keeps its place underneath. */
 
         function renderCal() {
           monthLabel.textContent = MONTHS[cursor.getMonth()] + " " + cursor.getFullYear();
@@ -3757,6 +3762,7 @@
         /* ---------- upcoming, grouped by day ---------- */
         var listWrap = HL.el("div", "appt-lists");
         root.appendChild(listWrap);
+        root.appendChild(cal);          // calendar under the list, not over it
 
         function row(a, past) {
           var r = HL.el("div", "appt-row tap" + (past ? " off" : ""));
