@@ -6750,3 +6750,69 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
   .appt-time{min-width:70px;font-size:15px}
   .appt-date{min-width:74px}
 }
+
+/* ==========================================================================
+   AUTOMATIONS — show one, then offer four
+   The empty state was a paragraph defining the word "automation" and a
+   button that opened a blank builder with six triggers and eight actions to
+   choose between. That is a lot to ask of someone who has just been told
+   what the feature is.
+
+   It now draws the shape — WHEN this → DO that — and offers four finished
+   ones. Every recipe is built from the real trigger and action ids the
+   server returns, and uses local actions only, so each runs on a fresh
+   account with nothing connected.
+   ========================================================================== */
+.auto-start{display:flex;flex-direction:column;gap:20px}
+
+/* ---- the worked example ---- */
+.auto-ex{padding:22px;border-radius:var(--r-lg);background:var(--panel);
+  border:1px solid var(--border);box-shadow:var(--sheen),var(--e-card)}
+.auto-ex h3{margin:0;font-size:17px;font-weight:750;letter-spacing:-0.018em;color:var(--text)}
+.auto-ex p{margin:5px 0 16px;font-size:13px;color:var(--dim)}
+.auto-flow{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
+.auto-node{display:flex;flex-direction:column;gap:3px;padding:11px 14px;
+  border-radius:var(--r-md);border:1px solid var(--border);background:var(--panel);
+  box-shadow:0 1px 2px rgba(0,0,0,.04);min-width:0}
+.auto-node.when{border-color:color-mix(in srgb, var(--accent) 38%, transparent);
+  background:color-mix(in srgb, var(--accent) 7%, transparent)}
+.auto-node-k{font-size:9.5px;font-weight:800;letter-spacing:.1em;color:var(--dim)}
+.auto-node.when .auto-node-k{color:var(--accent-ink)}
+.auto-node b{font-size:13px;font-weight:650;color:var(--text)}
+.auto-arrow{align-self:center;color:var(--dim);font-size:16px;flex:none}
+
+/* ---- the four to take ---- */
+.auto-pick{display:flex;flex-direction:column;gap:14px;padding:22px;
+  border-radius:var(--r-lg);background:var(--panel);
+  border:1px solid var(--border);box-shadow:var(--sheen),var(--e-card)}
+.auto-pick h3{margin:0;font-size:17px;font-weight:750;letter-spacing:-0.018em;color:var(--text)}
+.auto-pick > p{margin:-9px 0 0;font-size:13px;color:var(--dim)}
+.auto-pick > .btn{align-self:flex-start}
+
+.auto-recipes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.auto-recipe{display:flex;flex-direction:column;gap:11px;text-align:left;
+  padding:16px;border-radius:var(--r-md);border:1px solid var(--border);
+  background:var(--panel);font:inherit;cursor:pointer;
+  transition:border-color var(--t-2),box-shadow var(--t-2),transform var(--t-2) var(--ease-out)}
+.auto-recipe:hover{border-color:var(--accent);transform:translateY(-2px);
+  box-shadow:0 10px 24px -12px color-mix(in srgb, var(--accent) 50%, transparent)}
+.auto-recipe:active{transform:translateY(0) scale(.995)}
+.auto-recipe:disabled{opacity:.55;cursor:default;transform:none}
+.auto-recipe-t{display:flex;flex-direction:column;gap:2px}
+.auto-recipe-t b{font-size:14px;font-weight:700;color:var(--text)}
+.auto-recipe-t span{font-size:12.5px;color:var(--dim)}
+
+/* the steps, as a little chain you can read */
+.auto-recipe-s{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.auto-recipe-s i{font-style:normal;font-size:11.5px;font-weight:600;
+  padding:4px 9px;border-radius:var(--r-pill);
+  background:var(--ink-soft);color:var(--muted)}
+.auto-recipe-s i.auto-when{background:color-mix(in srgb, var(--accent) 12%, transparent);
+  color:var(--accent-ink)}
+.auto-recipe-go{font-size:12.5px;font-weight:700;color:var(--accent-ink)}
+
+@media (max-width:760px){ .auto-recipes{grid-template-columns:1fr} }
+@media (prefers-reduced-motion:reduce){
+  .auto-recipe{transition:none}
+  .auto-recipe:hover,.auto-recipe:active{transform:none}
+}

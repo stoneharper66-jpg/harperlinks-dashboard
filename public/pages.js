@@ -2183,15 +2183,114 @@
           // the same sentence twice, in two different nouns for one thing.
           // No panel head at all now, so there's no empty header strip left
           // where the duplicate title used to be.
-          var empty = HL.el("section", "panel");
-          empty.appendChild(HL.blank({
-            icon: HL.ICON_BOLT,
-            title: "No automations yet",
-            body: "An automation is one sentence: when something happens, do this. " +
-                  "The common first one is \u201cwhen a new " + HL.word("lead", "enquiry") + " comes in, draft a reply and remind me to call\u201d.",
-            action: "+ Build that one",
-            onAction: function () { builder(null); },
-          }));
+          /* The empty state used to be one paragraph defining the word
+             "automation" and a button that opened a blank builder with six
+             triggers and eight actions to choose between. That is a lot to
+             ask of someone who has just been told what the feature is.
+
+             It now SHOWS the shape — when this, do that — and offers four
+             finished ones to take. Every recipe below is built from the
+             real trigger and action ids the server returns, and every one
+             uses local actions only, so each genuinely runs on a fresh
+             account with nothing connected. Nothing here needs Twilio or
+             Gmail; those are offered in the builder, where the fact they
+             need connecting is stated. */
+          var RECIPES = [
+            {
+              name: "New enquiry follow-up",
+              why: "The one almost everybody starts with.",
+              trigger: "lead.created",
+              actions: ["draft_reply", "create_followup"],
+            },
+            {
+              name: "Shout about a win",
+              why: "Turns a won job into something to post.",
+              trigger: "lead.won",
+              actions: ["draft_social_post", "generate_image"],
+            },
+            {
+              name: "Confirm a booking",
+              why: "Puts a reminder on you the moment one lands.",
+              trigger: "appointment.booked",
+              actions: ["create_followup", "log_note"],
+            },
+            {
+              name: "Tell people the site changed",
+              why: "Drafts a post whenever the website is updated.",
+              trigger: "website.ingested",
+              actions: ["draft_social_post"],
+            },
+          ];
+
+          var tLabel = {}, aLabel = {};
+          (options.triggers || []).forEach(function (t) { tLabel[t.id] = t.label; });
+          (options.actions || []).forEach(function (a) { aLabel[a.id] = a.label; });
+
+          var empty = HL.el("section", "auto-start");
+
+          var ex = HL.el("div", "auto-ex");
+          ex.appendChild(HL.el("h3", null, "An automation is one sentence"));
+          ex.appendChild(HL.el("p", null,
+            "When something happens, do these steps \u2014 without you. "
+            + "Here is what one looks like:"));
+          var flow = HL.el("div", "auto-flow");
+          function node(kind, label) {
+            var n = HL.el("div", "auto-node " + kind);
+            n.appendChild(HL.el("span", "auto-node-k", kind === "when" ? "WHEN" : "DO"));
+            n.appendChild(HL.el("b", null, label));
+            return n;
+          }
+          flow.appendChild(node("when", tLabel["lead.created"] || "New enquiry"));
+          flow.appendChild(HL.el("span", "auto-arrow", "\u2192"));
+          flow.appendChild(node("do", aLabel["draft_reply"] || "Draft a reply"));
+          flow.appendChild(HL.el("span", "auto-arrow", "\u2192"));
+          flow.appendChild(node("do", aLabel["create_followup"] || "Remind me"));
+          ex.appendChild(flow);
+          empty.appendChild(ex);
+
+          var pick = HL.el("div", "auto-pick");
+          pick.appendChild(HL.el("h3", null, "Take one to start"));
+          pick.appendChild(HL.el("p", null,
+            "These all work straight away \u2014 nothing to connect first. "
+            + "You can change any of it afterwards."));
+          var grid = HL.el("div", "auto-recipes");
+          RECIPES.forEach(function (r) {
+            var c = HL.el("button", "auto-recipe");
+            c.type = "button";
+            var t = HL.el("div", "auto-recipe-t");
+            t.appendChild(HL.el("b", null, r.name));
+            t.appendChild(HL.el("span", null, r.why));
+            c.appendChild(t);
+            var steps = HL.el("div", "auto-recipe-s");
+            steps.appendChild(HL.el("i", "auto-when", tLabel[r.trigger] || r.trigger));
+            r.actions.forEach(function (a) {
+              steps.appendChild(HL.el("i", "auto-do", aLabel[a] || a));
+            });
+            c.appendChild(steps);
+            c.appendChild(HL.el("span", "auto-recipe-go", "Add this \u2192"));
+            c.addEventListener("click", function () {
+              c.disabled = true;
+              HL.post("/api/workflows", {
+                name: r.name, trigger: r.trigger, enabled: true,
+                actions: r.actions.map(function (a) { return { type: a }; }),
+              }).then(function () {
+                HL.toast(r.name + " added \u2014 it's on now");
+                HL.navigate();
+              }).catch(function (err) {
+                c.disabled = false;
+                HL.toast(err.message || "Couldn't add that one.", true);
+              });
+            });
+            grid.appendChild(c);
+          });
+          pick.appendChild(grid);
+
+          var own = HL.el("button", "btn ghost", "\u2026or build one from scratch");
+          own.type = "button";
+          own.addEventListener("click", function () { builder(null); });
+          pick.appendChild(own);
+          empty.appendChild(pick);
+
           root.appendChild(empty);
           return root;
         }
