@@ -6046,10 +6046,46 @@
           wrap.innerHTML = "";
 
           if (isAdmin) {
-            // HQ has no subscription. It used to read "Starter · 0 credits"
-            // here, which was the missing-plan default dressed as a fact.
+            /* HQ has no subscription, so this page used to be one line
+               saying so, followed by the price list. That is why it reads
+               as boring: there was nothing on it ABOUT this business.
+
+               HQ doesn't pay a plan — it pays for the AI. So the top of the
+               page is the one real number Stone has here: what the model
+               has cost this month against the cap. /api/budget is already
+               enforced server-side before any paid call, so this is the
+               same figure that actually stops work when it runs out. */
+            var hq = HL.el("div", "bill-hero bill-hq");
+            HL.api("/api/budget").then(function (b) {
+              var spent = Number(b.spent || 0), cap = Number(b.cap || 0);
+              var pct = cap ? Math.min(100, Math.round((spent / cap) * 100)) : 0;
+              hq.innerHTML = "";
+              var l = HL.el("div", "bill-hero-m");
+              l.appendChild(HL.el("span", "bill-label", "AI spend this month"));
+              var big = HL.el("b", "bill-big");
+              big.textContent = "A$" + spent.toFixed(2);
+              l.appendChild(big);
+              l.appendChild(HL.el("span", "bill-sub",
+                "of A$" + cap.toFixed(2) + " capped" + (b.month ? " \u00b7 " + b.month : "")));
+              hq.appendChild(l);
+
+              var meter = HL.el("div", "bill-meter");
+              var fill = HL.el("i");
+              fill.style.width = pct + "%";
+              if (pct >= (b.config && b.config.warnAtPercent || 80)) fill.className = "warn";
+              meter.appendChild(fill);
+              var mw = HL.el("div", "bill-meter-w");
+              mw.appendChild(meter);
+              mw.appendChild(HL.el("span", "bill-sub",
+                b.exhausted
+                  ? "Cap reached \u2014 paid work is paused until next month."
+                  : "A$" + Number(b.remaining || 0).toFixed(2) + " left before work pauses."));
+              hq.appendChild(mw);
+              wrap.insertBefore(hq, wrap.firstChild);
+            }).catch(function () { /* no budget endpoint, no panel */ });
+
             wrap.appendChild(HL.el("p", "sec-intro",
-              "HQ view — customers see their own plan and balance here."));
+              "What customers can buy. They see their own plan and balance in place of the panel above."));
           } else {
             var now = HL.el("div", "bill-now");
             var left = HL.el("div");
@@ -6069,6 +6105,31 @@
             top.addEventListener("click", function () { HL.openTopup && HL.openTopup(); });
             now.appendChild(top);
             wrap.appendChild(now);
+
+            /* How much of the month is gone, as a bar. "Credits left: 640"
+               is a number; a bar is a feeling, and this is the one thing on
+               a billing page a customer actually watches. Both figures are
+               real — allowance from the plan, used from the ledger. */
+            var allow = Number(credits.allowance || 0);
+            var used = Number(credits.used || 0);
+            if (allow > 0) {
+              var pctUsed = Math.min(100, Math.round((used / allow) * 100));
+              var um = HL.el("div", "bill-usage");
+              var ub = HL.el("div", "bill-meter");
+              var uf = HL.el("i");
+              uf.style.width = pctUsed + "%";
+              if (pctUsed >= 80) uf.className = "warn";
+              ub.appendChild(uf);
+              um.appendChild(ub);
+              um.appendChild(HL.el("span", "bill-sub",
+                used.toLocaleString("en-AU") + " of " + allow.toLocaleString("en-AU")
+                + " credits used this month"
+                + (credits.runOutAt
+                    ? " \u00b7 on track to run out " + new Date(credits.runOutAt)
+                        .toLocaleDateString("en-AU", { day: "numeric", month: "short" })
+                    : "")));
+              wrap.appendChild(um);
+            }
           }
 
           // One sentence, then four quiet cards. Every plan has every

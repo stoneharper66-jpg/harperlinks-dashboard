@@ -6816,3 +6816,86 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
   .auto-recipe{transition:none}
   .auto-recipe:hover,.auto-recipe:active{transform:none}
 }
+
+/* ==========================================================================
+   BILLING — give it something to say
+   "It doesn't pull you in, it just looks boring." On the HQ login it was
+   one line saying HQ has no plan, then four price cards: nothing on the
+   page was about this business at all. HQ doesn't pay a plan, it pays for
+   the AI — so the top of the page is now the real spend against the real
+   cap, the same figure the server enforces before any paid call.
+
+   A customer gets their plan, their balance, and a bar. "640 credits left"
+   is a number; a bar is a feeling, and it is the one thing on a billing
+   page anybody actually watches.
+   ========================================================================== */
+.bill-hero,.bill-now{
+  display:flex;align-items:center;gap:26px;flex-wrap:wrap;
+  padding:22px 24px;margin-bottom:16px;
+  border-radius:var(--r-lg);border:1px solid var(--border);
+  background:var(--panel);box-shadow:var(--sheen),var(--e-card)}
+.bill-hero-m{display:flex;flex-direction:column;gap:3px;flex:none}
+.bill-label{font-size:11px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--muted)}
+.bill-big{font-family:var(--head);font-size:40px;font-weight:800;
+  letter-spacing:-0.04em;line-height:1;color:var(--text)}
+.bill-now b{font-family:var(--head);font-size:26px;font-weight:800;
+  letter-spacing:-0.03em;line-height:1.1;color:var(--text);display:block}
+.bill-sub{font-size:12.5px;color:var(--dim)}
+.bill-now > div{display:flex;flex-direction:column;gap:3px}
+.bill-now .btn{margin-left:auto}
+
+/* the meter — the whole point of the panel */
+.bill-meter-w{flex:1 1 260px;display:flex;flex-direction:column;gap:7px;min-width:220px}
+.bill-usage{display:flex;flex-direction:column;gap:7px;margin:-6px 0 18px;padding:0 2px}
+.bill-meter{height:10px;border-radius:var(--r-pill);background:var(--ink-soft);
+  overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}
+.bill-meter i{display:block;height:100%;border-radius:var(--r-pill);
+  background:var(--accent);transition:width var(--t-3) var(--ease-out)}
+.bill-meter i.warn{background:var(--text)}
+
+/* ---- the plan ladder ----
+   Four identical cards made you compare instead of decide. The one you are
+   on is stated, the one above it is the only coloured thing on the row. */
+.bill-plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:stretch}
+.bill-plan{
+  display:flex;flex-direction:column;gap:7px;padding:20px 18px;
+  border-radius:var(--r-lg);border:1px solid var(--border);background:var(--panel);
+  box-shadow:var(--sheen),var(--e-card);position:relative;
+  transition:border-color var(--t-2),box-shadow var(--t-2),transform var(--t-2) var(--ease-out)}
+.bill-plan:hover{transform:translateY(-2px);box-shadow:var(--sheen),var(--e-hover)}
+.bill-plan.is-reco{border-color:var(--accent);
+  box-shadow:var(--sheen),0 12px 30px -14px color-mix(in srgb, var(--accent) 60%, transparent)}
+.bill-plan.is-current{background:var(--ink-soft)}
+
+.bill-badge{position:absolute;top:-9px;left:18px;
+  padding:3px 10px;border-radius:var(--r-pill);
+  background:var(--accent);color:var(--on-accent);
+  font-size:10.5px;font-weight:800;letter-spacing:.04em}
+.bill-badge.mine{background:var(--text);color:#fff}
+
+.bill-name{font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--muted)}
+.bill-price{font-family:var(--head);font-size:30px;font-weight:800;
+  letter-spacing:-0.035em;line-height:1;color:var(--text)}
+.bill-price span{font-size:13px;font-weight:650;color:var(--dim);letter-spacing:0}
+.bill-credits{font-size:13px;font-weight:650;color:var(--text)}
+.bill-mult{font-size:12px;font-weight:700;color:var(--accent-ink)}
+.bill-feat{font-size:12px;color:var(--dim);display:flex;gap:6px;align-items:flex-start}
+.bill-feat span{color:var(--accent);font-weight:800;flex:none}
+.bill-plan .btn{margin-top:auto;width:100%;justify-content:center}
+
+.bill-all{font-size:13px;color:var(--dim);margin:0 0 14px;max-width:72ch}
+
+@media (max-width:1000px){ .bill-plans{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:560px){ .bill-plans{grid-template-columns:1fr} }
+@media (prefers-reduced-motion:reduce){
+  .bill-plan{transition:none} .bill-plan:hover{transform:none}
+  .bill-meter i{transition:none}
+}
+
+/* "Move to Professional" wrapped to two lines and made that one card's
+   button taller than the other three. Smaller type, tighter padding, and
+   the longest label on the row fits on one line. */
+.bill-plan .btn,
+.bill-plan .btn:not(.ghost):not(.danger){
+  font-size:12.5px;padding:10px 10px;white-space:nowrap}
