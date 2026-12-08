@@ -6425,3 +6425,166 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
    instant; the colour still eases, and the Ultracode pulse still plays. */
 .pbar-eff-fill{transition:background 320ms var(--ease)}
 .pbar-eff-thumb{transition:box-shadow 320ms var(--ease)}
+
+/* ==========================================================================
+   THINGS STONE POINTED AT
+   Specific, named, and each one its own small fix.
+   ========================================================================== */
+
+/* 1. The blue hairline across the top of the website panels ("Already have a
+      website", "What your AI team knows"). It was a 2px bar of --grad; with
+      the gradient gone it is just a blue line that means nothing. */
+.wsite .wtools .panel::before{ display:none }
+.wsite .wtools .panel{
+  background:var(--panel);
+  border-color:var(--border);
+  box-shadow:var(--sheen),var(--e-card)}
+
+/* 2. The thin blue outline inside the website prompt when you click into it.
+      The soft exterior glow stays — that is the part that says "this is
+      live" — but the hard line hugging the field goes. */
+.wsite .wask-form:focus-within,
+.wask-form:focus-within{ border-color:var(--border) }
+
+/* 3. The blue tile behind each connector logo. These are other companies'
+      marks; a brand-blue box behind Google's own colours was ours intruding
+      on theirs. The icon sits on the card now. */
+.conn-ic{ background:transparent; box-shadow:none }
+.conn-row .conn-ic{ background:transparent }
+
+/* 4. "What's working" wasn't rounded at the bottom — the panel is rounded
+      but its last child paints over the corners. Clipping the panel fixes
+      every instance rather than the one that was noticed. */
+.panel{ overflow:hidden }
+
+/* 5. The date in the top bar. It was the same size and weight as everything
+      else up there, so it read as another control rather than as context. */
+.top-date{
+  font-size:12.5px;font-weight:600;color:var(--muted);
+  padding:5px 11px;border-radius:var(--r-pill);
+  background:var(--ink-soft);white-space:nowrap}
+
+/* 6. "Stone Harper · HQ" sat in a pill that looked pressable but wasn't the
+      same shape as anything else. Same treatment as the date, one step up. */
+.topbar-right .who,.top-who,.acct-chip{
+  font-size:12.5px;font-weight:650;color:var(--text);
+  padding:5px 12px;border-radius:var(--r-pill);
+  background:var(--panel);border:1px solid var(--border)}
+
+/* the legend swatch is a line now, so it can carry the series' dash */
+.chart-legend i{width:18px;height:2px;border-radius:1px;flex:none}
+
+/* ==========================================================================
+   THE COMPOSER, REDESIGNED
+   "It's like getting cut out a bit when I click on it" — and it was, for a
+   literal reason: the focus state was an outward glow, the field sits flush
+   with the edge of its column, and main.view carries overflow-x:hidden to
+   stop a wide table scrolling the page. So the glow was being sliced off at
+   both edges every time you clicked in.
+
+   The fix is to stop painting outside the box. The focus state is now a
+   ring drawn INSIDE the field — same signal, nothing to clip — plus a drop
+   shadow that only ever goes downward, where there is room.
+
+   The rest is the redesign: a deeper field, a clear divide between what you
+   type and the controls, and a send button that reads as the primary action
+   rather than one of three equal circles.
+   ========================================================================== */
+.pbar-field{
+  border-radius:18px;
+  padding:12px 12px 12px 18px;
+  border:1px solid var(--border);
+  background:var(--panel);
+  /* downward only — nothing to clip left or right */
+  box-shadow:var(--sheen),0 1px 2px rgba(0,0,0,.04),0 10px 24px -14px rgba(0,0,0,.25);
+  transition:border-color var(--t-2),box-shadow var(--t-2)}
+.pbar-field:focus-within{
+  border-color:var(--accent);
+  box-shadow:var(--sheen),inset 0 0 0 1px var(--accent),
+             0 10px 26px -14px color-mix(in srgb, var(--accent) 55%, transparent)}
+
+.pbar-input{font-size:16px;line-height:1.5}
+.pbar-input::placeholder{color:var(--dim)}
+
+/* the tools are secondary: quiet until you want them */
+.pbar-tool{
+  width:36px;height:36px;border-radius:12px;
+  background:transparent;color:var(--muted);
+  transition:background var(--t-1),color var(--t-1)}
+.pbar-tool:hover{background:var(--ink-soft);color:var(--text)}
+
+/* send is the one thing on the bar that does something */
+.pbar-send{
+  width:38px;height:38px;border-radius:13px;
+  background:var(--ink-soft);color:var(--dim);
+  box-shadow:none;transition:background var(--t-2),color var(--t-2),transform var(--t-1)}
+.pbar-send[data-armed]{background:var(--accent);color:var(--on-accent)}
+.pbar-send[data-armed]:hover{background:#0949B0}
+.pbar-send:active{transform:scale(.94)}
+.pbar-send svg{width:17px;height:17px}
+
+/* and a little air at the edges of the column so nothing ever sits flush
+   against the clip */
+.d2-left .pbar{padding:0 2px}
+
+/* ==========================================================================
+   THE FOUR NUMBERS, AGAIN
+   They read as four boxes of text. The number is the thing you came for, so
+   it gets the room, and the breakdown becomes a quiet footer under a rule
+   rather than competing with it. The icon moves out of the way — a 32px
+   blue tile beside a 34px label was two things shouting at the same size.
+   ========================================================================== */
+.metric{
+  position:relative;gap:0;padding:18px;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);
+  box-shadow:var(--sheen),var(--e-card);
+  transition:border-color var(--t-2),box-shadow var(--t-2),transform var(--t-2) var(--ease-out)}
+.metric.go:hover{transform:translateY(-2px);border-color:var(--accent);
+  box-shadow:var(--sheen),0 10px 26px -12px color-mix(in srgb, var(--accent) 45%, transparent)}
+
+/* label row: small caps, with the icon reduced to a quiet glyph beside it */
+.m-top{gap:8px;margin-bottom:12px}
+.d2-right .m-ico{
+  width:22px;height:22px;border-radius:7px;flex:none;
+  background:transparent;color:var(--accent);box-shadow:none}
+.d2-right .m-ico svg{width:16px;height:16px;stroke-width:2}
+.m-label{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+/* the number owns the card */
+.m-val{align-items:baseline;gap:8px;margin-bottom:2px}
+.m-val b{font-size:38px;font-weight:800;letter-spacing:-0.04em;line-height:1;color:var(--text)}
+.m-trend{font-size:11px;font-weight:700;padding:3px 7px;border-radius:var(--r-pill);
+  background:var(--ink-soft);color:var(--dim)}
+.m-trend.up{background:color-mix(in srgb, var(--accent) 12%, transparent);color:var(--accent-ink)}
+
+/* the breakdown is a footnote, not a second headline */
+.m-foot{margin-top:14px;padding-top:10px;border-top:1px solid var(--border-soft);
+  font-size:12px;gap:0}
+.m-part{padding:3px 0;color:var(--dim)}
+.m-part b{font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+
+/* ---- the website page ----
+   The three suggestions under the prompt were bare text with no edge, so
+   they read as a sentence that had broken apart rather than as things you
+   could press. They are chips now — and they are worth keeping rather than
+   hiding, because on a page whose whole interface is "describe what you
+   want", an example of what to say is the most useful thing on screen. */
+.wchip-s{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:9px 15px;border-radius:var(--r-pill);
+  border:1px solid var(--border);background:var(--panel);
+  font:inherit;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;
+  box-shadow:0 1px 2px rgba(0,0,0,.04);
+  transition:border-color var(--t-2),box-shadow var(--t-2),transform var(--t-2) var(--ease-out)}
+.wchip-s::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+.wchip-s:hover{border-color:var(--accent);transform:translateY(-1px);
+  box-shadow:0 6px 16px -8px color-mix(in srgb, var(--accent) 50%, transparent)}
+.wchip-s:active{transform:translateY(0) scale(.98)}
+
+/* "Build it" is the one action on this page; it should not look like the
+   ghost buttons beside it */
+.wask-form .btn{
+  border-radius:var(--r-pill);padding:12px 22px;font-size:14px;font-weight:700;
+  background:var(--accent);color:var(--on-accent);box-shadow:none}
+.wask-form .btn:hover{background:#0949B0}
+.wask-form .btn:disabled{background:var(--off-bg);color:var(--off-ink)}

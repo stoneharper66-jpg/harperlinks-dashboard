@@ -483,8 +483,15 @@
         svg += '<polygon points="' + L + "," + yOf(0) + " " + pts.join(" ") + " "
           + (W - R) + "," + yOf(0) + '" fill="' + colors[ki] + '" opacity="0.08"/>';
       }
+      /* Depth alone isn't enough to tell four lines apart when they're all
+         one hue — "appointments, leads, published, scheduled" came out as
+         four nearly identical blues. Each series also gets its own dash, so
+         they separate even where they overlap, and for anyone who can't
+         distinguish the shades at all. */
+      var DASH = ["", "7 5", "2 4", "11 4 2 4"];
       svg += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + colors[ki]
-        + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+        + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'
+        + (DASH[ki % 4] ? ' stroke-dasharray="' + DASH[ki % 4] + '"' : "") + "/>";
     });
 
     // the ends of the period, so the x axis means something
@@ -505,10 +512,19 @@
 
   HL.legend = function (labels, colors) {
     var l = HL.el("div", "chart-legend");
+    var DASH = ["", "7 5", "2 4", "11 4 2 4"];
     labels.forEach(function (t, i) {
       var s = HL.el("span");
+      // the swatch is a line, not a dot, so it can show the dash the series
+      // actually uses — a dot can only ever show the colour
       var i2 = HL.el("i");
       i2.style.background = colors[i];
+      if (DASH[i % 4]) {
+        i2.style.background = "none";
+        i2.innerHTML = '<svg viewBox="0 0 18 2" style="width:18px;height:2px;display:block">'
+          + '<line x1="0" y1="1" x2="18" y2="1" stroke="' + colors[i] + '" stroke-width="2"'
+          + ' stroke-dasharray="' + DASH[i % 4] + '"/></svg>';
+      }
       s.appendChild(i2);
       s.appendChild(document.createTextNode(t));
       l.appendChild(s);

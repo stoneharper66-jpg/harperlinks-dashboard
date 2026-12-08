@@ -199,6 +199,7 @@
     // side has more room and is told how tall it may be, so it can never be
     // cut off at the top or bottom of the window.
     function placePanel(p) {
+      lastPoint = p;
       var fw = fab.offsetWidth || 58, fh = fab.offsetHeight || 68, GAP = 12, EDGE = 8;
       var leftHalf = p.x < window.innerWidth / 2;
       panel.classList.toggle("flip", leftHalf);
@@ -214,6 +215,21 @@
       var top = below ? (p.y + fh + GAP) : (p.y - ph - GAP);
       panel.style.top = Math.min(Math.max(EDGE, top), Math.max(EDGE, window.innerHeight - ph - EDGE)) + "px";
     }
+    /* placePanel runs when the panel opens, and only then — so anything that
+       changed its height afterwards pushed it off the bottom of the screen:
+       a reply arriving, the setup card rendering, the input growing to two
+       lines. Watching the panel's own size and re-placing on every change
+       is what makes "it always fits" true rather than true-at-the-moment-
+       you-opened-it. The window listener covers the other half: resizing the
+       browser, and a phone keyboard appearing. */
+    var lastPoint = null;
+    function replace_() { if (panel.classList.contains("open") && lastPoint) placePanel(lastPoint); }
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () { replace_(); });
+      ro.observe(panel);
+    }
+    window.addEventListener("resize", replace_);
+
     function place(x, y) {
       var p = clamp(x, y);
       fab.style.left = p.x + "px";
@@ -792,6 +808,59 @@
     window.addEventListener("hashchange", function () { setTimeout(loadSetup, 900); });
     // the panel follows him around
     setInterval(placeSetup, 150);
+
+    /* ---------- whose page is this? ----------
+       The fab was always the generic HarperLinks robot, on every page. But
+       each page belongs to someone — Social is Sage's, Customers is Flynn's
+       — and the team already have faces. Standing on a page now shows you
+       the specialist whose work it is, which is a free, honest reminder of
+       who does what.
+
+       Pages nobody owns (Billing, Account, HQ) keep the house robot rather
+       than being assigned an employee who has nothing to do with them. */
+    var PAGE_OWNER = {
+      social: "social",            // Sage
+      crm: "sales",                // Flynn
+      customers: "sales",
+      appointments: "receptionist",// Harper
+      website: "web",              // Indi
+      analytics: "manager",        // Darcy
+      automations: "manager",
+      overview: "manager",
+      employees: "manager",
+      health: "manager",
+      inbox: "support",            // Riley
+      phone: "receptionist",
+    };
+
+    var ownerNow = null;
+    function faceForPage() {
+      var page = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
+      var who = PAGE_OWNER[page] || null;
+      if (who === ownerNow) return;
+      ownerNow = who;
+      var wrap = fab.querySelector(".px-wrap");
+      if (!wrap) return;
+      var old = wrap.querySelector("svg");
+      // botFace() with no id falls through to INK alone, which IS the house
+      // robot — so an unowned page gets it rather than keeping whoever was
+      // on the last page, which is what happened when this returned early.
+      var tmp = HL.el("span");
+      tmp.innerHTML = HL.botFace(who || undefined);
+      var next = tmp.firstChild;
+      if (!next) return;
+      next.setAttribute("class", "px-bot");
+      if (old) wrap.replaceChild(next, old); else wrap.appendChild(next);
+      // the crown belongs to Harper wherever she turns up
+      if (who === "receptionist") next.insertAdjacentHTML("beforeend", crownPixels());
+      var name = { social: "Sage", sales: "Flynn", receptionist: "Harper",
+                   web: "Indi", manager: "Darcy", support: "Riley" }[who];
+      var tip = fab.querySelector(".fab-tip");
+      if (tip) tip.textContent = name ? "Ask " + name : "Ask HarperLinks";
+      fab.setAttribute("aria-label", name ? "Ask " + name : "Ask HarperLinks");
+    }
+    faceForPage();
+    window.addEventListener("hashchange", faceForPage);
 
     /* ---------- the setup checklist, on the assistant ----------
        It used to open Home's right rail. It belongs here: it is the only
