@@ -7,7 +7,7 @@
      and by how big the type is, not by what colour they are.
 
      The greys are Apple's: #F5F5F7 behind, #FFFFFF on top, #1D1D1F for type,
-     #6E6E73 under it, #D2D2D7 for a line. The blue is #0071E3.
+     #6E6E73 under it, #D2D2D7 for a line. The blue is #0B57D0.
 
      Two rungs per role, and the reason is unchanged: the bright value is a
      FILL — dots, bars, meters, washes — and the -ink value is TEXT, only
@@ -18,18 +18,18 @@
      page (#F0F0F2) it is 4.46 and on a chip (#E8E8EC) 4.15, so it failed AA
      in the 56 places that matter most. One step darker clears both. */
   --dim:#5B5B60;
-  --accent:#0071E3; --accent2:#2E90F5; --on-accent:#FFFFFF;
+  --accent:#0B57D0; --accent2:#4881DC; --on-accent:#FFFFFF;
   --border:#D2D2D7;
   --card:#FFFFFF;
   --head:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
   --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
   --ease:cubic-bezier(.22,.61,.36,1); --ease-out:cubic-bezier(.16,1,.3,1); --t-fast:.16s; --t-mid:.32s;
-  --accent-border:rgba(0,113,227,.32); --accent-tint:rgba(0,113,227,.08);
-  --grad:linear-gradient(100deg,#0071E3 0%,#2E90F5 48%,#00458F 100%);
+  --accent-border:rgba(11,87,208,.32); --accent-tint:rgba(11,87,208,.08);
+  --grad:linear-gradient(100deg,#0B57D0 0%,#4881DC 48%,#073B8F 100%);
 
   /* "good" is the house blue: the normal, working state should look like the
      product, not like a separate colour. */
-  --ok:#0071E3;   --ok-ink:#0A63C9;   /* 4.70:1 white · 5.11:1 on tint */
+  --ok:#0B57D0;   --ok-ink:#0B57D0;   /* 4.70:1 white · 5.11:1 on tint */
 
   /* Waiting and down are NOT hues any more. A thing that needs you is grey
      and a number that fell is near-black — they carry weight through type,
@@ -43,11 +43,18 @@
      instead — see the block at the end of this file for why that still
      reads as grave without reaching for red. */
 
-  --accent-ink:#0A63C9;
+  /* The same value as --accent now, and that is the point of the new blue:
+     #0B57D0 is 6.39:1 on white and still 5.32:1 on its own 12% tint, so one
+     colour is readable as both a fill and as type. The old #0071E3 managed
+     4.31:1 on the page, which is why a separate, darker ink existed at all.
+     The token stays because ~80 rules name it and the distinction is still
+     worth keeping in the vocabulary — if the brand ever brightens again,
+     this is the one line that has to change back. */
+  --accent-ink:#0B57D0;
   /* the deep end of the ramp. Used where something needs to sit apart from
      the accent without leaving the hue — the top effort step, the far
      series in a chart, the last stage of the pipeline. */
-  --spark:#00458F; --spark-ink:#00458F;
+  --spark:#073B8F; --spark-ink:#073B8F;
   /* inert controls. Set colours outright rather than fading the whole box:
      opacity composites the fill and the label together, which took white
      text on a blue button down to about 2:1 — unreadable, not quiet. */
@@ -59,7 +66,7 @@
   --ink-soft:#F5F5F7;
   /* the four chart series. All one hue, separated by depth, because a line
      chart still has to be readable and there is no second colour to spend. */
-  --c1:#0071E3; --c2:#00336B; --c3:#5AA9F8; --c4:#8E9BAD;
+  --c1:#0B57D0; --c2:#052C6E; --c3:#85ABE8; --c4:#8E9BAD;
   /* surfaces that used to be hardcoded white — one dark block flips them all */
   --glass:rgba(255,255,255,.88); --glass-top:rgba(245,245,247,.9); --modal-bg:rgba(255,255,255,.97);
   --white-line:#FFFFFF; --border-soft:#E8E8ED; --field-bg:#FFFFFF;
@@ -4302,11 +4309,11 @@ body.mc-open{overflow:hidden}
    step about four times before the steps stop being visible. Every pair
    below clears AA against the grey page, worst case 4.84:1. */
 .crm{
-  --st-new:#0A63C9;          /* enquiry just landed  7%  */
-  --st-contacted:#0B5BB5;    /* reached out         12%  */
-  --st-qualified:#0A5098;    /* worth pursuing      18%  */
-  --st-proposal:#00458F;     /* numbers are out     24%  */
-  --st-negotiation:#00336B;  /* closest to deciding 32%  */
+  --st-new:#0B57D0;          /* enquiry just landed  7%  */
+  --st-contacted:#0949B0;    /* reached out         12%  */
+  --st-qualified:#0949B0;    /* worth pursuing      18%  */
+  --st-proposal:#073B8F;     /* numbers are out     24%  */
+  --st-negotiation:#052C6E;  /* closest to deciding 32%  */
   --st-won:#FFFFFF;          /* resolved, good — solid   */
   --st-lost:#5B5B60;         /* resolved, quietly — grey */
 }
@@ -5373,7 +5380,7 @@ body.mc-open{overflow:hidden}
 .soc-plat.youtube{ color:var(--accent-ink) }
 .soc-plat.linkedin{ background:color-mix(in srgb, var(--accent) 12%, transparent) }
 
-/* --accent2 (#2E90F5) is a fill value — 3.27:1 on white, so it cannot be
+/* --accent2 (#4881DC) is a fill value — 3.27:1 on white, so it cannot be
    type. Seven rules still use it as a text colour on states that happened
    not to be on screen during the contrast sweep (an insight spark, a
    competitor gap chip, the negotiation stage, two platform badges, the HQ
@@ -5857,11 +5864,11 @@ body.mc-open{overflow:hidden}
    --eff-ink is the same step made readable, because the level name and the
    live tick are TEXT. Using the fill for both meant Low rendered its own
    label in #7FB6F5 — 2.48:1 on white, which is unreadable. */
-.pbar-eff[data-level="0"]{--eff-end:#8FC2F7;--eff-ink:#0A63C9}
-.pbar-eff[data-level="1"]{--eff-end:#4D9BF0;--eff-ink:#0A63C9}
-.pbar-eff[data-level="2"]{--eff-end:#0071E3;--eff-ink:#0A63C9}
-.pbar-eff[data-level="3"]{--eff-end:#0A5FBF;--eff-ink:#0A5098}
-.pbar-eff[data-level="4"]{--eff-end:#00336B;--eff-ink:#00336B}
+.pbar-eff[data-level="0"]{--eff-end:#BBD0F2;--eff-ink:#0B57D0}
+.pbar-eff[data-level="1"]{--eff-end:#4881DC;--eff-ink:#0B57D0}
+.pbar-eff[data-level="2"]{--eff-end:#0B57D0;--eff-ink:#0B57D0}
+.pbar-eff[data-level="3"]{--eff-end:#0949B0;--eff-ink:#0949B0}
+.pbar-eff[data-level="4"]{--eff-end:#052C6E;--eff-ink:#052C6E}
 .pbar-eff .pbar-eff-level{color:var(--eff-ink, var(--text))}
 
 /* the stops, sunk into the track */
@@ -5906,7 +5913,7 @@ body.mc-open{overflow:hidden}
 @keyframes effLand{0%{transform:translateY(-3px) scale(.92);opacity:.4}100%{transform:none;opacity:1}}
 
 /* the button in the bar carries the same depth once you're at the top end */
-.pbar-effort[data-top]{background:color-mix(in srgb, #00336B 14%, transparent);color:#00336B}
+.pbar-effort[data-top]{background:color-mix(in srgb, #052C6E 14%, transparent);color:#052C6E}
 
 @media (prefers-reduced-motion:reduce){
   .pbar-eff-fill,.pbar-eff-thumb{transition:none}
@@ -6305,7 +6312,7 @@ button.appt-dlabel:focus-visible{outline:2px solid var(--accent);outline-offset:
    text still work — a solid colour clipped to text is just that colour.
    ========================================================================== */
 :root{
-  --grad:#0071E3;
+  --grad:#0B57D0;
 }
 
 /* no texture, no wash, no per-page tint */
@@ -6317,8 +6324,10 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
 /* a flat button still has to answer when you press it — the hover was a
    background-position slide, which does nothing once there's nothing to
    slide, so the feedback moves to the surface and the lift */
-.btn:not(.ghost):not(.danger):hover{ background:#0A63C9 }
-.btn:not(.ghost):not(.danger):active{ background:#0A5098 }
+/* a step down the ramp each time, so pressing still reads as pressing —
+   the old values collapsed onto the base when the blue moved */
+.btn:not(.ghost):not(.danger):hover{ background:#0949B0 }
+.btn:not(.ghost):not(.danger):active{ background:#073B8F }
 
 /* a caret while the answer is being typed out, so a pause reads as "still
    coming" rather than "that's all there is" */

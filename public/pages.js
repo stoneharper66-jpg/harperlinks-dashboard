@@ -13,9 +13,9 @@
       return (cs.getPropertyValue(name) || "").trim() || fallback;
     };
     return [
-      pick("--c1", "#0071E3"),
-      pick("--c2", "#00336B"),
-      pick("--c3", "#5AA9F8"),
+      pick("--c1", "#0B57D0"),
+      pick("--c2", "#052C6E"),
+      pick("--c3", "#85ABE8"),
       pick("--c4", "#8E9BAD"),
     ];
   })();
