@@ -752,7 +752,15 @@
 
   /* ---------- navigation ---------- */
   var IC = {
-    overview: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>',
+    /* A house, because the item is called Home. It was four rounded boxes —
+       a dashboard grid, which is a fine glyph for a dashboard and says
+       nothing about home, and which at 17px was near enough identical to
+       Connections (also a grid of rounded boxes) that the top and bottom of
+       the sidebar wore the same icon. Drawn to the set's rules: 24 box,
+       3→21 bounds, single 1.8 outline, round joins, one piece of interior
+       detail — the door — so it carries the same weight as the calendar's
+       lines and the globe's meridians. */
+    overview: '<svg viewBox="0 0 24 24"><path d="M3 9.8L12 3.2l9 6.6V18.8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9.6 20.8v-6a2.4 2.4 0 0 1 4.8 0v6"/></svg>',
     employees: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5c2.8.3 5 2.7 5 5.5"/></svg>',
     automations: '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>',
     social: '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4L3 21l1.1-3.3A8.4 8.4 0 1 1 21 11.5z"/></svg>',
