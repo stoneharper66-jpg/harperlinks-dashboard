@@ -417,6 +417,23 @@
     return s.replace(/ (\d+) /g, function (_, i) { return out[+i]; });
   }
 
+  /* The reading text, with the markdown markers taken out but the line
+     structure kept. The chat types this out word by word and swaps in the
+     rendered HTML at the end, so nobody sits watching ** appear one word at
+     a time, and the words don't jump when it resolves. */
+  HL.mdPlain = function (text) {
+    return HL.stripEmoji(text)
+      .replace(/```[\s\S]*?```/g, "")
+      .replace(/^#{1,4}\s+/gm, "")
+      .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1$2")
+      .replace(/`([^`\n]+)`/g, "$1")
+      .replace(/^\s*[-*\u2022]\s+/gm, "\u2022 ")
+      .replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, "$1")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  };
+
   HL.md = function (text) {
     var lines = esc(HL.stripEmoji(text)).split("\n");
     var html = "", list = null, code = false, buf = [];

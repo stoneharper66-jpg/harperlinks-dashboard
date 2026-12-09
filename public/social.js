@@ -95,10 +95,24 @@
        animation to get to their own conversation. */
     var typingNow = null;
 
-    function typeMsg(text) {
+    /* Types the reply out, then renders it.
+
+       The bot writes markdown. Typing the raw text meant watching ** and -
+       arrive one word at a time, so what gets typed is HL.mdPlain — the same
+       words with the markers removed and the lines kept — and the finished
+       markup is swapped in at the end. The words don't move when it
+       resolves; the bold simply becomes bold. */
+    function typeMsg(raw) {
       if (typingNow) typingNow.finish();
+      var html = HL.md(raw);
+      var text = HL.mdPlain(raw);
       var el = HL.el("div", "msg bot typing");
       scroll.appendChild(el);
+
+      function render() {
+        el.className = "msg bot md";
+        el.innerHTML = html;
+      }
 
       var reduce = window.matchMedia
         && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -106,8 +120,7 @@
       // exactly as it would have if it had been set all at once.
       var parts = String(text).match(/\S+\s*/g) || [text];
       if (reduce || parts.length <= 1) {
-        el.textContent = text;
-        el.classList.remove("typing");
+        render();
         scroll.scrollTop = scroll.scrollHeight;
         return { finish: function () {} };
       }
@@ -117,8 +130,7 @@
         if (done) return;
         done = true;
         clearTimeout(timer);
-        el.textContent = text;
-        el.classList.remove("typing");
+        render();
         scroll.scrollTop = scroll.scrollHeight;
         if (typingNow && typingNow.el === el) typingNow = null;
       }
