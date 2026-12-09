@@ -586,6 +586,20 @@ function adminOnly(req, res, next) {
   next();
 }
 
+/* Can a completed payment actually become an account?
+   The secret key creates the checkout; the signing secret is what lets us
+   believe Stripe when it says the money arrived. Same two sources the
+   preflight check reads, so the Connections card and the readiness panel
+   can't disagree with each other. */
+function stripeWebhookReady() {
+  try {
+    const saved = require("./src/credentials").get("stripe") || {};
+    return !!saved.webhookSecret || !!process.env.STRIPE_WEBHOOK_SECRET;
+  } catch {
+    return !!process.env.STRIPE_WEBHOOK_SECRET;
+  }
+}
+
 // Change your own password (any signed-in user).
 app.post("/api/auth/password", (req, res) => {
   const { current, next: newPass } = req.body || {};
@@ -2434,7 +2448,11 @@ app.get("/api/integrations", async (req, res) => {
     {
       id: "gcal", name: "Google Calendar", desc: "Two-way appointment sync.",
       group: "calendar", connectable: gcal.isConfigured(), connected: !!gcal.getToken(),
-      detail: gcal.getToken() ? "Connected — syncing with your calendar" : undefined,
+      // Honest about the hour: refreshToken() exists and is called by
+      // nothing, and Google's access tokens last 3600 seconds. So this
+      // syncs for an hour after you authorise and then stops, silently,
+      // until somebody reconnects by hand.
+      detail: gcal.getToken() ? "Connected — but sync stops after an hour until reconnected" : undefined,
       how: gcal.isConfigured()
         ? (gcal.getToken() ? "Connected to your Google Calendar for two-way sync." : "Click Connect to authorize.")
         : "Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI in your environment.",
@@ -2442,31 +2460,54 @@ app.get("/api/integrations", async (req, res) => {
     {
       id: "stripe", name: "Stripe", desc: "Subscriptions & billing.",
       group: "billing", connectable: false, connected: stripe.isConfigured(),
-      detail: stripe.isConfigured() ? "Connected — billing is live" : undefined,
+      // "billing is live" used to show on the secret key alone. The key is
+      // what creates a checkout; the WEBHOOK is what turns a completed
+      // payment into an account. With the key set and the secret missing a
+      // card gets charged, Stripe's delivery is rejected, and nobody is
+      // provisioned — the exact shape of a chargeback.
+      detail: stripe.isConfigured()
+        ? (stripeWebhookReady() ? "Connected — people can buy and get an account"
+                                : "Key set, but no webhook secret — payments would be taken and nobody set up")
+        : undefined,
       how: stripe.isConfigured()
-        ? "Connected to Stripe. Customers can purchase plans from the marketing site."
+        ? (stripeWebhookReady()
+            ? "Connected to Stripe. Customers can purchase plans from the marketing site."
+            : "Checkout works, but without the signing secret every delivery from Stripe is rejected, so a payment creates no account. Add the webhook signing secret.")
         : "Set STRIPE_SECRET_KEY in your environment to enable billing.",
     },
     {
       id: "twilio", name: "Twilio", desc: "AI phone calls & SMS.",
       group: "communication", connectable: false, connected: twilio.isConfigured(),
-      detail: twilio.isConfigured() ? "Connected — phone and SMS active" : undefined,
+      // This said "Harper can receive calls and send SMS messages". Sending
+      // an SMS is real — sendSMS posts to Twilio's Messages API and works.
+      // Receiving a call is not built: the webhook answers with an empty
+      // <Response/>, so a caller is connected to silence and hung up on.
+      // There is no TwiML anywhere in this codebase. Outbound calls fail
+      // too — makeCall sends no Url, which Twilio rejects every time.
+      detail: twilio.isConfigured() ? "Connected — sending SMS only" : undefined,
       how: twilio.isConfigured()
-        ? "Connected to Twilio. Harper can receive calls and send SMS messages."
-        : "Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER in your environment to enable phone and SMS.",
+        ? "Connected to Twilio. Sending SMS works. Answering calls is not built yet — a caller would hear silence — and inbound replies aren't wired up."
+        : "Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER in your environment to enable SMS.",
     },
     {
       id: "videoai", name: "Video AI", desc: "Turns video scripts into filmed footage.",
       group: "media", connectable: false, connected: videoai.isConfigured(),
-      detail: videoai.isConfigured() ? "Connected — rendering videos" : undefined,
+      // "Connected — rendering videos" became a lie the moment a key existed.
+      // Nothing in the product can invoke this: no UI, no AI tool, and the
+      // status poller that would mark a render finished was never built, so
+      // a job would sit on "processing" forever.
+      detail: videoai.isConfigured() ? "Key saved — nothing can use it yet" : undefined,
       how: videoai.isConfigured()
-        ? "Connected to your video AI provider. Scripts can now be rendered into videos."
-        : "Set VIDEO_AI_API_KEY and VIDEO_AI_PROVIDER in your environment to enable video rendering.",
+        ? "The key is stored, but nothing in HarperLinks can start a render yet. Saving it changes nothing today."
+        : "Set VIDEO_AI_API_KEY and VIDEO_AI_PROVIDER in your environment.",
     },
     {
       id: "whatsapp", name: "WhatsApp Business", desc: "Customer messaging.",
       group: "communication", connectable: false, connected: whatsapp.isConfigured(),
-      detail: whatsapp.isConfigured() ? "Connected — messaging active" : undefined,
+      // Points at graph.instagram.com, which is not where the WhatsApp
+      // Cloud API lives. Nothing it sends can succeed, and there is no
+      // GET handshake route for Meta to verify the webhook against.
+      detail: whatsapp.isConfigured() ? "Key saved — not working yet (wrong API endpoint)" : undefined,
       how: whatsapp.isConfigured()
         ? "Connected to WhatsApp Business. Messages can be sent and received."
         : "Set WHATSAPP_BUSINESS_ACCOUNT_ID, WHATSAPP_PHONE_NUMBER_ID, and WHATSAPP_BUSINESS_API_TOKEN in your environment.",
