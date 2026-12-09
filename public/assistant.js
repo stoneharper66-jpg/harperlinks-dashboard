@@ -43,32 +43,28 @@
      app became paper and ink. It is a warm graphite now with a pale screen,
      so it reads as a machine sitting on a desk rather than a logo.
      8.11:1 on the cream page. */
-  var INK = { B: "#27453B", L: "#889993", D: "#22362F", S: "#1C2B25", C: "#D7E0D9", U: "#D7E0D9", P: "#426B5C" };
+  var INK = { B: "#5B4BE8", L: "#9A90F5", D: "#3E2FC7", S: "#0E1430", C: "#5FE9F7", U: "#5FE9F7", P: "#E84393" };
 
-  /* One pixel body, many coats of paint.
+  /* One pixel body, many coats of paint — the AI Employees page uses this
+     to give every employee their own face in their own colour.
 
-     Stone's verdict on the muted version was "they look dead", and he was
-     right — holding six characters at one low saturation turned a cast into
-     a uniform. These are the ORIGINAL hues brought back, but held at one
-     rich depth so they read as a set rather than as six separate brands:
-     sea green, gold, cobalt, violet, vermilion, magenta.
-
-     Two rungs each, which is the pattern already used for --accent:
-     B is a FILL — the sprite, a dot, a bar. Several are 3-4:1 on the cream,
-       which is right for a graphic and wrong for type.
-     D is for TEXT — a role label, a name. All six clear 4.5:1.
-     Picking B for a label is the mistake this split exists to prevent. */
+     These are the ORIGINALS, restored byte-for-byte from b11ed20. I muted
+     them, then "harmonised" them, and Stone's verdict on both was the same:
+     dead. He is right and the lesson is worth writing down — the cast is not
+     the brand. Six characters are supposed to be six people, and sanding
+     them to one register to match a page turns a cast into a uniform. The
+     page can be quiet while the people on it are not. */
   var TEAM_PAL = {
-    social:      { B: "#2E8B57", L: "#8CBFA3", D: "#276241", P: "#C07C18" }, // Sage — sea green
-    sales:       { B: "#C07C18", L: "#DCB780", D: "#845919", P: "#2E8B57" }, // Flynn — gold
-    receptionist:{ B: "#2F6FB5", L: "#8DB0D6", D: "#27507D", P: "#27507D" }, // Harper — cobalt
-    manager:     { B: "#7049A8", L: "#B09BCF", D: "#513875", P: "#C07C18" }, // Darcy — violet
-    support:     { B: "#C4452F", L: "#DF998D", D: "#873627", P: "#2F6FB5" }, // Riley — vermilion
-    web:         { B: "#BC3F76", L: "#DA95B4", D: "#823255", P: "#2F6FB5" }, // Indi — magenta
+    social:      { B: "#22C55E", L: "#7DE6A8", D: "#168945", P: "#3E7BEA" }, // Sage — green
+    sales:       { B: "#F59E0B", L: "#FBC55A", D: "#C57F07", P: "#E84393" }, // Flynn
+    receptionist:{ B: "#3E7BEA", L: "#82ACF6", D: "#2E5BC2", P: "#2E5BC2" }, // Harper — blue
+    manager:     { B: "#8B5CF6", L: "#B39BF8", D: "#6A3ED2", P: "#E84393" }, // Darcy
+    support:     { B: "#EF4444", L: "#F79090", D: "#BE2626", P: "#3E7BEA" }, // Riley — red
+    web:         { B: "#E84393", L: "#F27DB8", D: "#BE2A72", P: "#3E7BEA" }, // Indi — pink
   };
 
   var CROWNED = { receptionist: true };
-  var GOLD = "#D4A82A", GOLD_DEEP = "#9A7714", GEM = "#BC3F76";   /* antique, not neon */
+  var GOLD = "#F6C445", GOLD_DEEP = "#D79B12", GEM = "#E84393";   /* antique, not neon */
 
   function px(x, y, fill) {
     return '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + fill + '"/>';
@@ -133,7 +129,7 @@
       var hurt = "";
       [[6,9],[6,11],[7,10],[8,9],[8,11],  [6,14],[6,16],[7,15],[8,14],[8,16],
        [10,11],[10,12],[10,13],[10,14]].forEach(function (c) {
-        hurt += '<rect x="' + c[1] + '" y="' + c[0] + '" width="1" height="1" fill="#DF998D"/>';
+        hurt += '<rect x="' + c[1] + '" y="' + c[0] + '" width="1" height="1" fill="#FF6B81"/>';
       });
       return '<svg class="px-bot" viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true">' +
         '<g>' + body + '</g><g class="face-normal">' + face + '</g><g class="face-hurt">' + hurt + '</g><g class="px-arm">' + arm + "</g></svg>";
