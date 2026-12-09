@@ -6368,6 +6368,106 @@
           pfBody.appendChild(HL.el("div", "pf-detail", e.message));
         });
 
+        /* ---------- Waiting to claim ----------
+           Somebody has paid and has not made their account yet. The email
+           the sale sends you has always said "HQ → Customer Accounts →
+           Waiting to claim", and this panel did not exist — so the one
+           moment you most need to act was the one with no screen for it,
+           and the only recovery was hand-writing a request against an
+           admin API.
+
+           Since the Stripe success page now carries the session id, most
+           buyers never land here: they go straight from paying to making
+           their login. This is for the ones who closed the tab, or whose
+           welcome email bounced. Rare, and expensive when it happens.
+
+           Hidden entirely when nobody is waiting. An empty panel on the
+           page you open every day teaches you to stop reading it. */
+        var claimWrap = HL.el("div");
+        claimWrap.style.cssText = "max-width:720px;margin:0 auto 18px";
+        root.appendChild(claimWrap);
+
+        function paintPendingClaims() {
+          HL.api("/api/claims/pending").then(function (r) {
+            var list = (r && r.claims) || [];
+            claimWrap.innerHTML = "";
+            if (!list.length) return;             // nobody waiting, no panel
+
+            var p = HL.el("section", "panel claims-wait");
+            var head = HL.el("div", "panel-head");
+            head.appendChild(HL.el("h2", null, "Waiting to claim"));
+            head.appendChild(HL.el("span", "hint",
+              list.length === 1 ? "1 person has paid and hasn't signed in yet"
+                                : list.length + " people have paid and haven't signed in yet"));
+            p.appendChild(head);
+            var body = HL.el("div", "panel-body");
+
+            list.forEach(function (c) {
+              var row = HL.el("div", "cw-row");
+
+              var who = HL.el("div", "cw-who");
+              who.appendChild(HL.el("b", null, c.business || c.name || c.email));
+              var sub = HL.el("span", "cw-sub");
+              sub.textContent = c.email + (c.plan ? " · " + (PLAN_LABEL[c.plan] || c.plan) : "");
+              who.appendChild(sub);
+              row.appendChild(who);
+
+              // How long they've been stuck. Minutes is normal — they're
+              // mid-signup. A day old means something went wrong and they
+              // are sitting there having paid you.
+              var hrs = (Date.now() - new Date(c.createdAt).getTime()) / 3600000;
+              var age = HL.el("span", "cw-age" + (hrs >= 24 ? " stale" : ""),
+                hrs < 1 ? "just now"
+                  : hrs < 24 ? Math.round(hrs) + "h ago"
+                  : Math.round(hrs / 24) + "d ago");
+              age.title = "Paid " + HL.fmtWhen(c.createdAt);
+              row.appendChild(age);
+
+              var act = HL.el("button", "btn sm ghost", "Get their link");
+              act.addEventListener("click", function () {
+                act.disabled = true;
+                act.textContent = "…";
+                HL.post("/api/claims/" + encodeURIComponent(c.id) + "/link", {})
+                  .then(function (out) {
+                    act.remove();
+                    // Shown, not just copied: this gets pasted into a text
+                    // message or read down the phone as often as it gets
+                    // pasted into an email, and a clipboard you can't see
+                    // is a clipboard you can't trust.
+                    var box = HL.el("div", "cw-link");
+                    var field = HL.el("input", "input");
+                    field.readOnly = true;
+                    field.value = out.link;
+                    field.addEventListener("focus", function () { field.select(); });
+                    var copy = HL.el("button", "btn sm", "Copy");
+                    copy.addEventListener("click", function () {
+                      field.select();
+                      var done = function () { copy.textContent = "Copied"; setTimeout(function () { copy.textContent = "Copy"; }, 1400); };
+                      if (navigator.clipboard) navigator.clipboard.writeText(out.link).then(done, done);
+                      else { try { document.execCommand("copy"); } catch (e) {} done(); }
+                    });
+                    box.appendChild(field);
+                    box.appendChild(copy);
+                    row.appendChild(box);
+                    box.appendChild(HL.el("div", "cw-fine",
+                      "Send this to " + out.email + ". It opens the page where they set their password. One use only."));
+                  })
+                  .catch(function (e) {
+                    act.disabled = false;
+                    act.textContent = "Get their link";
+                    HL.toast(e.message || "Couldn't make a link.", false);
+                  });
+              });
+              row.appendChild(act);
+              body.appendChild(row);
+            });
+
+            p.appendChild(body);
+            claimWrap.appendChild(p);
+          }).catch(function () { /* no claims API, no panel */ });
+        }
+        paintPendingClaims();
+
         var addWrap = HL.el("div");
         addWrap.style.cssText = "max-width:720px;margin:0 auto 14px;display:flex;justify-content:flex-end";
         var addBtn = HL.el("button", "btn", "+ New customer account");

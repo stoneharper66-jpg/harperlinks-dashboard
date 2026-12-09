@@ -2847,7 +2847,23 @@ app.get("/api/claims/pending", adminOnly, (_req, res) => res.json({ ok: true, cl
 app.post("/api/claims/:id/link", adminOnly, (req, res) => {
   const out = claims.reissue(req.params.id);
   if (!out) return res.status(404).json({ error: "No open claim with that id." });
-  res.json({ ok: true, link: claims.linkFor(out.token, `${req.protocol}://${req.get("host")}`), email: out.claim.email });
+  // No base passed, so linkFor falls through to PUBLIC_BASE_URL. It used to
+  // build the link out of the Host header, which meant the link you copied
+  // depended on which address you happened to have the dashboard open on:
+  // open it on the railway.app address and you hand a paying customer a
+  // railway.app link. Same single source of truth as the reset link.
+  //
+  // And refuse outright with nothing configured, rather than returning
+  // "/claim.html?token=..." — a relative path reads as a perfectly good
+  // link right up until it is pasted into a text message, where it is
+  // nothing at all. Password resets already fail closed for this reason.
+  const link = claims.linkFor(out.token);
+  if (!/^https?:\/\//i.test(link)) {
+    return res.status(503).json({
+      error: "No public address is set, so any link made here would be broken. Set PUBLIC_BASE_URL and try again.",
+    });
+  }
+  res.json({ ok: true, link, email: out.claim.email });
 });
 
 app.get("/api/ghl/connect-info", adminOnly, (req, res) => {
