@@ -12,15 +12,37 @@
      Two rungs per role, and the reason is unchanged: the bright value is a
      FILL — dots, bars, meters, washes — and the -ink value is TEXT, only
      text. A fill that is legible as 11px type is too dark to be a fill. */
-  --bg:#F5F5F7; --panel:#FFFFFF; --text:#1D1D1F; --muted:#636366;
+  /* ---- PAPER AND INK (Dec 9) ----
+     The page was Apple grey (#F5F5F7) with cool greys over it. It is warm
+     paper now, the way Wispr Flow's is, with white cards sitting on it —
+     cream behind and white in front separates a card from the page without
+     needing a heavy border, which is most of why those references read as
+     calm.
+
+     Every grey warms with it. A cool #636366 on cream looks like a mistake
+     rather than a choice; the neutrals carry a little of the paper in them
+     so the page reads as one material.
+
+     The blue stays, and stays at 6.05:1 on this paper. Wispr put a blue on
+     cream too — deep blue on warm paper is an old pairing and a good one. */
+  --bg:#FAF9F3; --panel:#FFFFFF; --text:#1A1A1A; --muted:#5A574E;
   /* Apple's secondary grey is #6E6E73, which is 5.07:1 on white and fine
      there — but this app almost never puts small text on pure white. On the
      page (#F0F0F2) it is 4.46 and on a chip (#E8E8EC) 4.15, so it failed AA
      in the 56 places that matter most. One step darker clears both. */
-  --dim:#5B5B60;
+  --dim:#514E46;
   --accent:#0B57D0; --accent2:#4881DC; --on-accent:#FFFFFF;
-  --border:#D2D2D7;
+  --border:#E4E1D6;
   --card:#FFFFFF;
+  /* Display face. UI type stays on the system sans — it is instant, it is
+     SF on a Mac, and it is the right register for a dashboard. The serif is
+     spent only on headlines, which is exactly how Wispr Flow use theirs:
+     Figtree does the work, EB Garamond does the talking.
+
+     Self-hosted, two files, 49KB total. A Google Fonts <link> would have
+     cost a DNS lookup and a round trip to a third party before a single
+     heading could paint. */
+  --display:"EB Garamond",Iowan Old Style,Palatino,Georgia,serif;
   --head:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
   --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
   --ease:cubic-bezier(.22,.61,.36,1); --ease-out:cubic-bezier(.16,1,.3,1); --t-fast:.16s; --t-mid:.32s;
@@ -36,8 +58,8 @@
      which is how they read on a page that only owns one colour. The old
      amber and red said "alarm" on things that were only ever information:
      a queued post, last week's figure being lower than this week's. */
-  --warn:#8E8E93; --warn-ink:#5B5B60; /* 5.88:1 on its own tint */
-  --bad:#48484C;  --bad-ink:#1D1D1F;  /* 16.8:1 white */
+  --warn:#8A867A; --warn-ink:#514E46; /* 5.88:1 on its own tint */
+  --bad:#44413A;  --bad-ink:#1A1A1A;  /* 16.8:1 white */
 
   /* No third colour. Destructive controls and failed states are graphite
      instead — see the block at the end of this file for why that still
@@ -58,27 +80,27 @@
   /* inert controls. Set colours outright rather than fading the whole box:
      opacity composites the fill and the label together, which took white
      text on a blue button down to about 2:1 — unreadable, not quiet. */
-  --off-bg:#EFEFF2; --off-ink:#636366;
+  --off-bg:#F2F0E6; --off-ink:#5A574E;
   /* the edge a card takes on hover. Was referenced once with an inline
      fallback and never actually defined. */
-  --border-strong:#C7C7CC;
+  --border-strong:#D6D2C4;
   --shadow:0 1px 2px rgba(0,0,0,.04);
-  --ink-soft:#F5F5F7;
+  --ink-soft:#F3F1E8;
   /* the four chart series. All one hue, separated by depth, because a line
      chart still has to be readable and there is no second colour to spend. */
-  --c1:#0B57D0; --c2:#052C6E; --c3:#85ABE8; --c4:#8E9BAD;
+  --c1:#0B57D0; --c2:#052C6E; --c3:#9BB7E6; --c4:#A39C8A;
   /* surfaces that used to be hardcoded white — one dark block flips them all */
-  --glass:rgba(255,255,255,.88); --glass-top:rgba(245,245,247,.9); --modal-bg:rgba(255,255,255,.97);
-  --white-line:#FFFFFF; --border-soft:#E8E8ED; --field-bg:#FFFFFF;
+  --glass:rgba(255,255,255,.90); --glass-top:rgba(250,249,243,.92); --modal-bg:rgba(255,255,255,.98);
+  --white-line:#FFFFFF; --border-soft:#EFEDE4; --field-bg:#FFFFFF;
   /* the dot field behind every page. --dots is the fine grid, --dot-major
      every fourth crossing — a touch stronger and a touch blue, which is what
      stops the majors reading as dirt on the screen. */
-  --dots:rgba(0,0,0,.055); --dot-major:color-mix(in srgb, var(--accent) 22%, transparent);
+  --dots:rgba(60,52,30,.055); --dot-major:color-mix(in srgb, var(--accent) 22%, transparent);
   color-scheme:light;
   /* ---- the scale ----
      30 radius values and 18 durations had accumulated; both collapse here.
      --r-pill replaces the 99px/999px pair that meant the same thing. */
-  --r-xs:4px; --r-sm:10px; --r-md:13px; --r-lg:17px; --r-xl:21px; --r-pill:999px;
+  --r-xs:4px; --r-sm:9px; --r-md:12px; --r-lg:16px; --r-xl:20px; --r-pill:999px;
   --t-1:.15s; --t-2:.22s; --t-3:.32s; --t-4:.5s;
   /* z-index, named. 19 arbitrary values ran to 1302 because each new layer
      guessed higher than the last. */
@@ -90,6 +112,22 @@
    paint (see app.html), so there is never a white flash. "Auto" follows the
    system and is the default. Same tokens, different values — if a colour
    needs a special dark case, something is hardcoded that shouldn't be. */
+
+/* ---- the display face ----------------------------------------------------
+   font-display:swap, so a headline paints immediately in the fallback and
+   reflows when the file lands. The alternative — blocking — means a blank
+   heading on a slow connection, which is worse than a brief swap. */
+@font-face{
+  font-family:"EB Garamond";
+  src:url("/assets/fonts/eb-garamond-400.woff2") format("woff2");
+  font-weight:400; font-style:normal; font-display:swap;
+}
+@font-face{
+  font-family:"EB Garamond";
+  src:url("/assets/fonts/eb-garamond-400i.woff2") format("woff2");
+  font-weight:400; font-style:italic; font-display:swap;
+}
+
 html,body{margin:0;padding:0;height:100%}
 body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.55;letter-spacing:-0.006em;
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
@@ -2316,10 +2354,10 @@ body{overflow-x:hidden}
    ========================================================================= */
 
 :root {
-  --ground: #EEF2F8;                              /* the page, a shade deeper */
-  --surface: linear-gradient(180deg, #FFFFFF 0%, #FCFDFF 100%);
-  --surface-line: rgba(14, 17, 22, .09);
-  --surface-line-strong: rgba(14, 17, 22, .14);
+  --ground: #F5F3E9;                              /* the page, a shade deeper */
+  --surface: linear-gradient(180deg, #FFFFFF 0%, #FFFDF8 100%);
+  --surface-line: rgba(62, 54, 32, .11);
+  --surface-line-strong: rgba(62, 54, 32, .17);
   /* a believable light source: tight contact shadow, soft ambient, inner lip */
   --lift-1: none;
   --lift-2: 0 1px 2px rgba(14,17,22,.05);
@@ -4977,12 +5015,12 @@ body.mc-open{overflow:hidden}
      a touch lighter, so the shadow below does more of the work than the
      background difference does. 1.11:1 against a white card. Text checked:
      --dim is 5.20:1 here and --muted 4.75:1, both clear of AA. */
-  --bg:#F0F0F2;
+  --bg:#F5F3E9;   /* warm paper, a shade under the white cards */
 
   /* --ink-soft is the recessed wash: chips, zebra rows, hovers. It has to sit
      BELOW the page, or a chip resting on the page reads as raised instead of
      sunken — which is what happened when this was lighter than --bg. */
-  --ink-soft:#E8E8EC;
+  --ink-soft:#EDEADE;  /* recessed wash, warm and below the page */
 
   --sheen:inset 0 1px 0 rgba(255,255,255,.95);   /* the lit top edge */
   --e-card:0 1px 2px rgba(14,17,22,.05), 0 4px 10px -2px rgba(14,17,22,.06);
@@ -5761,7 +5799,7 @@ body.mc-open{overflow:hidden}
    deeper blue on the majors, and the mask carries further down the page so
    the texture reaches the content instead of dying above it. */
 :root{
-  --dots:rgba(0,0,0,.085);
+  --dots:rgba(60,52,30,.085);
   --dot-major:color-mix(in srgb, var(--accent) 34%, transparent);
 }
 .os-main::before{
@@ -7037,3 +7075,46 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
 .cw-link .input{flex:1;min-width:0;font-family:var(--mono, ui-monospace);font-size:12px}
 .cw-link .btn{flex:none}
 .cw-fine{flex:1 1 100%;font-size:12px;color:var(--dim);margin-top:2px}
+
+/* ===================== HEADLINES =====================
+   The serif is spent here and nowhere else. Buttons, labels, nav, chips
+   and table headers all stay on the system sans — a serif button looks
+   like a mistake, and the references don't do it either.
+
+   Tracking tightens as size grows. The spacing that reads well at 15px is
+   loose and unresolved at 40px, which is the single most common reason a
+   big heading looks amateur. */
+/* Where the serif actually goes. Surveyed the whole app first: only three
+   headings anywhere are 20px or more, because a dashboard is small type by
+   nature. So this is a short list on purpose — scattering a display face
+   across 14px panel headers would make it furniture instead of a voice. */
+.d2-greet h2,        /* the Home greeting, 52px — the one real headline */
+.page-title,         /* the top bar, on every page */
+.wempty .we-say h3,  /* "Let's build you a website" */
+h1{
+  font-family:var(--display);
+  font-weight:400;
+  /* Garamond is a classical face and does not want a grotesque's tracking.
+     -0.045em suits Geist at 80px and makes Garamond look squeezed, so this
+     is a tenth of that: enough to close the gaps a serif opens at size,
+     not so much that the counters tighten. */
+  letter-spacing:-0.004em;
+  line-height:1.08;
+}
+h1{font-size:clamp(28px,3.4vw,40px)}
+.page-title{font-size:22px;letter-spacing:0}
+/* The greeting was 52px of bold grotesque shouting. At the same size in a
+   book face it can be lighter and still carry, which is the whole trade. */
+.d2-greet h2{font-weight:400}
+
+/* The second half of a headline, dropped back — Wispr do this with an
+   italic. Italic Garamond is genuinely lovely, so we use the real thing
+   rather than approximating it with a weight change. */
+.display-soft{font-style:italic;color:var(--muted)}
+
+/* Mono eyebrow over a section, which is what makes the type read as
+   deliberate rather than defaulted. Borrowed from Speakify, not Wispr. */
+.eyebrow{
+  font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+  font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--muted)}
