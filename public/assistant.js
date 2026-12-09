@@ -43,32 +43,32 @@
      app became paper and ink. It is a warm graphite now with a pale screen,
      so it reads as a machine sitting on a desk rather than a logo.
      8.11:1 on the cream page. */
-  var INK = { B: "#4A4A42", L: "#969691", D: "#383833", S: "#2A2A25", C: "#E8E3D2", U: "#E8E3D2", P: "#6B6B60" };
+  var INK = { B: "#27453B", L: "#889993", D: "#22362F", S: "#1C2B25", C: "#D7E0D9", U: "#D7E0D9", P: "#426B5C" };
 
-  /* One pixel body, many coats of paint — the AI Employees page uses this
-     to give every employee their own face in their own colour.
+  /* One pixel body, many coats of paint.
 
-     Re-mixed for the cream page. The old set was web-bright — #22C55E,
-     #F59E0B, #EF4444 — which is a palette for a white screen and looks
-     like confetti on warm paper. These are the same six hues held at the
-     same muted, earthy register, so the six are still told apart at a
-     glance but they belong to one family and to the page they sit on.
-     Every base clears 5:1 on the cream; the light and deep steps are mixed
-     from it rather than picked, so a hue can be changed in one place.
+     Stone's verdict on the muted version was "they look dead", and he was
+     right — holding six characters at one low saturation turned a cast into
+     a uniform. These are the ORIGINAL hues brought back, but held at one
+     rich depth so they read as a set rather than as six separate brands:
+     sea green, gold, cobalt, violet, vermilion, magenta.
 
-     Flynn's amber came out at 4.22:1 on cream and was darkened until it
-     cleared AA — a character colour is still a label somebody has to read. */
+     Two rungs each, which is the pattern already used for --accent:
+     B is a FILL — the sprite, a dot, a bar. Several are 3-4:1 on the cream,
+       which is right for a graphic and wrong for type.
+     D is for TEXT — a role label, a name. All six clear 4.5:1.
+     Picking B for a label is the mistake this split exists to prevent. */
   var TEAM_PAL = {
-    social:      { B: "#4F6B4A", L: "#99A996", D: "#3B4C38", P: "#8A5E28" }, // Sage — moss
-    sales:       { B: "#8A5E28", L: "#BBA282", D: "#5F4423", P: "#4F6B4A" }, // Flynn — ochre
-    receptionist:{ B: "#3F5A7A", L: "#909FB2", D: "#314256", P: "#314256" }, // Harper — slate blue
-    manager:     { B: "#6B5080", L: "#A99AB5", D: "#4C3B59", P: "#8A5E28" }, // Darcy — plum
-    support:     { B: "#9A4A3C", L: "#C4968E", D: "#69382F", P: "#3F5A7A" }, // Riley — clay
-    web:         { B: "#8A4A6B", L: "#BB96A9", D: "#5F384C", P: "#3F5A7A" }, // Indi — mulberry
+    social:      { B: "#2E8B57", L: "#8CBFA3", D: "#276241", P: "#C07C18" }, // Sage — sea green
+    sales:       { B: "#C07C18", L: "#DCB780", D: "#845919", P: "#2E8B57" }, // Flynn — gold
+    receptionist:{ B: "#2F6FB5", L: "#8DB0D6", D: "#27507D", P: "#27507D" }, // Harper — cobalt
+    manager:     { B: "#7049A8", L: "#B09BCF", D: "#513875", P: "#C07C18" }, // Darcy — violet
+    support:     { B: "#C4452F", L: "#DF998D", D: "#873627", P: "#2F6FB5" }, // Riley — vermilion
+    web:         { B: "#BC3F76", L: "#DA95B4", D: "#823255", P: "#2F6FB5" }, // Indi — magenta
   };
 
   var CROWNED = { receptionist: true };
-  var GOLD = "#C9A227", GOLD_DEEP = "#8F7117", GEM = "#8A4A6B";   /* antique, not neon */
+  var GOLD = "#D4A82A", GOLD_DEEP = "#9A7714", GEM = "#BC3F76";   /* antique, not neon */
 
   function px(x, y, fill) {
     return '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + fill + '"/>';
@@ -133,7 +133,7 @@
       var hurt = "";
       [[6,9],[6,11],[7,10],[8,9],[8,11],  [6,14],[6,16],[7,15],[8,14],[8,16],
        [10,11],[10,12],[10,13],[10,14]].forEach(function (c) {
-        hurt += '<rect x="' + c[1] + '" y="' + c[0] + '" width="1" height="1" fill="#C4968E"/>';
+        hurt += '<rect x="' + c[1] + '" y="' + c[0] + '" width="1" height="1" fill="#DF998D"/>';
       });
       return '<svg class="px-bot" viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true">' +
         '<g>' + body + '</g><g class="face-normal">' + face + '</g><g class="face-hurt">' + hurt + '</g><g class="px-arm">' + arm + "</g></svg>";

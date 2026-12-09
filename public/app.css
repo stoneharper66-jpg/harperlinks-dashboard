@@ -25,13 +25,13 @@
 
      The blue stays, and stays at 6.05:1 on this paper. Wispr put a blue on
      cream too — deep blue on warm paper is an old pairing and a good one. */
-  --bg:#F7F4E8; --panel:#FFFFFF; --text:#1A1A1A; --muted:#5A574E;
+  --bg:#F0EDE4; --panel:#FFFFFF; --text:#1A1A1A; --muted:#5A574E;
   /* Apple's secondary grey is #6E6E73, which is 5.07:1 on white and fine
      there — but this app almost never puts small text on pure white. On the
      page (#F0F0F2) it is 4.46 and on a chip (#E8E8EC) 4.15, so it failed AA
      in the 56 places that matter most. One step darker clears both. */
   --dim:#514E46;
-  --accent:#1A1A1A; --accent2:#4A463C; --on-accent:#FFFFFF;
+  --accent:#27453B; --accent2:#426B5C; --on-accent:#FFFFFF;
   --border:#E3DECD;
   --card:#FFFFFF;
   /* Display face. UI type stays on the system sans — it is instant, it is
@@ -72,7 +72,7 @@
      The token stays because ~80 rules name it and the distinction is still
      worth keeping in the vocabulary — if the brand ever brightens again,
      this is the one line that has to change back. */
-  --accent-ink:#1A1A1A;
+  --accent-ink:#27453B;
   /* the deep end of the ramp. Used where something needs to sit apart from
      the accent without leaving the hue — the top effort step, the far
      series in a chart, the last stage of the pipeline. */
@@ -90,7 +90,7 @@
      chart still has to be readable and there is no second colour to spend. */
   --c1:#1A1A1A; --c2:#6B665A; --c3:#A8A294; --c4:#CFC8B4;
   /* surfaces that used to be hardcoded white — one dark block flips them all */
-  --glass:rgba(247,244,232,.92); --glass-top:rgba(247,244,232,.92); --modal-bg:rgba(255,255,255,.98);
+  --glass:rgba(240,237,228,.94); --glass-top:rgba(240,237,228,.94); --modal-bg:rgba(255,255,255,.98);
   --white-line:#EDE8D8; --border-soft:#E9E4D4; --field-bg:#FFFFFF;
   /* the dot field behind every page. --dots is the fine grid, --dot-major
      every fourth crossing — a touch stronger and a touch blue, which is what
@@ -2364,7 +2364,7 @@ body{overflow-x:hidden}
    ========================================================================= */
 
 :root {
-  --ground: #F7F4E8;                              /* the page, a shade deeper */
+  --ground: #F0EDE4;                              /* the page, a shade deeper */
   --surface: linear-gradient(180deg, #FFFFFF 0%, #FFFDF8 100%);
   --surface-line: rgba(62, 54, 32, .11);
   --surface-line-strong: rgba(62, 54, 32, .17);
