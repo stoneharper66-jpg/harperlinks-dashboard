@@ -149,7 +149,10 @@ a{color:inherit;text-decoration:none}
 .sidebar{width:232px;flex-shrink:0;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-right:1px solid var(--white-line);
   display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:40}
 .brand{display:flex;align-items:center;gap:9px;padding:18px 18px 14px}
-.brand .logo-mark{width:28px;height:28px;display:block;color:var(--text);filter:drop-shadow(0 0 10px rgba(10,132,255,.35)) drop-shadow(0 0 16px rgba(50,147,250,.25))}
+/* The glow was two blue drop-shadows, from when the mark was blue. A
+   halo round a flat black glyph on cream just looks like a printing
+   fault, so it goes. */
+.brand .logo-mark{width:22px;height:28px;display:block;color:var(--text)}
 .brand .logo-word{font-family:var(--head);font-weight:700;font-size:16px}
 .brand .logo-word b{color:var(--text);font-weight:800}
 /* ===== the branched menu =====
@@ -3277,7 +3280,7 @@ body { background: var(--bg); }
 /* ---- design pass v2: lockup, crown sparkles, rounder actions -------------- */
 /* the new lockup: wordmark first, the mark raised after it */
 .brand{flex-direction:row-reverse;justify-content:flex-end;gap:3px}
-.brand .logo-mark{width:14px;height:14px;align-self:flex-start;margin-top:4px}
+.brand .logo-mark{width:13px;height:17px;align-self:flex-start;margin-top:4px}
 /* crown sparkles on the boss — transform+opacity only, three dots, no lag */
 .fab-spark{position:absolute;width:4px;height:4px;border-radius:50%;background:#459BF6;pointer-events:none;z-index:2;
   box-shadow:0 0 6px 1px rgba(69,155,246,.8);opacity:0;will-change:transform,opacity}
@@ -3647,14 +3650,15 @@ body { background: var(--bg); }
    picture.
    ========================================================================== */
 .brandmark{display:inline-block;background:url("assets/logo-mark-sm.png") center/contain no-repeat;
-  /* the artwork is 3:2, so a square box would letterbox it */
-  aspect-ratio:721/529}/* anything rendered large gets the higher-resolution copy */
+  /* The new mark is 534x697 — PORTRAIT. The old one was 721x529
+     landscape, so leaving this would have squashed it flat. */
+  aspect-ratio:534/697}/* anything rendered large gets the higher-resolution copy */
 .brandmark.big,.cc-logo .brandmark,.hero-lockup-mark{background-image:url("assets/logo-mark.png")}/* the old icon was a 36-square; the mark is wider, so give it room */
-.logo-mark.brandmark{width:30px;height:22px}
-.logo-glossy.brandmark{width:44px;height:32px}
+.logo-mark.brandmark{width:21px;height:27px}
+.logo-glossy.brandmark{width:26px;height:34px}
 /* the Home hero mark — the artwork carries its own glow, so the old CSS
    halo behind it is no longer needed and would double up */
-.cc-logo .brandmark{display:block;position:relative;z-index:1;width:150px;height:110px}
+.cc-logo .brandmark{display:block;position:relative;z-index:1;width:92px;height:120px}
 .cc-logo::before{display:none}
 
 /* ==========================================================================
