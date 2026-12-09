@@ -665,6 +665,8 @@ app.post("/api/settings/email/test", adminOnly, async (_req, res) => {
 app.get("/api/accounts", adminOnly, (_req, res) => {
   // each customer row carries whether their publishing engine is connected —
   // a yes/no only, never the credentials themselves
+  const ledger = require("./src/credits/ledger");
+  const catalog = require("./src/credits/catalog");
   const users = auth.getUsers().map(auth.publicUser);
   users.forEach((u) => {
     if (u.role === "admin") return;
@@ -672,10 +674,19 @@ app.get("/api/accounts", adminOnly, (_req, res) => {
       const s = tenant.run(u.accountId, () => ({
         configured: ghl.isConfigured(),
         status: store.getCol("ghl-status", null),
+        // Read per account, the same way the publishing status is. HQ needs to
+        // see who is about to run dry on this page — before the customer emails
+        // to ask why their team stopped working.
+        credits: ledger.summary(u.plan || catalog.DEFAULT_PLAN),
       }));
       u.ghlConfigured = s.configured;
       u.ghlConnected = !!(s.configured && s.status && s.status.connected);
-    } catch { u.ghlConfigured = false; u.ghlConnected = false; }
+      u.credits = {
+        balance: s.credits.balance,
+        allowance: s.credits.allowance,
+        used: s.credits.used,
+      };
+    } catch { u.ghlConfigured = false; u.ghlConnected = false; u.credits = null; }
   });
   res.json(users);
 });

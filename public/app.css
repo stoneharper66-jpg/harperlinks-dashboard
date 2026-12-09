@@ -670,6 +670,29 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 .msg.bot{align-self:flex-start;background:var(--card);border:1px solid var(--border);border-bottom-left-radius:6px}
 .msg.user{align-self:flex-end;color:var(--on-accent);background:var(--grad);border-bottom-right-radius:6px;box-shadow:0 6px 18px color-mix(in srgb, var(--accent) 25%, transparent)}
 .msg .small{display:block;margin-top:6px;font-size:12px;color:var(--dim)}
+
+/* A rendered reply is a document, not a line of chat. `white-space:pre-wrap`
+   is turned off here because the renderer has already made the paragraphs and
+   line breaks into real elements — left on, it doubled every gap. Everything
+   below is spacing and weight; the typeface is the app's own, so a reply reads
+   the same as the rest of the product. */
+.msg.md{white-space:normal}
+.msg.md > :first-child{margin-top:0}
+.msg.md > :last-child{margin-bottom:0}
+.msg.md p{margin:0 0 10px;line-height:1.6}
+.msg.md h3,.msg.md h4,.msg.md h5,.msg.md h6{
+  font-family:var(--head);font-size:14px;font-weight:650;letter-spacing:-.01em;
+  margin:16px 0 7px;color:var(--text)}
+.msg.md ul,.msg.md ol{margin:0 0 10px;padding-left:19px;display:flex;flex-direction:column;gap:5px}
+.msg.md li{line-height:1.55}
+.msg.md li::marker{color:var(--dim)}
+.msg.md b{font-weight:650;color:var(--text)}
+.msg.md code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;
+  background:var(--ink-soft);border-radius:5px;padding:1px 5px}
+.msg.md pre{margin:0 0 10px;padding:11px 13px;border-radius:var(--r-sm);overflow-x:auto;
+  background:var(--ink-soft);border:1px solid var(--border-soft)}
+.msg.md pre code{background:none;padding:0;font-size:12.5px;line-height:1.5}
+.msg.md a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 .typing{align-self:flex-start;display:inline-flex;gap:5px;padding:13px 17px;background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);border-bottom-left-radius:6px}
 .typing i{width:7px;height:7px;border-radius:50%;background:var(--dim);animation:tdot 1.2s ease-in-out infinite}
 .typing i:nth-child(2){animation-delay:0.037s}.typing i:nth-child(3){animation-delay:0.075s}
@@ -700,8 +723,8 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 
 /* queue items (social + overview lists) */
 .q-item{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--border);border-radius:var(--r-md);padding:11px 13px}
-.q-plat{flex-shrink:0;width:32px;height:32px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--border)}
-.q-plat svg{width:16px;height:16px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* Holds a .pmark, which is the tile itself — see "platform marks" below. */
+.q-plat{flex-shrink:0;display:flex;line-height:0}
 .q-main{flex:1;min-width:0}
 .q-text{font-size:13px;color:var(--text);line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .q-when{font-size:11.5px;color:var(--dim);margin-top:3px}
@@ -1454,6 +1477,20 @@ body.imp-mode .os{padding-top:38px}
 .ghl-chip{font-size:11px;font-weight:600;padding:1.5px 8px;border-radius:var(--r-pill)}
 .ghl-chip.on{background:rgba(31,95,164,.12);color:#000000}
 .ghl-chip.off{background:rgba(14,17,22,.06);color:var(--dim,var(--dim))}
+
+/* Credits left this cycle, on the HQ account list. Same three tones the rest
+   of the app uses for healthy / needs-attention / blocked, so the colour means
+   the same thing here as everywhere else. A dot carries it as well as the
+   colour — this is the one place the page is scanned, not read, and colour on
+   its own leaves colour-blind eyes with nothing.
+   Scoped under .lname because `.lrow .lname span` sets a grey on every span
+   in the row, and it is more specific than a bare .cred-chip. */
+.lname .cred-chip{margin-left:7px;vertical-align:1px;display:inline-flex;align-items:center;gap:5px;
+  font-size:10.5px;font-weight:700;letter-spacing:.02em;padding:3px 9px;border-radius:var(--r-pill)}
+.lname .cred-chip::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.lname .cred-chip.ok{background:rgba(31,164,92,.12);color:#157A43}
+.lname .cred-chip.warn{background:rgba(222,146,24,.14);color:#9A6208}
+.lname .cred-chip.bad{background:rgba(214,69,69,.1);color:#B32626}
 
 .hl-select{width:100%;padding:11px 12px;border-radius:var(--r-md);border:1px solid var(--border,rgba(14,17,22,.12));
   background:#fff;color:var(--text,#0E1116);font-size:14px;outline:none;cursor:pointer}
@@ -3944,16 +3981,31 @@ body.mc-open{overflow:hidden}
 .soc-connect b{display:block;font-size:14px;color:var(--text)}
 .soc-connect p{margin:4px 0 0;font-size:13px;color:var(--muted);line-height:1.6;max-width:68ch}
 
+/* ---- platform marks -------------------------------------------------------
+   Every platform now wears its real logo (HL.platMark). Three places used to
+   approximate one: two-letter tiles here, letter glyphs in the Studio picker,
+   and accent-stroked line icons in the queue — Instagram tinted violet,
+   Facebook not tinted at all. The brand artwork is a full-bleed rounded
+   square carrying its own colour, so the mark IS the tile; a tinted box
+   around it would read as a tile inside a tile. Only the line-icon fallback
+   keeps a box, because a thin accent glyph needs a ground to sit on.
+
+   This block sits after the .ac-top/.q-plat icon rules on purpose: those set
+   `stroke` and `fill:none`, which would outline every path of a brand mark.
+   -------------------------------------------------------------------------- */
+.pmark{display:grid;place-items:center;flex:none;line-height:0}
+.pmark svg{display:block;width:100%;height:100%}
+.pmark.brand svg{stroke:none}
+.pmark:not(.brand){border-radius:8px;background:color-mix(in srgb, var(--accent) 11%, transparent)}
+.pmark:not(.brand) svg{width:62%;height:62%;stroke:var(--accent);fill:none;
+  stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.pm-sm{width:24px;height:24px}
+.pm-md{width:32px;height:32px}
+
 .soc-list{display:flex;flex-direction:column;gap:8px}
 .soc-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:var(--r-md);
   border:1px solid var(--border-soft);background:var(--panel)}
-.soc-plat{width:32px;height:32px;flex:none;border-radius:var(--r-sm);display:grid;place-items:center;
-  font-size:10.5px;font-weight:700;letter-spacing:.02em;color:var(--accent-ink);
-  background:color-mix(in srgb, var(--accent) 11%, transparent)}
-.soc-plat.instagram{color:var(--accent2);background:color-mix(in srgb, var(--accent2) 12%, transparent)}
-.soc-plat.tiktok{color:var(--text);background:var(--ink-soft)}
-.soc-plat.linkedin{color:#1A1A1A;background:rgba(10,102,194,.12)}
-.soc-plat.youtube{color:var(--bad-ink);background:color-mix(in srgb, var(--bad) 12%, transparent)}
+.soc-plat{flex:none;display:block;line-height:0}
 .soc-rb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .soc-cap{font-size:13.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .soc-when{font-size:11.5px;color:var(--dim)}
@@ -3976,12 +4028,7 @@ body.mc-open{overflow:hidden}
   color:var(--muted);cursor:pointer;transition:border-color var(--t-1) var(--ease),color var(--t-1) var(--ease)}
 .plat:hover{border-color:var(--accent-border);color:var(--text)}
 .plat.on{border-color:var(--accent);color:var(--accent-ink);background:color-mix(in srgb, var(--accent) 8%, transparent)}
-.plat-g{width:24px;height:24px;border-radius:var(--r-sm);display:grid;place-items:center;font-size:9.5px;font-weight:700;
-  color:var(--accent-ink);background:color-mix(in srgb, var(--accent) 12%, transparent)}
-.plat-g.instagram{color:var(--accent2);background:color-mix(in srgb, var(--accent2) 13%, transparent)}
-.plat-g.linkedin{color:#1A1A1A;background:rgba(10,102,194,.13)}
-.plat-g.youtube{color:var(--bad-ink);background:color-mix(in srgb, var(--bad) 13%, transparent)}
-.plat-g.tiktok{color:var(--text);background:var(--ink-soft)}
+.plat-g{display:block;line-height:0;flex:none}
 .studio-acts{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
 .prev-card{border:1px solid var(--border-soft);border-radius:var(--r-lg);background:var(--panel);
   padding:15px 16px;box-shadow:var(--lift-1)}

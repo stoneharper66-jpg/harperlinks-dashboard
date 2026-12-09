@@ -64,8 +64,16 @@
       panel.appendChild(scroll);
     }
 
+    /* What the owner typed is shown verbatim; what the bot wrote is rendered,
+       because it writes markdown and this used to print the asterisks. */
     function addMsg(kind, text) {
-      var el = HL.el("div", "msg " + kind, text);
+      var el;
+      if (kind === "bot") {
+        el = HL.el("div", "msg bot md");
+        el.innerHTML = HL.md(text);
+      } else {
+        el = HL.el("div", "msg " + kind, text);
+      }
       scroll.appendChild(el);
       scroll.scrollTop = scroll.scrollHeight;
       return el;
@@ -139,7 +147,8 @@
 
     var greetEl = null;
     if (opts.greet) {
-      greetEl = HL.el("div", "msg bot", opts.greet);
+      greetEl = HL.el("div", "msg bot md");
+      greetEl.innerHTML = HL.md(opts.greet);
       if (opts.greetSmall) {
         var sm = HL.el("span", "small", opts.greetSmall);
         greetEl.appendChild(sm);
@@ -333,7 +342,7 @@
       if (action.type === "post" && rec) {
         el = HL.el("div", "action-card");
         var kind = rec.isVideo ? "Video script" : rec.platform.charAt(0).toUpperCase() + rec.platform.slice(1) + " post";
-        el.innerHTML = '<div class="ac-top">' + (HL.PLAT_ICONS[rec.platform] || "") +
+        el.innerHTML = '<div class="ac-top">' + HL.platMarkHTML(rec.platform, "pm-sm") +
           '<span class="ac-title">' + HL.esc(kind) + "</span></div>" +
           '<div class="ac-body"></div><div class="ac-meta"></div>';
         el.querySelector(".ac-body").textContent = rec.content + (rec.hashtags && rec.hashtags.length ? "\n" + rec.hashtags.map(function (h) { return "#" + h; }).join(" ") : "");
@@ -642,7 +651,7 @@
   var calCursor = null;
 
   function platIcon(p) {
-    return '<div class="q-plat">' + (HL.PLAT_ICONS[p] || "") + "</div>";
+    return '<div class="q-plat">' + HL.platMarkHTML(p, "pm-md") + "</div>";
   }
 
   function buildCalendar() {
@@ -1047,7 +1056,9 @@
       var list = HL.el("div", "soc-list");
       next5.forEach(function (p) {
         var row = HL.el("div", "soc-row");
-        row.appendChild(HL.el("span", "soc-plat " + (p.platform || ""), (p.platform || "?").slice(0, 2).toUpperCase()));
+        var pm = HL.el("span", "soc-plat " + (p.platform || ""));
+        pm.innerHTML = HL.platMarkHTML(p.platform, "pm-md");
+        row.appendChild(pm);
         var body = HL.el("div", "soc-rb");
         body.appendChild(HL.el("span", "soc-cap", (p.content || "").slice(0, 130)));
         body.appendChild(HL.el("span", "soc-when", fmtDay(p.scheduledAt)));
@@ -1090,7 +1101,9 @@
     SOC_PLATFORMS.forEach(function (p) {
       var b = HL.el("button", "plat");
       b.type = "button";
-      b.appendChild(HL.el("span", "plat-g " + p.id, p.glyph));
+      var g = HL.el("span", "plat-g " + p.id);
+      g.innerHTML = HL.platMarkHTML(p.id, "pm-sm");
+      b.appendChild(g);
       b.appendChild(document.createTextNode(p.label));
       b.addEventListener("click", function () {
         var i = picked.indexOf(p.id);

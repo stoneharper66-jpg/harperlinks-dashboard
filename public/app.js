@@ -350,6 +350,111 @@
     linkedin: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 10v7M8 7v.1M12 17v-4a2 2 0 0 1 4 0v4"/></svg>',
   };
 
+  /* One face per platform, used everywhere a platform is named.
+     The real artwork in HL.BRAND_ICONS is the preferred face — Instagram's
+     gradient, TikTok's cyan, YouTube's red — so a connection looks like the
+     thing it connects to instead of a two-letter abbreviation. PLAT_ICONS is
+     the line-drawn fallback for a platform we have no real mark for.
+     `brand` is returned because the two need different CSS: the line icons
+     inherit a stroke and fill:none, which would outline every brand path.
+     BRAND_ICONS is read at call time, not load time — it lives in pages.js,
+     which loads after this file. */
+  HL.platMark = function (id) {
+    var brand = HL.BRAND_ICONS && HL.BRAND_ICONS[id];
+    return { svg: brand || HL.PLAT_ICONS[id] || "", brand: !!brand };
+  };
+
+  /* The same mark as markup, in a square tile. `cls` sizes it (pm-sm/pm-md). */
+  HL.platMarkHTML = function (id, cls) {
+    var m = HL.platMark(id);
+    return '<span class="pmark' + (m.brand ? " brand" : "") +
+      (cls ? " " + cls : "") + '">' + m.svg + "</span>";
+  };
+
+  /* ---------- markdown ----------
+     The bot writes markdown and the chat was printing it as plain text, so
+     replies arrived full of literal ** and - characters. This renders the
+     subset the bot actually uses.
+
+     SAFETY: every character is HTML-escaped FIRST, and the only tags that
+     exist afterwards are the ones this function writes itself. There is no
+     path for markup in a model reply — or in a customer's name quoted back
+     by one — to become live HTML. Link hrefs are restricted to http(s) and
+     mailto for the same reason. Keep it that way if you extend this. */
+  var EMOJI = /[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{1F1E6}-\u{1F1FF}\u{200D}]/gu;
+
+  /* A backstop, not the fix. The prompt tells every employee not to use
+     emoji; this catches the times a model does it anyway, so one stray
+     pictograph can't undo the look of the whole product. Arrows and the
+     check/cross the UI draws itself are not affected — those are markup,
+     and this only ever sees text. */
+  HL.stripEmoji = function (s) {
+    return String(s == null ? "" : s).replace(EMOJI, "").replace(/[ \t]{2,}/g, " ").trim();
+  };
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  /* Inline: code spans are pulled out FIRST so ** inside one stays literal,
+     then put back at the end. The placeholder is NUL-delimited rather than
+     something like " 1 " — a bare digit between spaces turns up in ordinary
+     sentences ("in 5 days") and would have been swapped for a code span.
+     NUL cannot survive esc(), so it can never come from the text itself. */
+  function inline(s) {
+    var out = [];
+    s = s.replace(/`([^`\n]+)`/g, function (_, c) {
+      return " " + (out.push("<code>" + c + "</code>") - 1) + " ";
+    });
+    /* trim() on the captured text: stripping an emoji off the front of
+       "**\u{1F3A8} Media**" leaves a space inside the bold. */
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, function (_, t) { return "<b>" + t.trim() + "</b>"; })
+         .replace(/(^|[^*])\*([^*\n]+)\*/g, function (_, p, t) { return p + "<i>" + t.trim() + "</i>"; })
+         .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g,
+           '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    return s.replace(/ (\d+) /g, function (_, i) { return out[+i]; });
+  }
+
+  HL.md = function (text) {
+    var lines = esc(HL.stripEmoji(text)).split("\n");
+    var html = "", list = null, code = false, buf = [];
+    function closeList() { if (list) { html += "</" + list + ">"; list = null; } }
+    function flush() {
+      if (buf.length) { html += "<p>" + inline(buf.join("<br>")) + "</p>"; buf = []; }
+    }
+    lines.forEach(function (raw) {
+      var line = raw.replace(/\s+$/, "");
+      if (/^\s*```/.test(line)) {
+        flush(); closeList();
+        code = !code;
+        html += code ? "<pre><code>" : "</code></pre>";
+        return;
+      }
+      if (code) { html += line + "\n"; return; }
+      if (!line.trim()) { flush(); closeList(); return; }
+
+      var h = line.match(/^(#{1,4})\s+(.*)$/);
+      if (h) { flush(); closeList(); var n = h[1].length + 2; html += "<h" + n + ">" + inline(h[2]) + "</h" + n + ">"; return; }
+
+      var ul = line.match(/^\s*[-*•]\s+(.*)$/);
+      var ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+      if (ul || ol) {
+        flush();
+        var want = ul ? "ul" : "ol";
+        if (list !== want) { closeList(); html += "<" + want + ">"; list = want; }
+        html += "<li>" + inline((ul || ol)[1]) + "</li>";
+        return;
+      }
+      closeList();
+      buf.push(line);
+    });
+    flush(); closeList();
+    if (code) html += "</code></pre>";
+    return html;
+  };
+
   /* ---------- modal ---------- */
   HL.modal = function (title, bodyEl, onSave, saveLabel) {
     var back = HL.$("modalBackdrop"), m = HL.$("modal");

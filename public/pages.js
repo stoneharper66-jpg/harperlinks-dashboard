@@ -6525,6 +6525,25 @@
           planPill.textContent = (PLAN_LABEL[u.plan] || PLAN_LABEL[DEFAULT_PLAN] || "—")
             + " · " + (u.planStatus || "trial");
           planPill.title = "Change plan or subscription status";
+
+          /* How much of this month's allowance is left, colour-coded, because
+             the number alone doesn't say whether it's a problem. Green is
+             healthy, amber is the week to talk to them about a top-up, red is
+             their team already stopping mid-job. Scanning a list of balances
+             and doing the division in your head is exactly what this page
+             shouldn't make you do. */
+          var cr = u.credits, credChip = null;
+          if (cr && cr.allowance > 0) {
+            var left = Math.max(0, cr.balance);
+            var pct = left / cr.allowance;
+            var tone = left <= 0 ? "bad" : pct < 0.1 ? "bad" : pct < 0.25 ? "warn" : "ok";
+            credChip = HL.el("span", "cred-chip " + tone);
+            credChip.textContent = left.toLocaleString("en-AU") + " left";
+            credChip.title = left.toLocaleString("en-AU") + " of "
+              + cr.allowance.toLocaleString("en-AU") + " credits remaining this cycle · "
+              + Math.round(pct * 100) + "%"
+              + (tone === "bad" ? " — they will hit the wall" : tone === "warn" ? " — running low" : "");
+          }
           planPill.addEventListener("click", function () {
             var body = HL.el("div");
             function sel(options, value) {
@@ -6563,6 +6582,7 @@
             }, "Save");
           });
           nameLine.appendChild(planPill);
+          if (credChip) nameLine.appendChild(credChip);
           main.appendChild(nameLine);
 
           var sub = HL.el("div", "lsub", u.email + " · account: " + u.accountId + " · ");
