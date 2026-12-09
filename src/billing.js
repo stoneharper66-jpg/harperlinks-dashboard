@@ -25,6 +25,7 @@
 
 const stripe = require("./stripe");
 const catalog = require("./credits/catalog");
+const { publicBaseUrl } = require("./base-url");
 
 // Read off the live products rather than guessed: HarperLinks Professional,
 // Business and Enterprise all carry this one.
@@ -168,6 +169,33 @@ function catalogFor(planId) {
  * The amount never comes from the browser. It is looked up from the plan id,
  * so a request claiming Enterprise costs A$1 gets Enterprise's real price.
  */
+/*
+ * Where Stripe sends a buyer once the card goes through.
+ *
+ * This used to be the marketing site's front page with "?paid=1" on it — a
+ * page that says well done and does nothing. Everything that turned money
+ * into an account depended on an email arriving: no email, no claim link, no
+ * way in, and a refund. src/claims.js has always been able to open a claim
+ * from the Stripe session id instead ("no email needed at all", claims.js:16)
+ * and claim.html has always read ?session=. Nothing ever put the session id
+ * on the URL, so that whole path was dead code.
+ *
+ * {CHECKOUT_SESSION_ID} is Stripe's own placeholder — it substitutes the real
+ * id when it redirects, so the id only ever reaches the browser that actually
+ * completed the payment. That is the same reasoning as the comment below
+ * about not returning the session id to the caller: it is proof of purchase
+ * AND identity, so it may be handed to the payer and to nobody else.
+ *
+ * Falls back to the old behaviour if PUBLIC_BASE_URL isn't configured, since
+ * without it there is no dashboard address to send anyone to, and a working
+ * email path beats a broken link.
+ */
+function successUrl(siteBase) {
+  const app = publicBaseUrl();
+  if (!app) return `${siteBase}/?paid=1`;
+  return `${app}/claim.html?session={CHECKOUT_SESSION_ID}`;
+}
+
 async function checkoutPlan({ planId, origin, email }) {
   const plan = catalog.PLANS[planId];
   if (!plan) return { ok: false, error: `There's no plan called "${planId}".` };
@@ -194,7 +222,7 @@ async function checkoutPlan({ planId, origin, email }) {
     // the right plan when there is no amount to map.
     "metadata[plan]": planId,
     "subscription_data[metadata][plan]": planId,
-    success_url: `${base}/?paid=1`,
+    success_url: successUrl(base),
     cancel_url: `${base}/#pricing`,
   };
   // Deliberately NOT setting customer_email from the request. Stripe locks a

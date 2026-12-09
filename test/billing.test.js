@@ -178,3 +178,107 @@ test("a made-up plan is refused", async () => {
   assert.equal(out.ok, false);
   assert.match(out.error, /platinum/);
 });
+
+/* ---- paying has to be able to create an account on its own -----------------
+   The whole money→account path used to hang on an email arriving. If it
+   didn't, the card was charged and there was no way in and no record the
+   buyer could reach. claims.js has always been able to open a claim from the
+   Stripe session id — "no email needed at all" — and claim.html has always
+   read ?session=. Nothing ever put the id on the URL, so that path was dead
+   code for as long as it existed. These pin the wire that was missing. */
+
+function withStripe(fn) {
+  const stripe = require("../src/stripe");
+  const realCall = stripe.call, realCfg = stripe.isConfigured;
+  let seen = null;
+  stripe.isConfigured = () => true;
+  stripe.call = async (p, o) => { seen = o.body; return { id: "cs_live_1", url: "https://checkout.stripe.com/x" }; };
+  return Promise.resolve(fn(() => seen)).finally(() => {
+    stripe.call = realCall; stripe.isConfigured = realCfg;
+  });
+}
+
+test("paying sends the buyer to the dashboard's claim page, not the marketing site", async () => {
+  const before = process.env.PUBLIC_BASE_URL;
+  process.env.PUBLIC_BASE_URL = "https://app.harperlinks.com";
+  try {
+    await withStripe(async (body) => {
+      const out = await billing.checkoutPlan({ planId: "starter", origin: "https://harperlinks.com" });
+      assert.equal(out.ok, true, out.error);
+      const url = body().success_url;
+      assert.ok(url.startsWith("https://app.harperlinks.com/claim.html"),
+        `success_url must land on the dashboard's claim page, got ${url}`);
+      // The old value. If this ever comes back, paying silently stops
+      // creating accounts again and only the email path works.
+      assert.ok(!/\?paid=1/.test(url), "success_url fell back to the do-nothing marketing page");
+    });
+  } finally {
+    if (before === undefined) delete process.env.PUBLIC_BASE_URL; else process.env.PUBLIC_BASE_URL = before;
+  }
+});
+
+test("Stripe's session placeholder reaches the URL intact, not encoded", async () => {
+  const before = process.env.PUBLIC_BASE_URL;
+  process.env.PUBLIC_BASE_URL = "https://app.harperlinks.com";
+  try {
+    await withStripe(async (body) => {
+      await billing.checkoutPlan({ planId: "professional", origin: "https://harperlinks.com" });
+      const url = body().success_url;
+      // Stripe substitutes this literally. Percent-encode the braces and it
+      // arrives as the text "{CHECKOUT_SESSION_ID}" and the claim lookup
+      // misses every time — which looks exactly like "the link is broken".
+      assert.ok(url.includes("session={CHECKOUT_SESSION_ID}"),
+        `placeholder must be literal, got ${url}`);
+      assert.ok(!url.includes("%7B"), "braces were percent-encoded");
+    });
+  } finally {
+    if (before === undefined) delete process.env.PUBLIC_BASE_URL; else process.env.PUBLIC_BASE_URL = before;
+  }
+});
+
+test("cancelling still goes back to the website's pricing, not the dashboard", async () => {
+  const before = process.env.PUBLIC_BASE_URL;
+  process.env.PUBLIC_BASE_URL = "https://app.harperlinks.com";
+  try {
+    await withStripe(async (body) => {
+      await billing.checkoutPlan({ planId: "starter", origin: "https://harperlinks.com" });
+      assert.equal(body().cancel_url, "https://harperlinks.com/#pricing");
+    });
+  } finally {
+    if (before === undefined) delete process.env.PUBLIC_BASE_URL; else process.env.PUBLIC_BASE_URL = before;
+  }
+});
+
+test("with no public address configured it falls back instead of building a broken link", async () => {
+  const base = process.env.PUBLIC_BASE_URL, rail = process.env.RAILWAY_PUBLIC_DOMAIN;
+  delete process.env.PUBLIC_BASE_URL; delete process.env.RAILWAY_PUBLIC_DOMAIN;
+  try {
+    await withStripe(async (body) => {
+      await billing.checkoutPlan({ planId: "starter", origin: "https://harperlinks.com" });
+      // No dashboard address to send anyone to, so the email path is all
+      // there is — better than a link with "null" in it.
+      assert.equal(body().success_url, "https://harperlinks.com/?paid=1");
+    });
+  } finally {
+    if (base !== undefined) process.env.PUBLIC_BASE_URL = base;
+    if (rail !== undefined) process.env.RAILWAY_PUBLIC_DOMAIN = rail;
+  }
+});
+
+test("the session id is still never handed back to the caller", async () => {
+  const before = process.env.PUBLIC_BASE_URL;
+  process.env.PUBLIC_BASE_URL = "https://app.harperlinks.com";
+  try {
+    await withStripe(async () => {
+      const out = await billing.checkoutPlan({ planId: "starter", origin: "https://harperlinks.com" });
+      // /api/claim treats a session id as proof of purchase AND identity.
+      // Stripe may hand it to the person who paid; this endpoint may not
+      // hand it to an anonymous caller.
+      assert.equal(out.sessionId, undefined);
+      assert.ok(!JSON.stringify(out).includes("cs_live_1"),
+        "the checkout response leaked the session id");
+    });
+  } finally {
+    if (before === undefined) delete process.env.PUBLIC_BASE_URL; else process.env.PUBLIC_BASE_URL = before;
+  }
+});
