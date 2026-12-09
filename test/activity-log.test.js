@@ -41,17 +41,11 @@ test("a crash loop costs one entry, not the whole history", () => {
 
 test("the same error logs again once the window passes", () => {
   inAccount("window-test", () => {
-    // Time is injected, not waited out. Reading the real clock between the
-    // first two calls made this flaky: a GC pause longer than the window was
-    // enough for the repeat to look like a legitimately later error.
-    let now = Date.now();
-    const clock = () => now;
-    const diskFull = () => store.logActivityThrottled("system", "disk full", null, 50, clock);
-
-    assert.equal(diskFull(), true, "first one writes");
-    assert.equal(diskFull(), false, "immediate repeat is dropped");
-    now += 51;
-    assert.equal(diskFull(), true,
+    assert.equal(store.logActivityThrottled("system", "disk full", null, 50), true, "first one writes");
+    assert.equal(store.logActivityThrottled("system", "disk full", null, 50), false, "immediate repeat is dropped");
+    const waitUntil = Date.now() + 60;
+    while (Date.now() < waitUntil) { /* the window is milliseconds; a spin is honest here */ }
+    assert.equal(store.logActivityThrottled("system", "disk full", null, 50), true,
       "an error still happening an hour later must still be visible");
   });
 });
