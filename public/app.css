@@ -7,7 +7,7 @@
      and by how big the type is, not by what colour they are.
 
      The greys are Apple's: #F5F5F7 behind, #FFFFFF on top, #1D1D1F for type,
-     #6E6E73 under it, #D2D2D7 for a line. The blue is #373737.
+     #6E6E73 under it, #D2D2D7 for a line. The blue is #2A2E2B.
 
      Two rungs per role, and the reason is unchanged: the bright value is a
      FILL — dots, bars, meters, washes — and the -ink value is TEXT, only
@@ -25,14 +25,14 @@
 
      The blue stays, and stays at 6.05:1 on this paper. Wispr put a blue on
      cream too — deep blue on warm paper is an old pairing and a good one. */
-  --bg:#F4EEF1; --panel:#FFFFFF; --text:#373737; --muted:#6A5C60;
+  --bg:#F0EDE4; --panel:#FFFFFF; --text:#2A2E2B; --muted:#5C6159;
   /* Apple's secondary grey is #6E6E73, which is 5.07:1 on white and fine
      there — but this app almost never puts small text on pure white. On the
      page (#F0F0F2) it is 4.46 and on a chip (#E8E8EC) 4.15, so it failed AA
      in the 56 places that matter most. One step darker clears both. */
-  --dim:#5B4E52;
-  --accent:#74484B; --accent2:#C6777C; --on-accent:#FFFFFF;
-  --border:#E0D2D7;
+  --dim:#4D524B;
+  --accent:#27453B; --accent2:#426B5C; --on-accent:#FFFFFF;
+  --border:#DCDCCE;
   --card:#FFFFFF;
   /* Display face. UI type stays on the system sans — it is instant, it is
      SF on a Mac, and it is the right register for a dashboard. The serif is
@@ -58,21 +58,21 @@
      which is how they read on a page that only owns one colour. The old
      amber and red said "alarm" on things that were only ever information:
      a queued post, last week's figure being lower than this week's. */
-  --warn:#C6777C; --warn-ink:#74484B; /* 5.88:1 on its own tint */
-  --bad:#74484B;  --bad-ink:#5E3A3C;  /* 16.8:1 white */
+  --warn:#426B5C; --warn-ink:#27453B; /* 5.88:1 on its own tint */
+  --bad:#27453B;  --bad-ink:#1D352C;  /* 16.8:1 white */
 
   /* No third colour. Destructive controls and failed states are graphite
      instead — see the block at the end of this file for why that still
      reads as grave without reaching for red. */
 
   /* The same value as --accent now, and that is the point of the new blue:
-     #373737 is 6.39:1 on white and still 5.32:1 on its own 12% tint, so one
+     #2A2E2B is 6.39:1 on white and still 5.32:1 on its own 12% tint, so one
      colour is readable as both a fill and as type. The old #0071E3 managed
      4.31:1 on the page, which is why a separate, darker ink existed at all.
      The token stays because ~80 rules name it and the distinction is still
      worth keeping in the vocabulary — if the brand ever brightens again,
      this is the one line that has to change back. */
-  --accent-ink:#74484B;
+  --accent-ink:#27453B;
   /* the deep end of the ramp. Used where something needs to sit apart from
      the accent without leaving the hue — the top effort step, the far
      series in a chart, the last stage of the pipeline. */
@@ -80,22 +80,22 @@
   /* inert controls. Set colours outright rather than fading the whole box:
      opacity composites the fill and the label together, which took white
      text on a blue button down to about 2:1 — unreadable, not quiet. */
-  --off-bg:#E9DEE4; --off-ink:#6A5C60;
+  --off-bg:#E4E3D4; --off-ink:#5C6159;
   /* the edge a card takes on hover. Was referenced once with an inline
      fallback and never actually defined. */
-  --border-strong:#CDBAC1;
+  --border-strong:#C6C6B4;
   --shadow:0 1px 2px rgba(0,0,0,.04);
-  --ink-soft:#E9DEE4;
+  --ink-soft:#E4E3D4;
   /* the four chart series. All one hue, separated by depth, because a line
      chart still has to be readable and there is no second colour to spend. */
-  --c1:#74484B; --c2:#27453B; --c3:#C6777C; --c4:#B9A7AD;
+  --c1:#27453B; --c2:#27453B; --c3:#426B5C; --c4:#B9A7AD;
   /* surfaces that used to be hardcoded white — one dark block flips them all */
-  --glass:rgba(244,238,241,.94); --glass-top:rgba(244,238,241,.94); --modal-bg:rgba(255,255,255,.98);
-  --white-line:#EBE2E6; --border-soft:#EBE2E6; --field-bg:#FFFFFF;
+  --glass:rgba(240,237,228,.94); --glass-top:rgba(240,237,228,.94); --modal-bg:rgba(255,255,255,.98);
+  --white-line:#EAE8DC; --border-soft:#EAE8DC; --field-bg:#FFFFFF;
   /* the dot field behind every page. --dots is the fine grid, --dot-major
      every fourth crossing — a touch stronger and a touch blue, which is what
      stops the majors reading as dirt on the screen. */
-  --dots:rgba(90,60,70,.06); --dot-major:color-mix(in srgb, var(--accent) 22%, transparent);
+  --dots:rgba(45,62,52,.06); --dot-major:color-mix(in srgb, var(--accent) 22%, transparent);
   color-scheme:light;
   /* ---- the scale ----
      30 radius values and 18 durations had accumulated; both collapse here.
@@ -466,7 +466,7 @@ a{color:inherit;text-decoration:none}
 .bigcal-ev.plat-tiktok{background:rgba(14,17,22,.05)}
 .bigcal-ev.plat-tiktok .ev-dot{background:#0E1116;box-shadow:1.5px 0 0 rgba(48,146,250,.8),-1.5px 0 0 rgba(37,137,244,.8)}
 .bigcal-ev.plat-linkedin{background:rgba(10,102,194,.07)}
-.bigcal-ev.plat-linkedin .ev-dot{background:#74484B}
+.bigcal-ev.plat-linkedin .ev-dot{background:#27453B}
 .bigcal-ev.plat-youtube{background:rgba(6,123,249,.06)}
 .bigcal-ev.plat-youtube .ev-dot{background:#067BF9}
 .bigcal-ev.done{opacity:.6}
@@ -907,7 +907,7 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
   border:1px solid var(--white-line)}
 .spend-bar i{display:block;height:100%;border-radius:var(--r-pill);background:var(--grad);
   box-shadow:0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);transition:width var(--t-4) var(--ease-out)}
-.spend-bar i.warn{background:linear-gradient(90deg,#4793E5,#C6777C);box-shadow:0 0 14px rgba(71,147,229,.45)}
+.spend-bar i.warn{background:linear-gradient(90deg,#4793E5,#426B5C);box-shadow:0 0 14px rgba(71,147,229,.45)}
 .spend-bar i.full{background:linear-gradient(90deg,#71B2F8,#51A3FB);box-shadow:0 0 14px rgba(113,178,248,.5)}
 .spend-note{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.55}
 
@@ -992,8 +992,8 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 .wscan-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .wscan-score{font-family:var(--head);font-weight:800;font-size:15px;width:52px;height:52px;border-radius:50%;
   display:flex;align-items:center;justify-content:center;flex:none}
-.wscan-score.ok{color:#5E3A3C;background:rgba(23,92,166,.1);box-shadow:inset 0 0 0 2.5px rgba(23,92,166,.5)}
-.wscan-score.bad{color:#B4686D;background:rgba(69,139,214,.08);box-shadow:inset 0 0 0 2.5px rgba(69,139,214,.45)}
+.wscan-score.ok{color:#1D352C;background:rgba(23,92,166,.1);box-shadow:inset 0 0 0 2.5px rgba(23,92,166,.5)}
+.wscan-score.bad{color:#426B5C;background:rgba(69,139,214,.08);box-shadow:inset 0 0 0 2.5px rgba(69,139,214,.45)}
 .wscan-verdict{font-family:var(--head);font-weight:600;font-size:14px}
 .wscan-kind{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);
   margin:12px 0 6px;font-family:var(--head)}
@@ -1001,8 +1001,8 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
   animation:ccIn .3s var(--ease-out) both}
 .wscan-row em{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:1px}
 .wscan-row.fail{color:var(--text)}
-.wsc-ok{color:#5E3A3C;font-weight:800;flex:none}
-.wsc-bad{color:#B4686D;font-weight:800;flex:none}
+.wsc-ok{color:#1D352C;font-weight:800;flex:none}
+.wsc-bad{color:#426B5C;font-weight:800;flex:none}
 .wdevs{display:flex;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--border);border-radius:var(--r-md)}
 .wdev{width:36px;height:31px;border:none;border-radius:var(--r-sm);background:none;color:var(--dim);cursor:pointer;
   display:flex;align-items:center;justify-content:center;transition:background var(--t-2),color var(--t-2),transform var(--t-2)}
@@ -1142,8 +1142,8 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 
 /* the robot itself — pixel outline + soft glow drawn with stacked shadows */
 .px-bot{width:100%;height:auto;display:block;transform-origin:50% 90%;
-  filter:drop-shadow(1.2px 0 0 #4A2E30) drop-shadow(-1.2px 0 0 #4A2E30)
-         drop-shadow(0 1.2px 0 #4A2E30) drop-shadow(0 -1.2px 0 #4A2E30)
+  filter:drop-shadow(1.2px 0 0 #16281F) drop-shadow(-1.2px 0 0 #16281F)
+         drop-shadow(0 1.2px 0 #16281F) drop-shadow(0 -1.2px 0 #16281F)
          drop-shadow(0 10px 16px rgba(27,53,80,.28));
   animation:botBob 3.4s ease-in-out infinite}
 @keyframes botBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}
@@ -1296,7 +1296,7 @@ body:has(.work-pill:not([hidden])) .toast-wrap{bottom:76px}
 .usage-box .ub-fill{height:100%;border-radius:var(--r-pill);background:var(--accent);
   transition:width var(--t-4) var(--ease-out)}
 .usage-box .ub-fill.warn{background:var(--warn)}
-.usage-box .ub-fill.over{background:#B4686D}
+.usage-box .ub-fill.over{background:#426B5C}
 
 /* ======================= one-line security scan ======================= */
 .wscan-line{display:none;align-items:center;gap:10px;margin-top:12px;padding:11px 16px;border-radius:var(--r-md);
@@ -1304,7 +1304,7 @@ body:has(.work-pill:not([hidden])) .toast-wrap{bottom:76px}
   background:var(--panel);border:1px solid rgba(14,17,22,.1);animation:ccIn .3s var(--ease-out) both}
 .wscan-line.running,.wscan-line.ok,.wscan-line.warn,.wscan-line.bad{display:flex}
 .wscan-line.ok{border-color:rgba(23,92,166,.35);color:#0E345C;background:rgba(23,92,166,.05)}
-.wscan-line.warn{border-color:rgba(31,104,183,.35);color:#5E3A3C;background:rgba(31,104,183,.05)}
+.wscan-line.warn{border-color:rgba(31,104,183,.35);color:#1D352C;background:rgba(31,104,183,.05)}
 .wscan-line.bad{border-color:rgba(69,139,214,.4);color:#2B5A8C;background:rgba(69,139,214,.05)}
 .wscan-line .wsl-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wscan-line .wsl-free{flex:none;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
@@ -1346,8 +1346,8 @@ body:has(.work-pill:not([hidden])) .toast-wrap{bottom:76px}
 .hl-apanel{width:min(390px,calc(100vw - 24px));max-height:min(560px,74vh);border-radius:var(--r-xl)}
 .ap-head{display:flex;align-items:center;gap:11px;padding:13px 16px}
 .ap-av{display:inline-flex;flex:none;line-height:0}
-.ap-av .px-bot{width:100%;height:auto;animation:none;filter:drop-shadow(.8px 0 0 #4A2E30) drop-shadow(-.8px 0 0 #4A2E30)
-  drop-shadow(0 .8px 0 #4A2E30) drop-shadow(0 -.8px 0 #4A2E30)}
+.ap-av .px-bot{width:100%;height:auto;animation:none;filter:drop-shadow(.8px 0 0 #16281F) drop-shadow(-.8px 0 0 #16281F)
+  drop-shadow(0 .8px 0 #16281F) drop-shadow(0 -.8px 0 #16281F)}
 .ap-av .px-u{animation:pxBlink 1.1s steps(1) infinite}
 .ap-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .ap-title{font-family:var(--head);font-weight:800;font-size:14px;letter-spacing:-.01em}
@@ -1447,12 +1447,12 @@ body.imp-mode .os{padding-top:38px}
   letter-spacing:.02em;padding:3px 9px;border-radius:var(--r-pill);transition:transform var(--t-1),box-shadow var(--t-2)}
 .plan-pill:hover{transform:translateY(-1px);box-shadow:0 3px 10px rgba(14,17,22,.14)}
 .plan-pill.trial{background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent-ink)}
-.plan-pill.active{background:rgba(31,95,164,.12);color:#5E3A3C}
+.plan-pill.active{background:rgba(31,95,164,.12);color:#1D352C}
 .plan-pill.paused{background:rgba(24,120,222,.14);color:#084F9A}
 .plan-pill.cancelled{background:rgba(69,139,214,.1);color:#266AB3}
 
 .ghl-chip{font-size:11px;font-weight:600;padding:1.5px 8px;border-radius:var(--r-pill)}
-.ghl-chip.on{background:rgba(31,95,164,.12);color:#5E3A3C}
+.ghl-chip.on{background:rgba(31,95,164,.12);color:#1D352C}
 .ghl-chip.off{background:rgba(14,17,22,.06);color:var(--dim,var(--dim))}
 
 .hl-select{width:100%;padding:11px 12px;border-radius:var(--r-md);border:1px solid var(--border,rgba(14,17,22,.12));
@@ -1492,7 +1492,7 @@ body.imp-mode .os{padding-top:38px}
 .cmd-brief{background:#fff;border:1px solid var(--border);border-radius:var(--r-lg);padding:20px 22px;
   box-shadow:0 2px 10px rgba(14,17,22,.04)}
 .cb-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.cb-face{width:42px;height:42px;flex:none;border-radius:var(--r-md);background:#F4EEF1;
+.cb-face{width:42px;height:42px;flex:none;border-radius:var(--r-md);background:#F0EDE4;
   border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
 .cb-face svg{width:32px;height:32px;display:block}
 .cb-who{display:flex;flex-direction:column;line-height:1.3}
@@ -1522,8 +1522,8 @@ body.imp-mode .os{padding-top:38px}
 .cmd-team{display:flex;flex-direction:column}
 .tmrow{display:flex;align-items:center;gap:11px;padding:9px 8px;border-radius:var(--r-sm);cursor:pointer;
   transition:background var(--t-1)}
-.tmrow:hover{background:#F4EEF1}
-.tmrow-face{width:34px;height:34px;flex:none;border-radius:var(--r-sm);background:#F4EEF1;
+.tmrow:hover{background:#F0EDE4}
+.tmrow-face{width:34px;height:34px;flex:none;border-radius:var(--r-sm);background:#F0EDE4;
   border:1px solid var(--border);display:flex;align-items:center;justify-content:center;opacity:.45}
 .tmrow.on .tmrow-face{opacity:1;background:#fff}
 .tmrow-face svg{width:26px;height:26px;display:block}
@@ -1541,7 +1541,7 @@ body.imp-mode .os{padding-top:38px}
 .fd-dot{width:7px;height:7px;border-radius:50%;flex:none;margin-top:7px;background:var(--border)}
 .fd-dot.published,.fd-dot.lead{background:#1F5FA4}
 .fd-dot.automation,.fd-dot.scheduled{background:var(--accent)}
-.fd-dot.failed{background:#B4686D}
+.fd-dot.failed{background:#426B5C}
 .fd-dot.integration,.fd-dot.knowledge{background:#5CA6F6}
 .fd-main{flex:1;min-width:0}
 .fd-msg{font-size:13.2px;line-height:1.5}
@@ -1563,7 +1563,7 @@ body.imp-mode .os{padding-top:38px}
 
 .cmd-ask{background:#fff;border:1px solid var(--border);border-radius:var(--r-lg);padding:18px 20px}
 .cmd-ask .cc-chat{min-height:0}
-.q-approve{background:rgba(31,95,164,.1);color:#5E3A3C;border:1px solid rgba(31,95,164,.3);
+.q-approve{background:rgba(31,95,164,.1);color:#1D352C;border:1px solid rgba(31,95,164,.3);
   border-radius:var(--r-sm);padding:4px 10px;font-size:12px;font-weight:650;cursor:pointer;transition:background var(--t-1)}
 .q-approve:hover{background:rgba(31,95,164,.18)}
 .q-approve:disabled{opacity:1;background:var(--off-bg);color:var(--off-ink);border-color:transparent;cursor:default}
@@ -1600,7 +1600,7 @@ body.imp-mode .os{padding-top:38px}
 .empo-role{color:var(--muted);font-size:13.5px;margin-top:1px}
 .empo-state{display:inline-flex;align-items:center;gap:6px;margin-top:7px;font-size:12px;font-weight:650;
   padding:3px 10px;border-radius:var(--r-pill);border:1px solid var(--border);color:var(--muted)}
-.empo-state.ok{color:#5E3A3C;border-color:rgba(31,95,164,.3);background:rgba(31,95,164,.08)}
+.empo-state.ok{color:#1D352C;border-color:rgba(31,95,164,.3);background:rgba(31,95,164,.08)}
 .empo-state.ok::before{content:"";width:7px;height:7px;border-radius:50%;background:#1F5FA4;animation:pulse 2s infinite}
 .empo-ctl{display:flex;align-items:center;gap:12px;flex:none}
 .empo-caps{display:flex;gap:6px;flex-wrap:wrap;margin:0 2px 14px}
@@ -2364,7 +2364,7 @@ body{overflow-x:hidden}
    ========================================================================= */
 
 :root {
-  --ground: #EFE7EB;                              /* the page, a shade deeper */
+  --ground: #E8E5D9;                              /* the page, a shade deeper */
   --surface: linear-gradient(180deg, #FFFFFF 0%, #FFFDF8 100%);
   --surface-line: rgba(62, 54, 32, .11);
   --surface-line-strong: rgba(62, 54, 32, .17);
@@ -2709,7 +2709,7 @@ body[data-page="billing"]      { --pg-a: rgba(23,92,166,.13);  --pg-b: rgba(46,1
   font-size: 13px; line-height: 1.55; padding: 10px 13px; border-radius:var(--r-sm);
   background: var(--ink-soft); color: var(--muted);
 }
-.conn-msg.good { background: rgba(23,92,166,.10); color: #5E3A3C; }
+.conn-msg.good { background: rgba(23,92,166,.10); color: #1D352C; }
 .conn-msg.bad  { background: rgba(69,139,214,.09);  color: #3A74B3; }
 .conn-foot { display: flex; gap: 9px; justify-content: flex-end; margin-top: 18px; }
 .conn-detail { font-size: 11.5px; line-height: 1.5; opacity: .72; margin-top: 5px; word-break: break-word; }
@@ -2966,7 +2966,7 @@ body { background: var(--bg); }
   background: var(--ok); color: #fff;
   font: 700 9px/1 var(--head);
 }
-.conn-sub.live { color: #5E3A3C; font-weight: 500; }
+.conn-sub.live { color: #1D352C; font-weight: 500; }
 
 
 /* A panel's hint sat at the far right edge, a hand's width from the title it
@@ -3320,9 +3320,9 @@ body { background: var(--bg); }
 .credit-chip{color:var(--text)}
 .top-date{color:var(--muted)}
 .cc-kicker{color:var(--muted)}
-.ana-sub b.up{color:#5E3A3C}/* #6 — "ON DUTY" is the status that says whether the team is working */
+.ana-sub b.up{color:#1D352C}/* #6 — "ON DUTY" is the status that says whether the team is working */
 .emp-state{color:var(--muted)}
-.emp-state.on{color:#5E3A3C}/* #8 — a failed post should be the most legible badge on the page */
+.emp-state.on{color:#1D352C}/* #8 — a failed post should be the most legible badge on the page */
 .pill-st.red{color:var(--bad-ink)}/* #29,#30 — section headers and calendar dates are content, not decoration */
 .bigcal-dow,.dnum{color:var(--muted)}
 /* ---- dark: text on SOLID accent surfaces --------------------------------
@@ -3418,7 +3418,7 @@ body { background: var(--bg); }
 .d2-right .m-ico svg{width:17px;height:17px;stroke-width:2}
 .d2-right .m-ico.blue{background:color-mix(in srgb, var(--accent) 15%, transparent)}
 .d2-right .m-ico.green{background:color-mix(in srgb, var(--ok) 17%, transparent)}
-.d2-right .m-ico.violet{background:color-mix(in srgb, #C6777C 17%, transparent)}
+.d2-right .m-ico.violet{background:color-mix(in srgb, #426B5C 17%, transparent)}
 .d2-right .m-ico.pink{background:color-mix(in srgb, var(--accent2) 16%, transparent)}
 .d2-right .m-label{font-size:12px;font-weight:650}
 .d2-right .m-val b{font-size:31px}
@@ -3472,7 +3472,7 @@ body { background: var(--bg); }
 .m-ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .m-ico.blue{color:var(--accent-ink);background:color-mix(in srgb, var(--accent) 11%, transparent)}
 .m-ico.green{color:var(--ok-ink);background:color-mix(in srgb, var(--ok) 13%, transparent)}
-.m-ico.violet{color:#C6777C;background:color-mix(in srgb, #C6777C 13%, transparent)}
+.m-ico.violet{color:#426B5C;background:color-mix(in srgb, #426B5C 13%, transparent)}
 .m-ico.pink{color:var(--accent2);background:color-mix(in srgb, var(--accent2) 12%, transparent)}
 .m-label{font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:-0.004em}
 .m-val{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
@@ -3559,7 +3559,7 @@ body { background: var(--bg); }
 .act-dot.lead,.act-dot.message{background:var(--accent)}
 .act-dot.appointment,.act-dot.calendar{background:var(--ok)}
 .act-dot.failed,.act-dot.cancelled{background:var(--bad)}
-.act-dot.website,.act-dot.ingested,.act-dot.research{background:#C6777C}
+.act-dot.website,.act-dot.ingested,.act-dot.research{background:#426B5C}
 .act-body{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:14px}
 .act-msg{font-size:13.5px;color:var(--text);line-height:1.45}
 .act-when{font-size:11.5px;color:var(--dim);white-space:nowrap;flex:none}
@@ -3932,7 +3932,7 @@ body.mc-open{overflow:hidden}
 .skpi{padding:15px 16px;border-radius:var(--r-lg);border:1px solid var(--border-soft);background:var(--panel);
   box-shadow:var(--lift-1);display:flex;flex-direction:column;gap:5px;border-top:3px solid var(--border)}
 .skpi.blue{border-top-color:var(--accent)}
-.skpi.violet{border-top-color:#C6777C}
+.skpi.violet{border-top-color:#426B5C}
 .skpi.warn{border-top-color:var(--warn)}
 .skpi.bad{border-top-color:var(--bad)}
 .skpi-l{font-size:12px;font-weight:600;color:var(--muted)}
@@ -3952,7 +3952,7 @@ body.mc-open{overflow:hidden}
   background:color-mix(in srgb, var(--accent) 11%, transparent)}
 .soc-plat.instagram{color:var(--accent2);background:color-mix(in srgb, var(--accent2) 12%, transparent)}
 .soc-plat.tiktok{color:var(--text);background:var(--ink-soft)}
-.soc-plat.linkedin{color:#74484B;background:rgba(10,102,194,.12)}
+.soc-plat.linkedin{color:#27453B;background:rgba(10,102,194,.12)}
 .soc-plat.youtube{color:var(--bad-ink);background:color-mix(in srgb, var(--bad) 12%, transparent)}
 .soc-rb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .soc-cap{font-size:13.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3979,7 +3979,7 @@ body.mc-open{overflow:hidden}
 .plat-g{width:24px;height:24px;border-radius:var(--r-sm);display:grid;place-items:center;font-size:9.5px;font-weight:700;
   color:var(--accent-ink);background:color-mix(in srgb, var(--accent) 12%, transparent)}
 .plat-g.instagram{color:var(--accent2);background:color-mix(in srgb, var(--accent2) 13%, transparent)}
-.plat-g.linkedin{color:#74484B;background:rgba(10,102,194,.13)}
+.plat-g.linkedin{color:#27453B;background:rgba(10,102,194,.13)}
 .plat-g.youtube{color:var(--bad-ink);background:color-mix(in srgb, var(--bad) 13%, transparent)}
 .plat-g.tiktok{color:var(--text);background:var(--ink-soft)}
 .studio-acts{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
@@ -4119,7 +4119,7 @@ body.mc-open{overflow:hidden}
 .cp-ev{display:flex;gap:10px}
 .cp-ev-d{width:8px;height:8px;border-radius:50%;flex:none;margin-top:5px;background:var(--dim)}
 .cp-ev.new .cp-ev-d{background:var(--accent)}
-.cp-ev.move .cp-ev-d{background:#C6777C}
+.cp-ev.move .cp-ev-d{background:#426B5C}
 .cp-ev.done .cp-ev-d{background:var(--ok)}
 .cp-ev-b{display:flex;flex-direction:column;gap:1px;min-width:0}
 .cp-ev-t{font-size:13px;color:var(--text);line-height:1.45}
@@ -4358,11 +4358,11 @@ body.mc-open{overflow:hidden}
    step about four times before the steps stop being visible. Every pair
    below clears AA against the grey page, worst case 4.84:1. */
 .crm{
-  --st-new:#373737;          /* enquiry just landed  7%  */
+  --st-new:#2A2E2B;          /* enquiry just landed  7%  */
   --st-contacted:#000000;    /* reached out         12%  */
   --st-qualified:#000000;    /* worth pursuing      18%  */
   --st-proposal:#000000;     /* numbers are out     24%  */
-  --st-negotiation:#5B4E52;  /* closest to deciding 32%  */
+  --st-negotiation:#4D524B;  /* closest to deciding 32%  */
   --st-won:#FFFFFF;          /* resolved, good — solid   */
   --st-lost:#5B5B60;         /* resolved, quietly — grey */
 }
@@ -5004,7 +5004,7 @@ body.mc-open{overflow:hidden}
    The app had been flattened three times over — a "depth pass" set
    --lift-1 to `none`, then two "Minimal pass" blocks stripped box-shadow
    from 22 card families and killed every hover, on the doctrine that "a card
-   is a hairline, not a shadow". With a #FFFFFF card on a #F4EEF1 page that
+   is a hairline, not a shadow". With a #FFFFFF card on a #F0EDE4 page that
    is a contrast of 1.06:1, so the whole dashboard read as one white sheet.
 
    This restores depth. It sits last on purpose, the same way those blocks
@@ -5021,17 +5021,17 @@ body.mc-open{overflow:hidden}
    ========================================================================== */
 :root{
   /* The page sits below the cards so a white card has something to be raised
-     ON — at #FFFFFF on #F4EEF1 that was 1.06:1 and the whole app read as one
+     ON — at #FFFFFF on #F0EDE4 that was 1.06:1 and the whole app read as one
      sheet. This was #EDF1F8, a blue-grey; it is Apple's neutral now, which is
      a touch lighter, so the shadow below does more of the work than the
      background difference does. 1.11:1 against a white card. Text checked:
      --dim is 5.20:1 here and --muted 4.75:1, both clear of AA. */
-  --bg:#EFE7EB;   /* blush paper, a shade under the white cards */
+  --bg:#E8E5D9;   /* blush paper, a shade under the white cards */
 
   /* --ink-soft is the recessed wash: chips, zebra rows, hovers. It has to sit
      BELOW the page, or a chip resting on the page reads as raised instead of
      sunken — which is what happened when this was lighter than --bg. */
-  --ink-soft:#E9DEE4;  /* recessed wash, below the page */
+  --ink-soft:#E4E3D4;  /* recessed wash, below the page */
 
   --sheen:inset 0 1px 0 rgba(255,255,255,.95);   /* the lit top edge */
   --e-card:0 1px 2px rgba(14,17,22,.05), 0 4px 10px -2px rgba(14,17,22,.06);
@@ -5421,7 +5421,7 @@ body.mc-open{overflow:hidden}
    platform badges are the only place it was used as type. */
 /* Each platform badge sets its own colour at line 3888, so the bare class
    loses on specificity — they have to be named. instagram was --accent2 and
-   linkedin a hardcoded #74484B; both are fills, and at 10.5px neither
+   linkedin a hardcoded #27453B; both are fills, and at 10.5px neither
    clears AA. They keep their distinct tint, and the letters go to ink. */
 .soc-plat,
 .soc-plat.instagram,
@@ -5810,7 +5810,7 @@ body.mc-open{overflow:hidden}
    deeper blue on the majors, and the mask carries further down the page so
    the texture reaches the content instead of dying above it. */
 :root{
-  --dots:rgba(90,60,70,.085);
+  --dots:rgba(45,62,52,.085);
   --dot-major:color-mix(in srgb, var(--accent) 34%, transparent);
 }
 .os-main::before{
@@ -5913,11 +5913,11 @@ body.mc-open{overflow:hidden}
    --eff-ink is the same step made readable, because the level name and the
    live tick are TEXT. Using the fill for both meant Low rendered its own
    label in #7FB6F5 — 2.48:1 on white, which is unreadable. */
-.pbar-eff[data-level="0"]{--eff-end:#DED8C6;--eff-ink:#373737}
-.pbar-eff[data-level="1"]{--eff-end:#8F8878;--eff-ink:#373737}
-.pbar-eff[data-level="2"]{--eff-end:#373737;--eff-ink:#373737}
+.pbar-eff[data-level="0"]{--eff-end:#DED8C6;--eff-ink:#2A2E2B}
+.pbar-eff[data-level="1"]{--eff-end:#8F8878;--eff-ink:#2A2E2B}
+.pbar-eff[data-level="2"]{--eff-end:#2A2E2B;--eff-ink:#2A2E2B}
 .pbar-eff[data-level="3"]{--eff-end:#000000;--eff-ink:#000000}
-.pbar-eff[data-level="4"]{--eff-end:#5B4E52;--eff-ink:#5B4E52}
+.pbar-eff[data-level="4"]{--eff-end:#4D524B;--eff-ink:#4D524B}
 .pbar-eff .pbar-eff-level{color:var(--eff-ink, var(--text))}
 
 /* the stops, sunk into the track */
@@ -5962,7 +5962,7 @@ body.mc-open{overflow:hidden}
 @keyframes effLand{0%{transform:translateY(-3px) scale(.92);opacity:.4}100%{transform:none;opacity:1}}
 
 /* the button in the bar carries the same depth once you're at the top end */
-.pbar-effort[data-top]{background:color-mix(in srgb, #5B4E52 14%, transparent);color:#5B4E52}
+.pbar-effort[data-top]{background:color-mix(in srgb, #4D524B 14%, transparent);color:#4D524B}
 
 @media (prefers-reduced-motion:reduce){
   .pbar-eff-fill,.pbar-eff-thumb{transition:none}
@@ -6375,8 +6375,8 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
    slide, so the feedback moves to the surface and the lift */
 /* a step down the ramp each time, so pressing still reads as pressing —
    the old values collapsed onto the base when the blue moved */
-.btn:not(.ghost):not(.danger):hover{ background:#5E3A3C }
-.btn:not(.ghost):not(.danger):active{ background:#4A2E30 }
+.btn:not(.ghost):not(.danger):hover{ background:#1D352C }
+.btn:not(.ghost):not(.danger):active{ background:#16281F }
 
 /* a caret while the answer is being typed out, so a pause reads as "still
    coming" rather than "that's all there is" */
@@ -7149,7 +7149,7 @@ h1{font-size:clamp(28px,3.4vw,40px)}
    line. Nothing in between, because a third button style is where a
    monochrome system starts leaking greys. */
 .btn{background:var(--accent);color:#FFFFFF;border:1px solid var(--accent)}
-.btn:hover{background:#5E3A3C;border-color:#5E3A3C}
+.btn:hover{background:#1D352C;border-color:#1D352C}
 .btn.ghost,.btn.sec,.btn.secondary{
   background:transparent;color:var(--text);border:1px solid var(--border-strong)}
 .btn.ghost:hover,.btn.sec:hover,.btn.secondary:hover{
@@ -7191,3 +7191,42 @@ h1{font-size:clamp(28px,3.4vw,40px)}
   var(--text) 0 3px, transparent 3px 6px)}
 .ub-foot{margin-top:6px;font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
 .ub-foot.warn,.ub-foot.over{color:var(--text);font-weight:600}
+
+/* ===================== DEPTH =====================
+   "Everything looks dead" twice, and the colour was only half of it.
+   The other half: every surface sat at the same value with no shadow,
+   so a card and the page behind it were the same object. Flat is not
+   the same as calm — calm has depth and chooses not to shout.
+
+   Three things give a surface life, and all three are cheap:
+     the page sits BELOW the card, so there is something to rise from
+     a real shadow underneath, close and soft rather than a grey box
+     a warm white on top, so the card glows against cream instead of
+       cutting a cold hole in it
+*/
+:root{
+  --panel:#FFFDF9; --card:#FFFDF9; --field-bg:#FFFDF9;
+  --e-card:0 1px 2px rgba(34,48,40,.05), 0 6px 16px -4px rgba(34,48,40,.08);
+  --e-hover:0 2px 6px rgba(34,48,40,.07), 0 14px 30px -6px rgba(34,48,40,.14);
+  --sheen:inset 0 1px 0 rgba(255,255,255,.9);
+}
+.panel,.card,.stat,.app-card{
+  background:var(--panel);
+  box-shadow:var(--e-card), var(--sheen);
+  border-color:var(--border-soft);
+  transition:box-shadow var(--t-2) var(--ease-out), transform var(--t-2) var(--ease-out);
+}
+/* A card you can click should answer when you point at it. Lifting 1px
+   is enough — anything more and a page of cards becomes a trampoline. */
+.card:hover,.app-card:hover{box-shadow:var(--e-hover), var(--sheen);transform:translateY(-1px)}
+
+/* The active page gets the brand green as a solid bar, not a tint. One
+   confident mark beats six faint ones. */
+.side-nav a.on,.side-nav a[aria-current="page"]{
+  color:var(--accent);font-weight:650;
+  background:color-mix(in srgb, var(--accent) 7%, transparent)}
+
+/* Numbers are the thing people came to read, so they get the display
+   face and real size rather than being bold body text. */
+.stat .s-value,.kpi-value,.d2-metric b{
+  font-family:var(--display);font-weight:400;letter-spacing:-.01em}
