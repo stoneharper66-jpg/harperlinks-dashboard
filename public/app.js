@@ -1054,17 +1054,40 @@
     void titleEl.offsetWidth;
     titleEl.classList.add("tswap");
     var view = HL.$("view");
-    view.innerHTML = "";
-    // skeleton while loading
-    var skel = HL.el("div", "skel");
-    skel.style.height = "120px";
-    view.appendChild(skel);
+
+    /* The old order was: blank the view, drop in a skeleton, then blank it
+       again and append the real page. On anything already cached that is
+       three visual states inside 50ms — empty, grey box, content — which
+       reads as a flicker rather than as loading. A placeholder you see for
+       a twentieth of a second has told you nothing and cost you a flash.
+
+       So the outgoing page stays put until the new one is ready, and the
+       skeleton only appears if the render is actually slow enough to need
+       one. Most navigations now go straight from the old page to the new
+       with nothing in between. */
+    var SKELETON_AFTER = 180;     // under this, a spinner is just a blink
+    var skelTimer = setTimeout(function () {
+      if (current !== id) return;
+      view.innerHTML = "";
+      var skel = HL.el("div", "skel");
+      skel.style.height = "120px";
+      view.appendChild(skel);
+    }, SKELETON_AFTER);
+
     Promise.resolve(page.render()).then(function (el) {
+      clearTimeout(skelTimer);
       if (current !== id) return; // user navigated away mid-load
       view.innerHTML = "";
       view.appendChild(el);
+      // one short fade on arrival, so a fast swap still reads as a change
+      // of page rather than as a jump cut
+      view.classList.remove("view-in");
+      void view.offsetWidth;
+      view.classList.add("view-in");
       HL.repaintBusy();
     }).catch(function (e) {
+      clearTimeout(skelTimer);
+      if (current !== id) return;
       view.innerHTML = "";
       view.appendChild(HL.emptyState("⚠️", "This page hit a snag: " + e.message, "Retry", HL.navigate));
     });
