@@ -93,12 +93,12 @@ async function resendSend(to, subject, text, html) {
 // one card, one button.
 function wrapHtml({ title, bodyHtml, buttonText, buttonUrl }) {
   const button = buttonText && buttonUrl
-    ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:26px auto 6px"><tr><td style="border-radius:12px;background:linear-gradient(120deg,#0A6DD8,#D81B72);background-color:#0A6DD8">
+    ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:26px auto 6px"><tr><td style="border-radius:12px;background:#1A1A1A;background-color:#1A1A1A">
          <a href="${buttonUrl}" style="display:inline-block;padding:13px 30px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:12px">${buttonText}</a>
        </td></tr></table>`
     : "";
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#F6F8FC">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F6F8FC;padding:36px 16px">
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#F7F6F2">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F7F6F2;padding:36px 16px">
     <tr><td align="center">
       <table role="presentation" width="440" cellspacing="0" cellpadding="0" style="max-width:440px;width:100%">
         <tr><td align="center" style="padding-bottom:18px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:20px;letter-spacing:-0.01em;color:#0E1116">
