@@ -7269,3 +7269,10 @@ h1{font-size:clamp(28px,3.4vw,40px)}
 /* bpulse marks a LIVE website and a DRAFT one — that one earns its keep,
    because a pulsing dot is the whole signal that something is live. Left
    alone deliberately. */
+
+/* The mode badge is hidden in app.html, but .mode-badge sets display
+   explicitly and an explicit display beats the [hidden] attribute — which
+   is why "Live · Claude" reappeared after I thought I had removed it.
+   The element stays in the DOM because refreshHealth() writes to it and
+   would throw on null; this is what actually keeps it off the screen. */
+.mode-badge[hidden]{display:none !important}
