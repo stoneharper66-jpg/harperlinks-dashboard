@@ -653,6 +653,7 @@
       statusBubble.style.left = left + "px";
       statusBubble.style.top = (r.top - 10) + "px";
       statusBubble.classList.add("on");
+      startFollow();
       clearTimeout(statusHide);
       statusHide = setTimeout(function () { statusBubble.classList.remove("on"); }, 4200);
     }
@@ -664,7 +665,22 @@
       statusBubble.style.top = (r.top - 10) + "px";
       statusBubble.classList.toggle("flip", r.left + r.width / 2 > window.innerWidth - 190);
     }
-    setInterval(followStatus, 120);
+    /* Was setInterval(followStatus, 120) — eight wake-ups a second for the
+       life of the page, each one calling getBoundingClientRect() and then
+       writing styles, which is a forced synchronous layout. It early-returns
+       when the balloon is hidden, so it was cheap, but "cheap" times forever
+       is still the main thread never getting a clean frame.
+
+       A rAF loop that only runs while the balloon is actually up: it costs
+       nothing at all when it isn't, and it is smoother when it is, because
+       it lands on the frame instead of 120ms away from it. */
+    var followRaf = 0;
+    function followLoop() {
+      if (!statusBubble || !statusBubble.classList.contains("on")) { followRaf = 0; return; }
+      followStatus();
+      followRaf = requestAnimationFrame(followLoop);
+    }
+    function startFollow() { if (!followRaf) followRaf = requestAnimationFrame(followLoop); }
 
     /* ---- the public control surface ----
        social.js (every chat panel) and this file both drive him through
@@ -831,14 +847,22 @@
         document.body.appendChild(setupPanel);
       }
       setupPanel.hidden = !setupPanel.hidden;
-      if (!setupPanel.hidden) drawSetup();
+      if (!setupPanel.hidden) { drawSetup(); startSetupFollow(); }
     });
 
     HL.refreshSetup = loadSetup;
     loadSetup();
     window.addEventListener("hashchange", function () { setTimeout(loadSetup, 900); });
     // the panel follows him around
-    setInterval(placeSetup, 150);
+    /* Same again: this ran every 150ms whether or not the setup card was on
+       screen, and the card is hidden for all but a few seconds of a session. */
+    var setupRaf = 0;
+    function setupLoop() {
+      if (!setupPanel || setupPanel.hidden) { setupRaf = 0; return; }
+      placeSetup();
+      setupRaf = requestAnimationFrame(setupLoop);
+    }
+    function startSetupFollow() { if (!setupRaf) setupRaf = requestAnimationFrame(setupLoop); }
 
     /* ---------- whose page is this? ----------
        The fab was always the generic HarperLinks robot, on every page. But

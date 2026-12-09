@@ -25,14 +25,14 @@
 
      The blue stays, and stays at 6.05:1 on this paper. Wispr put a blue on
      cream too — deep blue on warm paper is an old pairing and a good one. */
-  --bg:#F0EDE4; --panel:#FFFFFF; --text:#1A1A1A; --muted:#5A574E;
+  --bg:#F7F6F2; --panel:#FFFFFF; --text:#1A1A1A; --muted:#5A574E;
   /* Apple's secondary grey is #6E6E73, which is 5.07:1 on white and fine
      there — but this app almost never puts small text on pure white. On the
      page (#F0F0F2) it is 4.46 and on a chip (#E8E8EC) 4.15, so it failed AA
      in the 56 places that matter most. One step darker clears both. */
   --dim:#514E46;
   --accent:#1A1A1A; --accent2:#4A463C; --on-accent:#FFFFFF;
-  --border:#E3DECD;
+  --border:#E5E2D9;
   --card:#FFFFFF;
   /* Display face. UI type stays on the system sans — it is instant, it is
      SF on a Mac, and it is the right register for a dashboard. The serif is
@@ -80,18 +80,18 @@
   /* inert controls. Set colours outright rather than fading the whole box:
      opacity composites the fill and the label together, which took white
      text on a blue button down to about 2:1 — unreadable, not quiet. */
-  --off-bg:#EFEADA; --off-ink:#5A574E;
+  --off-bg:#EDEBE4; --off-ink:#5A574E;
   /* the edge a card takes on hover. Was referenced once with an inline
      fallback and never actually defined. */
-  --border-strong:#D3CDB8;
+  --border-strong:#D5D1C6;
   --shadow:0 1px 2px rgba(0,0,0,.04);
-  --ink-soft:#EFEADA;
+  --ink-soft:#EDEBE4;
   /* the four chart series. All one hue, separated by depth, because a line
      chart still has to be readable and there is no second colour to spend. */
   --c1:#1A1A1A; --c2:#1A1A1A; --c3:#4A463C; --c4:#B9A7AD;
   /* surfaces that used to be hardcoded white — one dark block flips them all */
-  --glass:rgba(240,237,228,.94); --glass-top:rgba(240,237,228,.94); --modal-bg:rgba(255,255,255,.98);
-  --white-line:#E9E4D4; --border-soft:#E9E4D4; --field-bg:#FFFFFF;
+  --glass:rgba(247,246,242,.94); --glass-top:rgba(247,246,242,.94); --modal-bg:rgba(255,255,255,.98);
+  --white-line:#EAE8E1; --border-soft:#EAE8E1; --field-bg:#FFFFFF;
   /* the dot field behind every page. --dots is the fine grid, --dot-major
      every fourth crossing — a touch stronger and a touch blue, which is what
      stops the majors reading as dirt on the screen. */
@@ -1145,7 +1145,7 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
   filter:drop-shadow(1.2px 0 0 #000000) drop-shadow(-1.2px 0 0 #000000)
          drop-shadow(0 1.2px 0 #000000) drop-shadow(0 -1.2px 0 #000000)
          drop-shadow(0 10px 16px rgba(27,53,80,.28));
-  animation:botBob 3.4s ease-in-out infinite}
+  animation:botBob 3.4s ease-in-out infinite;animation-play-state:paused}
 @keyframes botBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}
 
 /* ground shadow that breathes with the bob */
@@ -1159,7 +1159,7 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
 @keyframes pxBlink{0%,55%{opacity:1}56%,100%{opacity:0}}
 
 /* hover: excited squash-and-stretch, screen brightens, arm waves */
-.hl-fab:hover .px-bot{animation:botBob 3.4s ease-in-out infinite, botExcite .6s var(--ease-out)}
+.hl-fab:hover .px-bot{animation:botBob 3.4s ease-in-out infinite, botExcite .6s var(--ease-out);animation-play-state:running}
 @keyframes botExcite{0%{transform:scale(1,1)}30%{transform:scale(1.14,.84) rotate(-4deg)}
   60%{transform:scale(.92,1.1) rotate(3deg)}80%{transform:scale(1.05,.97)}100%{transform:scale(1,1)}}
 .hl-fab:hover .px-c,.hl-fab:hover .px-u{filter:brightness(1.35) drop-shadow(0 0 1px #5FA8F7)}
@@ -1492,7 +1492,7 @@ body.imp-mode .os{padding-top:38px}
 .cmd-brief{background:#fff;border:1px solid var(--border);border-radius:var(--r-lg);padding:20px 22px;
   box-shadow:0 2px 10px rgba(14,17,22,.04)}
 .cb-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.cb-face{width:42px;height:42px;flex:none;border-radius:var(--r-md);background:#F0EDE4;
+.cb-face{width:42px;height:42px;flex:none;border-radius:var(--r-md);background:#F7F6F2;
   border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
 .cb-face svg{width:32px;height:32px;display:block}
 .cb-who{display:flex;flex-direction:column;line-height:1.3}
@@ -1522,8 +1522,8 @@ body.imp-mode .os{padding-top:38px}
 .cmd-team{display:flex;flex-direction:column}
 .tmrow{display:flex;align-items:center;gap:11px;padding:9px 8px;border-radius:var(--r-sm);cursor:pointer;
   transition:background var(--t-1)}
-.tmrow:hover{background:#F0EDE4}
-.tmrow-face{width:34px;height:34px;flex:none;border-radius:var(--r-sm);background:#F0EDE4;
+.tmrow:hover{background:#F7F6F2}
+.tmrow-face{width:34px;height:34px;flex:none;border-radius:var(--r-sm);background:#F7F6F2;
   border:1px solid var(--border);display:flex;align-items:center;justify-content:center;opacity:.45}
 .tmrow.on .tmrow-face{opacity:1;background:#fff}
 .tmrow-face svg{width:26px;height:26px;display:block}
@@ -2364,7 +2364,7 @@ body{overflow-x:hidden}
    ========================================================================= */
 
 :root {
-  --ground: #E8E5D9;                              /* the page, a shade deeper */
+  --ground: #F0EEE8;                              /* the page, a shade deeper */
   --surface: linear-gradient(180deg, #FFFFFF 0%, #FFFDF8 100%);
   --surface-line: rgba(62, 54, 32, .11);
   --surface-line-strong: rgba(62, 54, 32, .17);
@@ -5004,7 +5004,7 @@ body.mc-open{overflow:hidden}
    The app had been flattened three times over — a "depth pass" set
    --lift-1 to `none`, then two "Minimal pass" blocks stripped box-shadow
    from 22 card families and killed every hover, on the doctrine that "a card
-   is a hairline, not a shadow". With a #FFFFFF card on a #F0EDE4 page that
+   is a hairline, not a shadow". With a #FFFFFF card on a #F7F6F2 page that
    is a contrast of 1.06:1, so the whole dashboard read as one white sheet.
 
    This restores depth. It sits last on purpose, the same way those blocks
@@ -5021,17 +5021,17 @@ body.mc-open{overflow:hidden}
    ========================================================================== */
 :root{
   /* The page sits below the cards so a white card has something to be raised
-     ON — at #FFFFFF on #F0EDE4 that was 1.06:1 and the whole app read as one
+     ON — at #FFFFFF on #F7F6F2 that was 1.06:1 and the whole app read as one
      sheet. This was #EDF1F8, a blue-grey; it is Apple's neutral now, which is
      a touch lighter, so the shadow below does more of the work than the
      background difference does. 1.11:1 against a white card. Text checked:
      --dim is 5.20:1 here and --muted 4.75:1, both clear of AA. */
-  --bg:#E8E5D9;   /* blush paper, a shade under the white cards */
+  --bg:#F0EEE8;   /* blush paper, a shade under the white cards */
 
   /* --ink-soft is the recessed wash: chips, zebra rows, hovers. It has to sit
      BELOW the page, or a chip resting on the page reads as raised instead of
      sunken — which is what happened when this was lighter than --bg. */
-  --ink-soft:#EFEADA;  /* recessed wash, below the page */
+  --ink-soft:#EDEBE4;  /* recessed wash, below the page */
 
   --sheen:inset 0 1px 0 rgba(255,255,255,.95);   /* the lit top edge */
   --e-card:0 1px 2px rgba(14,17,22,.05), 0 4px 10px -2px rgba(14,17,22,.06);
@@ -5127,6 +5127,9 @@ body.mc-open{overflow:hidden}
   background-size:220% 100%;
   -webkit-background-clip:text;background-clip:text;color:transparent;
   animation:greetSheen 9s ease-in-out infinite;
+  /* paused at rest: a 220%-wide background sliding across a headline
+     every nine seconds forever is a repaint nobody asked for */
+  animation-play-state:paused;
 }
 @keyframes greetSheen{50%{background-position:100% 0}}
 .d2-greet p{font-size:16.5px;font-weight:500;color:var(--muted);margin-top:11px}
@@ -5810,7 +5813,7 @@ body.mc-open{overflow:hidden}
    deeper blue on the majors, and the mask carries further down the page so
    the texture reaches the content instead of dying above it. */
 :root{
-  --dots:rgba(60,52,30,.085);
+  --dots:rgba(60,52,30,.07);
   --dot-major:color-mix(in srgb, var(--accent) 34%, transparent);
 }
 .os-main::before{
@@ -7205,7 +7208,7 @@ h1{font-size:clamp(28px,3.4vw,40px)}
        cutting a cold hole in it
 */
 :root{
-  --panel:#FFFDF9; --card:#FFFDF9; --field-bg:#FFFDF9;
+  --panel:#FFFFFD; --card:#FFFFFD; --field-bg:#FFFFFD;
   --e-card:0 1px 2px rgba(60,52,30,.05), 0 6px 16px -4px rgba(60,52,30,.08);
   --e-hover:0 2px 6px rgba(60,52,30,.07), 0 14px 30px -6px rgba(60,52,30,.14);
   --sheen:inset 0 1px 0 rgba(255,255,255,.9);
@@ -7230,3 +7233,39 @@ h1{font-size:clamp(28px,3.4vw,40px)}
    face and real size rather than being bold body text. */
 .stat .s-value,.kpi-value,.d2-metric b{
   font-family:var(--display);font-weight:400;letter-spacing:-.01em}
+
+/* ===================== ROBOT PERFORMANCE =====================
+   Three sparks were animating `infinite` from page load, forever, on every
+   page — three composited layers kept permanently awake for a twinkle
+   nobody is looking at until they look at the robot. They run on hover and
+   while he's working, and are paused otherwise.
+
+   `animation-play-state` rather than removing the animation, so they resume
+   mid-cycle instead of snapping back to the start. */
+.fab-spark.s1,.fab-spark.s2,.fab-spark.s3{animation-play-state:paused}
+.hl-fab:hover .fab-spark.s1,.hl-fab:hover .fab-spark.s2,.hl-fab:hover .fab-spark.s3,
+.hl-fab.active .fab-spark.s1,.hl-fab.active .fab-spark.s2,.hl-fab.active .fab-spark.s3,
+.hl-fab.busy .fab-spark.s1,.hl-fab.busy .fab-spark.s2,.hl-fab.busy .fab-spark.s3{
+  animation-play-state:running}
+
+/* The robot's drop-shadow pulse and the greeting's sheen also ran infinite
+   from load. Neither is noticed until you look at the thing it is on, and
+   between them they kept two more compositor layers awake on every page of
+   the app, forever. */
+.hl-fab .px-shadow,.hl-fab::after{animation-play-state:paused}
+.hl-fab:hover .px-shadow,.hl-fab:hover::after,
+.hl-fab.active .px-shadow,.hl-fab.active::after{animation-play-state:running}
+.g-name{animation-play-state:paused}
+.d2-greet:hover .g-name{animation-play-state:running}
+
+/* The bob is the robot's idle breath. It only needs to run while he is
+   actually on screen being looked at — paint cost on a 28x28 sprite is
+   small, but it is a compositor layer kept alive on every page. */
+.hl-fab .px-bot{will-change:auto}
+.hl-fab:hover .px-bot,.hl-fab.active .px-bot,
+.hl-fab.dragging .px-bot,.hl-fab.flying .px-bot{will-change:transform}
+
+.d2-greet:hover .g-name,.hl-fab.active .px-bot,.hl-fab.busy .px-bot{animation-play-state:running}
+/* bpulse marks a LIVE website and a DRAFT one — that one earns its keep,
+   because a pulsing dot is the whole signal that something is live. Left
+   alone deliberately. */
