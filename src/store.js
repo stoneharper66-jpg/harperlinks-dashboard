@@ -173,12 +173,14 @@ function logActivity(type, message, refId) {
 // EPIPE lines in 670ms and evicted every real event. Use this for anything
 // machine-generated; use logActivity for things a person did.
 const lastLogged = new Map();
-function logActivityThrottled(type, message, refId, windowMs = 60 * 1000) {
+// `clock` exists so the window can be tested without leaning on wall-clock
+// time between two statements; everything real leaves it alone.
+function logActivityThrottled(type, message, refId, windowMs = 60 * 1000, clock = Date.now) {
   // Keyed by account as well as by text. Two businesses hitting the same
   // error are two separate facts, and a shared key would let whichever
   // one logged first silence the other.
   const key = `${tenant.current()} ${type} ${message}`;
-  const now = Date.now();
+  const now = clock();
   const prev = lastLogged.get(key);
   if (prev && now - prev < windowMs) return false;
   lastLogged.set(key, now);

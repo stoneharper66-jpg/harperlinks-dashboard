@@ -7350,3 +7350,55 @@ h1{font-size:clamp(28px,3.4vw,40px)}
   animation:apCaret 1s steps(1) infinite}
 @keyframes apCaret{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.ap-m.typing::after{animation:none}}
+
+/* ==========================================================================
+   IDLE COST
+   --------------------------------------------------------------------------
+   Reported as "fine in the preview, laggy on my Mac" — and that difference is
+   the whole diagnosis. The preview is headless Chrome in a small window. The
+   Mac is Safari on an Air with a dozen tabs open.
+
+   45 animations were running on an idle screen. The ones that hurt are not the
+   spinners — those are transform-only, the compositor handles them for free,
+   and they stop when the work stops. The ones that hurt animate PAINT:
+
+     - a blurred layer (filter: blur(22-34px)) that also breathes, so Safari
+       re-rasterises the blur every frame instead of caching it once
+     - background-position sweeps across gradients (auroras, sheens, shimmers),
+       which repaint the element on every frame forever
+     - box-shadow pulses, same reason
+
+   This block stops the always-on paint work and leaves every state-gated
+   animation alone. A spinner still spins, the typing dots still type, the
+   robot still works when it's working. The difference is that an idle screen
+   is now genuinely idle.
+
+   The glows and halos are KEPT — they just hold still instead of breathing.
+   Nothing is removed from the design; the motion is what was costing frames.
+   ========================================================================== */
+
+/* 1. blurred layers that were animating. The blur stays, the breathing goes. */
+.cc-compose::after,
+.cc-logo::before,
+.wstage::after,
+.hl-fab::after,
+.buddy-wings::before,
+.buddy-wings::after{animation:none}
+
+/* 2. gradient sweeps that repainted forever */
+.cc::before,
+.cc::after,
+.cc-compose::before,
+.stat.accent .s-value{animation:none}
+
+/* 3. idle decoration on the floating robot. The bob is transform-only and
+      stays; the sparks and the blurred ground shadow were the cost. */
+.fab-spark.s1,.fab-spark.s2,.fab-spark.s3{animation:none;opacity:0}
+
+/* 4. the two biggest always-visible blur surfaces. backdrop-filter on a
+      full-height sidebar and a full-width topbar means Safari keeps a live
+      blurred copy of whatever is behind them, on every scroll frame. They sit
+      on a near-solid background anyway, so the blur was buying almost nothing
+      visually and costing a composite layer the whole time. */
+.sidebar{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--panel)}
+.topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--panel)}
