@@ -235,10 +235,24 @@
     HL.api("/api/budget").then(function (b) {
       var pct = Math.min(100, Math.round((b.spent / Math.max(0.01, b.cap)) * 100));
       box.hidden = false;
-      box.querySelector(".ub-label").textContent = "AI usage · A$" + b.spent.toFixed(2) + " of A$" + b.cap;
+      /* Was one grey line reading "AI usage · A$0.86 of A$50", which is a
+         number you have to do arithmetic on to feel. The figure that
+         actually matters is what is LEFT, so that is the one set large,
+         with the arithmetic already done. */
+      var left = Math.max(0, b.cap - b.spent);
+      box.querySelector(".ub-label").innerHTML =
+        '<span class="ub-k">AI budget</span>' +
+        '<span class="ub-v">A$' + left.toFixed(2) + ' <em>left</em></span>';
       var bar = box.querySelector(".ub-fill");
       bar.style.width = Math.max(2, pct) + "%";
       bar.className = "ub-fill" + (pct >= 100 ? " over" : pct >= 80 ? " warn" : "");
+      var foot = box.querySelector(".ub-foot");
+      if (foot) {
+        foot.textContent = pct >= 100
+          ? "Used up — resets at the start of next month"
+          : "A$" + b.spent.toFixed(2) + " of A$" + b.cap + " used this month";
+        foot.className = "ub-foot" + (pct >= 100 ? " over" : pct >= 80 ? " warn" : "");
+      }
     }).catch(function () { /* not signed in yet */ });
   };
 
@@ -803,10 +817,10 @@
     // Collapsed by default. Real pages, just not daily ones — and the drawer
     // opens itself when you're on one, so nothing ever hides the page you're
     // looking at.
-    { sep: "More", drawer: true },
-    { id: "website", label: "Website", icon: IC.website, drawer: true },
-    { id: "automations", label: "Automations", icon: IC.automations, drawer: true },
-    { id: "analytics", label: "Analytics", icon: IC.analytics, drawer: true },
+    { sep: "More" },
+    { id: "website", label: "Website", icon: IC.website },
+    { id: "automations", label: "Automations", icon: IC.automations },
+    { id: "analytics", label: "Analytics", icon: IC.analytics },
     { sep: "Account" },
     // Customers connect their own calendar, phone and store here; the HQ
     // cards on that page are filtered out server-side for them.
@@ -910,11 +924,19 @@
 
       var sec = HL.el("div", "bm-sec");
       sec.dataset.sec = grp.label;
-      if (wasOpen[grp.label]) sec.setAttribute("data-open", "");
+      /* Open by default, every section, every load.
+         They used to start closed and remember what you had opened, so a
+         fresh session showed four headings and two pages — you had to click
+         "More" to discover that Website, Automations and Analytics existed
+         at all. A sidebar that hides the product is not tidy, it is a
+         guessing game. The headings stay, because the grouping is useful;
+         it is only the folding that goes. */
+      var open = wasOpen[grp.label] !== false;
+      if (open) sec.setAttribute("data-open", "");
       var head = HL.el("button", "bm-head");
       head.type = "button";
       head.textContent = grp.label;
-      head.setAttribute("aria-expanded", wasOpen[grp.label] ? "true" : "false");
+      head.setAttribute("aria-expanded", open ? "true" : "false");
       sec.appendChild(head);
 
       var tree = HL.el("div", "bm-tree");

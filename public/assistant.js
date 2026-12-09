@@ -38,30 +38,37 @@
     ".........DDDD..DDDD........."
   ];
 
-  var INK = { B: "#5B4BE8", L: "#9A90F5", D: "#3E2FC7", S: "#0E1430", C: "#5FE9F7", U: "#5FE9F7", P: "#E84393" };
+  /* The house robot. Was electric violet with a cyan screen and a pink
+     aerial — a 2010s gradient palette that stopped belonging the moment the
+     app became paper and ink. It is a warm graphite now with a pale screen,
+     so it reads as a machine sitting on a desk rather than a logo.
+     8.11:1 on the cream page. */
+  var INK = { B: "#4A4A42", L: "#969691", D: "#383833", S: "#2A2A25", C: "#E8E3D2", U: "#E8E3D2", P: "#6B6B60" };
 
-  // One pixel body, many coats of paint — the AI Employees page uses this
-  // to give every employee their own face in their own colour.
+  /* One pixel body, many coats of paint — the AI Employees page uses this
+     to give every employee their own face in their own colour.
+
+     Re-mixed for the cream page. The old set was web-bright — #22C55E,
+     #F59E0B, #EF4444 — which is a palette for a white screen and looks
+     like confetti on warm paper. These are the same six hues held at the
+     same muted, earthy register, so the six are still told apart at a
+     glance but they belong to one family and to the page they sit on.
+     Every base clears 5:1 on the cream; the light and deep steps are mixed
+     from it rather than picked, so a hue can be changed in one place.
+
+     Flynn's amber came out at 4.22:1 on cream and was darkened until it
+     cleared AA — a character colour is still a label somebody has to read. */
   var TEAM_PAL = {
-    social:      { B: "#22C55E", L: "#7DE6A8", D: "#168945", P: "#3E7BEA" }, // Sage — green
-    sales:       { B: "#F59E0B", L: "#FBC55A", D: "#C57F07", P: "#E84393" }, // Flynn
-    // Harper — blue through and through. Her trim used to be the house pink,
-    // which read as somebody else's colour on the one employee who wears a
-    // crown; the crown is the warm note now, so the rest of her matches.
-    receptionist:{ B: "#3E7BEA", L: "#82ACF6", D: "#2E5BC2", P: "#2E5BC2" }, // Harper — blue
-    manager:     { B: "#8B5CF6", L: "#B39BF8", D: "#6A3ED2", P: "#E84393" }, // Darcy
-    support:     { B: "#EF4444", L: "#F79090", D: "#BE2626", P: "#3E7BEA" }, // Riley — red
-    web:         { B: "#E84393", L: "#F27DB8", D: "#BE2A72", P: "#3E7BEA" }, // Indi — pink
+    social:      { B: "#4F6B4A", L: "#99A996", D: "#3B4C38", P: "#8A5E28" }, // Sage — moss
+    sales:       { B: "#8A5E28", L: "#BBA282", D: "#5F4423", P: "#4F6B4A" }, // Flynn — ochre
+    receptionist:{ B: "#3F5A7A", L: "#909FB2", D: "#314256", P: "#314256" }, // Harper — slate blue
+    manager:     { B: "#6B5080", L: "#A99AB5", D: "#4C3B59", P: "#8A5E28" }, // Darcy — plum
+    support:     { B: "#9A4A3C", L: "#C4968E", D: "#69382F", P: "#3F5A7A" }, // Riley — clay
+    web:         { B: "#8A4A6B", L: "#BB96A9", D: "#5F384C", P: "#3F5A7A" }, // Indi — mulberry
   };
 
-  // Who wears the crown. Harper is the one a customer meets first — she
-  // answers the phone and the front desk is the business's face — so she
-  // gets the same gold the assistant wears, drawn as pixels in the same
-  // grid rather than an emoji stuck on top. Drawing it inside botFace means
-  // every place that renders her gets it: the team cards, her own page, the
-  // bench on Home, her avatar in chat.
   var CROWNED = { receptionist: true };
-  var GOLD = "#F6C445", GOLD_DEEP = "#D79B12", GEM = "#E84393";
+  var GOLD = "#C9A227", GOLD_DEEP = "#8F7117", GEM = "#8A4A6B";   /* antique, not neon */
 
   function px(x, y, fill) {
     return '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + fill + '"/>';
@@ -126,7 +133,7 @@
       var hurt = "";
       [[6,9],[6,11],[7,10],[8,9],[8,11],  [6,14],[6,16],[7,15],[8,14],[8,16],
        [10,11],[10,12],[10,13],[10,14]].forEach(function (c) {
-        hurt += '<rect x="' + c[1] + '" y="' + c[0] + '" width="1" height="1" fill="#FF6B81"/>';
+        hurt += '<rect x="' + c[1] + '" y="' + c[0] + '" width="1" height="1" fill="#C4968E"/>';
       });
       return '<svg class="px-bot" viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true">' +
         '<g>' + body + '</g><g class="face-normal">' + face + '</g><g class="face-hurt">' + hurt + '</g><g class="px-arm">' + arm + "</g></svg>";

@@ -32,15 +32,21 @@
   <aside class="sidebar" id="sidebar">
     <a class="brand" href="/" aria-label="HarperLinks home">
       <span class="logo-mark brandmark" aria-hidden="true"></span>
-      <span class="logo-word">Harper<b>Links</b></span>
+      <!-- wordmark removed: the mark is an H, so setting "HarperLinks"
+           beside it says the name twice -->
     </a>
     <nav class="side-nav" id="sideNav" aria-label="Dashboard sections"></nav>
     <div class="side-foot">
       <div class="usage-box" id="usageBox" hidden>
         <div class="ub-label"></div>
         <div class="ub-track"><div class="ub-fill"></div></div>
+        <div class="ub-foot"></div>
       </div>
-      <span class="mode-badge" id="modeBadge"><span class="dot"></span><span id="modeLabel">…</span></span>
+      <!-- "Live · Claude" lived here. It told the customer which model
+           their account runs on, which is our plumbing and not something
+           they bought. Kept in the DOM, hidden, so the boot code that
+           writes to it does not have to care. -->
+      <span class="mode-badge" id="modeBadge" hidden><span class="dot"></span><span id="modeLabel">…</span></span>
     </div>
   </aside>
 

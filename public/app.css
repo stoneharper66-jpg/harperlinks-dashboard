@@ -7165,3 +7165,29 @@ h1{font-size:clamp(28px,3.4vw,40px)}
 /* The sidebar sits on the same paper as the page now. It was white glass,
    which is why only the middle of the screen looked cream. */
 .sidebar,.os-topbar{background:var(--glass)}
+
+/* ===================== AI BUDGET =====================
+   One grey line of "A$0.86 of A$50" made you do the subtraction yourself
+   to find the only number you care about. What's LEFT leads now, the
+   arithmetic already done, with the detail underneath in small type. */
+.usage-box{margin-bottom:12px}
+.usage-box .ub-label{display:flex;align-items:baseline;justify-content:space-between;
+  gap:8px;margin-bottom:7px}
+.ub-k{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+  font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.ub-v{font-family:var(--display);font-size:19px;line-height:1;color:var(--text);
+  font-variant-numeric:tabular-nums}
+.ub-v em{font-style:normal;font-family:var(--body);font-size:11px;
+  font-weight:500;color:var(--muted);letter-spacing:0}
+.usage-box .ub-track{height:4px;border-radius:var(--r-pill);
+  background:color-mix(in srgb, var(--text) 9%, transparent);overflow:hidden}
+.usage-box .ub-fill{height:100%;border-radius:var(--r-pill);background:var(--text);
+  transition:width var(--t-3) var(--ease-out)}
+/* Past 80% and past 100% have to read differently without a hue to spend,
+   so they go lighter and striped rather than amber and red. */
+.usage-box .ub-fill.warn{background:repeating-linear-gradient(135deg,
+  var(--text) 0 5px, color-mix(in srgb, var(--text) 45%, transparent) 5px 10px)}
+.usage-box .ub-fill.over{background:repeating-linear-gradient(135deg,
+  var(--text) 0 3px, transparent 3px 6px)}
+.ub-foot{margin-top:6px;font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.ub-foot.warn,.ub-foot.over{color:var(--text);font-weight:600}
