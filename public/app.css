@@ -7294,3 +7294,12 @@ h1{font-size:clamp(28px,3.4vw,40px)}
   background-size:400% 100%;border-radius:var(--r-lg);
   animation:skelSweep 1.4s ease-in-out infinite}
 @keyframes skelSweep{from{background-position:100% 0}to{background-position:0 0}}
+
+/* A caret while a reply is being typed, so a pause reads as "still coming"
+   rather than as "that's all there is". */
+.ap-m.typing::after{
+  content:"";display:inline-block;width:2px;height:1em;margin-left:2px;
+  vertical-align:-2px;background:currentColor;opacity:.55;
+  animation:apCaret 1s steps(1) infinite}
+@keyframes apCaret{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.ap-m.typing::after{animation:none}}

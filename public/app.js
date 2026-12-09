@@ -256,6 +256,52 @@
     }).catch(function () { /* not signed in yet */ });
   };
 
+  /* Type a reply in word by word.
+     This logic already existed inside social.js, where nothing else could
+     reach it — so the assistant panel just dumped whole replies on screen.
+     Promoted here rather than copied, because the last two bugs I fixed were
+     both "the same code in two files, fixed in one".
+
+     One chunk per word, whitespace kept, so the text reflows exactly as it
+     would have if it had been set all at once — no jitter as lines rewrap.
+     Returns a handle with finish(), so a new message or a Stop can land the
+     text immediately instead of racing it. */
+  HL.typeInto = function (el, text, onTick) {
+    var reduce = window.matchMedia
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var parts = String(text).match(/\S+\s*/g) || [text];
+    if (reduce || parts.length <= 1) {
+      el.textContent = text;
+      if (onTick) onTick();
+      return { finish: function () {}, el: el };
+    }
+    var i = 0, timer = null, done = false;
+    el.textContent = "";
+    el.classList.add("typing");
+    function finish() {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      el.textContent = text;
+      el.classList.remove("typing");
+      if (onTick) onTick();
+    }
+    function step() {
+      if (done) return;
+      el.textContent += parts[i++];
+      if (onTick) onTick();
+      if (i >= parts.length) { finish(); return; }
+      // Faster as the message gets longer, so a paragraph doesn't outstay
+      // its welcome, and a beat after a full stop so it reads as speech
+      // rather than as a machine emitting characters.
+      var pace = Math.max(16, 48 - parts.length * 0.3);
+      if (/[.!?]\s*$/.test(parts[i - 1])) pace += 170;
+      timer = setTimeout(step, pace);
+    }
+    timer = setTimeout(step, 90);
+    return { finish: finish, el: el };
+  };
+
   HL.toast = function (msg, isErr) {
     var wrap = HL.$("toastWrap");
     var el = HL.el("div", "toast" + (isErr ? " err" : " ok"), msg);

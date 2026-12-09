@@ -1070,15 +1070,27 @@
     });
 
     /* ---------- messages ---------- */
-    function add(kind, text) {
+    var typingNow = null;
+    function add(kind, text, typed) {
       var el;
       if (kind.indexOf("bot") === 0) {
         var row = HL.el("div", "ap-row");
         row.innerHTML = miniBot(20);
         el = HL.el("div", "ap-m " + kind);
-        el.textContent = text;
         row.appendChild(el);
         msgs.appendChild(row);
+        /* Replies type in word by word. A finished paragraph appearing all
+           at once reads as a lookup; watching it arrive reads as someone
+           answering. Only for live replies — restored history and the
+           greeting are already-said things and land immediately. */
+        if (typed) {
+          if (typingNow) typingNow.finish();
+          typingNow = HL.typeInto(el, text, function () {
+            msgs.scrollTop = msgs.scrollHeight;
+          });
+        } else {
+          el.textContent = text;
+        }
       } else {
         el = HL.el("div", "ap-m " + kind);
         el.textContent = text;
@@ -1136,6 +1148,7 @@
       if (!text || busy) return;
       busy = true;
       form.classList.add("sending");
+      if (typingNow) typingNow.finish();
       add("user", text);
       input.value = "";
       setTimeout(function () { form.classList.remove("sending"); }, 400);
@@ -1149,7 +1162,7 @@
       function land(out) {
         settled = true;
         think.done();
-        if (out.reply) add("bot", out.reply);
+        if (out.reply) add("bot", out.reply, true);
         busy = false;
         input.focus();
         HL.buddy.done();
