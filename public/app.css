@@ -3643,17 +3643,17 @@ body { background: var(--bg); }
 /* ==========================================================================
    THE BRAND MARK
    The real artwork — the interlocking glossy link — recovered from
-   assets/logo-alpha.png after a clean-up deleted it. Painted as a background
+   assets/logo-alpha.png?v=2 after a clean-up deleted it. Painted as a background
    so the dark variant is one override rather than a second <img> in all six
    files that draw it. Sizing still comes from each site's own class
    (.logo-mark, .logo-glossy, .hero-lockup-mark), so this only supplies the
    picture.
    ========================================================================== */
-.brandmark{display:inline-block;background:url("assets/logo-mark-sm.png") center/contain no-repeat;
+.brandmark{display:inline-block;background:url("assets/logo-mark-sm.png?v=2") center/contain no-repeat;
   /* The new mark is 534x697 — PORTRAIT. The old one was 721x529
      landscape, so leaving this would have squashed it flat. */
   aspect-ratio:534/697}/* anything rendered large gets the higher-resolution copy */
-.brandmark.big,.cc-logo .brandmark,.hero-lockup-mark{background-image:url("assets/logo-mark.png")}/* the old icon was a 36-square; the mark is wider, so give it room */
+.brandmark.big,.cc-logo .brandmark,.hero-lockup-mark{background-image:url("assets/logo-mark.png?v=2")}/* the old icon was a 36-square; the mark is wider, so give it room */
 .logo-mark.brandmark{width:21px;height:27px}
 .logo-glossy.brandmark{width:26px;height:34px}
 /* the Home hero mark — the artwork carries its own glow, so the old CSS

@@ -222,10 +222,33 @@
       var roomBelow = window.innerHeight - (p.y + fh) - GAP - EDGE;
       var roomAbove = p.y - GAP - EDGE;
       var below = roomBelow >= roomAbove;
-      panel.style.maxHeight = Math.max(220, Math.min(500, below ? roomBelow : roomAbove)) + "px";
-      var ph = panel.offsetHeight || 320;
+
+      /* Two bugs lived here, and together they are why the panel sometimes
+         opened half off the bottom of the screen.
+
+         Math.max(220, ...) forced a 220px minimum whether or not 220px
+         existed. Park the robot near the bottom edge and the panel was told
+         to be 220 tall in 90px of room, so it overflowed by definition.
+
+         And offsetHeight was read on the very next line after maxHeight was
+         set, before the browser had reflowed — so `ph` was the height of the
+         PREVIOUS opening, and every clamp below it was arithmetic on a stale
+         number. The first open after a long reply is the worst case, which
+         is exactly when it was most noticeable.
+
+         So: never ask for more room than the viewport has, then force a
+         layout read before measuring, then clamp the bottom edge explicitly
+         rather than trusting the top calculation to have got there. */
+      var ceiling = window.innerHeight - EDGE * 2;
+      var want = Math.min(500, Math.max(roomBelow, roomAbove));
+      panel.style.maxHeight = Math.max(160, Math.min(want, ceiling)) + "px";
+
+      void panel.offsetWidth;                      // flush layout before measuring
+      var ph = Math.min(panel.offsetHeight || 320, ceiling);
+
       var top = below ? (p.y + fh + GAP) : (p.y - ph - GAP);
-      panel.style.top = Math.min(Math.max(EDGE, top), Math.max(EDGE, window.innerHeight - ph - EDGE)) + "px";
+      top = Math.max(EDGE, Math.min(top, window.innerHeight - ph - EDGE));
+      panel.style.top = top + "px";
     }
     /* placePanel runs when the panel opens, and only then — so anything that
        changed its height afterwards pushed it off the bottom of the screen:
