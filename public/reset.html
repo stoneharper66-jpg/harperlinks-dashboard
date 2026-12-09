@@ -15,6 +15,12 @@
 <script>/* light only — clear any stale dark preference */(function(){try{localStorage.removeItem("hl-theme");}catch(e){}document.documentElement.removeAttribute("data-theme");})();</script>
 <link rel="stylesheet" href="app.css" />
 <style>
+  /* Without this, `width:100%` on an input means 100% of the card PLUS
+     its own 28px of padding and 2px of border — so every field ran
+     past the right edge of the card while still sitting inside the
+     left padding. That asymmetry is what read as "not fitted". */
+  *,*::before,*::after{box-sizing:border-box}
+  
   .gate{min-height:100svh;display:flex;align-items:center;justify-content:center;padding:24px;
     background:
       radial-gradient(900px 500px at 15% -10%, rgba(11,87,208,.08), transparent 60%),

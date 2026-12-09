@@ -18,6 +18,12 @@
 <link rel="preload" href="/assets/fonts/eb-garamond-400.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="app.css" />
 <style>
+  /* Without this, `width:100%` on an input means 100% of the card PLUS
+     its own 28px of padding and 2px of border — so every field ran
+     past the right edge of the card while still sitting inside the
+     left padding. That asymmetry is what read as "not fitted". */
+  *,*::before,*::after{box-sizing:border-box}
+  
   .gate{min-height:100svh;display:flex;align-items:center;justify-content:center;padding:24px;
     background:
       radial-gradient(900px 500px at 15% -10%, rgba(11,87,208,.08), transparent 60%),
