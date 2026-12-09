@@ -165,6 +165,25 @@ async function run(deps) {
     fix: dataDir ? null : "Mount a Railway volume and set HARPERLINKS_DATA_DIR to its path.",
   });
 
+  // ---- is there a ceiling on the actual bill? ------------------------------
+  // The per-account cap is tenant-scoped, so it limits a customer, not the
+  // invoice. This is the only number that limits the invoice.
+  {
+    let plat = null;
+    try { plat = require("./budget").platformStatus(); } catch { /* reported as unset */ }
+    const capped = plat && plat.configured;
+    add({
+      id: "platform-cap",
+      title: "Total AI spend ceiling",
+      state: capped ? OK : WARN,
+      detail: capped
+        ? `A$${plat.cap} a month across every account — A$${plat.spent.toFixed(2)} used so far.`
+        : "No ceiling on the total bill. The A$ cap in Settings is PER ACCOUNT, so five customers is five times it.",
+      fix: capped ? null
+        : "Set PLATFORM_MONTHLY_CAP_AUD in Railway. Deliberately not defaulted — a guessed number would one day cut off a paying customer.",
+    });
+  }
+
   // ---- the paywall is a decision, not an accident --------------------------
   add({
     id: "enforce-credits",

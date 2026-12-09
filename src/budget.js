@@ -35,6 +35,58 @@ const PRICES = {
   "video.generate": 0.05,       // PER SECOND — multiply by duration
 };
 
+/* ---------------------------------------------------------------------------
+   THE PLATFORM CEILING
+   ---------------------------------------------------------------------------
+   The cap above is per account, because getConfig() reads store.getCol() and
+   that is tenant-scoped. So "A$50 a month" was never a limit on the bill —
+   it was a limit each customer got their own copy of. Five customers meant
+   A$250 of exposure on one Anthropic key, a hundred meant A$5,000, and
+   nothing in the code could see the total.
+
+   This is the total. It is kept at the data root rather than inside an
+   account, so every tenant's spend lands in the same counter, and it is read
+   from the environment so a customer cannot move it — unlike the per-account
+   cap, whose own refusal message invites them to go and raise it.
+
+   Unset means no platform ceiling, deliberately. Inventing a number here
+   would mean one day silently cutting off a paying customer's AI because a
+   default nobody chose was reached, and that is its own incident. Preflight
+   says out loud when it isn't set.
+--------------------------------------------------------------------------- */
+function platformCap() {
+  const raw = Number(process.env.PLATFORM_MONTHLY_CAP_AUD);
+  return Number.isFinite(raw) && raw > 0 ? raw : null;
+}
+
+function platformSpent(mk) {
+  const all = store.getGlobal("platform-spend", {});
+  return Number(all[mk || monthKey()] || 0);
+}
+
+function recordPlatform(mk, cost) {
+  const all = store.getGlobal("platform-spend", {});
+  all[mk] = Math.round(((Number(all[mk] || 0)) + cost) * 1e6) / 1e6;
+  // keep a rolling year, so this file can't grow without bound
+  const keys = Object.keys(all).sort();
+  while (keys.length > 13) delete all[keys.shift()];
+  store.saveGlobal("platform-spend", all);
+  return all[mk];
+}
+
+/** What every account has spent together this month, and the ceiling if set. */
+function platformStatus() {
+  const cap = platformCap();
+  const spent = platformSpent();
+  return {
+    month: monthKey(),
+    cap,                                   // null when not configured
+    spent: Math.round(spent * 100) / 100,
+    configured: cap !== null,
+    exhausted: cap !== null && spent >= cap,
+  };
+}
+
 function monthKey(d = new Date()) {
   return d.toISOString().slice(0, 7); // YYYY-MM
 }
@@ -108,18 +160,32 @@ function canSpend(kind, units = 1, modelId, effortId) {
   const cost = estimate(kind, units, modelId, effortId);
   const s = status();
   if (cost === 0) return { ok: true, cost: 0 };
+
+  // The platform ceiling outranks the account's. A customer can raise their
+  // own cap to anything; they cannot move this one, so it is checked first
+  // and its refusal does not invite them to go and change a setting.
+  const p = platformStatus();
+  if (p.configured && (p.exhausted || p.spent + cost > p.cap)) {
+    return {
+      ok: false,
+      cost,
+      platform: true,
+      reason: "The AI is paused across all accounts while we top up. Nothing is lost — try again shortly.",
+    };
+  }
+
   if (s.exhausted) {
     return {
       ok: false,
       cost,
-      reason: `Monthly spend cap reached (A$${s.spent.toFixed(2)} of A$${s.cap}). Raise the cap in Settings to continue.`,
+      reason: `This month's AI allowance is used up (A$${s.spent.toFixed(2)} of A$${s.cap}). It resets at the start of next month, or message us to lift it.`,
     };
   }
   if (s.spent + cost > s.cap) {
     return {
       ok: false,
       cost,
-      reason: `That would cost about A$${cost.toFixed(2)} and only A$${s.remaining.toFixed(2)} is left this month. Raise the cap in Settings to continue.`,
+      reason: `That job needs about A$${cost.toFixed(2)} and A$${s.remaining.toFixed(2)} is left this month. Something smaller will still run, or message us to lift it.`,
     };
   }
   return { ok: true, cost };
@@ -141,6 +207,9 @@ function record(kind, units = 1, note, modelId, effortId) {
   });
   while (entries.length > 2000) entries.shift();
   store.saveCol("budget-ledger", entries);
+  // and into the one counter that spans every account, so the total is a
+  // number somebody can actually look at
+  recordPlatform(monthKey(), cost);
 
   const after = status();
   const cfg = getConfig();
@@ -159,4 +228,4 @@ function record(kind, units = 1, note, modelId, effortId) {
   return after;
 }
 
-module.exports = { getConfig, setConfig, status, canSpend, record, estimate, PRICES };
+module.exports = { getConfig, setConfig, status, canSpend, record, estimate, PRICES, platformStatus, platformCap};

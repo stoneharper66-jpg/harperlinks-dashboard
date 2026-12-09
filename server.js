@@ -2813,7 +2813,14 @@ app.get("/api/activity", (_req, res) => res.json(store.getActivity()));
 app.get("/api/budget", (_req, res) => {
   res.json(Object.assign(budget.status(), { config: budget.getConfig(), prices: budget.PRICES }));
 });
-app.put("/api/budget", (req, res) => {
+/* adminOnly, which it was not.
+   budget.getConfig() reads the signed-in account's own folder, so this was a
+   customer editing their own spending limit. The engine's own refusal told
+   them how: "Raise the cap in Settings to continue." One PUT with a large
+   number and the ceiling was gone — the instruction was in the error
+   message. The platform ceiling in src/budget.js is the one they cannot
+   reach, and this is now the one they cannot reach either. */
+app.put("/api/budget", adminOnly, (req, res) => {
   const cap = Number((req.body || {}).monthlyCapAUD);
   if (!Number.isFinite(cap) || cap < 0) return res.status(400).json({ error: "monthlyCapAUD must be a positive number." });
   budget.setConfig({ monthlyCapAUD: cap });
@@ -3034,15 +3041,24 @@ app.get("/api/report", async (req, res) => {
   // the dashboard never costs the customer anything.
   if (engine.mode() === "live" && !req.query.quick) {
     try {
+      /* This called Anthropic with no budget check — the only AI call in the
+         product that did. There is no rate limit on authenticated routes
+         either, so a loop on this endpoint was an uncapped Opus loop. */
+      const reportModel = process.env.ANTHROPIC_MODEL || "claude-opus-4-8";
+      const allowed = budget.canSpend("claude.message", 1, reportModel);
+      if (!allowed.ok) {
+        return res.json({ report: `I can't write today's report right now — ${allowed.reason}`, facts });
+      }
       const Anthropic = require("@anthropic-ai/sdk");
       const client = new Anthropic();
       const resp = await client.messages.create({
-        model: process.env.ANTHROPIC_MODEL || "claude-opus-4-8",
+        model: reportModel,
         max_tokens: 400,
         output_config: { effort: "low" },
         system: "You write a short, friendly daily report for a small-business owner. 3 short paragraphs max: what happened, what needs attention, one opportunity. Use ONLY the facts given — never invent numbers. Australian tone, no fluff.",
         messages: [{ role: "user", content: JSON.stringify(facts) }],
       });
+      budget.record("claude.message", 1, "daily report", reportModel);
       await charge.run("report.generate", { refId: new Date().toISOString().slice(0, 10) }, async () => true);
       return res.json({ report: resp.content.filter((b) => b.type === "text").map((b) => b.text).join("\n"), facts, by: "claude" });
     } catch (e) {

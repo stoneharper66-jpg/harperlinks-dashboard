@@ -234,6 +234,16 @@ async function crawl(startUrl, onStep) {
 
 // LIVE: ask Claude to pull structured business facts out of the page text.
 async function extractProfileLive(url, page) {
+  /* This called Anthropic with no budget check and no record at all — the
+     spend was invisible to the ledger as well as uncapped. Website learning
+     runs on every new customer, so it is not a rare path. */
+  const budget = require("./budget");
+  const allowed = budget.canSpend("claude.message", 1, MODEL);
+  if (!allowed.ok) {
+    const e = new Error(allowed.reason);
+    e.blockedByBudget = true;
+    throw e;                       // the caller already falls back to demo
+  }
   const resp = await anthropic.messages.create({
     model: MODEL,
     max_tokens: 800,
@@ -249,6 +259,7 @@ async function extractProfileLive(url, page) {
       },
     ],
   });
+  require("./budget").record("claude.message", 1, "website learning", MODEL);
   const raw = resp.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
   const json = raw.replace(/^```(?:json)?/m, "").replace(/```\s*$/m, "").trim();
   return JSON.parse(json);

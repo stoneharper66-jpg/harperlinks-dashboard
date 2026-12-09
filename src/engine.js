@@ -119,6 +119,20 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId, ef
   const steps = [];
 
   for (let i = 0; i < 10; i++) {
+    // Re-check before each round. The pre-loop check only ever covered the
+    // first call, so a turn that crossed the ceiling on round two still ran
+    // the remaining eight.
+    if (i > 0) {
+      const still = budget.canSpend("claude.message", 1, model.id, effort && effort.id);
+      if (!still.ok) {
+        return {
+          reply: (steps.length
+            ? "I got part of the way through that and then hit the spend limit, so I stopped rather than half-finish it. "
+            : "") + still.reason,
+          actions, steps, blockedByBudget: true,
+        };
+      }
+    }
     // "I'm deciding what to do" — the gap before a tool call, which is most of
     // the wait. Told as it happens, not guessed at afterwards.
     emit({ phase: "model", round: i });
@@ -138,13 +152,24 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId, ef
     // only for the models that accept it rather than always.
     }, effort ? { output_config: { effort: effort.api } } : {}));
 
+    /* Bill this call now, not at the end of the turn.
+       canSpend ran once before this loop and record() ran once after it, so
+       a tool-heavy turn made up to ten API calls — each carrying a longer
+       history than the last, and attachments are in that history too — and
+       was charged as one. The meter could read a tenth of the real invoice,
+       which is the worst direction for a number whose whole job is to stop
+       spending. Each round is one chargeable call and is recorded as one. */
+    budget.record("claude.message", 1,
+      i === 0 ? "chat turn" : `chat turn (tool round ${i + 1})`,
+      model.id, effort && effort.id);
+
     session.history.push({ role: "assistant", content: resp.content });
 
     // Ran out of output room: say so instead of passing off a half-finished
     // thought as a completed job.
     if (resp.stop_reason === "max_tokens") {
       const partial = resp.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-      budget.record("claude.message", 1, "chat turn (hit output limit)", model.id, effort && effort.id);
+      // already billed at the top of this round
       return {
         reply: (partial ? partial + "\n\n" : "") +
           "— I ran out of room part-way through that one and stopped rather than leave it half-done. Ask me again, or break it into smaller changes.",
@@ -182,7 +207,7 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId, ef
     }
 
     const reply = resp.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-    budget.record("claude.message", 1, "chat turn", model.id, effort && effort.id);
+    // already billed at the top of this round
     // Riley answering a customer IS the support reply — it isn't a tool call,
     // it's the turn itself. Essential, so it keeps working on the buffer.
     if (employeeId === "support") {
