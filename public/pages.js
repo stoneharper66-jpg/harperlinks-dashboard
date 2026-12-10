@@ -230,7 +230,7 @@
     render: function () {
       var q = (location.hash.split("?")[1] || "");
       var emp = (q.match(/emp=([a-z]+)/) || [])[1] || null;
-      if (!emp) return renderDashboard();
+      if (!emp) return renderHome3();
       return Promise.all([HL.api("/api/profile"), HL.api("/api/employees")]).then(function (res) {
         var profile = res[0], emps = res[1];
         var empDef = emp ? emps.find(function (e) { return e.id === emp; }) : null;
@@ -356,6 +356,249 @@
       });
     },
   };
+
+  /* ---- Home, redesigned (Dec 10) ----
+     One centred column. Stone's brief: clean like Grok, numbers first, a
+     slim stat strip instead of cards and a chart, and each teammate's
+     colour wherever their work shows up. Top to bottom: greeting, four
+     numbers (each owned by the teammate who moves it), the ask box, quick
+     asks, then "Needs you" beside "Lately". Sending a message collapses
+     everything but the greeting and the conversation. */
+  var H3_TEAM = {
+    sales:        { name: "Flynn",  col: "#F59E0B" },
+    receptionist: { name: "Harper", col: "#3E7BEA" },
+    social:       { name: "Sage",   col: "#22C55E" },
+    manager:      { name: "Darcy",  col: "#8B5CF6" },
+    support:      { name: "Riley",  col: "#EF4444" },
+    web:          { name: "Indi",   col: "#E84393" },
+  };
+  var H3_TYPE_OWNER = { lead: "sales", appointment: "receptionist", published: "social",
+    scheduled: "social", content: "social", webchat: "support", website: "web" };
+
+  function h3Face(id, cls) {
+    var f = HL.el("span", cls || "h3-face");
+    f.innerHTML = HL.botFace ? HL.botFace(id) : "";
+    return f;
+  }
+
+  function renderHome3() {
+    var root = HL.el("div", "dash2 home3");
+    var col = HL.el("div", "d2-left h3-col");
+    root.appendChild(col);
+
+    return HL.api("/api/profile").then(function (profile) {
+      var hr = new Date().getHours();
+      var kick = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+      var who = HL.user && HL.user.name ? HL.user.name.split(" ")[0] : null;
+      var greet = HL.el("div", "d2-greet h3-greet");
+      greet.appendChild(HL.el("h2", null, kick + (who ? ", " + who : "") + "."));
+      greet.appendChild(HL.el("p", null, profile.configured && profile.name
+        ? "Here's how " + profile.name + " is doing."
+        : "Tell me about your business and the team can start working."));
+      col.appendChild(greet);
+
+      var strip = HL.el("div", "h3-strip");
+      for (var i = 0; i < 4; i++) strip.appendChild(HL.el("div", "h3-stat sk"));
+      col.appendChild(strip);
+
+      var chat = HL.buildChat({
+        bare: true, greet: null,
+        placeholder: "Ask your AI team anything or give them a job…",
+        placeholders: profile.configured
+          ? ["Ask your AI team anything or give them a job…", "Plan next week's content…",
+             "Book Jane in for Tuesday 2pm…", "Remind me to chase invoices Friday…"]
+          : ["Paste your website, or just ask…", "Write me 5 posts for next week…"],
+        onFirstSend: function () { root.classList.add("engaged"); },
+      });
+      var box = HL.el("div", "d2-chat h3-chat");
+      box.appendChild(chat);
+      box.appendChild(chat.querySelector(".pbar"));
+      col.appendChild(box);
+
+      var quick = HL.el("div", "h3-quick");
+      [["sales", "Chase my quiet leads"], ["social", "Write this week's posts"],
+       ["receptionist", "What's on today?"], ["manager", "How's the month going?"]].forEach(function (q) {
+        var b = HL.el("button", "h3-q");
+        b.type = "button";
+        b.style.setProperty("--tm", H3_TEAM[q[0]].col);
+        b.appendChild(HL.el("i"));
+        b.appendChild(document.createTextNode(q[1]));
+        b.addEventListener("click", function () { chat._send(q[1]); });
+        quick.appendChild(b);
+      });
+      col.appendChild(quick);
+
+      var below = HL.el("div", "h3-below");
+      var needs = HL.el("section", "h3-card");
+      var lately = HL.el("section", "h3-card");
+      below.appendChild(needs);
+      below.appendChild(lately);
+      col.appendChild(below);
+
+      HL.api("/api/stats?days=30").then(function (st) {
+        h3Strip(strip, st);
+        h3Needs(needs, st);
+      }).catch(function () { strip.remove(); needs.remove(); });
+      HL.api("/api/activity").then(function (a) { h3Lately(lately, a); })
+        .catch(function () { lately.remove(); });
+
+      return root;
+    });
+  }
+
+  function h3Strip(strip, s) {
+    strip.innerHTML = "";
+    var t = s.totals, ser = s.series;
+    var one = String(HL.word("customers", "Customers"));
+    var tiles = [
+      { tm: "sales", label: one, value: t.leads, trend: trendOf(ser, "leads"), go: "#/crm", key: "leads",
+        sub: t.leadsNew ? t.leadsNew + " to contact" : "all contacted" },
+      { tm: "receptionist", label: "Bookings", value: t.appointments, trend: trendOf(ser, "appointments"), go: "#/appointments", key: "appointments",
+        sub: t.upcoming ? t.upcoming + " coming up" : "none coming up" },
+      { tm: "social", label: "Posts published", value: t.postsPublished, trend: trendOf(ser, "published"), go: "#/social", key: "published",
+        sub: t.drafts ? t.drafts + " waiting for you" : (t.postsScheduled ? t.postsScheduled + " scheduled" : "none queued") },
+      { tm: "manager", label: "Converted", value: t.conversion != null ? t.conversion + "%" : "—", go: "#/crm",
+        sub: (t.won || 0) + " won of " + (t.leads || 0) },
+    ];
+    tiles.forEach(function (x) {
+      var c = HL.el("button", "h3-stat");
+      c.type = "button";
+      c.style.setProperty("--tm", H3_TEAM[x.tm].col);
+      c.title = H3_TEAM[x.tm].name + " looks after this";
+      var top = HL.el("span", "h3-stat-top");
+      top.appendChild(h3Face(x.tm, "h3-stat-face"));
+      top.appendChild(HL.el("span", "h3-stat-l", x.label));
+      c.appendChild(top);
+      var v = HL.el("span", "h3-stat-v");
+      v.appendChild(HL.el("b", null, String(x.value == null ? 0 : x.value)));
+      if (x.trend) v.appendChild(HL.el("em", "h3-tr " + x.trend.dir,
+        x.trend.label.replace(" on last week", "")));
+      c.appendChild(v);
+      c.appendChild(HL.el("span", "h3-stat-sub", x.sub));
+      if (x.key) c.appendChild(h3Spark(ser, x.key));
+      else if (x.tm === "manager") {
+        var bar = HL.el("span", "h3-conv");
+        bar.appendChild(HL.el("i")).style.width = Math.max(0, Math.min(100, Number(t.conversion) || 0)) + "%";
+        c.appendChild(bar);
+      }
+      c.addEventListener("click", function () { location.hash = x.go; });
+      strip.appendChild(c);
+    });
+    strip.appendChild(HL.el("p", "h3-strip-note", "Last 30 days"));
+  }
+
+  /* A 30-day line in the teammate's colour, filled underneath. Flat when
+     nothing happened, which is honest and still reads as a chart. */
+  function h3Spark(series, key) {
+    // Last 14 days, smoothed. All-quiet shows a faint dotted baseline rather
+    // than a coloured line pretending to be data.
+    var pts = (series || []).slice(-14).map(function (d) { return Number(d[key]) || 0; });
+    var wrap = HL.el("span", "h3-spark");
+    var w = 140, h = 40, top = 6, bot = h - 4;
+    var max = Math.max.apply(null, pts.concat([0]));
+    if (!pts.length || max === 0) {
+      wrap.classList.add("quiet");
+      wrap.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none"><path d="M2 ' + bot + "L" + (w - 2) + " " + bot +
+        '" stroke="#3A3A3A" stroke-width="1.2" stroke-dasharray="2 4" vector-effect="non-scaling-stroke" fill="none"/></svg>';
+      return wrap;
+    }
+    var n = Math.max(pts.length - 1, 1);
+    var xy = pts.map(function (v, i) { return [4 + (i / n) * (w - 10), bot - (v / max) * (bot - top)]; });
+    // Catmull-Rom to Bezier, clamped so the curve never dips below the floor
+    var d = "M" + xy[0][0].toFixed(1) + " " + xy[0][1].toFixed(1);
+    for (var i = 0; i < xy.length - 1; i++) {
+      var p0 = xy[i - 1] || xy[i], p1 = xy[i], p2 = xy[i + 1], p3 = xy[i + 2] || p2;
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = Math.min(bot, p1[1] + (p2[1] - p0[1]) / 6);
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = Math.min(bot, p2[1] - (p3[1] - p1[1]) / 6);
+      d += "C" + c1x.toFixed(1) + " " + c1y.toFixed(1) + " " + c2x.toFixed(1) + " " + c2y.toFixed(1) + " " + p2[0].toFixed(1) + " " + p2[1].toFixed(1);
+    }
+    var last = xy[xy.length - 1], g = "h3g" + key;
+    wrap.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none"><defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="var(--tm)" stop-opacity=".22"/><stop offset="1" stop-color="var(--tm)" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="' + d + "L" + last[0].toFixed(1) + " " + h + "L" + xy[0][0].toFixed(1) + " " + h + 'Z" fill="url(#' + g + ')"/>' +
+      '<path d="' + d + '" fill="none" stroke="var(--tm)" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>' +
+      '<i class="h3-spark-dot" style="left:' + (last[0] / w * 100).toFixed(2) + "%;top:" + (last[1] / h * 100).toFixed(2) + '%"></i>';
+    wrap.title = "Last 14 days";
+    return wrap;
+  }
+
+  function h3Needs(slot, s) {
+    var t = s.totals, items = [];
+    var many = String(HL.word("customers", "customers")).toLowerCase();
+    if (t.leadsNew) items.push({ tm: "sales", n: t.leadsNew, text: many + " not contacted yet", go: "#/crm" });
+    if (t.drafts) items.push({ tm: "social", n: t.drafts, text: (t.drafts === 1 ? "post" : "posts") + " waiting for your OK", go: "#/social" });
+    if (t.postsFailed) items.push({ tm: "social", n: t.postsFailed, text: (t.postsFailed === 1 ? "post" : "posts") + " failed to publish", go: "#/social", bad: true });
+    if (t.upcoming) items.push({ tm: "receptionist", n: t.upcoming, text: (t.upcoming === 1 ? "booking" : "bookings") + " coming up", go: "#/appointments" });
+    slot.innerHTML = "";
+    var h = HL.el("div", "h3-card-h");
+    h.appendChild(HL.el("b", null, "Needs you"));
+    if (items.length) h.appendChild(HL.el("span", "h3-count", String(items.length)));
+    slot.appendChild(h);
+    if (!items.length) {
+      slot.appendChild(HL.el("p", "h3-empty", "You're all caught up. Nothing is waiting on you."));
+      return;
+    }
+    items.forEach(function (it) {
+      var r = HL.el("button", "h3-need" + (it.bad ? " bad" : ""));
+      r.type = "button";
+      r.style.setProperty("--tm", H3_TEAM[it.tm].col);
+      r.appendChild(h3Face(it.tm));
+      var b = HL.el("span", "h3-need-b");
+      var line = HL.el("span", "h3-need-t");
+      line.appendChild(HL.el("b", null, String(it.n)));
+      line.appendChild(document.createTextNode(" " + it.text));
+      b.appendChild(line);
+      b.appendChild(HL.el("i", null, H3_TEAM[it.tm].name));
+      r.appendChild(b);
+      r.appendChild(HL.el("span", "h3-go", "→"));
+      r.addEventListener("click", function () { location.hash = it.go; });
+      slot.appendChild(r);
+    });
+  }
+
+  function h3Lately(slot, rows) {
+    var log = Array.isArray(rows) ? rows : (rows && rows.activity) || [];
+    var seen = {};
+    var groups = groupRuns(log.filter(function (r) { return r && r.message && !LATELY_SKIP[r.type]; })
+      .reverse()).filter(function (g) {
+        var k = runLabel(g);
+        if (seen[k]) return false;
+        seen[k] = 1;
+        return true;
+      }).slice(0, 4);
+    slot.innerHTML = "";
+    var h = HL.el("div", "h3-card-h");
+    h.appendChild(HL.el("b", null, "Lately"));
+    var all = HL.el("a", "h3-link", "All activity");
+    all.href = "#/analytics";
+    h.appendChild(all);
+    slot.appendChild(h);
+    if (!groups.length) {
+      slot.appendChild(HL.el("p", "h3-empty", "Your team's work shows up here as it happens."));
+      return;
+    }
+    var ul = HL.el("ul", "h3-feed");
+    groups.forEach(function (g) {
+      var owner = H3_TYPE_OWNER[g.type] || "manager";
+      if (!H3_TYPE_OWNER[g.type]) Object.keys(H3_TEAM).forEach(function (id) {
+        if (new RegExp("\\b" + H3_TEAM[id].name + "\\b").test(g.message)) owner = id;
+      });
+      var li = HL.el("li");
+      li.style.setProperty("--tm", H3_TEAM[owner].col);
+      li.appendChild(h3Face(owner, "h3-feed-face"));
+      var body = HL.el("span", "h3-feed-b");
+      body.appendChild(HL.el("span", "h3-feed-t", runLabel(g)
+        .replace(/^(\w+) \([^)]*\) activated$/, "$1 switched on")
+        .replace(/^(\w+) \([^)]*\) paused$/, "$1 paused")));
+      var meta = HL.el("span", "h3-feed-m");
+      meta.appendChild(HL.el("b", null, H3_TEAM[owner].name));
+      meta.appendChild(document.createTextNode(" · " + agoLabel(g.at)));
+      body.appendChild(meta);
+      li.appendChild(body);
+      ul.appendChild(li);
+    });
+    slot.appendChild(ul);
+  }
 
   /* ---- the business dashboard ----
      Two columns. The left is the conversation — greeting at the top, composer
