@@ -882,6 +882,7 @@
     function dressPanel(who) {
       var c = castOf(who), col = colourOf(who);
       panel.style.setProperty("--bot", col);
+      panel.setAttribute("data-shape", HL.teamShape(who));
       panel.querySelector(".ap-title").textContent = c.name;
       var sub = panel.querySelector(".ap-sub");
       sub.innerHTML = '<i class="ap-on"></i>';
@@ -966,6 +967,8 @@
 
         setupSlot = HL.el("div", "ap-setup");
         if (HL.buildSetup) HL.buildSetup(setupSlot, ck);
+        // folded inside the chat panel so it never pushes the conversation off screen
+        var sc = setupSlot.querySelector(".setup"); if (sc) sc.classList.add("shut");
         msgs.parentNode.insertBefore(setupSlot, msgs);
       }).catch(function () { /* no checklist, no card */ });
     }
@@ -1195,6 +1198,9 @@
 
     /* ---------- messages ---------- */
     var typingNow = null;
+    /* The teammate's mood drives their animation (apanel.css): "think" while
+       the server works, "type" while the reply types in, nothing at rest. */
+    function setMood(m) { if (m) panel.setAttribute("data-mood", m); else panel.removeAttribute("data-mood"); }
     function add(kind, text, typed) {
       var el;
       if (kind.indexOf("bot") === 0) {
@@ -1213,8 +1219,9 @@
         var rich = function () { if (HL.md) el.innerHTML = HL.md(text); };
         if (typed) {
           if (typingNow) typingNow.finish();
+          setMood("type");
           typingNow = HL.typeInto(el, plain, function () {
-            if (!el.classList.contains("typing") && el.textContent === plain) rich();
+            if (!el.classList.contains("typing") && el.textContent === plain) { rich(); setMood(""); }
             msgs.scrollTop = msgs.scrollHeight;
           });
         } else {
@@ -1236,7 +1243,7 @@
     function thinkBlock() {
       var box = HL.el("div", "ap-think");
       var head = HL.el("div", "ap-think-head");
-      head.innerHTML = '<span class="ap-dots"><i></i><i></i><i></i></span><span class="apt-label">Thinking…</span>';
+      head.innerHTML = '<span class="ap-tface">' + HL.botFace(ownerNow || undefined) + '</span><span class="ap-dots"><i></i><i></i><i></i></span><span class="apt-label">Thinking…</span>';
       box.appendChild(head);
       var list = HL.el("div", "ap-think-list");
       box.appendChild(list);
@@ -1265,6 +1272,7 @@
         done: function () {
           box.classList.add("settled");
           head.querySelector(".ap-dots").remove();
+          var tf = head.querySelector(".ap-tface"); if (tf) tf.remove();
           head.querySelector(".apt-label").textContent = done ? "Did " + done + " step" + (done > 1 ? "s" : "") : "Thought it through";
         },
         drop: function () { box.remove(); },
@@ -1300,6 +1308,7 @@
       setTimeout(function () { form.classList.remove("sending"); }, 400);
 
       var think = thinkBlock();
+      setMood("think");
       var settled = false;
       hasTurns = true;
       var payload = { thread: thread, message: askExtra ? text + "\n\n(" + askExtra + ")" : text };
@@ -1310,6 +1319,7 @@
       function land(out) {
         settled = true;
         think.done();
+        setMood("");
         if (out.reply) add("bot", out.reply, true);
         busy = false;
         input.focus();
@@ -1338,6 +1348,7 @@
       function fail(msg) {
         settled = true;
         think.drop();
+        setMood("");
         add("bot", "Sorry — " + msg);
         busy = false;
         input.focus();

@@ -1,0 +1,143 @@
+/* Floating teammate chat panel, dark restyle (Dec 10).
+   Loaded last. Earlier layers (app.css light theme, dark.css patches) left
+   white bubbles with light text, a teammate-coloured (gold, for Flynn) input
+   border and brown icon tiles. This sheet owns the panel's look outright:
+   neutral dark surfaces, readable bubbles, the teammate's colour only as a
+   small accent (avatar ring, online dot, icon tint). */
+
+html.dark .hl-apanel{background:#161616!important;border:1px solid #2A2A2A!important;border-radius:22px!important;
+  box-shadow:0 30px 80px -20px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.02) inset!important;overflow:hidden}
+
+/* header */
+html.dark .hl-apanel .ap-head{background:#161616!important;border-bottom:1px solid #232323!important;padding:14px 14px 14px 16px!important;gap:12px}
+html.dark .hl-apanel .ap-head .ap-av{width:40px!important;height:40px!important;display:grid!important;place-items:center;
+  background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+html.dark .hl-apanel .ap-head .ap-av svg{width:36px!important;height:36px!important}
+html.dark .hl-apanel .ap-title{font-size:16px!important;font-weight:600!important;color:#EDEDED!important}
+html.dark .hl-apanel .ap-sub{font-size:12.5px!important;color:#8A8A8A!important}
+html.dark .hl-apanel .ap-on{background:#22C55E!important;box-shadow:0 0 0 3px rgba(34,197,94,.15)}
+html.dark .hl-apanel .ap-hist,html.dark .hl-apanel .ap-x{width:32px;height:32px;border-radius:10px!important;background:transparent!important;
+  border:1px solid #2A2A2A!important;color:#9B9B9B!important;display:grid;place-items:center;font-size:18px!important}
+html.dark .hl-apanel .ap-hist:hover,html.dark .hl-apanel .ap-x:hover{background:#222!important;color:#EDEDED!important}
+html.dark .hl-apanel .ap-hist svg{width:16px;height:16px}
+
+/* messages */
+html.dark .hl-apanel .ap-msgs{background:#161616!important;padding:16px 14px!important;gap:12px!important}
+html.dark .hl-apanel .ap-row .ap-av{width:28px!important;height:28px!important;display:grid!important;place-items:center;
+  background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+html.dark .hl-apanel .ap-row .ap-av svg{width:26px!important;height:26px!important}
+html.dark .hl-apanel .ap-m{font-size:14px!important;line-height:1.55!important;padding:11px 14px!important;border-radius:18px!important;box-shadow:none!important}
+html.dark .hl-apanel .ap-m.bot{background:#222222!important;color:#EDEDED!important;border:1px solid #2C2C2C!important;border-bottom-left-radius:6px!important}
+html.dark .hl-apanel .ap-m.bot *{color:inherit}
+html.dark .hl-apanel .ap-m.bot a{color:#8FB4FF!important}
+html.dark .hl-apanel .ap-m.bot code{background:#161616;border-radius:5px;padding:1px 5px}
+html.dark .hl-apanel .ap-m.user{background:#3E7BEA!important;color:#fff!important;border:0!important;border-bottom-right-radius:6px!important}
+html.dark .hl-apanel .ap-think{background:#1C1C1C!important;border:1px solid #2A2A2A!important;border-radius:14px!important;color:#BDBDBD!important}
+html.dark .hl-apanel .ap-think-head{color:#9B9B9B!important}
+html.dark .hl-apanel .ap-dots i{background:var(--bot,#3E7BEA)!important}
+html.dark .hl-apanel .ap-step{color:#9B9B9B!important}
+html.dark .hl-apanel .ap-ok{color:#4ADE80!important}
+html.dark .hl-apanel .ap-bad{color:#FBBF24!important}
+
+/* suggestions: small minimal pills that wrap */
+html.dark .hl-apanel .ap-chips{background:#161616!important;padding:2px 14px 10px!important;gap:6px!important;
+  display:flex!important;flex-direction:row!important;flex-wrap:wrap!important}
+html.dark .hl-apanel .ap-chips button{background:transparent!important;border:1px solid #2C2C2C!important;color:#BDBDBD!important;
+  border-radius:999px!important;padding:6px 11px!important;font-size:12.5px!important;line-height:1.2!important;font-weight:500!important;
+  box-shadow:none!important;width:auto!important;min-height:0!important;display:inline-flex!important;gap:0!important}
+html.dark .hl-apanel .ap-chips button:hover{background:#1F1F1F!important;border-color:color-mix(in srgb,var(--bot,#3E7BEA) 55%,#2C2C2C)!important;color:#EDEDED!important;transform:none!important}
+html.dark .hl-apanel .ap-chips button::before,html.dark .hl-apanel .ap-chips button::after{display:none!important}
+
+/* composer */
+html.dark .hl-apanel .ap-form{background:#161616!important;border-top:1px solid #232323!important;padding:12px!important;gap:8px!important}
+html.dark .hl-apanel .ap-form input{background:#1E1E1E!important;border:1px solid #2E2E2E!important;color:#EDEDED!important;
+  border-radius:14px!important;box-shadow:none!important;outline:none!important;font-size:14.5px!important}
+html.dark .hl-apanel .ap-form input::placeholder{color:#6F6F6F!important}
+html.dark .hl-apanel .ap-form input:focus{border-color:#3E7BEA!important;box-shadow:0 0 0 3px rgba(62,123,234,.18)!important}
+html.dark .hl-apanel .ap-form button[type="submit"]{width:44px;height:44px;flex:none;border-radius:14px!important;background:#3E7BEA!important;
+  color:#fff!important;border:0!important;display:grid;place-items:center;box-shadow:none!important}
+html.dark .hl-apanel .ap-form button[type="submit"]:hover{background:#5A90F0!important}
+html.dark .hl-apanel .ap-form button[type="submit"]::after{display:block!important;background:#fff!important}
+
+/* chat history list */
+html.dark .hl-apanel .ap-hlist{background:#161616!important;border-color:#232323!important}
+
+/* setup checklist inside the panel: one slim line, never covering the chat */
+html.dark .hl-apanel .ap-setup{padding:10px 14px 0;flex:0 0 auto;max-height:45%;overflow:auto}
+html.dark .hl-apanel .ap-setup .setup{background:transparent!important;border:1px solid #262626!important;border-radius:12px!important;box-shadow:none!important;padding:0!important}
+html.dark .hl-apanel .ap-setup .setup-h{padding:7px 10px!important;gap:9px!important;min-height:0!important;align-items:center!important}
+html.dark .hl-apanel .ap-setup .setup-ring{width:22px!important;height:22px!important;flex:none}
+html.dark .hl-apanel .ap-setup .setup-ring i{display:none!important}
+html.dark .hl-apanel .ap-setup .setup-ht{display:flex!important;flex-direction:row!important;align-items:baseline;gap:7px;min-width:0}
+html.dark .hl-apanel .ap-setup .setup-ht b{font-size:12.5px!important;font-weight:600!important;color:#DADADA!important;white-space:nowrap}
+html.dark .hl-apanel .ap-setup .setup-ht span{font-size:12px!important;color:#7A7A7A!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.dark .hl-apanel .ap-setup .setup-chev{font-size:12px!important;color:#6A6A6A!important}
+html.dark .hl-apanel .ap-setup .setup:not(.shut) .setup-row{padding:7px 10px!important;font-size:12.5px!important}
+
+/* ---------- living teammates (Dec 10) ----------
+   No tile: the character stands on its own. Each one has its own idle,
+   its own way of morphing while it thinks (data-mood="think") and a
+   chatter while its reply types in (data-mood="type"). */
+.hl-apanel .ap-av svg,.hl-apanel .ap-tface svg{transform-box:fill-box;transform-origin:50% 90%;will-change:transform;overflow:visible}
+.hl-apanel .hlr-eye{transform-box:fill-box;transform-origin:center}
+.hl-apanel .ap-head .ap-av svg{filter:drop-shadow(0 4px 10px color-mix(in srgb,var(--bot,#3E7BEA) 35%,transparent))}
+
+/* idle, per character */
+.hl-apanel[data-shape="flame"]   .ap-head .ap-av svg{animation:apFlick 1.8s ease-in-out infinite}
+.hl-apanel[data-shape="bean"]    .ap-head .ap-av svg{animation:apBreathe 3.2s ease-in-out infinite}
+.hl-apanel[data-shape="sprout"]  .ap-head .ap-av svg{animation:apSway 3.4s ease-in-out infinite}
+.hl-apanel[data-shape="gem"]     .ap-head .ap-av svg{animation:apFloat 3.6s ease-in-out infinite}
+.hl-apanel[data-shape="bubble"]  .ap-head .ap-av svg{animation:apWobble 3s ease-in-out infinite}
+.hl-apanel[data-shape="star"]    .ap-head .ap-av svg{animation:apTwirl 4.5s ease-in-out infinite}
+.hl-apanel[data-shape="robot"]   .ap-head .ap-av svg{animation:apTilt 3.4s ease-in-out infinite}
+.hl-apanel .ap-head .ap-av .hlr-eye{animation:apBlink 4.6s infinite}
+
+/* thinking: each one morphs its own way, glowing in its colour */
+.hl-apanel[data-mood="think"] .ap-head .ap-av svg,.hl-apanel .ap-tface svg{filter:drop-shadow(0 0 9px color-mix(in srgb,var(--bot,#3E7BEA) 70%,transparent))}
+.hl-apanel[data-mood="think"][data-shape="flame"]  .ap-head .ap-av svg,.hl-apanel[data-shape="flame"]  .ap-tface svg{animation:apBlaze .55s ease-in-out infinite}
+.hl-apanel[data-mood="think"][data-shape="bean"]   .ap-head .ap-av svg,.hl-apanel[data-shape="bean"]   .ap-tface svg{animation:apSquash .7s cubic-bezier(.3,0,.3,1) infinite}
+.hl-apanel[data-mood="think"][data-shape="sprout"] .ap-head .ap-av svg,.hl-apanel[data-shape="sprout"] .ap-tface svg{animation:apGrow .9s ease-in-out infinite}
+.hl-apanel[data-mood="think"][data-shape="gem"]    .ap-head .ap-av svg,.hl-apanel[data-shape="gem"]    .ap-tface svg{animation:apFacet 1.3s ease-in-out infinite}
+.hl-apanel[data-mood="think"][data-shape="bubble"] .ap-head .ap-av svg,.hl-apanel[data-shape="bubble"] .ap-tface svg{animation:apInflate .8s ease-in-out infinite}
+.hl-apanel[data-mood="think"][data-shape="star"]   .ap-head .ap-av svg,.hl-apanel[data-shape="star"]   .ap-tface svg{animation:apSpin 1.2s cubic-bezier(.5,0,.5,1) infinite}
+.hl-apanel[data-mood="think"][data-shape="robot"]  .ap-head .ap-av svg,.hl-apanel[data-shape="robot"]  .ap-tface svg{animation:apScan .9s ease-in-out infinite}
+.hl-apanel[data-mood="think"] .ap-head .ap-av .hlr-eye,.hl-apanel .ap-tface .hlr-eye{animation:apLook 1.4s ease-in-out infinite}
+
+/* typing: a quick chatter, plus the reply's own little avatar joins in */
+.hl-apanel[data-mood="type"] .ap-head .ap-av svg,
+.hl-apanel[data-mood="type"] .ap-row:last-child .ap-av svg{animation:apChat .32s ease-in-out infinite}
+.hl-apanel[data-mood="type"][data-shape="flame"] .ap-head .ap-av svg,
+.hl-apanel[data-mood="type"][data-shape="flame"] .ap-row:last-child .ap-av svg{animation:apBlaze .35s ease-in-out infinite}
+.hl-apanel[data-mood="type"] .ap-head .ap-av .hlr-eye{animation:apBlink 1.1s infinite}
+
+/* the face in the thinking block replaces the three dots */
+.hl-apanel .ap-tface{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:2px}
+.hl-apanel .ap-tface svg{width:24px;height:24px}
+.hl-apanel .ap-tface ~ .ap-dots{display:none!important}
+
+@keyframes apFlick{0%,100%{transform:scale(1,1) skewX(0)}30%{transform:scale(.97,1.05) skewX(-3deg)}65%{transform:scale(1.02,.97) skewX(2.5deg)}}
+@keyframes apBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.96)}}
+@keyframes apSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes apFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes apWobble{0%,100%{transform:scale(1) rotate(0)}33%{transform:scale(1.04,.97) rotate(-3deg)}66%{transform:scale(.97,1.04) rotate(3deg)}}
+@keyframes apTwirl{0%,80%,100%{transform:rotate(0)}90%{transform:rotate(72deg)}}
+@keyframes apTilt{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+@keyframes apBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+
+@keyframes apBlaze{0%,100%{transform:scale(1,1) skewX(0)}25%{transform:scale(.9,1.22) skewX(-7deg)}50%{transform:scale(1.08,.92) skewX(4deg)}75%{transform:scale(.94,1.15) skewX(6deg)}}
+@keyframes apSquash{0%,100%{transform:translateY(0) scale(1.15,.82)}40%{transform:translateY(-7px) scale(.86,1.16)}60%{transform:translateY(-7px) scale(.92,1.08)}}
+@keyframes apGrow{0%,100%{transform:scale(1,1) rotate(-6deg)}50%{transform:scale(.92,1.25) rotate(6deg)}}
+@keyframes apFacet{0%{transform:perspective(60px) rotateY(0) scale(1)}50%{transform:perspective(60px) rotateY(180deg) scale(1.1)}100%{transform:perspective(60px) rotateY(360deg) scale(1)}}
+@keyframes apInflate{0%,100%{transform:scale(.9) rotate(-5deg)}50%{transform:scale(1.18) rotate(5deg)}}
+@keyframes apSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(.82)}100%{transform:rotate(360deg) scale(1)}}
+@keyframes apScan{0%,100%{transform:rotate(-10deg) translateX(-1px)}50%{transform:rotate(10deg) translateX(1px)}}
+@keyframes apLook{0%,100%{transform:translateX(0)}30%{transform:translateX(-22%)}70%{transform:translateX(22%)}}
+@keyframes apChat{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-2px) scale(1.04,.95)}}
+
+@media (prefers-reduced-motion:reduce){.hl-apanel .ap-av svg,.hl-apanel .ap-tface svg,.hl-apanel .hlr-eye{animation:none!important}}
+
+/* the setup ring, redrawn small: a thin progress ring in the teammate's colour */
+html.dark .hl-apanel .ap-setup .setup-ring{background:conic-gradient(var(--bot,#3E7BEA) var(--p,0%),#2E2E2E 0)!important;border-radius:50%!important;
+  -webkit-mask:radial-gradient(circle,transparent 7px,#000 7.5px)!important;mask:radial-gradient(circle,transparent 7px,#000 7.5px)!important;
+  width:18px!important;height:18px!important;box-shadow:none!important;border:0!important}
+html.dark .hl-apanel .ap-setup .setup-ring::before,html.dark .hl-apanel .ap-setup .setup-ring::after{display:none!important}
