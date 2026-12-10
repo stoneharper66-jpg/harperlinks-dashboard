@@ -4011,11 +4011,45 @@
         bar.appendChild(dots);
         var addr = HL.el("div", "waddr");
         bar.appendChild(addr);
+        /* The dev-desktop / dev-tablet / dev-phone frames already existed in
+           the stylesheet — bezels, widths, a notch — but nothing ever changed
+           the class, so the viewport was hardcoded to desktop and the other
+           two were unreachable. This is the switch they were waiting for. */
+        var DEVICES = [
+          ["desktop", "Desktop", '<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M9 21h6M12 17v4"/></svg>'],
+          ["tablet",  "iPad",    '<svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.2"/><path d="M11 18.6h2"/></svg>'],
+          ["phone",   "iPhone",  '<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.6h2"/></svg>']
+        ];
+        var devWrap = HL.el("div", "wdev");
+        devWrap.setAttribute("role", "group");
+        devWrap.setAttribute("aria-label", "Preview size");
+        var devBtns = {};
+        function setDevice(id) {
+          viewport.className = "wview dev-" + id;
+          Object.keys(devBtns).forEach(function (k) {
+            var on = k === id;
+            devBtns[k].classList.toggle("on", on);
+            devBtns[k].setAttribute("aria-pressed", on ? "true" : "false");
+          });
+        }
+        DEVICES.forEach(function (d) {
+          var b = HL.el("button", "wdev-b");
+          b.type = "button";
+          b.title = d[1] + " view";
+          b.setAttribute("aria-label", d[1] + " view");
+          b.innerHTML = d[2];
+          b.addEventListener("click", function () { setDevice(d[0]); });
+          devBtns[d[0]] = b;
+          devWrap.appendChild(b);
+        });
+        bar.appendChild(devWrap);
+
         var barActions = HL.el("div", "wbar-act");
         bar.appendChild(barActions);
         stage.appendChild(bar);
 
         viewport = HL.el("div", "wview dev-desktop");
+        setDevice("desktop");
         stage.appendChild(viewport);
 
         var frame = null;

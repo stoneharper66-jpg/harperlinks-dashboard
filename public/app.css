@@ -7471,3 +7471,74 @@ h1{font-size:clamp(28px,3.4vw,40px)}
   .hl-apanel .ap-msgs{padding:15px 13px 8px;gap:12px}
   .hl-apanel .ap-form input{font-size:16px}
 }
+
+/* ==================================================================
+   DEVICE VIEWS
+
+   Asked for as React Bits Pro's "Device". No React, no Tailwind, no
+   build step here either — so hand-built again, and in this case most
+   of it already existed: the dev-tablet and dev-phone frames were in
+   this file, the viewport was just hardcoded to dev-desktop and nothing
+   ever changed it. This adds the control and makes the phone read as a
+   studio-lit object rather than a grey rectangle.
+   ================================================================== */
+.wdev{display:flex;gap:2px;flex:none;padding:3px;border-radius:var(--r-pill);
+  background:rgba(14,17,22,.05);border:1px solid rgba(14,17,22,.06)}
+.wdev-b{width:30px;height:26px;border:none;border-radius:var(--r-pill);background:transparent;
+  color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:background var(--t-2) var(--ease-out),color var(--t-2) var(--ease-out),transform var(--t-2)}
+.wdev-b svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
+.wdev-b:hover{color:var(--text)}
+.wdev-b:active{transform:scale(.93)}
+.wdev-b.on{background:#fff;color:var(--text);
+  box-shadow:0 1px 2px rgba(14,17,22,.12),0 0 0 1px rgba(14,17,22,.05)}
+
+/* The phone, lit. A bezel is graphite with a bright rim where the light
+   catches the chamfer, not a flat grey border — that edge is the whole
+   difference between a device and a rounded rectangle. */
+.wview.dev-phone::before{
+  width:384px;max-width:calc(100% - 20px);border-radius:46px;border-width:13px;
+  border-color:#2B2F36;
+  box-shadow:
+    0 0 0 1.5px rgba(255,255,255,.55),
+    0 0 0 3px rgba(20,23,28,.55),
+    0 2px 2px rgba(255,255,255,.35) inset,
+    0 30px 60px -18px rgba(14,17,22,.42),
+    0 60px 90px -40px rgba(14,17,22,.3)}
+.wview.dev-phone .wframe{width:358px;border-radius:33px}
+/* I tried a Dynamic Island sitting on the screen, like the real phone and
+   like the component this came from. It covered the top of the customer's
+   own website — their business name, their header — because unlike a stock
+   photo, this frame has content at the very top that someone needs to read.
+   It lives in the bezel instead. A preview that hides the thing being
+   previewed is a worse preview, however much more like a phone it looks. */
+.wview.dev-phone::after{content:"";position:absolute;top:11px;width:78px;height:7px;border-radius:var(--r-pill);
+  background:#14171C;box-shadow:0 1px 0 rgba(255,255,255,.18);z-index:2;pointer-events:none}
+
+.wview.dev-tablet::before{
+  width:772px;max-width:calc(100% - 20px);border-radius:28px;border-width:14px;
+  border-color:#2B2F36;
+  box-shadow:
+    0 0 0 1.5px rgba(255,255,255,.5),
+    0 0 0 3px rgba(20,23,28,.5),
+    0 2px 2px rgba(255,255,255,.3) inset,
+    0 28px 56px -18px rgba(14,17,22,.38),
+    0 56px 84px -40px rgba(14,17,22,.26)}
+.wview.dev-tablet .wframe{width:744px;border-radius:15px}
+
+/* A lit object needs somewhere to stand, so the stage goes darker behind
+   a device and stays paper behind the desktop view. */
+.wview.dev-phone,.wview.dev-tablet{
+  background:radial-gradient(ellipse 70% 55% at 50% 8%, rgba(255,255,255,.55), transparent 70%),
+             linear-gradient(180deg,#E7EAEF,#DCE0E7)}
+
+@media(max-width:860px){
+  .wview.dev-tablet::before{border-width:10px;border-radius:22px}
+  .wview.dev-phone::before{border-width:10px;border-radius:40px}
+  .wview.dev-phone::after{top:9px;width:64px;height:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  .wframe{transition:none}
+  .wdev-b{transition:none}
+}
