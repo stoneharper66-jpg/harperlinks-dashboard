@@ -107,6 +107,101 @@
     return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   }
 
+  /* Settings tabs other than the profile were built as stacked fields. This
+     turns each block into the same row as the profile — label and hint on
+     the left, the control on the right — without rewriting each section,
+     and keeps doing it as sections redraw themselves (AI Memory reloads). */
+  function sfRowify(panel) {
+    var pb = panel && panel.querySelector(":scope > .panel-body");
+    if (!pb || pb._sf) return;
+    pb._sf = true;
+    pb.classList.add("sf-card", "sf-auto");
+    function row(left, right, extra) {
+      var r = HL.el("div", "sf-row" + (extra ? " " + extra : ""));
+      var l = HL.el("div", "sf-l"), c = HL.el("div", "sf-c");
+      left.forEach(function (e) { if (e) l.appendChild(e); });
+      right.forEach(function (e) { if (e) c.appendChild(e); });
+      r.appendChild(l); r.appendChild(c);
+      return r;
+    }
+    function run() {
+      [].slice.call(pb.children).forEach(function (el) {
+        if (el.parentNode !== pb || el.classList.contains("sf-row") || el.classList.contains("sf-bar") || el.classList.contains("sf-sep") || el.classList.contains("sf-row-src")) return;
+        var r = null;
+        if (el.classList.contains("frow")) {
+          [].slice.call(el.children).forEach(function (ch) { pb.insertBefore(ch, el); });
+          el.remove(); return run();
+        }
+        var lab0 = el.querySelector && el.querySelector(":scope > label");
+        if (lab0 && !lab0.textContent.trim()) { lab0.remove(); lab0 = null; }
+        if ((el.classList.contains("field") || el.classList.contains("rowsf")) && !lab0) {
+          // a label-less field (a lone button) belongs with the row above it
+          var above = el.previousElementSibling;
+          if (above && above.classList.contains("sf-row")) {
+            var ac = above.querySelector(".sf-c");
+            ac.classList.add("sf-inline");
+            [].slice.call(el.children).forEach(function (x) { ac.appendChild(x); });
+            el.remove(); return;
+          }
+        }
+        if (el.classList.contains("field") || el.classList.contains("rowsf")) {
+          var lab = el.querySelector(":scope > label");
+          var hint = el.querySelector(":scope > .rowsf-hint, :scope > .fine, :scope > .hint");
+          var rest = [].slice.call(el.children).filter(function (x) { return x !== lab && x !== hint; });
+          if (lab) { var t = HL.el("div", "sf-t"); t.appendChild(lab); lab = t; }
+          if (hint) { var p = HL.el("p"); p.textContent = hint.textContent; hint = p; }
+          r = row([lab, hint], rest, el.classList.contains("rowsf") || el.querySelector("textarea") ? "tall" : "");
+        } else if (el.classList.contains("kb-quick")) {
+          var qt = el.querySelector(".kb-quick-t"), qb = el.querySelector(".kb-quick-b");
+          var lt = HL.el("div", "sf-t"); if (qt) lt.appendChild(HL.el("label", null, qt.textContent));
+          var lp = HL.el("p"); if (qb) lp.textContent = qb.textContent;
+          r = row([lt, lp], [el.querySelector(".kb-quick-row")], "hl");
+        } else if (el.classList.contains("kb-or")) {
+          r = HL.el("div", "sf-sep", el.textContent);
+        } else if (el.classList.contains("lsub")) {
+          var prev = el.previousElementSibling;
+          if (prev && prev.classList.contains("sf-row")) { var pp = HL.el("p"); pp.textContent = el.textContent; prev.querySelector(".sf-l").appendChild(pp); el.remove(); return; }
+          r = row([], [el.cloneNode(true)]);
+        } else if (el.tagName === "BUTTON" && el.classList.contains("btn") && !el.classList.contains("ghost")) {
+          var bar = HL.el("div", "sf-bar");
+          bar.appendChild(HL.el("span", "sf-bar-t", "All changes saved"));
+          pb.insertBefore(bar, el); bar.appendChild(el);
+          var key = "sf-" + (panel.dataset.sec || "tab"), saveBtn = el, edits = 0;
+          var snap = function () { return [].map.call(pb.querySelectorAll("input,textarea,select"), function (x) { return x.value; }).join("\u0001"); };
+          var base = snap();
+          var check = function () {
+            var dirty = snap() !== base;
+            bar.classList.toggle("dirty", dirty);
+            bar.querySelector(".sf-bar-t").textContent = dirty ? "Unsaved changes" : "All changes saved";
+            if (dirty) HL.unsaved.set(key, { el: pb, save: function () { saveBtn.click(); setTimeout(function () { base = snap(); check(); }, 600); } });
+            else HL.unsaved.clear(key);
+          };
+          pb.addEventListener("input", check); pb.addEventListener("change", check);
+          pb.addEventListener("click", function (e) { if (e.target.closest(".rowsf-add,.rowsf-x,[class*=del]")) setTimeout(check, 0); });
+          saveBtn.addEventListener("click", function () { setTimeout(function () { base = snap(); check(); }, 600); });
+          return;
+        } else if (el.tagName === "BUTTON") {
+          var bt = HL.el("div", "sf-t"); bt.appendChild(HL.el("label", null, "Who can sign in"));
+          var bp = HL.el("p"); bp.textContent = "Invite people, change what they can see, or remove access.";
+          r = row([bt, bp], [el.cloneNode(true)]);
+          r.querySelector(".sf-c button").addEventListener("click", function () { el.click(); });
+          pb.insertBefore(r, el); el.style.display = "none"; el.classList.add("sf-row-src"); return;
+        } else {
+          el.classList.add("sf-row", "full");
+          return;
+        }
+        if (r) { pb.insertBefore(r, el); if (!r.contains(el)) el.remove(); }
+      });
+      // keep the save bar last
+      var bar = pb.querySelector(":scope > .sf-bar");
+      if (bar && bar !== pb.lastElementChild) pb.appendChild(bar);
+    }
+    run();
+    new MutationObserver(function (m) {
+      if (m.some(function (x) { return [].some.call(x.addedNodes, function (n) { return n.nodeType === 1 && !n.classList.contains("sf-row") && !n.classList.contains("sf-sep") && !n.classList.contains("sf-bar"); }); })) run();
+    }).observe(pb, { childList: true });
+  }
+
   function sectionHead(title, sub, action) {
     var h = HL.el("div", "sec-h");
     var left = HL.el("div", "sec-ht");
@@ -600,7 +695,7 @@
     var t = s.totals, ser = s.series;
 
     grid.appendChild(metricCard({
-      label: "Customers", tone: "blue", icon: ICO.user, value: t.leads,
+      label: "Customers", tone: "amber", icon: ICO.user, value: t.leads,
       trend: trendOf(ser, "leads"), go: "#/crm",
       empty: "No customers yet", whenAll: "All contacted",
       parts: [
@@ -610,7 +705,7 @@
     }));
 
     grid.appendChild(metricCard({
-      label: "Bookings", tone: "green", icon: ICO.cal, value: t.appointments,
+      label: "Bookings", tone: "blue", icon: ICO.cal, value: t.appointments,
       trend: trendOf(ser, "appointments"), go: "#/appointments",
       empty: "No bookings yet", whenAll: "All done — none still to come",
       parts: [{ value: t.upcoming || null, label: "still to come" }],
@@ -619,7 +714,7 @@
     // Every state here is a stored status, and a failure carries its reason.
     // Nothing is inferred.
     grid.appendChild(metricCard({
-      label: "Published", tone: "pink", icon: ICO.spark, value: t.postsPublished,
+      label: "Published", tone: "green", icon: ICO.spark, value: t.postsPublished,
       trend: trendOf(ser, "published"), go: "#/social",
       empty: "Nothing published yet", whenAll: "All out — nothing queued or waiting",
       parts: [
@@ -662,9 +757,9 @@
       "Per day, over the last 30."));
     if (moved > 0) {
       chartWrap.appendChild(HL.lineChart(s.series, ["leads", "appointments"],
-        [COLORS[0], COLORS[1]]));
+        ["#E8930A", "#3E7BEA"]));
       chartWrap.appendChild(HL.legend([HL.word("customers", "Customers"), "Bookings"],
-        [COLORS[0], COLORS[1]]));
+        ["#E8930A", "#3E7BEA"]));
     } else {
       chartWrap.appendChild(HL.el("p", "d2-chart-empty",
         "Nothing came in over the last 30 days, so there is no line to draw yet. "
@@ -5851,6 +5946,10 @@
             if (ch) n++;
           });
           pfBar.classList.toggle("dirty", n > 0);
+          if (n) HL.unsaved.set("profile", { el: pfBar, count: n,
+            save: function () { pfSave.click(); },
+            cancel: function () { pfCancel.click(); } });
+          else HL.unsaved.clear("profile");
           pfDirty.textContent = n ? n + " unsaved change" + (n > 1 ? "s" : "") + " in Business profile" : "All changes saved";
           pfCancel.disabled = pfSave.disabled = !n;
         }
@@ -6258,6 +6357,7 @@
           body.innerHTML = "";
           var pane = HL.el("div", "set-pane");
           pane.appendChild(byTag[sec]);
+          if (sec !== "profile") sfRowify(byTag[sec]);
           body.appendChild(pane);
 
           /* replaceState, NOT location.hash — and this is the whole bug

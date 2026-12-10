@@ -7980,3 +7980,60 @@ body.hl-touring .hl-fab:hover{opacity:1}
 .sf-row>*{min-width:0}
 @media (max-width:700px){.sf-tabs .set-pane>.panel{margin:0}.set-shell.sf-tabs{width:100%}}
 .sf-tabs .set-pane,.sf-tabs .set-body,.sf-tabs .set-pane>.panel,.sf-tabs .panel-body,.set-page{overflow:visible!important}
+
+/* ================= Home — colour, in the robots' own shades =================
+   Same cast colours as the website: Flynn amber (customers), Harper blue
+   (bookings), Sage green (posts), Darcy violet (numbers). Soft washes, not
+   neon — the colour says whose desk a number sits on. */
+body[data-page="overview"] .view{background:
+  radial-gradient(900px 420px at 8% -8%, rgba(62,123,234,.09), transparent 60%),
+  radial-gradient(700px 380px at 92% 0%, rgba(139,92,246,.07), transparent 60%),
+  radial-gradient(800px 400px at 50% 110%, rgba(34,197,94,.06), transparent 60%)}
+.d2-greet h2 .g-name{background:linear-gradient(92deg,#1A1A1A 10%,#3E7BEA 55%,#8B5CF6 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dash2 .metric{--tc:#1A1A1A;--tw:#F5F3EE;position:relative;overflow:hidden;
+  background:linear-gradient(160deg,var(--tw) 0%,#fff 62%)!important;border:1px solid color-mix(in srgb,var(--tc) 20%,#E6E3DC)!important}
+.dash2 .metric::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--tc);opacity:.85}
+.dash2 .metric.t-amber{--tc:#E8930A;--tw:#FEF5E4}
+.dash2 .metric.t-blue{--tc:#3E7BEA;--tw:#EBF2FE}
+.dash2 .metric.t-green{--tc:#1FA855;--tw:#E8F8EE}
+.dash2 .metric.t-violet{--tc:#8B5CF6;--tw:#F2EDFE}
+.dash2 .metric .m-ico{background:color-mix(in srgb,var(--tc) 15%,#fff)!important;color:var(--tc)!important}
+.dash2 .metric .m-label{color:color-mix(in srgb,var(--tc) 70%,#1A1A1A)}
+.dash2 .metric .m-trend{background:color-mix(in srgb,var(--tc) 14%,#fff)!important;color:color-mix(in srgb,var(--tc) 60%,#1A1A1A)!important}
+.dash2 .metric .m-foot{border-top-color:color-mix(in srgb,var(--tc) 18%,#EEE)!important}
+.dash2 .d2-chart{background:linear-gradient(170deg,#F4F7FE 0%,#fff 55%)!important;border:1px solid #E1E8F6!important}
+.dash2 .d2-chat .d2-input,.dash2 .d2-chat form{box-shadow:0 18px 40px -26px rgba(62,123,234,.45)}
+.dash2 .dh-status,.dash2 .d2-greet .pill{background:linear-gradient(90deg,#EBF2FE,#F2EDFE)!important;border-color:#DCE6FA!important}
+/* auto-rowed settings tabs */
+.sf-card.sf-auto{padding:0!important;display:block!important;overflow:visible!important}
+.sf-auto > .sf-row.full{display:block;padding:16px 20px}
+.sf-auto > .sf-row + .sf-row,.sf-auto > .sf-sep + .sf-row,.sf-auto > .sf-row + .sf-sep{border-top:1px solid #F0EDE6}
+.sf-auto .sf-row.hl{background:linear-gradient(120deg,#EBF2FE,#F2EDFE 70%);border-radius:16px 16px 0 0}
+.sf-auto .sf-row.hl .sf-c > *{display:flex;gap:8px;flex-wrap:wrap}
+.sf-auto .sf-row.hl .input{flex:1;min-width:160px}
+.sf-sep{padding:10px 20px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#9A968B;background:#FBFAF7}
+.sf-auto .sf-c .rowsf-list{display:flex;flex-direction:column;gap:6px}
+.sf-auto .sf-c .rowsf-add{margin-top:6px}
+.sf-auto .sf-c > .input,.sf-auto .sf-c > .select,.sf-auto .sf-c > .textarea,.sf-auto .sf-c > textarea{width:100%;box-sizing:border-box}
+.sf-auto > .sf-bar{margin:0;border-radius:0 0 16px 16px;border:0;border-top:1px solid #F0EDE6;position:sticky;bottom:0}
+.sf-auto > .sf-bar.dirty{box-shadow:0 -10px 24px -18px rgba(20,20,20,.3)}
+.sf-auto .sf-row.full .sec-intro{margin:0;color:var(--muted,#6B675E);font-size:13.5px;text-align:left}
+.sf-c.sf-inline{display:flex;gap:8px;align-items:center}.sf-c.sf-inline .input{flex:1;min-width:0}.sf-c.sf-inline .btn{flex:none}
+
+/* the robot's save button */
+.sf-bar{display:none!important}
+.bot-save{position:fixed;z-index:9990;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 8px;border-radius:999px;
+  background:#fff;border:1px solid #D8E3F8;box-shadow:0 16px 36px -14px rgba(46,91,194,.45);
+  transform-origin:right center;transform:translateX(30px) scale(.4);opacity:0;pointer-events:none;
+  transition:transform .38s cubic-bezier(.2,1.4,.4,1),opacity .2s}
+.bot-save.on{transform:none;opacity:1;pointer-events:auto}
+.bot-save::after{content:"";position:absolute;right:-6px;top:50%;width:12px;height:12px;background:#fff;border-right:1px solid #D8E3F8;border-top:1px solid #D8E3F8;transform:translateY(-50%) rotate(45deg)}
+.bot-save-t{font-size:13px;color:#2E5BC2;font-weight:500;white-space:nowrap}
+.bot-save-go{position:relative;z-index:1;border:0;border-radius:999px;background:#3E7BEA;color:#fff;font:inherit;font-size:13.5px;font-weight:600;padding:9px 16px;cursor:pointer;white-space:nowrap;box-shadow:0 6px 16px -6px rgba(62,123,234,.8)}
+.bot-save-go:hover{background:#2E5BC2}
+.bot-save-go:disabled{opacity:.7}
+.bot-save-x{border:0;background:#F1F4FA;color:#5A6B8C;width:26px;height:26px;border-radius:50%;font-size:16px;line-height:1;cursor:pointer}
+.bot-save-x:hover{background:#E3EAF7}
+#hlFab.bot-pop{animation:botPop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes botPop{0%{transform:scale(1)}35%{transform:scale(1.14) rotate(-6deg)}100%{transform:scale(1)}}
+@media (max-width:600px){.bot-save-t{display:none}}

@@ -1518,3 +1518,61 @@
     if (HL.mountAssistant) HL.mountAssistant();
   }
 })();
+
+/* ---------- unsaved changes: the robot hands you the save button ----------
+   Any form that needs saving registers here. While something is unsaved, a
+   blue "Save changes" pops out of the robot in the corner; tapping it saves,
+   the little × undoes. Entries tied to an element only show while that
+   element is on screen, so a form left on another page doesn't nag. */
+(function () {
+  var HL = window.HL;
+  var reg = {}, pill = null, raf = 0;
+  function live() {
+    return Object.keys(reg).map(function (k) { return reg[k]; })
+      .filter(function (e) { return !e.el || document.body.contains(e.el); });
+  }
+  function build() {
+    pill = document.createElement("div");
+    pill.className = "bot-save";
+    pill.innerHTML = '<button type="button" class="bot-save-x" aria-label="Undo changes">×</button>' +
+      '<span class="bot-save-t"></span><button type="button" class="bot-save-go">Save changes</button>';
+    document.body.appendChild(pill);
+    pill.querySelector(".bot-save-go").addEventListener("click", function () {
+      var go = this; go.disabled = true; go.textContent = "Saving…";
+      Promise.all(live().map(function (e) { return Promise.resolve(e.save && e.save()); }))
+        .then(function () {}, function () {})
+        .then(function () { go.disabled = false; go.textContent = "Save changes"; paint(); });
+    });
+    pill.querySelector(".bot-save-x").addEventListener("click", function () {
+      live().forEach(function (e) { if (e.cancel) e.cancel(); });
+      paint();
+    });
+  }
+  function place() {
+    var fab = document.getElementById("hlFab");
+    if (!pill) return;
+    if (!fab || !fab.getBoundingClientRect().width) { pill.style.right = "96px"; pill.style.bottom = "28px"; return; }
+    var r = fab.getBoundingClientRect();
+    pill.style.right = Math.max(8, window.innerWidth - r.left + 6) + "px";
+    pill.style.bottom = Math.max(8, window.innerHeight - r.bottom + (r.height - pill.offsetHeight) / 2) + "px";
+  }
+  function loop() { place(); raf = pill && pill.classList.contains("on") ? requestAnimationFrame(loop) : 0; }
+  function paint() {
+    var on = live();
+    if (!pill) build();
+    var n = on.reduce(function (t, e) { return t + (e.count || 1); }, 0);
+    pill.querySelector(".bot-save-t").textContent = n + " unsaved change" + (n === 1 ? "" : "s");
+    pill.querySelector(".bot-save-x").style.display = on.some(function (e) { return e.cancel; }) ? "" : "none";
+    var fab = document.getElementById("hlFab");
+    var was = pill.classList.contains("on");
+    pill.classList.toggle("on", on.length > 0);
+    if (fab) fab.classList.toggle("has-save", on.length > 0);
+    if (on.length && !was && fab) { fab.classList.remove("bot-pop"); void fab.offsetWidth; fab.classList.add("bot-pop"); }
+    if (on.length && !raf) raf = requestAnimationFrame(loop);
+  }
+  HL.unsaved = {
+    set: function (key, entry) { reg[key] = entry; paint(); },
+    clear: function (key) { delete reg[key]; paint(); },
+  };
+  window.addEventListener("hashchange", function () { setTimeout(paint, 50); });
+})();
