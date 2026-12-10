@@ -103,9 +103,26 @@ function cachedSystem(text) {
   if (m) blocks.push({ type: "text", text: m[0] });
   return blocks;
 }
+/* Haiku 5.5 binds each thinking block to the exact conversation it was
+   written in. trimHistory drops old turns from the front, which changes that
+   conversation, and the API then refuses the old blocks with a 400 ("bound
+   to a different conversation"). Thinking from FINISHED turns is never
+   needed again, so it is left out of every request; only the turn still in
+   progress (its tool loop) keeps its thinking, which the API does require. */
+const THINK = { thinking: 1, redacted_thinking: 1 };
+function withoutOldThinking(history) {
+  let cur = -1;
+  for (let i = history.length - 1; i >= 0; i--) if (isTurnStart(history[i])) { cur = i; break; }
+  return history.map((m, i) => {
+    if (i >= cur || m.role !== "assistant" || !Array.isArray(m.content)) return m;
+    if (!m.content.some((b) => b && THINK[b.type])) return m;
+    const kept = m.content.filter((b) => !(b && THINK[b.type]));
+    return Object.assign({}, m, { content: kept.length ? kept : [{ type: "text", text: "(done)" }] });
+  });
+}
 function cachedHistory(history) {
   if (!history.length) return history;
-  const out = history.slice();
+  const out = withoutOldThinking(history);
   const last = out[out.length - 1];
   const content = typeof last.content === "string"
     ? [{ type: "text", text: last.content }]
