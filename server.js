@@ -1097,16 +1097,24 @@ app.get("/api/gcal/auth-url", adminOnly, (req, res) => {
   }
 });
 
+/* Google sends the PERSON's browser here, not a fetch() — so this has to
+   land them back in the app. It used to answer {"ok":true} and the customer
+   finished a successful connection staring at raw JSON on a white page,
+   with no way back and no idea whether it had worked. It had; it just
+   never said so anywhere they were looking. */
 app.get("/api/gcal/callback", adminOnly, async (req, res) => {
+  const back = (status) => res.redirect("/#/integrations?gcal=" + status);
   try {
     const { code } = req.query;
-    if (!code) return res.status(400).json({ error: "Authorization code required." });
+    if (!code) return back("nocode");
     const tokens = await gcal.exchangeCode(code);
     gcal.saveToken(tokens);
     store.logActivity("integration", "Google Calendar connected");
-    res.json({ ok: true, authenticated: true });
+    back("connected");
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    // The reason is worth keeping — "it failed" is not a thing anyone can act on.
+    store.logActivity("integration", "Google Calendar connection failed — " + e.message);
+    back("failed");
   }
 });
 
