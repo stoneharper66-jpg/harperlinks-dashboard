@@ -1273,9 +1273,35 @@
 
   /* ---------- router ---------- */
   var current = null;
+  /* Pages that are mid-something stay alive when you leave them. If a page
+     has work running (an AI turn, a build), its builder open, or text you
+     typed, leaving it parks the page instead of throwing it away — coming
+     back puts it straight back, still running. A page with nothing going on
+     is re-rendered as before, so it never shows stale numbers. */
+  var kept = {};
+  function keepWorthy(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (typeof el._keepAlive === "function" && el._keepAlive()) return true;
+    if (el.dataset && el.dataset.typed === "1") return true;
+    return !!el.querySelector(".wt-dots, .wst-wait, .wt-step.pending, .wst");
+  }
+  document.addEventListener("input", function (e) {
+    var view = HL.$("view");
+    if (!view || !view.contains(e.target) || !e.isTrusted) return;
+    var pageEl = view.firstElementChild;
+    if (pageEl && e.target.matches && e.target.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea")) pageEl.dataset.typed = "1";
+  }, true);
   HL.navigate = function () {
     var id = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
     var page = HL.pages[id] || HL.pages.overview;
+    var prev = current;
+    var viewNow = HL.$("view");
+    var outgoing = viewNow && viewNow.firstElementChild;
+    if (prev && prev !== id && outgoing && !outgoing.classList.contains("skel")) {
+      if (keepWorthy(outgoing)) kept[prev] = outgoing; else delete kept[prev];
+    }
+    // same page again = a deliberate refresh (after a save): always fresh
+    if (prev === id) delete kept[id];
     current = id;
     // lets the stylesheet give each page its own accent wash, so they don't
     // all read as the same sheet of white
@@ -1300,6 +1326,17 @@
        skeleton only appears if the render is actually slow enough to need
        one. Most navigations now go straight from the old page to the new
        with nothing in between. */
+    if (kept[id]) {
+      var back = kept[id];
+      delete kept[id];
+      view.innerHTML = "";
+      view.appendChild(back);
+      document.body.classList.toggle("wst-open", !!back.querySelector(".wst"));
+      view.classList.remove("view-in"); void view.offsetWidth; view.classList.add("view-in");
+      HL.repaintBusy();
+      HL.$("sidebar").classList.remove("open");
+      return;
+    }
     var SKELETON_AFTER = 180;     // under this, a spinner is just a blink
     var skelTimer = setTimeout(function () {
       if (current !== id) return;
@@ -1314,6 +1351,7 @@
       if (current !== id) return; // user navigated away mid-load
       view.innerHTML = "";
       view.appendChild(el);
+      document.body.classList.toggle("wst-open", !!el.querySelector(".wst"));
       // one short fade on arrival, so a fast swap still reads as a change
       // of page rather than as a jump cut
       view.classList.remove("view-in");

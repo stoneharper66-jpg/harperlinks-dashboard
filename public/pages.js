@@ -4389,6 +4389,7 @@
         root.appendChild(askWrap);
 
         var busy = false;
+        root._keepAlive = function () { return !!studio || busy; };
         function askAI(text) {
           if (busy || !text.trim()) return;
           busy = true;
@@ -4755,11 +4756,6 @@
             } else run(text);
           }
 
-          // leaving the page by the menu: tidy up so nothing lingers
-          window.addEventListener("hashchange", function bye() {
-            window.removeEventListener("hashchange", bye);
-            document.body.classList.remove("wst-open"); studio = null;
-          });
           setTimeout(function () { ta.focus(); }, 300);
           studio = { send: send, close: close };
         }
