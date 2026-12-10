@@ -1,6 +1,5 @@
 /* Home (Dec 10, Stripe layout). Plain greys that match the sidebar; one
-   blue for chart lines and links. Sans throughout on this page. */
-html.dark:has(.home3) body,html.dark:has(.home3) body *:not(pre):not(code):not(kbd):not(samp){font-family:"Inter","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+   blue for chart lines and links. The house serif, like every page. */
 
 .view:has(.home3:not(.engaged)){padding:22px 32px 18px!important;max-width:1180px!important}
 .home3{display:block!important;height:auto!important;max-width:none;margin:0;padding:0}
@@ -110,3 +109,67 @@ html.dark .pbar-menu[data-kind="effort"]{background:#161616!important;border:1px
 .h3-side{grid-template-rows:auto 1fr!important}
 .h3-ph a{text-decoration:none!important;border:0!important}
 .h3-ov{flex:1.5!important}
+
+/* Dec 10, round 5: no scrollbar on Home, composer never clipped, better send */
+.view:has(.home3:not(.engaged)){overflow:hidden!important;scrollbar-width:none}
+.view:has(.home3:not(.engaged))::-webkit-scrollbar{display:none}
+.home3 .h3-chat{width:100%;box-sizing:border-box;padding:0 1px}
+html.dark .home3 .h3-chat .pbar{box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:0!important}
+.h3-panel{overflow:hidden}
+@media (max-height:700px){.h3-main .h3-axis,.h3-nums .s{display:none}.h3-num b{font-size:20px}}
+
+/* send: a solid white button with a dark arrow, always readable */
+html.dark .pbar .pbar-send{width:36px!important;height:36px!important;background:#FFFFFF!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.08)!important}
+html.dark .pbar .pbar-send:hover{background:#E8E8E8!important;transform:translateY(-1px)}
+html.dark .pbar .pbar-send:active{transform:scale(.95)}
+html.dark .pbar .pbar-send svg{width:17px!important;height:17px!important}
+html.dark .pbar .pbar-send svg,html.dark .pbar .pbar-send svg *{stroke:#0A0A0A!important;color:#0A0A0A!important;stroke-width:2.4!important}
+html.dark .pbar .pbar-send:disabled,html.dark .pbar .pbar-send[disabled]{background:#FFFFFF!important;opacity:.28;box-shadow:none!important}
+html.dark .pbar .pbar-send:disabled svg *,html.dark .pbar .pbar-send[disabled] svg *{stroke:#0A0A0A!important;color:#0A0A0A!important}
+html.dark .home3 .h3-chat .pbar-field{width:100%!important;min-width:0!important;box-sizing:border-box!important}
+html.dark .home3 .h3-chat .pbar-bar{box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:0!important}
+html.dark .home3 .h3-chat .pbar-input{box-sizing:border-box!important;max-width:100%!important}
+.pbar-menu:not([data-kind="effort"]) .pbar-eff{display:none!important}
+
+/* Dec 10, round 6: numbers on top, ask box pinned to the bottom, widgets
+   editable like Stripe. The top part scrolls on its own (no bar shown) if
+   someone adds more widgets than fit. */
+.home3:not(.engaged) .h3-col{gap:12px!important}
+.h3-top{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:clamp(10px,1.6vh,16px);
+  scrollbar-width:none;padding:0 1px 4px}
+.h3-top::-webkit-scrollbar{display:none}
+.h3-ov{flex:none!important;height:clamp(200px,34vh,300px)}
+.h3-perf{flex:none!important;grid-auto-rows:clamp(130px,19vh,170px)}
+.home3:not(.engaged) .h3-chat{flex:none;margin-top:0}
+html.dark .home3 .h3-chat .pbar-input{min-height:36px!important;padding-top:12px!important}
+.home3.engaged .h3-top{display:none}
+
+/* Add / Edit / Done */
+.h3-sec{position:relative}
+.h3-tools{margin-left:auto;display:flex;gap:8px;position:relative}
+.h3-btn{all:unset;cursor:pointer;font-size:12.5px;font-weight:500;color:#D4D4D4;padding:5px 11px;border:1px solid #2E2E2E;border-radius:8px;background:#181818}
+.h3-btn:hover{border-color:#444;color:#FFF}
+.h3-btn.primary{background:#F2F2F2;color:#111;border-color:#F2F2F2}
+.h3-btn.primary:hover{background:#FFF}
+.h3-addmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:70;min-width:220px;padding:4px;background:#1A1A1A;border:1px solid #2E2E2E;border-radius:10px;
+  box-shadow:0 16px 40px -12px rgba(0,0,0,.8)}
+.h3-addrow{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:8px 10px;border-radius:7px;font-size:13px;color:#D4D4D4}
+.h3-addrow:hover{background:#262626;color:#FFF}
+.h3-addmenu .h3-empty{padding:8px 10px;margin:0}
+.h3-x{all:unset;cursor:pointer;margin-left:auto;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;color:#9A9A9A;font-size:17px;line-height:1}
+.h3-x:hover{background:#262626;color:#FFF}
+.h3-metric.editing{cursor:grab;border-style:dashed;border-color:#3A3A3A}
+.h3-metric.dragging{opacity:.4}
+.h3-metric.over{border-color:#7FA6F5}
+.h3-note{font-size:12px;color:#6A6A6A;margin-top:4px}
+.h3-none{grid-column:1/-1;display:grid;place-items:center}
+.h3-addmenu{position:fixed!important;overflow-y:auto}
+/* keep the robot clear of the send button: it sits just above the ask box on Home */
+html:has(.home3) .hl-fab{bottom:132px!important;transition:bottom .25s}
+html:has(.home3.engaged) .hl-fab{bottom:140px!important}
+html:has(.home3) .hl-fab:not(.dragging){top:auto!important;left:auto!important;right:24px!important}
+
+/* the house robot, brighter everywhere: a soft light rim so the silver body
+   separates from the dark page */
+html.dark .hl-fab .px-bot{filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 10px rgba(255,255,255,.14)) drop-shadow(0 6px 10px rgba(0,0,0,.35))!important}

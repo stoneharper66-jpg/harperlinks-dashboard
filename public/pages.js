@@ -368,6 +368,8 @@
   function renderHome3() {
     var root = HL.el("div", "dash2 home3");
     var col = HL.el("div", "h3-col");
+    var top = HL.el("div", "h3-top");
+    col.appendChild(top);
     root.appendChild(col);
 
     return HL.api("/api/profile").then(function (profile) {
@@ -376,8 +378,31 @@
       var h1 = HL.el("h1", "h3-date", now.toLocaleDateString("en-AU", { weekday: "long" }) + ", ");
       h1.appendChild(HL.el("span", null, now.toLocaleDateString("en-AU", { day: "numeric", month: "long" })));
       head.appendChild(h1);
-      col.appendChild(head);
+      top.appendChild(head);
 
+      // Your overview
+      top.appendChild(strSection("Your overview", profile.configured && profile.name ? profile.name : null));
+      var ov = HL.el("div", "h3-ov");
+      var main = HL.el("section", "h3-panel h3-main sk");
+      var side = HL.el("div", "h3-side");
+      var needs = HL.el("section", "h3-panel h3-small");
+      var recent = HL.el("section", "h3-panel h3-small");
+      side.appendChild(needs);
+      side.appendChild(recent);
+      ov.appendChild(main);
+      ov.appendChild(side);
+      top.appendChild(ov);
+
+      // Performance, with Stripe-style Add / Edit
+      var perfHead = strSection("Performance", "Last 30 days");
+      var tools = HL.el("div", "h3-tools");
+      perfHead.appendChild(tools);
+      top.appendChild(perfHead);
+      var perf = HL.el("div", "h3-perf");
+      for (var i = 0; i < 3; i++) perf.appendChild(HL.el("section", "h3-panel h3-metric sk"));
+      top.appendChild(perf);
+
+      // the ask box lives at the bottom
       var chat = HL.buildChat({
         bare: true, greet: null,
         placeholder: "Ask your AI team anything or give them a job…",
@@ -392,33 +417,14 @@
       box.appendChild(chat.querySelector(".pbar"));
       col.appendChild(box);
 
-      // Your overview
-      col.appendChild(strSection("Your overview", profile.configured && profile.name ? profile.name : null));
-      var ov = HL.el("div", "h3-ov");
-      var main = HL.el("section", "h3-panel h3-main sk");
-      var side = HL.el("div", "h3-side");
-      var needs = HL.el("section", "h3-panel h3-small");
-      var recent = HL.el("section", "h3-panel h3-small");
-      side.appendChild(needs);
-      side.appendChild(recent);
-      ov.appendChild(main);
-      ov.appendChild(side);
-      col.appendChild(ov);
-
-      // Performance
-      col.appendChild(strSection("Performance", "Last 30 days"));
-      var perf = HL.el("div", "h3-perf");
-      for (var i = 0; i < 3; i++) perf.appendChild(HL.el("section", "h3-panel h3-metric sk"));
-      col.appendChild(perf);
-
       HL.api("/api/stats?days=30").then(function (st) {
         strMain(main, st);
         strNeeds(needs, st);
-        strPerf(perf, st);
+        strWidgets(perf, tools, st);
       }).catch(function () {
         main.classList.remove("sk"); main.innerHTML = "";
         main.appendChild(HL.el("p", "h3-empty", "Couldn't load your numbers. Refresh to try again."));
-        needs.remove(); perf.previousSibling.remove(); perf.remove();
+        needs.remove(); perfHead.remove(); perf.remove();
       });
       HL.api("/api/activity").then(function (a) { strRecent(recent, a); })
         .catch(function () { recent.remove(); });
@@ -543,24 +549,153 @@
     });
   }
 
-  function strPerf(grid, s) {
+  /* ---- Performance widgets, edited like Stripe's ----
+     Edit shows a cross on every widget and lets you drag them into a new
+     order; Add lists the widgets not on the page; Done saves. The layout is
+     kept per user in localStorage. Every widget reads real numbers: series
+     widgets sum the last 30 days and chart them, total widgets show the
+     account's current figure and nothing else. */
+  var STR_WIDGETS = {
+    appointments: { name: "Bookings", series: "appointments", go: "#/appointments" },
+    published: { name: "Posts published", series: "published", go: "#/social" },
+    automations: { name: "Automations run", series: "automations", go: "#/automations" },
+    leads: { name: "New customers", series: "leads", go: "#/crm" },
+    scheduled: { name: "Posts scheduled", series: "scheduled", go: "#/social" },
+    won: { name: "Customers won", total: function (t) { return t.won || 0; }, note: "All time", go: "#/crm" },
+    conversion: { name: "Conversion rate", total: function (t) { return t.conversion != null ? t.conversion + "%" : null; }, note: "Customers won out of all", go: "#/crm" },
+    drafts: { name: "Posts waiting for you", total: function (t) { return t.drafts || 0; }, note: "Right now", go: "#/social" },
+    calls: { name: "Calls handled", total: function (t) { return t.callsHandled || 0; }, note: "All time", go: "#/inbox" },
+    team: { name: "Active teammates", total: function (t) { return t.activeEmployees || 0; }, note: "Switched on now", go: "#/team" },
+  };
+  var STR_DEFAULT = ["appointments", "published", "automations"];
+
+  function strKey() {
+    return "hl.home.widgets." + ((HL.user && (HL.user.id || HL.user.email)) || "me");
+  }
+  function strLoad() {
+    try {
+      var v = JSON.parse(localStorage.getItem(strKey()) || "null");
+      if (Array.isArray(v)) return v.filter(function (k) { return STR_WIDGETS[k]; });
+    } catch (e) { /* fall through */ }
+    return STR_DEFAULT.slice();
+  }
+  function strSave(list) {
+    try { localStorage.setItem(strKey(), JSON.stringify(list)); } catch (e) { /* private mode */ }
+  }
+
+  function strWidgets(grid, tools, s) {
+    var list = strLoad(), editing = false, dragFrom = null;
     var ser = s.series || [];
-    grid.innerHTML = "";
-    [["Bookings", "appointments", "#/appointments"],
-     ["Posts published", "published", "#/social"],
-     ["Automations run", "automations", "#/automations"]].forEach(function (m) {
+
+    function btn(label, cls, fn) {
+      var b = HL.el("button", "h3-btn" + (cls ? " " + cls : ""), label);
+      b.type = "button";
+      b.addEventListener("click", fn);
+      return b;
+    }
+
+    function paintTools() {
+      tools.innerHTML = "";
+      var add = btn("+ Add", null, function (e) { e.stopPropagation(); openAdd(add); });
+      tools.appendChild(add);
+      tools.appendChild(editing
+        ? btn("Done", "primary", function () { editing = false; strSave(list); paint(); })
+        : btn("Edit", null, function () { editing = true; paint(); }));
+    }
+
+    function openAdd(anchor) {
+      var old = document.querySelector(".h3-addmenu");
+      if (old) { old.remove(); return; }
+      var menu = HL.el("div", "h3-addmenu");
+      var left = Object.keys(STR_WIDGETS).filter(function (k) { return list.indexOf(k) < 0; });
+      if (!left.length) menu.appendChild(HL.el("p", "h3-empty", "Every widget is already on your page."));
+      left.forEach(function (k) {
+        var r = HL.el("button", "h3-addrow", STR_WIDGETS[k].name);
+        r.type = "button";
+        r.addEventListener("click", function () {
+          list.push(k);
+          strSave(list);
+          menu.remove();
+          paint();
+        });
+        menu.appendChild(r);
+      });
+      // fixed to the button so the scrolling area can't clip it
+      document.body.appendChild(menu);
+      var r = anchor.getBoundingClientRect();
+      menu.style.top = (r.bottom + 6) + "px";
+      menu.style.right = (window.innerWidth - r.right) + "px";
+      menu.style.maxHeight = Math.max(160, window.innerHeight - r.bottom - 24) + "px";
+      setTimeout(function () {
+        document.addEventListener("click", function off(e) {
+          if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener("click", off); }
+        });
+      }, 0);
+    }
+
+    function card(k, idx) {
+      var w = STR_WIDGETS[k];
       var c = HL.el("section", "h3-panel h3-metric");
       var h = HL.el("div", "h3-ph");
-      h.appendChild(HL.el("b", null, m[0]));
-      var tr = trendOf(ser, m[1]);
-      if (tr) h.appendChild(HL.el("span", "h3-tr " + tr.dir, tr.label.replace(" on last week", "")));
+      h.appendChild(HL.el("b", null, w.name));
+      if (w.series && !editing) {
+        var tr = trendOf(ser, w.series);
+        if (tr) h.appendChild(HL.el("span", "h3-tr " + tr.dir, tr.label.replace(" on last week", "")));
+      }
+      if (editing) {
+        var x = HL.el("button", "h3-x", "×");
+        x.type = "button";
+        x.setAttribute("aria-label", "Remove " + w.name);
+        x.addEventListener("click", function (e) {
+          e.stopPropagation();
+          list.splice(idx, 1);
+          paint();
+        });
+        h.appendChild(x);
+      }
       c.appendChild(h);
-      c.appendChild(HL.el("div", "h3-val", String(strSum(ser, m[1]))));
-      c.appendChild(strChart(ser, m[1], 56));
-      c.appendChild(strAxis(ser));
-      c.addEventListener("click", function () { location.hash = m[2]; });
-      grid.appendChild(c);
-    });
+      if (w.series) {
+        c.appendChild(HL.el("div", "h3-val", String(strSum(ser, w.series))));
+        c.appendChild(strChart(ser, w.series, 56));
+        c.appendChild(strAxis(ser));
+      } else {
+        var v = w.total(s.totals);
+        c.appendChild(HL.el("div", "h3-val", v == null ? "—" : String(v)));
+        c.appendChild(HL.el("span", "h3-note", w.note));
+      }
+      if (editing) {
+        c.draggable = true;
+        c.classList.add("editing");
+        c.addEventListener("dragstart", function (e) { dragFrom = idx; c.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
+        c.addEventListener("dragend", function () { c.classList.remove("dragging"); });
+        c.addEventListener("dragover", function (e) { e.preventDefault(); c.classList.add("over"); });
+        c.addEventListener("dragleave", function () { c.classList.remove("over"); });
+        c.addEventListener("drop", function (e) {
+          e.preventDefault();
+          if (dragFrom == null || dragFrom === idx) return;
+          var moved = list.splice(dragFrom, 1)[0];
+          list.splice(idx, 0, moved);
+          dragFrom = null;
+          paint();
+        });
+      } else {
+        c.addEventListener("click", function () { location.hash = w.go; });
+      }
+      return c;
+    }
+
+    function paint() {
+      paintTools();
+      grid.innerHTML = "";
+      grid.classList.toggle("editing", editing);
+      list.forEach(function (k, i) { grid.appendChild(card(k, i)); });
+      if (!list.length) {
+        var empty = HL.el("div", "h3-panel h3-none");
+        empty.appendChild(HL.el("p", "h3-empty", "No widgets. Use + Add to put some back."));
+        grid.appendChild(empty);
+      }
+    }
+    paint();
   }
 
   /* ---- the business dashboard ----

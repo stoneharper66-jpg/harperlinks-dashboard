@@ -51,7 +51,7 @@
      the charcoal one. Same class hooks the animations use — px-c eyes,
      face-hurt the ouch face. */
   var TEAM_SHAPE = { receptionist: "bean", social: "sprout", sales: "flame", manager: "gem", support: "bubble", web: "star" };
-  var HOUSE = "#8C8C96";  /* reads on the dark page */
+  var HOUSE = "#B9BEC9";  /* silver: stands out on the dark page (was #8C8C96, too dim) */
   function smoothBot(colour, cls, id) {
     var shape = TEAM_SHAPE[id] || "robot";
     var c = TEAM_SHAPE[id] ? colour : HOUSE;
