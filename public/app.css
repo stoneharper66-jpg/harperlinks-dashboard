@@ -7356,3 +7356,118 @@ h1{font-size:clamp(28px,3.4vw,40px)}
   animation:apCaret 1s steps(1) infinite}
 @keyframes apCaret{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.ap-m.typing::after{animation:none}}
+
+
+/* ==================================================================
+   THE PANEL, MIRRORED FROM THE SITE
+
+   The site's widget was rebuilt as a product — glass over warm white,
+   gold, suggestion cards, a floating input — and that never came over
+   here. The two halves of the same company had two different chat
+   windows. This is the same design on this markup.
+
+   The house robot was violet (INK.B) here and gold on the site, so the
+   one you talk to most looked like a different character depending on
+   which half you were in. He is gold in both now; the six employees
+   keep their own colours.
+   ================================================================== */
+.hl-apanel{
+  --gold:#EEC65D;
+  --warm:#FDFCFA;
+  --line:rgba(26,26,26,.07);
+  --bot:#EEC65D;
+  width:min(394px,calc(100vw - 24px));
+  background:rgba(255,255,255,.76);
+  -webkit-backdrop-filter:blur(28px) saturate(155%);
+          backdrop-filter:blur(28px) saturate(155%);
+  border:1px solid rgba(255,255,255,.7);
+  border-radius:26px;
+  box-shadow:0 30px 72px -18px rgba(26,26,26,.28), 0 3px 10px rgba(26,26,26,.05);
+  overflow:hidden;
+}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  .hl-apanel{background:#fff}
+}
+
+/* The lavender wash and the coloured band go; the header is paper. */
+.hl-apanel .ap-head{
+  padding:15px 15px 13px;gap:12px;
+  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.5));
+  border-bottom:1px solid var(--line);
+  box-shadow:none;
+}
+.hl-apanel .ap-head .ap-av{
+  width:40px!important;height:40px!important;border-radius:13px;padding:5px;
+  background:var(--warm);border:1px solid var(--line);
+  box-shadow:0 1px 3px rgba(26,26,26,.05)}
+.hl-apanel .ap-head .ap-av svg{width:100%;height:100%}
+.hl-apanel .ap-title{font-size:16px;letter-spacing:-.015em}
+.hl-apanel .ap-sub{font-size:12.5px;color:#7C776E;display:flex;align-items:center;gap:6px}
+.hl-apanel .ap-on{background:#34C759;box-shadow:0 0 0 3px rgba(52,199,89,.16)}
+.hl-apanel .ap-x{width:32px;height:32px;border-radius:50%;background:rgba(26,26,26,.05);
+  color:#5B564E;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:background var(--t-2) var(--ease-out),color var(--t-2) var(--ease-out)}
+.hl-apanel .ap-x:hover{background:rgba(26,26,26,.1);color:#1A1A1A}
+
+/* Messages */
+.hl-apanel .ap-msgs{padding:18px 16px 10px;gap:14px}
+.hl-apanel .ap-row{gap:10px}
+.hl-apanel .ap-m{font-size:14.5px;line-height:1.62;padding:12px 15px;border-radius:19px}
+.hl-apanel .ap-m.bot{background:var(--warm);border:1px solid var(--line);
+  border-left:1px solid var(--line);border-bottom-left-radius:7px;
+  box-shadow:0 1px 2px rgba(26,26,26,.03)}
+.hl-apanel .ap-m.user{background:#1A1A1A;color:#fff;border:none;border-bottom-right-radius:7px}
+.hl-apanel .ap-row .ap-av{width:30px!important;height:30px!important;border-radius:10px;padding:4px;
+  background:var(--warm);border:1px solid var(--line);margin-bottom:0}
+.hl-apanel .ap-row .ap-av svg{width:100%;height:100%}
+
+/* Suggestions: cards, not pills */
+.hl-apanel .ap-chips{flex-direction:column;gap:9px;padding:2px 16px 14px}
+.hl-apanel .ap-chips button{display:flex;align-items:center;gap:11px;width:100%;
+  padding:12px 13px;border-radius:16px;border:1px solid var(--line);
+  background:rgba(255,255,255,.7);font-size:13.6px;line-height:1.35;color:var(--text);
+  text-align:left;box-shadow:0 1px 2px rgba(26,26,26,.03);
+  transition:transform .24s var(--ease-out),box-shadow .24s var(--ease-out),
+             border-color .24s var(--ease-out),background .24s var(--ease-out);
+  animation:none}
+.hl-apanel .ap-chips button::before{content:"";width:28px;height:28px;border-radius:9px;flex:none;
+  background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M11.4%202.6%2013.4%204.6%206%2012l-3%201%201-3z%22%2F%3E%3Cpath%20d%3D%22M10%204l2%202%22%2F%3E%3C%2Fsvg%3E"),linear-gradient(rgba(238,198,93,.18),rgba(238,198,93,.18));
+  background-size:15px 15px,100% 100%;background-position:center,center;background-repeat:no-repeat,no-repeat}
+.hl-apanel .ap-chips button:nth-child(2)::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%222.5%22%20y%3D%223.5%22%20width%3D%2211%22%20height%3D%2210%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M2.5%206.5h11M5.5%202v2M10.5%202v2%22%2F%3E%3C%2Fsvg%3E"),linear-gradient(rgba(238,198,93,.18),rgba(238,198,93,.18))}
+.hl-apanel .ap-chips button:nth-child(3)::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%202%204%209h3l-1%205%205-7H8l1-5z%22%2F%3E%3C%2Fsvg%3E"),linear-gradient(rgba(238,198,93,.18),rgba(238,198,93,.18))}
+.hl-apanel .ap-chips button::after{content:"";margin-left:auto;flex:none;width:8px;height:14px;opacity:.3;
+  background:#1A1A1A;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%2014%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%202l4%205-4%205%22%2F%3E%3C%2Fsvg%3E") center/7px 12px no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%2014%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%202l4%205-4%205%22%2F%3E%3C%2Fsvg%3E") center/7px 12px no-repeat;
+  transition:transform .24s var(--ease-out),opacity .24s var(--ease-out)}
+.hl-apanel .ap-chips button:hover{transform:translateY(-1px);background:#fff;color:var(--text);
+  border-color:rgba(238,198,93,.6);box-shadow:0 10px 26px -10px rgba(26,26,26,.2)}
+.hl-apanel .ap-chips button:hover::after{transform:translateX(3px);opacity:.65}
+
+/* Input */
+.hl-apanel .ap-form{gap:10px;padding:10px 14px 14px;border-top:1px solid var(--line);
+  background:linear-gradient(0deg,rgba(255,255,255,.94),rgba(255,255,255,.55))}
+.hl-apanel .ap-form input{flex:1;min-width:0;padding:13px 14px;font-size:14.5px;
+  background:#fff;border:1px solid var(--line);border-radius:17px;
+  box-shadow:0 1px 3px rgba(26,26,26,.05);
+  transition:border-color var(--t-2) var(--ease-out),box-shadow var(--t-2) var(--ease-out)}
+.hl-apanel .ap-form input:focus{border-color:rgba(238,198,93,.8);
+  box-shadow:0 0 0 4px rgba(238,198,93,.2);outline:none}
+.hl-apanel .ap-form button[type="submit"]{width:42px;height:42px;flex:none;padding:0;border-radius:50%;
+  background:#1A1A1A;color:transparent;display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 8px rgba(26,26,26,.2);border:none;
+  transition:transform var(--t-2) var(--ease-out),box-shadow var(--t-2) var(--ease-out)}
+.hl-apanel .ap-form button[type="submit"] svg{display:none}
+.hl-apanel .ap-form button[type="submit"]::after{content:"";width:18px;height:18px;background:#fff;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2013V3.6M3.9%207.5%208%203.4l4.1%204.1%22%2F%3E%3C%2Fsvg%3E") center/17px 17px no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2013V3.6M3.9%207.5%208%203.4l4.1%204.1%22%2F%3E%3C%2Fsvg%3E") center/17px 17px no-repeat}
+.hl-apanel .ap-form button[type="submit"]:hover{transform:translateY(-1px) scale(1.04);
+  box-shadow:0 7px 18px -4px rgba(26,26,26,.34)}
+.hl-apanel .ap-form button[type="submit"]:active{transform:scale(.95)}
+
+/* The thinking dots pick up the house gold too. */
+.hl-apanel .ap-think{border-radius:17px;border-color:var(--line);background:var(--warm)}
+.hl-apanel .ap-think-head i{background:var(--gold)}
+
+@media(max-width:560px){
+  .hl-apanel{width:calc(100vw - 18px);border-radius:22px}
+  .hl-apanel .ap-msgs{padding:15px 13px 8px;gap:12px}
+  .hl-apanel .ap-form input{font-size:16px}
+}

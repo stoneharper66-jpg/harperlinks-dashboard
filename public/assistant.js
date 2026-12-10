@@ -978,7 +978,10 @@
       chips: ["Write 3 posts for this week", "What's my day look like?", "Build me an automation"] };
 
     function castOf(who) { return ROSTER[who] || HOUSE; }
-    function colourOf(who) { return (TEAM_PAL[who] && TEAM_PAL[who].B) || INK.B; }
+    /* The fallback was INK.B — the old violet house robot. On the site the
+       house wears gold, so the one you talk to most looked like a different
+       character depending on which half of the product you were in. */
+    function colourOf(who) { return (TEAM_PAL[who] && TEAM_PAL[who].B) || GOLD; }
 
     /* Whoever's face is on the fab is who greets you, in their colour, with
        their own suggestions. The message itself still goes to the router
