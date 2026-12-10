@@ -7114,6 +7114,10 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
 .hl-apanel .ap-on{
   background:var(--bot);
   box-shadow:0 0 0 2px color-mix(in srgb, var(--bot) 22%, transparent)}
+/* Scroll far enough and the header goes off the top, taking the only thing
+   that said whose desk this is. The edge of what they said carries it down
+   the thread. Still identity, never text or action — same rule as above. */
+.hl-apanel .ap-m.bot{border-left:2px solid var(--bot)}
 /* the suggestions are theirs too, so they pick up their colour on hover */
 .hl-apanel .ap-chips button:hover{
   color:var(--text);
