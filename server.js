@@ -1912,6 +1912,7 @@ app.get("/api/profile", (_req, res) => res.json(store.getProfile()));
 // Allowlisted on purpose: the profile also carries ingest bookkeeping
 // (sourceUrl, ingestedAt, pagesRead, photos) that the form has no business
 // overwriting, and `configured` decides whether onboarding is complete.
+const LIST_PROFILE_FIELDS = new Set(["services", "keywords"]);
 const PROFILE_FIELDS = ["name", "businessType", "tagline", "services", "audience",
   "tone", "location", "keywords",
   // Contact details the AI quotes and the website uses.
@@ -1926,7 +1927,11 @@ app.put("/api/profile", (req, res) => {
   const profile = store.getProfile() || {};
   for (const f of PROFILE_FIELDS) {
     if (!(f in body)) continue;
-    const v = body[f];
+    let v = body[f];
+    // services and keywords are lists everywhere they're read (the AI's
+    // prompt joins them). Saved as one string, every chat for the account
+    // crashed — so a comma-separated string becomes the list it means.
+    if (LIST_PROFILE_FIELDS.has(f) && !Array.isArray(v)) v = String(v == null ? "" : v).split(",");
     profile[f] = Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : String(v == null ? "" : v).trim();
   }
   // Filling this in by hand counts as teaching the team the business — the

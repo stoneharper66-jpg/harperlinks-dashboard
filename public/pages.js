@@ -5877,7 +5877,7 @@
     render: function () {
       return HL.api("/api/team").then(function (team) {
         var root = HL.el("div");
-        root.appendChild(HL.setupNote("<b>One login for now</b> — roles become real accounts once the app is hosted."));
+        root.appendChild(HL.setupNote("<b>A list of who works with you.</b> Staff don’t get their own login yet."));
         var bar = HL.el("div");
         bar.style.cssText = "display:flex;justify-content:flex-end;margin-bottom:12px";
         var add = HL.el("button", "btn", "+ Add team member");
@@ -5906,7 +5906,7 @@
           panel.appendChild(HL.blank({
             icon: HL.ICON_TEAM,
             title: "Just you so far",
-            body: "Add the people who work with you and they get their own login. Nothing is shared until you add them.",
+            body: "Keep a note of the people who work with you and what they do.",
             action: "+ Add someone",
             onAction: function () { add.click(); },
           }));
@@ -5933,35 +5933,6 @@
       });
     },
   };
-
-  /* ================= SETUP-FLOW PAGES (honest states) ================= */
-  function setupPage(title, emoji, blurb, needs, configFields, previewPanelFn) {
-    return function () {
-      var root = HL.el("div");
-      root.appendChild(HL.setupNote("<b>" + title + " isn't live yet.</b> " + needs + " Everything below is the real configuration — once the connection exists, it switches on without rebuilding anything."));
-      var grid = HL.el("div", "grid cols-2");
-
-      var about = HL.panel("What you'll get", "");
-      var ab = HL.el("div", "panel-body");
-      var p = HL.el("p", null, blurb);
-      p.style.cssText = "color:var(--muted);font-size:13.5px;line-height:1.65;margin:0 0 6px";
-      ab.appendChild(p);
-      about.appendChild(ab);
-      grid.appendChild(about);
-
-      if (previewPanelFn) grid.appendChild(previewPanelFn());
-
-      if (configFields) {
-        var conf = HL.panel("Configuration", "Saved to your knowledge base");
-        var cb = HL.el("div", "panel-body");
-        configFields(cb);
-        conf.appendChild(cb);
-        grid.appendChild(conf);
-      }
-      root.appendChild(grid);
-      return Promise.resolve(root);
-    };
-  }
 
   /* The inbox is real now — it reads GoHighLevel's conversations. It is also
      off for anyone on HarperLinks' shared publishing location, because there
@@ -6033,29 +6004,6 @@
     },
   };
 
-  HL.pages.inboxLegacy = {
-    title: "Unified Inbox",
-    render: setupPage(
-      "The Unified Inbox", "",
-      "Every DM, email and SMS in one stream, with Riley drafting the replies.",
-      "Each channel connects in <a href='#/integrations' style='color:var(--accent-ink);font-weight:600'>Integrations</a>.",
-      null,
-      function () {
-        var p = HL.panel("Channels", "");
-        var b = HL.el("div", "panel-body");
-        [["Instagram DMs", "Meta approval"], ["Facebook Messenger", "Meta approval"], ["WhatsApp Business", "Meta approval"], ["Website live chat", "embed script — coming with hosting"], ["Email", "Gmail connection"], ["SMS", "Twilio connection"]].forEach(function (c) {
-          var r = HL.el("div");
-          r.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13.5px";
-          r.appendChild(HL.el("span", null, c[0]));
-          r.appendChild(HL.el("span", "pill-st grey", "needs " + c[1]));
-          b.appendChild(r);
-        });
-        p.appendChild(b);
-        return p;
-      }
-    ),
-  };
-
   HL.pages.phone = {
     title: "AI Phone",
     render: function () {
@@ -6098,26 +6046,6 @@
         return root;
       });
     },
-  };
-
-  HL.pages.email = {
-    title: "Email & SMS",
-    render: setupPage(
-      "Email & SMS sending", "",
-      "Campaigns, confirmations and reminders — written by your AI team in your voice.",
-      "Sending needs Gmail + Twilio — connect in <a href='#/integrations' style='color:var(--accent-ink);font-weight:600'>Integrations</a>.",
-      function (cb) {
-        var tpl = document.createElement("textarea");
-        tpl.className = "textarea";
-        tpl.placeholder = "Draft your welcome message template here — it's saved and used the day sending goes live…";
-        cb.appendChild(HL.field("Welcome template (draft)", tpl));
-        var save = HL.el("button", "btn", "Save draft");
-        save.addEventListener("click", function () {
-          HL.post("/api/knowledge", { welcomeTemplate: tpl.value }, "PUT").then(function () { HL.toast("Draft saved"); });
-        });
-        cb.appendChild(save);
-      }
-    ),
   };
 
   HL.pages.billing = {

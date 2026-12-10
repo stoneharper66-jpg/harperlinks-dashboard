@@ -78,8 +78,15 @@ async function runDue(note) {
       fired++;
     }
   }
-  // written after the awaits so the saved state reflects what actually happened
-  if (fired) store.savePosts(posts);
+  // Written after the awaits so the saved state reflects what actually
+  // happened — but merged into a fresh read, because publishing waits on GHL
+  // and anything saved meanwhile (Sage writing a post, an edit) would be
+  // erased by writing back the list loaded before the wait.
+  if (fired) {
+    const done = new Map(due.map((p) => [p.id, p]));
+    const latest = store.getPosts().map((p) => (done.has(p.id) ? Object.assign(p, done.get(p.id)) : p));
+    store.savePosts(latest);
+  }
 
   // tasks coming due → surface them once
   const tasks = store.getCol("tasks");

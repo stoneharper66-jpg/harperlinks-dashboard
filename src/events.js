@@ -74,6 +74,23 @@ async function runAction(action, event, payload, workflow) {
       return { ok: true };
     }
     case "create_followup": {
+      // A booking has no lead attached, but "put a reminder on me" is exactly
+      // what the Confirm-a-booking starter promises — so it becomes a task on
+      // the owner's list instead of failing every time.
+      if (payload && !payload.leadId && payload.appointmentId) {
+        const tasks = store.getCol("tasks");
+        tasks.push({
+          id: store.newId("task"),
+          what: action.note || `Confirm the booking: ${payload.summary || "new appointment"}`,
+          dueAt: null,
+          status: "open",
+          createdAt: new Date().toISOString(),
+          createdBy: `workflow:${workflow.name}`,
+        });
+        store.saveCol("tasks", tasks);
+        store.logActivity("automation", `Workflow "${workflow.name}" added a task to confirm ${payload.summary || "the booking"}`, payload.appointmentId);
+        return { ok: true };
+      }
       if (!payload || !payload.leadId) return { ok: false, error: "no lead in this event" };
       const leads = store.getCol("leads");
       const lead = leads.find((l) => l.id === payload.leadId);
@@ -135,13 +152,18 @@ async function runAction(action, event, payload, workflow) {
         : (payload && payload.summary ? String(payload.summary).slice(0, 90) : null);
       if (!headline) return { ok: false, error: "nothing to design an image from" };
       const img = await media.generateImage({ headline, sub: "", style: action.style || "bold", format: action.format || "square" });
-      if (post) {
-        post.mediaId = img.id;
-        post.mediaFile = img.file;
-        post.mediaUrl = require("./media").publicUrl(img.file);
-        store.savePosts(posts);
+      // Re-read after the await: another workflow may have saved posts while
+      // the image was being made, and writing back the copy from before the
+      // wait would delete whatever it added.
+      const fresh = store.getPosts();
+      const target = post ? fresh.find((p) => p.id === post.id) : null;
+      if (target) {
+        target.mediaId = img.id;
+        target.mediaFile = img.file;
+        target.mediaUrl = require("./media").publicUrl(img.file);
+        store.savePosts(fresh);
       }
-      store.logActivity("automation", `Workflow "${workflow.name}" designed an image${post ? " and attached it to the draft post" : ""}`, img.id);
+      store.logActivity("automation", `Workflow "${workflow.name}" designed an image${target ? " and attached it to the draft post" : ""}`, img.id);
       return { ok: true };
     }
     case "publish_everywhere": {
@@ -207,7 +229,6 @@ async function emit(event, payload) {
   }
   for (const wf of workflows) {
     if (!wf.enabled || wf.trigger !== event) continue;
-    const runs = wf.runs || (wf.runs = []);
     const run = { at: new Date().toISOString(), event, results: [] };
     for (const action of wf.actions || []) {
       try {
@@ -217,10 +238,19 @@ async function emit(event, payload) {
         run.results.push({ action: action.type, ok: false, error: e.message });
       }
     }
-    runs.push(run);
-    while (runs.length > 50) runs.shift();
+    // Save this run against a fresh read, not the copy loaded before the
+    // steps ran. Steps await the AI, so two events firing together used to
+    // each write back their own stale list and the later one erased the
+    // other's run (and any workflow edited in the meantime).
+    const latest = store.getCol("workflows");
+    const live = latest.find((w) => w.id === wf.id);
+    if (live) {
+      live.runs = live.runs || [];
+      live.runs.push(run);
+      while (live.runs.length > 50) live.runs.shift();
+      store.saveCol("workflows", latest);
+    }
   }
-  store.saveCol("workflows", workflows);
 }
 
 module.exports = { emit, TRIGGERS, ACTIONS, STAFF };
