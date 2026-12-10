@@ -8077,3 +8077,14 @@ body[data-page] .skpi{position:relative;overflow:hidden;border:1px solid color-m
 body[data-page] .skpi::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--pc);opacity:.8}
 body[data-page] .skpi-l{color:color-mix(in srgb,var(--pc) 70%,#1A1A1A)!important}
 body[data-page] .seg-on,body[data-page] .pill.on,body[data-page] .chip.on{background:var(--pc)!important;color:#fff!important;border-color:var(--pc)!important}
+/* AI Team cards glow in their robot's colour */
+.hx-card[data-who]{--rc:#3E7BEA;transition:box-shadow .25s,transform .25s}
+.hx-card[data-who="social"]{--rc:#22C55E}
+.hx-card[data-who="sales"]{--rc:#F59E0B}
+.hx-card[data-who="receptionist"]{--rc:#3E7BEA}
+.hx-card[data-who="manager"]{--rc:#8B5CF6}
+.hx-card[data-who="support"]{--rc:#EF4444}
+.hx-card[data-who="web"]{--rc:#E84393}
+.hx-card[data-who]{box-shadow:0 22px 46px -22px color-mix(in srgb,var(--rc) 55%,transparent),0 0 0 1px color-mix(in srgb,var(--rc) 14%,transparent)!important;
+  border-color:color-mix(in srgb,var(--rc) 22%,#E6E3DC)!important}
+.hx-card[data-who]:hover{transform:translateY(-3px);box-shadow:0 30px 56px -22px color-mix(in srgb,var(--rc) 70%,transparent),0 0 0 1px color-mix(in srgb,var(--rc) 25%,transparent)!important}

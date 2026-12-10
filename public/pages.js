@@ -1371,6 +1371,7 @@
 
         function buildTeamCard(e) {
           var card = HL.el("button", "hx-card mc-card");
+          card.dataset.who = e.id;
           card.type = "button";
           card.dataset.state = teamState(e);
           card.setAttribute("aria-haspopup", "dialog");
