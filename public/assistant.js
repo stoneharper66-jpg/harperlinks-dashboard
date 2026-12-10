@@ -7,36 +7,73 @@
   var HL = window.HL;
   var POS_KEY = "hl-fab-pos";
 
+  /* The robot, on one 49x50 grid — the same art the website ships, so both
+     products draw the same machine. Rows 0-14 are the crown, 15-49 the head.
+     The eyes are holes in the visor, not painted cells, which is why the
+     face takes the colour of whatever it is sitting on.
+     K ink · C crown (takes the employee's colour) · F face · E eye · . nothing
+
+     F and E are only painted when the robot has to be opaque. The avatars
+     leave them clear, the way the site does, so the face takes the colour of
+     the card behind it; the floating mascot fills them, because it drifts
+     over the page and you would otherwise read the page through its head. */
   var ART = [
-    "............PPPP............",
-    "............PPPP............",
-    ".............BB.............",
-    "....BBBBBBBBBBBBBBBBBBBB....",
-    "...BLLBBBBBBBBBBBBBBBBBBB...",
-    "..BLBBSSSSSSSSSSSSSSSSBBBB..",
-    "PPBBBBSSSCCSSSSSSSSSSSBBBBPP",
-    "PPBBBBSSSSCCSSSSSSSSSSBBBBPP",
-    "PPBBBBSSSSSCCSSSSSSSSSBBBBPP",
-    "PPBBBBSSSSCCSSSSSSSSSSBBBBPP",
-    "..BBBBSSSCCSSSSUUUSSSSBBBB..",
-    "..BBBBBBBBBBBBBBBBBBBBBBBB..",
-    "...BBBBBBBBBBBBBBBBBBBBBB...",
-    "....DDDDDDDDDDDDDDDDDDDD....",
-    "............BBBB............",
-    "........BBBBBBBBBBBB........",
-    ".....BBBBBBBBBBBBBBBBBB.....",
-    ".....BBB.BBBPPPPBBB.BBB.....",
-    ".....BBB.BBBPPPPBBB.BBB.....",
-    ".....BBB.BBBPPPPBBB.BBB.....",
-    "......BB.BBBBBBBBBB.BB......",
-    ".........BBBBBBBBBB.........",
-    ".........BBBBBBBBBB.........",
-    ".........DBBBBBBBBD.........",
-    "..........BBB..BBB..........",
-    "..........BBB..BBB..........",
-    ".........BBBB..BBBB.........",
-    ".........DDDD..DDDD........."
+    ".....................KKKKKKK.....................",
+    ".....................KKKKKKK.....................",
+    "............KKKKK....KKCCCKK....KKKKK............",
+    "............KKKKK....KKCCCKK....KKKKK............",
+    "............KKCCKKKKKKKCCCKKKKKKKCCKK............",
+    "............KKCCKKKKKKKCCCKKKKKKKCCKK............",
+    "............KKCCCCCCCCCCCCCCCCCCCCCKK............",
+    "............KKCCCCCCCCCCCCCCCCCCCCCKK............",
+    "............KKCCCCCCCCCCCCCCCCCCCCCKK............",
+    "............KKCCCCCCCCCCCCCCCCCCCCCKK............",
+    "............KKCCCCCCCCCCCCCCCCCCCCCKK............",
+    ".............KKKKKKKKKKKKKKKKKKKKKKK.............",
+    ".............KKKKKKKKKKKKKKKKKKKKKKK.............",
+    ".............KKCCCCCCCCCCCCCCCCCCCKK.............",
+    ".............KKCCCCCCCCCCCCCCCCCCCKK.............",
+    "............KKKKKKKKKKKKKKKKKKKKKKKKK............",
+    "............KKKKKKKKKKKKKKKKKKKKKKKKK............",
+    "........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK........",
+    "........KKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKK........",
+    "........KKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKK........",
+    "........KKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKK........",
+    "....KKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKKK....",
+    "....KKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKKK....",
+    "....KKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKKK....",
+    "....KKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKKK....",
+    "KKKKKKFFFFFFFKKKKKKKKKKKKKKKKKKKKKKKFFFFFFFKKKKKK",
+    "KKKKKKFFFFFFFKKKKKKKKKKKKKKKKKKKKKKKFFFFFFFKKKKKK",
+    "KKKKKKFFFFKKKKKKKKKKKKKKKKKKKKKKKKKKKKKFFFFKKKKKK",
+    "KKKKKKFFFFKKKKKKKKKKKKKKKKKKKKKKKKKKKKKFFFFKKKKKK",
+    "KKKKKKFFFFKKKKKKKEEKKKKKKKKKKKEEKKKKKKKFFFFKKKKKK",
+    "KKKKKKFFFFKKKKKKEEEEKKKKKKKKKEEEEKKKKKKFFFFKKKKKK",
+    "KKKKKKFFFFKKKKKKEEEEKKKKKKKKKEEEEKKKKKKFFFFKKKKKK",
+    "KKKKKKFFFFKKKKKKEEEEKKKKKKKKKEEEEKKKKKKFFFFKKKKKK",
+    "KKKKKKFFFFKKKKKKEEEEKKKKKKKKKEEEEKKKKKKFFFFKKKKKK",
+    "KKKKKKFFFFKKKKKKKEEKKKKKKKKKKKEEKKKKKKKFFFFKKKKKK",
+    "KKKKKKFFFFKKKKKKKKKKKKKKKKKKKKKKKKKKKKKFFFFKKKKKK",
+    "KKKKKKFFFFKKKKKKKKKKKKKKKKKKKKKKKKKKKKKFFFFKKKKKK",
+    "KKKKKKFFFFFFFKKKKKKKKKKKKKKKKKKKKKKKFFFFFFFKKKKKK",
+    "...KKKFFFFFFFKKKKKKKKKKKKKKKKKKKKKKKFFFFFFFKKK...",
+    "...KKKFFFFFFFKKKKKKKKKKKKKKKKKKKKKKKFFFFFFFKKK...",
+    "...KKKKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKKKKK...",
+    "......KKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKK......",
+    "......KKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKK......",
+    "......KKKKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKKKK......",
+    "........KKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKK........",
+    "........KKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKK........",
+    "........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK........",
+    "............KKKKKKKKKKKKKKKKKKKKKKKKK............",
+    "............KKKKKKKKKKKKKKKKKKKKKKKKK............",
+    "............KKKKKKKKKKKKKKKKKKKKKKKKK............"
   ];
+  var ART_W = 49, CROWN_H = 15;
+  /* Holes cannot blink, so anything that wants an eye to shut paints one in
+     and then hides the paint. Two 4x6 blocks inside the visor. */
+  var EYES = [[16, 29], [29, 29]], EYE_W = 4, EYE_H = 6;
+  var SKIN = "#1A1A1A";
 
   /* The house robot. Was electric violet with a cyan screen and a pink
      aerial — a 2010s gradient palette that stopped belonging the moment the
@@ -63,39 +100,66 @@
     web:         { B: "#E84393", L: "#F27DB8", D: "#BE2A72", P: "#3E7BEA" }, // Indi — pink
   };
 
-  var CROWNED = { receptionist: true };
-  var GOLD = "#F6C445", GOLD_DEEP = "#D79B12", GEM = "#E84393";   /* antique, not neon */
+  /* Everyone is crowned now, each in their own colour, so the crown says who
+     you are talking to rather than who outranks who — same rule as the site.
+     Gold is left for the house robot: no id, no team colour, so it falls
+     through to this and the unowned FAB stays the one in charge. */
+  var GOLD = "#F6C445";   /* antique, not neon */
 
   function px(x, y, fill) {
     return '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + fill + '"/>';
   }
 
-  // Three points, a band, and a gem in the middle — rows 0-2, columns 9-17.
-  function crownPixels() {
-    var out = "", x;
-    [9, 13, 17].forEach(function (p) { out += px(p, 0, GOLD); });
-    for (x = 9; x <= 17; x++) out += px(x, 1, GOLD);
-    for (x = 9; x <= 17; x++) out += px(x, 2, x === 13 ? GEM : GOLD_DEEP);
+  /* Adjacent 1x1 rects leave hairline seams once the SVG is scaled up. On ink
+     that is invisible; on a white eye sitting over a black visor it reads as a
+     grid drawn across the eye. So each colour's cells are merged into the
+     fewest rectangles that cover them — runs across, then rows that match. */
+  function merge(want, y0, y1) {
+    var runs = [], y, x, s, row;
+    for (y = y0; y < y1; y++) {
+      row = [];
+      for (x = 0; x < ART_W; x++)
+        if (ART[y][x] === want) { s = x; while (x < ART_W && ART[y][x] === want) x++; row.push([s, x - s]); }
+      runs.push(row);
+    }
+    function same(a, b) {
+      if (a.length !== b.length) return false;
+      for (var k = 0; k < a.length; k++) if (a[k][0] !== b[k][0] || a[k][1] !== b[k][1]) return false;
+      return true;
+    }
+    var out = [], i = 0, h, j;
+    while (i < runs.length) {
+      h = 1;
+      while (i + h < runs.length && same(runs[i + h], runs[i])) h++;
+      for (j = 0; j < runs[i].length; j++) out.push([runs[i][j][0], y0 + i, runs[i][j][1], h]);
+      i += h;
+    }
     return out;
+  }
+  function band(want, y0, y1, fill, cls) {
+    var r = merge(want, y0, y1), out = "", k;
+    for (k = 0; k < r.length; k++)
+      out += '<rect x="' + r[k][0] + '" y="' + r[k][1] + '" width="' + r[k][2] +
+             '" height="' + r[k][3] + '" fill="' + fill + '"' +
+             (cls ? ' class="' + cls + '"' : "") + "/>";
+    return out;
+  }
+
+  /* The whole crown — ink outline and all — so it tips as one piece rather
+     than the colour sliding off an outline that stayed put. */
+  function crownPixels(colour) {
+    return band("K", 0, CROWN_H, SKIN) + band("C", 0, CROWN_H, colour);
+  }
+  function headPixels(solid) {
+    return (solid ? band("F", CROWN_H, ART.length, "#FFFFFF") : "") +
+           band("K", CROWN_H, ART.length, SKIN);
   }
   HL.crownPixels = crownPixels;
 
   HL.botFace = function (id) {
-    var ink = Object.assign({}, INK, TEAM_PAL[id] || {});
-    var crowned = !!CROWNED[id];
-    var out = "";
-    ART.forEach(function (row, y) {
-      for (var x = 0; x < row.length; x++) {
-        var ch = row[x];
-        if (ch === ".") continue;
-        // The aerial on top of the head is where the crown sits, so it comes
-        // off rather than poking through between the points.
-        if (crowned && ch === "P" && y <= 2) continue;
-        out += px(x, y, ink[ch]);
-      }
-    });
-    if (crowned) out += crownPixels();
-    return '<svg viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true">' + out + "</svg>";
+    var colour = (TEAM_PAL[id] && TEAM_PAL[id].B) || GOLD;
+    return '<svg viewBox="0 0 49 50" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<g class="px-arm">' + crownPixels(colour) + '</g>' + headPixels() + "</svg>";
   };
 
 
@@ -113,35 +177,23 @@
        B blue · L highlight · D shade · S screen · C cyan · U blinking cursor */
 
     function botSVG() {
-      var body = "", arm = "", face = "";
-      ART.forEach(function (row, y) {
-        for (var x = 0; x < row.length; x++) {
-          var ch = row[x];
-          if (ch === ".") continue;
-          var cls = ch === "U" ? ' class="px-u"' : ch === "C" ? ' class="px-c"' : "";
-          var r = '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + INK[ch] + '"' + cls + "/>";
-          if (y >= 17 && y <= 20 && x >= 20) arm += r;                 // waving arm
-          else if ((ch === "C" || ch === "U") && y <= 11) face += r;   // the normal face
-          else body += r;
-        }
+      // Drawn from the art's own E cells, so the eye keeps the shape the
+      // site draws instead of squaring off, and stays in step if the art moves.
+      var eyes = band("E", CROWN_H, ART.length, "#FFFFFF", "px-u px-c"), hurt = "";
+      // the OUCH face: a cross through each eye, shown on impacts
+      EYES.forEach(function (e) {
+        [[0,0],[3,0],[1,1],[2,1],[1,2],[2,2],[1,3],[2,3],[1,4],[2,4],[0,5],[3,5]]
+          .forEach(function (c) { hurt += px(e[0] + c[0], e[1] + c[1], "#FF6B81"); });
       });
-      // the OUCH face: X X eyes and a flat little mouth, shown on impacts
-      var hurt = "";
-      [[6,9],[6,11],[7,10],[8,9],[8,11],  [6,14],[6,16],[7,15],[8,14],[8,16],
-       [10,11],[10,12],[10,13],[10,14]].forEach(function (c) {
-        hurt += '<rect x="' + c[1] + '" y="' + c[0] + '" width="1" height="1" fill="#FF6B81"/>';
-      });
-      return '<svg class="px-bot" viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true">' +
-        '<g>' + body + '</g><g class="face-normal">' + face + '</g><g class="face-hurt">' + hurt + '</g><g class="px-arm">' + arm + "</g></svg>";
+      // The crown rides in px-arm because the arm is gone with the body, and
+      // a crown that tips when you hover is the same greeting the site gives.
+      return '<svg class="px-bot" viewBox="0 0 49 50" shape-rendering="crispEdges" aria-hidden="true">' +
+        '<g>' + headPixels(true) + '</g>' +
+        '<g class="face-normal">' + eyes + '</g>' +
+        '<g class="face-hurt">' + hurt + '</g>' +
+        '<g class="px-arm">' + crownPixels(GOLD) + '</g></svg>';
     }
     fab.innerHTML = '<span class="px-wrap"><span class="fab-spark s1"></span><span class="fab-spark s2"></span><span class="fab-spark s3"></span>' + botSVG() + "</span>" + '<span class="fab-tip">Ask HarperLinks</span>';
-    // the crown: three points, a band, a gem — the boss is recognisable at a
-    // glance. Same pixels Harper wears; one definition, up in crownPixels.
-    (function () {
-      var g = fab.querySelector("svg g") || fab.querySelector("svg");
-      if (!g) return;
-      g.insertAdjacentHTML("beforeend", crownPixels());
-    })();
     document.body.appendChild(fab);
 
     /* ---------- the panel ---------- */
@@ -990,8 +1042,6 @@
       if (!next) return;
       next.setAttribute("class", "px-bot");
       if (old) wrap.replaceChild(next, old); else wrap.appendChild(next);
-      // botFace() already crowns Harper from CROWNED — this line used to add
-      // a second identical crown on top of the first.
       var name = who ? castOf(who).name : null;
       var tip = fab.querySelector(".fab-tip");
       if (tip) tip.textContent = name ? "Ask " + name : "Ask HarperLinks";
