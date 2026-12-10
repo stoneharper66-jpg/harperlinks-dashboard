@@ -8037,3 +8037,43 @@ body[data-page="overview"] .view{background:
 #hlFab.bot-pop{animation:botPop .45s cubic-bezier(.2,1.6,.4,1)}
 @keyframes botPop{0%{transform:scale(1)}35%{transform:scale(1.14) rotate(-6deg)}100%{transform:scale(1)}}
 @media (max-width:600px){.bot-save-t{display:none}}
+
+/* ================= every page wears its robot's colour =================
+   Same cast as Home and the website. --pc is the page colour, --pw its
+   softest wash. Used for the background glow, icons, active tabs and the
+   thin top edge on cards — never for body text. */
+body[data-page="social"]{--pc:#1FA855;--pw:#E8F8EE}
+body[data-page="crm"],body[data-page="customers"]{--pc:#E8930A;--pw:#FEF5E4}
+body[data-page="appointments"]{--pc:#3E7BEA;--pw:#EBF2FE}
+body[data-page="website"]{--pc:#E84393;--pw:#FDEBF4}
+body[data-page="automations"],body[data-page="analytics"]{--pc:#8B5CF6;--pw:#F2EDFE}
+body[data-page="employees"]{--pc:#3E7BEA;--pw:#EEF0FE}
+body[data-page="integrations"],body[data-page="settings"],body[data-page="billing"],body[data-page="admin"]{--pc:#3E7BEA;--pw:#EBF2FE}
+body[data-page]:not([data-page="overview"]) .view{background:
+  radial-gradient(900px 420px at 6% -10%, color-mix(in srgb,var(--pc,#3E7BEA) 11%,transparent), transparent 62%),
+  radial-gradient(700px 380px at 96% 4%, color-mix(in srgb,var(--pc,#3E7BEA) 7%,transparent), transparent 60%)}
+/* sidebar: the page you're on lights up in its colour */
+body[data-page] #sidebar a.on,body[data-page] #sidebar a.active,body[data-page] #sidebar .nav-i.on{color:color-mix(in srgb,var(--pc) 75%,#1A1A1A)}
+body[data-page] #sidebar a.on svg,body[data-page] #sidebar a.active svg{color:var(--pc);stroke:var(--pc)}
+/* cards get a thin coloured top edge and a faint wash */
+body[data-page]:not([data-page="overview"]) .panel,
+body[data-page] .au2-group,body[data-page] .sf-card,body[data-page] .crm-tw,body[data-page] .act-list{
+  border-top:3px solid color-mix(in srgb,var(--pc) 70%,#fff)!important;background-image:linear-gradient(180deg,color-mix(in srgb,var(--pw) 55%,#fff) 0,#fff 90px)!important}
+/* icons */
+body[data-page] .au-ic,body[data-page] .m-ico,body[data-page] .pg-ic{background:color-mix(in srgb,var(--pc) 14%,#fff)!important;color:var(--pc)!important}
+/* tabs / segmented controls */
+body[data-page] .sf-tabs .set-nav-i.on,body[data-page] .seg .on,body[data-page] .tabs .on,body[data-page] .tab.on{background:var(--pc)!important;color:#fff!important}
+body[data-page] .sf-tabs .set-nav{border-color:color-mix(in srgb,var(--pc) 22%,#E6E3DC)}
+/* small labels + chips */
+body[data-page] .au2-label,body[data-page] .au2-b-l{color:color-mix(in srgb,var(--pc) 70%,#6B675E)}
+body[data-page] .au2-add:hover{background:var(--pc);border-color:var(--pc)}
+body[data-page] .sf-row.hl{background:linear-gradient(120deg,var(--pw),#fff 80%)!important}
+body[data-page] .au2-ask-go{background:var(--pc)}
+body[data-page] .au2-ask:focus-within,body[data-page] .wask-form:focus-within{border-color:var(--pc)}
+/* page tabs (Social, Customers, …) and KPI tiles take the page colour */
+body[data-page] .soc-tab.on{color:var(--pc)!important;border-color:var(--pc)!important;box-shadow:inset 0 -2px 0 var(--pc)}
+body[data-page] .skpi{position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--pc) 22%,#E6E3DC)!important;
+  background:linear-gradient(160deg,var(--pw) 0%,#fff 70%)!important}
+body[data-page] .skpi::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--pc);opacity:.8}
+body[data-page] .skpi-l{color:color-mix(in srgb,var(--pc) 70%,#1A1A1A)!important}
+body[data-page] .seg-on,body[data-page] .pill.on,body[data-page] .chip.on{background:var(--pc)!important;color:#fff!important;border-color:var(--pc)!important}
