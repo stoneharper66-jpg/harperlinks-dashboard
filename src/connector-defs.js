@@ -123,7 +123,7 @@ const CONNECTORS = {
   videoai: {
     name: "Video AI",
     category: "media",
-    group: "customer",   // see NOT-YET note below — nothing in the product can invoke it
+    group: "hq",   // see NOT-YET note below — nothing in the product can invoke it
     scope: "account",
     description: "Turning scripts into finished video",
     setupMethod: "api-key",
