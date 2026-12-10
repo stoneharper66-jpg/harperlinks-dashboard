@@ -206,7 +206,7 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId, ef
       i === 0 ? "chat turn" : `chat turn (tool round ${i + 1})`,
       model.id, effort && effort.id);
 
-    if (process.env.DEBUG_USAGE) console.log("usage", model.id, JSON.stringify(resp.usage));
+    if (process.env.DEBUG_USAGE) console.log("usage", model.id, "served-by:", resp.model, JSON.stringify(resp.usage));
     session.history.push({ role: "assistant", content: resp.content });
 
     // Ran out of output room: say so instead of passing off a half-finished

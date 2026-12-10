@@ -3009,7 +3009,7 @@ app.post("/api/website/questions", async (req, res) => {
     const p = store.getProfile() || {};
     const brief = { name: p.name, businessType: p.businessType, services: p.services, location: p.location, tagline: p.tagline };
     const call = client.messages.create({
-      model: "claude-haiku-4-5",
+      model: aiModels.LIGHT_ID,
       max_tokens: 700,
       system: "You help a small-business owner brief a one-page website build. Write 3 or 4 short multiple-choice questions that would most change the design, tailored to their business and request. Skip anything already answered by the request or the profile. Each question: under 9 words; 3-5 options, each under 5 words; set multi:true only when several answers make sense. Reply with ONLY JSON: [{\"id\":\"...\",\"q\":\"...\",\"options\":[\"...\"],\"multi\":false}]",
       messages: [{ role: "user", content: "Business: " + JSON.stringify(brief) + "\nRequest: " + (prompt || "Build me a website") }],

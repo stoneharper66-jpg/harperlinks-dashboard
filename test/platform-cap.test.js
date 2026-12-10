@@ -28,10 +28,11 @@ function withCap(aud, fn) {
 }
 
 test("spend from every account lands in one counter", () => {
-  tenant.run("acct-one", () => { budget.record("claude.message", 1, "t"); });
-  tenant.run("acct-two", () => { budget.record("claude.message", 1, "t"); });
+  tenant.run("acct-one", () => { budget.record("image.generate", 1, "t"); });
+  tenant.run("acct-two", () => { budget.record("image.generate", 1, "t"); });
   const p = budget.platformStatus();
-  // two turns at the Opus estimate, from two different tenants
+  // two images (A$0.06 each), from two different tenants. Images, not chat
+  // turns: a Haiku 5.5 turn is a tenth of a cent and rounds away.
   assert.ok(p.spent > 0.08, `expected both accounts counted, got ${p.spent}`);
   // and each account still sees only its own
   const own = tenant.run("acct-one", () => budget.status().spent);
@@ -78,8 +79,7 @@ test("the account's own cap still stops that account", () => {
   withCap(null, () => {
     tenant.run("acct-six", () => {
       budget.setConfig({ monthlyCapAUD: 0.05 });
-      budget.record("claude.message", 1, "t");   // ~0.045
-      budget.record("claude.message", 1, "t");   // over 0.05
+      budget.record("image.generate", 1, "t");   // 0.06, over 0.05
       const v = budget.canSpend("claude.message", 1);
       assert.equal(v.ok, false);
       assert.ok(!v.platform, "this one is the account's own ceiling, not the platform's");

@@ -16,9 +16,10 @@
 // ~0.65 AUD/USD with headroom. Over-estimating is the safe direction: it stops
 // spending early rather than sailing past the cap.
 //
-//   Opus 4.8    US$5/M in, US$25/M out → US$0.0275 → A$0.045
-//   Sonnet 5    US$3/M in, US$15/M out → US$0.0165 → A$0.027
-//   Haiku 4.5   US$1/M in, US$5/M out  → US$0.0055 → A$0.009
+//   Haiku 5.5   US$0.10/M in, US$0.50/M out → US$0.00055 → A$0.001
+//
+// Dec 10: Stone asked for the cheapest model ONLY. Opus 4.8, Sonnet 5 and
+// Haiku 4.5 were removed; every call in the product now runs on Haiku 5.5.
 //
 // Sonnet 5 is priced at list, not at the introductory rate, so the estimate
 // doesn't quietly become an under-estimate when the intro period ends.
@@ -29,28 +30,12 @@
 // product decision with a bill attached, not a dropdown entry.
 const MODELS = [
   {
-    id: "claude-opus-4-8",
-    name: "Opus 4.8",
-    tag: "Most capable",
-    blurb: "Best at long jobs that take several steps.",
+    id: "claude-haiku-5-5",
+    name: "Haiku 5.5",
+    tag: "Cheapest",
+    blurb: "Anthropic's cheapest model. Fast and good for everyday jobs.",
     effort: true,
-    price: 0.045,
-  },
-  {
-    id: "claude-sonnet-5",
-    name: "Sonnet 5",
-    tag: "Balanced",
-    blurb: "Nearly as sharp, noticeably quicker and cheaper.",
-    effort: true,
-    price: 0.027,
-  },
-  {
-    id: "claude-haiku-4-5",
-    name: "Haiku 4.5",
-    tag: "Fastest",
-    blurb: "For quick questions and simple edits.",
-    effort: false,
-    price: 0.009,
+    price: 0.001,
   },
 ];
 
@@ -121,8 +106,10 @@ MODELS.forEach((m) => { BY_ID[m.id] = m; });
 
    CHAT_MODEL / LIGHT_MODEL override them. ANTHROPIC_MODEL is deliberately no
    longer read: it's what pinned everything to Opus. */
-const DEFAULT_ID = process.env.CHAT_MODEL || "claude-sonnet-5";
-const LIGHT_ID = process.env.LIGHT_MODEL || "claude-haiku-4-5";
+// Pinned on purpose: no env override, so a stray CHAT_MODEL on the host can't
+// quietly put an expensive model back.
+const DEFAULT_ID = "claude-haiku-5-5";
+const LIGHT_ID = "claude-haiku-5-5";
 
 /** output_config for a model, or nothing: Haiku 4.5 rejects the parameter. */
 function effortParam(modelId, effortApi) {
@@ -136,9 +123,7 @@ function effortParam(modelId, effortApi) {
 function resolve(id) {
   if (id && BY_ID[id]) return BY_ID[id];
   if (BY_ID[DEFAULT_ID]) return BY_ID[DEFAULT_ID];
-  // An operator-set model that isn't in the catalogue: run it, assume it takes
-  // effort, and price it at the dearest rate so the cap can't be undershot.
-  return { id: DEFAULT_ID, name: DEFAULT_ID, tag: "Configured", effort: true, price: 0.045 };
+  return MODELS[0];
 }
 
 function list() {

@@ -35,16 +35,22 @@ function inAccount(fn) {
 
 /* ---------- the model catalogue ---------- */
 
-test("Haiku is flagged as not taking effort — sending it would be a 400", () => {
-  const haiku = models.resolve("claude-haiku-4-5");
-  assert.equal(haiku.id, "claude-haiku-4-5");
-  assert.equal(haiku.effort, false, "Haiku 4.5 rejects output_config.effort");
+test("only the cheapest model is offered: Haiku 5.5, nothing pricier", () => {
+  const ids = models.list().map((m) => m.id);
+  assert.deepEqual(ids, ["claude-haiku-5-5"]);
+  assert.equal(models.DEFAULT_ID, "claude-haiku-5-5");
+  assert.equal(models.LIGHT_ID, "claude-haiku-5-5");
 });
 
-test("the models that do take effort are flagged for it", () => {
-  for (const id of ["claude-opus-4-8", "claude-sonnet-5"]) {
-    assert.equal(models.resolve(id).effort, true, id + " accepts effort");
+test("asking for a removed model falls back to Haiku 5.5", () => {
+  for (const id of ["claude-opus-4-8", "claude-sonnet-5", "claude-haiku-4-5"]) {
+    assert.equal(models.resolve(id).id, "claude-haiku-5-5", id + " is no longer runnable");
   }
+});
+
+test("Haiku 5.5 takes effort, so the engine sends it", () => {
+  assert.equal(models.resolve("claude-haiku-5-5").effort, true);
+  assert.deepEqual(models.effortParam("claude-haiku-5-5", "low"), { output_config: { effort: "low" } });
 });
 
 test("an unknown model id from the request body falls back instead of being sent", () => {
@@ -72,16 +78,6 @@ test("exactly one model is marked as the default", () => {
 
 /* ---------- the ledger prices the model that actually ran ---------- */
 
-test("a Haiku turn is not billed at the Opus rate", () => inAccount(() => {
-  const opus = budget.canSpend("claude.message", 1, "claude-opus-4-8").cost;
-  const haiku = budget.canSpend("claude.message", 1, "claude-haiku-4-5").cost;
-  const sonnet = budget.canSpend("claude.message", 1, "claude-sonnet-5").cost;
-  assert.ok(haiku < sonnet, "Haiku costs less than Sonnet");
-  assert.ok(sonnet < opus, "Sonnet costs less than Opus");
-  // picking the cheapest model must be a real saving, not a rounding one
-  assert.ok(opus / haiku > 3, "Opus is several times the price of Haiku");
-}));
-
 test("recording a turn without a model still bills, at the default rate", () => inAccount(() => {
   const withNone = budget.canSpend("claude.message", 1).cost;
   assert.ok(withNone > 0, "an unpriced turn is never free");
@@ -105,21 +101,15 @@ test("max_tokens never crosses the SDK's non-streaming ceiling", () => {
 });
 
 test("harder effort costs more, and high stays the measured baseline", () => inAccount(() => {
-  const at = (eff) => budget.canSpend("claude.message", 1, "claude-opus-4-8", eff).cost;
+  const at = (eff) => budget.canSpend("claude.message", 1, "claude-haiku-5-5", eff).cost;
   assert.ok(at("low") < at("medium"), "low < medium");
   assert.ok(at("medium") < at("high"), "medium < high");
   assert.ok(at("high") < at("max"), "high < max");
   assert.ok(at("max") < at("ultracode"), "max < ultracode");
   // no effort given means the default level (medium since Dec 10, to save spend)
-  assert.equal(at(models.DEFAULT_EFFORT), budget.canSpend("claude.message", 1, "claude-opus-4-8").cost);
+  assert.equal(at(models.DEFAULT_EFFORT), budget.canSpend("claude.message", 1, "claude-haiku-5-5").cost);
   assert.equal(models.DEFAULT_EFFORT, "medium");
   assert.ok(at("ultracode") / at("low") > 5, "the range is wide enough to matter to the cap");
-}));
-
-test("effort does not change the price of a model that cannot use it", () => inAccount(() => {
-  const low = budget.canSpend("claude.message", 1, "claude-haiku-4-5", "low").cost;
-  const ultra = budget.canSpend("claude.message", 1, "claude-haiku-4-5", "ultracode").cost;
-  assert.equal(low, ultra, "Haiku ignores effort, so it cannot be billed for it");
 }));
 
 test("an unknown effort from the request body falls back to the default", () => {
