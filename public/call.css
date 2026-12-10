@@ -1,0 +1,145 @@
+/* Group call page — dark, tiles like a video call, one blue for "you're on". */
+.cl{--line:#262626;--tile:#171717;--blue:#3E7BEA;color:#EDEDED;max-width:1400px;margin:0 auto}
+.cl-head{margin-bottom:22px}
+.cl-title{font-size:32px;font-weight:500;letter-spacing:-.015em;margin:0 0 6px}
+.cl-sub{color:#8E8E8E;margin:0;font-size:16px}
+
+/* ---- tiles ---- */
+.cl-tile{position:relative;border-radius:18px;background:var(--tile);border:1px solid var(--line);overflow:hidden;aspect-ratio:16/10;min-height:0}
+.cl-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none}
+.cl-tile.live video{display:block}
+.cl-me-off{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.cl-tile.live .cl-me-off{display:none}
+.cl-me-dot{width:84px;height:84px;border-radius:50%;background:#262626;color:#BDBDBD;display:flex;align-items:center;justify-content:center;font-size:18px}
+.cl-tag{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);font-size:14px;max-width:calc(100% - 24px)}
+.cl-tag small{color:#9B9B9B;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-tag-mic{display:inline-flex;width:16px;height:16px}
+.cl-tag-mic svg{width:16px;height:16px;fill:none;stroke:#EDEDED;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cl-tag-mic.off svg{stroke:#FF6B6B}
+
+/* ---- lobby ---- */
+.cl-lobby{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start}
+.cl-preview{aspect-ratio:16/10}
+.cl-prev-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:10px}
+.cl-pick{background:var(--tile);border:1px solid var(--line);border-radius:18px;padding:20px}
+.cl-pick h3{margin:0 0 12px;font-size:18px;font-weight:500}
+.cl-pick-list{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.cl-pick-row{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;border:1px solid transparent;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.cl-pick-row:hover{background:#1E1E1E}
+.cl-pick-row.on{border-color:#2E3B55;background:rgba(62,123,234,.07)}
+.cl-pick-face{width:36px;height:36px;flex:none}
+.cl-pick-face svg{width:100%;height:100%;overflow:visible}
+.cl-pick-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.cl-pick-txt b{font-weight:600;font-size:15px}
+.cl-pick-txt small{color:#8E8E8E;font-size:12.5px}
+.cl-check{width:20px;height:20px;border-radius:6px;border:1.5px solid #3A3A3A;flex:none;position:relative}
+.cl-pick-row.on .cl-check{background:var(--blue);border-color:var(--blue)}
+.cl-pick-row.on .cl-check::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.cl-go{width:100%;height:48px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.cl-go:hover{background:#5A90F0}
+.cl-go:disabled{opacity:.4;cursor:default}
+.cl-note{margin:12px 0 0;color:#7A7A7A;font-size:13px;line-height:1.5}
+
+/* ---- round buttons ---- */
+.cl-btn{width:46px;height:46px;border-radius:50%;border:1px solid #333;background:#262626;color:#EDEDED;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.cl-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cl-btn:hover{background:#303030}
+.cl-btn.cl-mic:not(.on),.cl-btn.cl-cam:not(.on){background:#3A1F1F;border-color:#5A2A2A;color:#FF8A8A}
+.cl-btn.cl-cc:not(.on){color:#7A7A7A}
+.cl-btn:disabled{opacity:.4;cursor:default}
+.cl-end{background:#E5484D!important;border-color:#E5484D!important;color:#fff!important;width:58px;border-radius:23px}
+.cl-end svg{fill:#fff;stroke:none}
+
+/* ---- live call ---- */
+.cl-live{max-width:none;display:flex;flex-direction:column;height:calc(100vh - 120px);min-height:520px}
+.cl-top{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:14px;color:#9B9B9B}
+.cl-live-dot{width:9px;height:9px;border-radius:50%;background:#E5484D;animation:clPulse 1.6s ease-in-out infinite}
+.cl-clock{color:#EDEDED;font-variant-numeric:tabular-nums}
+.cl-meet{margin-left:auto;height:34px;padding:0 14px;border-radius:10px;border:1px solid #333;background:none;color:#9B9B9B;font:inherit;font-size:13px}
+.cl-meet:disabled{opacity:.6;cursor:not-allowed}
+.cl-body{flex:1;min-height:0;display:grid;grid-template-columns:1fr 320px;gap:14px}
+.cl-nocc .cl-body{grid-template-columns:1fr}
+.cl-nocc .cl-side{display:none}
+.cl-grid{display:grid;gap:12px;min-height:0;align-content:center;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.cl-n2{grid-template-columns:1fr 1fr}
+.cl-n3,.cl-n4{grid-template-columns:1fr 1fr}
+.cl-n5,.cl-n6{grid-template-columns:repeat(3,1fr)}
+.cl-n7{grid-template-columns:repeat(4,1fr)}
+.cl-live .cl-tile{aspect-ratio:16/10;width:100%}
+
+.cl-mate{cursor:pointer;background:radial-gradient(120% 90% at 50% 45%,color-mix(in srgb,var(--mc) 16%,#171717) 0%,#171717 70%);transition:border-color .2s,box-shadow .2s}
+.cl-mate:hover{border-color:#3A3A3A}
+.cl-mate.asked{border-color:#4A5A7A}
+.cl-mate.talking{border-color:var(--blue);outline:2px solid var(--blue);outline-offset:-1px}
+.cl-body-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.cl-body-wrap svg.cl-char{width:38%;max-width:150px;height:auto;overflow:visible;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45));
+  transform-origin:50% 90%;animation:clIdle 3.4s ease-in-out var(--d,0s) infinite}
+.cl-mate .face-hurt{display:none}
+.cl-state{position:absolute;right:12px;top:12px;font-size:12px;color:#8E8E8E;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.45)}
+
+/* body language: listening (idle), perking up, thinking, talking */
+.cl-mate.perk svg.cl-char{animation:clPerk .5s ease-out both}
+.cl-mate.thinking svg.cl-char{animation:clThink 1.2s ease-in-out infinite}
+.cl-mate.thinking .cl-state{color:#9DBBF5}
+.cl-mate.talking svg.cl-char{animation:clTalk .9s ease-in-out infinite}
+.cl-mate.talking .cl-state{color:#fff;background:var(--blue)}
+.cl-mate.talking.open .face-normal{display:none}
+.cl-mate.talking.open .face-happy{display:inline!important}
+.cl-me.hearing{border-color:#2E3B55}
+.cl-heard{position:absolute;left:12px;right:12px;top:12px;font-size:14px;color:#CFCFCF;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+
+@keyframes clIdle{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(-1.5deg)}}
+@keyframes clPerk{0%{transform:translateY(0)}60%{transform:translateY(-10px) scale(1.06)}100%{transform:translateY(-4px) scale(1.03)}}
+@keyframes clThink{0%,100%{transform:rotate(-7deg) translateY(-2px)}50%{transform:rotate(7deg) translateY(-6px)}}
+@keyframes clTalk{0%,100%{transform:translateY(-2px) scale(1.04,.97)}50%{transform:translateY(-9px) scale(.97,1.05) rotate(2deg)}}
+@keyframes clPulse{50%{opacity:.35}}
+
+/* captions */
+.cl-side{background:var(--tile);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;min-height:0}
+.cl-side h3{margin:0;padding:14px 16px;font-size:15px;font-weight:500;border-bottom:1px solid var(--line)}
+.cl-log{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+.cl-cap{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5}
+.cl-cap-face{width:26px;height:26px;flex:none;border-radius:50%;background:#262626;font-size:10px;color:#BDBDBD;display:flex;align-items:center;justify-content:center}
+.cl-cap-mate .cl-cap-face{background:none}
+.cl-cap-face svg{width:26px;height:26px;overflow:visible}
+.cl-cap-face .face-hurt{display:none}
+.cl-cap-txt b{display:block;font-size:12.5px;color:#9B9B9B;font-weight:500}
+.cl-cap-me .cl-cap-txt b{color:#7FA6F2}
+.cl-cap-sys{color:#7A7A7A;font-size:13px;justify-content:center;text-align:center}
+
+/* bottom bar */
+.cl-bar{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px;border-radius:18px;background:var(--tile);border:1px solid var(--line)}
+.cl-type{flex:1;display:flex;align-items:center;gap:8px;height:46px;padding:0 6px 0 14px;border-radius:23px;background:#121212;border:1px solid #2E2E2E;min-width:0}
+.cl-type:focus-within{border-color:var(--blue)}
+.cl-type input{flex:1;min-width:0;background:none!important;border:0!important;outline:none;color:#EDEDED;font:inherit;font-size:15px;box-shadow:none!important}
+.cl-to{flex:none;font-size:12.5px;padding:4px 9px;border-radius:999px;background:rgba(62,123,234,.15);color:#9DBBF5;cursor:pointer}
+.cl-send{width:34px;height:34px;border-radius:50%;border:0;background:var(--blue);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.cl-send svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+/* ended */
+.cl-done{max-width:440px;margin:80px auto;text-align:center}
+.cl-done h2{font-size:30px;font-weight:500;margin:0 0 8px}
+.cl-done p{color:#8E8E8E;margin:0 0 24px}
+
+@media (max-width:1000px){
+  .cl-lobby{grid-template-columns:1fr}
+  .cl-body{grid-template-columns:1fr}
+  .cl-side{max-height:220px}
+  .cl-live{height:auto}
+  .cl-n5,.cl-n6,.cl-n7{grid-template-columns:1fr 1fr}
+}
+@media (max-width:560px){.cl-grid{grid-template-columns:1fr 1fr!important}.cl-bar{flex-wrap:wrap}.cl-type{order:-1;flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){.cl-body-wrap svg.cl-char,.cl-mate svg.cl-char{animation:none!important}.cl-live-dot{animation:none}}
+
+/* the floating assistant would sit on top of the Leave button */
+body[data-page="call"] .hl-fab,body[data-page="call"] .hl-apanel,body[data-page="call"] .fab-tip{display:none!important}
+.cl-cap-you{background:#3E7BEA!important;width:10px!important;height:10px!important;margin:6px 8px 0}
+
+/* live grid fills the space; characters size off the tile's height */
+.cl-live .cl-grid{height:100%;grid-auto-rows:1fr;align-content:stretch}
+.cl-live .cl-tile{aspect-ratio:auto;height:100%;min-height:150px}
+.cl-n2{grid-template-rows:minmax(0,62%);align-content:center!important}
+.cl-live .cl-body-wrap{bottom:44px}
+.cl-live .cl-body-wrap svg.cl-char{width:auto;height:52%;max-height:170px;max-width:60%}
+html.dark #view .cl-type input{background:transparent!important;border:0!important;padding:0!important}
+.cl-me-dot svg{width:38px;height:38px;fill:none;stroke:#9B9B9B;stroke-width:1.6;stroke-linecap:round}

@@ -94,7 +94,12 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  // The dashboard itself may ask for the camera and microphone (the group call
+  // page). Everything else served from here, customer sites included, may not.
+  const appShell = req.path === "/" || req.path === "/app.html";
+  res.setHeader("Permissions-Policy", appShell
+    ? "camera=(self), microphone=(self), geolocation=()"
+    : "camera=(), microphone=(), geolocation=()");
   next();
 });
 
@@ -1620,6 +1625,66 @@ app.post("/api/chat", async (req, res) => {
   } catch (e) {
     console.error("chat error:", e.message);
     res.status(500).json({ error: "The bot hit a snag — try that again." });
+  }
+});
+
+// Who a reply passes the work to, if anyone. Only clear hand-offs count —
+// "for Sage", "to Sage", "Sage can/will/should", "Sage's department" — so a
+// passing mention ("Sage posted that yesterday") doesn't pull them in.
+function handoffTarget(reply, candidates) {
+  const text = String(reply || "");
+  for (const e of candidates) {
+    const n = e.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`\\b(?:for|to|over to|ask|get|grab|loop in)\\s+${n}\\b|\\b${n}(?:'s| can| will| should| is better| handles)\\b`, "i");
+    if (re.test(text)) return e;
+  }
+  return null;
+}
+
+// Group video call. One shared "call" thread, so everyone on the call hears
+// everything that's been said. Who answers: the teammate you named, else the
+// one the router would pick (if they're on the call), else whoever spoke last,
+// else Darcy if invited, else the first person invited.
+app.post("/api/call/turn", async (req, res) => {
+  const b = req.body || {};
+  const text = String(b.message || "").trim().slice(0, 1000);
+  if (!text) return res.status(400).json({ error: "Say something first." });
+  const all = employees.getEmployees();
+  const invited = (Array.isArray(b.invited) ? b.invited : []).filter((id) => all.some((e) => e.id === id));
+  if (!invited.length) return res.status(400).json({ error: "Invite at least one teammate to the call." });
+  let who = invited.includes(b.to) ? b.to : null;
+  if (!who) {
+    const low = text.toLowerCase();
+    const named = all.find((e) => invited.includes(e.id) && new RegExp("\\b" + e.name.toLowerCase() + "\\b").test(low));
+    if (named) who = named.id;
+  }
+  if (!who) {
+    const r = router.route(text);
+    if (r.employee && invited.includes(r.employee)) who = r.employee;
+  }
+  if (!who) who = invited.includes(b.last) ? b.last : (invited.includes("manager") ? "manager" : invited[0]);
+  try {
+    const session = getSession(req.user.accountId, "call");
+    session.voice = true;
+    const out = await engine.respond(session, text, who, null);
+    keepTurn("call", session, text, out);
+    const def = all.find((e) => e.id === who);
+    const turns = [{ employee: who, name: def ? def.name : who, reply: out.reply, actions: out.actions || [] }];
+
+    // Hand-off: "that one's for Sage", "over to Sage", "Sage can take that".
+    // If the teammate named is on the call, they pick it up straight away.
+    const other = handoffTarget(out.reply, all.filter((e) => invited.includes(e.id) && e.id !== who));
+    if (other) {
+      const note = `${def ? def.name : "Your teammate"} just handed this to you on the call. The owner asked: "${text}"`;
+      const out2 = await engine.respond(session, note, other.id, null);
+      keepTurn("call", session, note, out2);
+      turns.push({ employee: other.id, name: other.name, reply: out2.reply, actions: out2.actions || [], handedBy: who });
+    }
+    const lastTurn = turns[turns.length - 1];
+    res.json(Object.assign({}, lastTurn, { turns }));
+  } catch (e) {
+    console.error("call error:", e.message);
+    res.status(500).json({ error: "Lost them for a second — say that again." });
   }
 });
 

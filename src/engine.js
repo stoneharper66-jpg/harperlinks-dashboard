@@ -6,6 +6,15 @@
 
 const { toolSchemas, makeHandlers, PLATFORMS } = require("./tools");
 const { buildSystemPrompt } = require("./prompt");
+
+// A group video call: the reply is read aloud, so it has to sound like speech.
+const VOICE_NOTE = `
+YOU ARE ON A LIVE GROUP VIDEO CALL with the owner and some of your teammates. Your reply is read aloud.
+- Answer in one to three short spoken sentences. No markdown, no lists, no headings, no emoji, no links.
+- Talk like a colleague on a call: plain, warm, direct. Say numbers and times the way you'd say them out loud.
+- If something is better done by a teammate on the call, say so by name ("Flynn can take that").
+- You can still use your tools. If you do something, say what you did in a sentence.
+`;
 const store = require("./store");
 const budget = require("./budget");
 const dt = require("./datetime");
@@ -98,7 +107,7 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId, ef
   }
   const base = dt.now();
   const handlers = makeHandlers(base, employeeId);
-  const system = buildSystemPrompt(store.getProfile(), base, employeeId);
+  const system = buildSystemPrompt(store.getProfile(), base, employeeId) + (session.voice ? VOICE_NOTE : "");
   const empTools = toolsFor(employeeId);
 
   /* Attachments ride with the text as vision blocks. The image goes FIRST:
