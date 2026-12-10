@@ -2846,13 +2846,16 @@ app.get("/api/checklist", (req, res) => {
   const ob = store.getCol("onboarding", {});
   const steps = [
     { id: "learn", title: "Teach your AI team your business",
-      how: "Paste your website in Settings, or fill the form — they answer customers from it.",
+      how: "Fill in your Business Profile and press Save changes — they answer customers from it.",
+      guide: "This page is Settings → Business Profile. Fill in Business name, Industry, Business email, Business phone, Area you serve and Products and services (separate them with commas), pick the right Timezone, then write a line each for Who you sell to and How you sound. Press Save changes at the bottom. Shortcut if they already have a website: the Website page has a box under 'Already have a website?' — paste the address there and press Link & learn, and the team reads it and fills most of this in.",
       done: !!profile.configured, go: "#/settings" },
     { id: "website", title: "Your website",
       how: "Link the one you have, or ask your team to build you one.",
+      guide: "This page is Website. Already have a site: paste its address into the box under 'Already have a website?' and press Link & learn. No site yet: press Build it now (or type what they want in the 'Describe the site you want' box and press Build it) — the team writes all four sections in about a minute. Nothing goes live until they press publish.",
       done: w.mode !== "none", go: "#/website" },
     { id: "socials", title: "Connect your socials",
       how: "One tap per platform — you approve on their own screen.",
+      guide: "This page is Connections. Under 'Where your content goes' every platform has its own row with a Connect button. Press Connect on the one they post to most, approve on that platform's own screen (no password is given to HarperLinks), and they come back here connected — the row turns green. If the rows say the publishing engine is between keys, there is nothing for them to do yet: the HarperLinks team is fixing it, so tell them that plainly and move on to the next step.",
       done: !!(linked.platforms || []).length, go: "#/integrations" },
     { id: "content", title: "Get your first week of posts",
       how: "Ask on the Home page — they'll draft, you approve.",

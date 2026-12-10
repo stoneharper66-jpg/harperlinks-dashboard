@@ -1025,17 +1025,23 @@
            at once reads as a lookup; watching it arrive reads as someone
            answering. Only for live replies — restored history and the
            greeting are already-said things and land immediately. */
+        // Type the plain words, then swap in the formatted version, so
+        // **bold** and lists render instead of showing their stars.
+        var plain = HL.mdPlain ? HL.mdPlain(text) : text;
+        var rich = function () { if (HL.md) el.innerHTML = HL.md(text); };
         if (typed) {
           if (typingNow) typingNow.finish();
-          typingNow = HL.typeInto(el, text, function () {
+          typingNow = HL.typeInto(el, plain, function () {
+            if (!el.classList.contains("typing") && el.textContent === plain) rich();
             msgs.scrollTop = msgs.scrollHeight;
           });
         } else {
-          el.textContent = text;
+          el.textContent = plain; rich();
         }
       } else {
         el = HL.el("div", "ap-m " + kind);
-        el.textContent = text;
+        // a setup walkthrough carries the page guide for the AI — not for the bubble
+        el.textContent = String(text).replace(/\n\n\(I'm on that page now[\s\S]*\)$/, "");
         msgs.appendChild(el);
       }
       if (msgs.children.length > 1) chips.classList.add("off");
@@ -1084,6 +1090,17 @@
     }
 
     var busy = false;
+    /* Other parts of the app (the setup checklist) hand the assistant a
+       question as if the owner had typed it: open the panel, send it. */
+    var askExtra = null;
+    HL.askAssistant = function (text, extra) {
+      if (!panel.classList.contains("open")) toggle();
+      if (busy) return;
+      askExtra = extra || null;
+      input.value = text;
+      if (form.requestSubmit) form.requestSubmit();
+      else form.dispatchEvent(new Event("submit", { cancelable: true }));
+    };
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var text = input.value.trim();
@@ -1097,7 +1114,8 @@
 
       var think = thinkBlock();
       var settled = false;
-      var payload = { thread: "assistant", message: text };
+      var payload = { thread: "assistant", message: askExtra ? text + "\n\n(" + askExtra + ")" : text };
+      askExtra = null;
       var startPage = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
       var job = HL.jobStart ? HL.jobStart(startPage, text.slice(0, 42)) : null;
 

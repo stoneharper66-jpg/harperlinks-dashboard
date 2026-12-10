@@ -6493,10 +6493,11 @@ body[data-page]{ --pg-a:transparent; --pg-b:transparent }
   background:var(--accent);color:var(--on-accent);
   font-family:var(--head);font-size:11px;font-weight:700;letter-spacing:-0.01em;
   border:2px solid var(--bg);pointer-events:none;z-index:2}
-.ap-setup{padding:10px 12px 0;flex:0 1 auto;min-height:0;max-height:78%;overflow-y:auto;overscroll-behavior:contain}
+.ap-setup{padding:10px 12px 0;flex:none;max-height:78%;overflow-y:auto;overscroll-behavior:contain}
 .hl-apanel:has(.ap-setup .setup:not(.shut)) .ap-chips{display:none}
 .ap-setup .setup{margin:0}
-.ap-setup .setup-h{padding:10px 12px}
+.ap-setup .setup-h{padding:10px 12px;cursor:pointer}
+.ap-setup .setup-chev{padding:10px;margin:-10px -6px -10px 0}
 
 /* ---- the left column follows you ----
    With the team strip gone, the greeting and composer are short next to a

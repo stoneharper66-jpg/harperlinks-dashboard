@@ -743,10 +743,24 @@
       Math.round((ck.done / ck.total) * 100) + '%"><i>' + ck.done + "/" + ck.total + "</i></span>";
     var ht = HL.el("div", "setup-ht");
     ht.appendChild(HL.el("b", null, "Complete your setup"));
-    ht.appendChild(HL.el("span", null, (ck.total - ck.done) + " step" + (ck.total - ck.done > 1 ? "s" : "") + " to go"));
+    var nextUp = ck.steps.filter(function (x) { return !x.done; })[0];
+    ht.appendChild(HL.el("span", null, nextUp ? "Next: " + nextUp.title + " — tap and I'll walk you through it"
+      : (ck.total - ck.done) + " steps to go"));
     head.appendChild(ht);
     head.appendChild(HL.el("span", "setup-chev", "⌄"));
     card.appendChild(head);
+
+    /* A step is a button: it takes you to the right page and the assistant
+       walks you through it there, one click at a time. */
+    function guide(st) {
+      if (st.go) location.hash = st.go;
+      card.classList.add("shut"); HL.setupFolded = true;
+      var ask = st.chat ? st.chat : "Walk me through: " + st.title;
+      var extra = st.chat ? null : "I'm on that page now. Tell me exactly what to click and fill in, in plain words, one step at a time. The page really looks like this: " + (st.guide || st.how);
+      if (HL.askAssistant) setTimeout(function () { HL.askAssistant(ask, extra); }, st.go ? 350 : 0);
+      else if (st.go) return;
+    }
+    var next = ck.steps.filter(function (x) { return !x.done; })[0];
 
     var body = HL.el("div", "setup-body");
     ck.steps.forEach(function (st) {
@@ -758,13 +772,7 @@
       t.appendChild(HL.el("i", null, st.how));
       row.appendChild(t);
       if (!st.done) row.appendChild(HL.el("span", "setup-go", "→"));
-      if (!st.done) row.addEventListener("click", function () {
-        if (st.go) location.hash = st.go;
-        else if (st.chat) {
-          var input = document.querySelector(".pbar-input");
-          if (input) { input.value = st.chat; input.focus(); }
-        }
-      });
+      if (!st.done) row.addEventListener("click", function () { guide(st); });
       body.appendChild(row);
     });
 
@@ -780,8 +788,13 @@
     // Collapsed once they're underway — an open checklist is useful on day
     // one and clutter by day three. The header still shows the progress, so
     // nothing is hidden, just folded.
-    if (ck.done > 0) card.classList.add("shut");
-    head.addEventListener("click", function () { card.classList.toggle("shut"); });
+    if (ck.done > 0 || HL.setupFolded) card.classList.add("shut");
+    // The header starts the next step; the chevron just opens the list.
+    head.addEventListener("click", function (e) {
+      if (e.target.closest(".setup-chev") || !next) { card.classList.toggle("shut"); return; }
+      guide(next);
+    });
+    head.title = next ? "Next: " + next.title : "";
     slot.appendChild(card);
   }
 
