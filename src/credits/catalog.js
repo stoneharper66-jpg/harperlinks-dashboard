@@ -206,7 +206,18 @@ const FLAGS = {
   //
   // Flip to true only once: customers can see their balance, the site sells
   // credits, and the migration has granted everyone their first cycle.
-  enforceCredits: false,
+  // Flipped on 2026-12-10, with all three conditions in this note met:
+  // customers can see their balance (public/credits.js), the site sells
+  // top-ups (TOPUP_PACKS through billing.js and stripe-hook.js), and every
+  // account is granted its first cycle — grantWelcomeCredits is wired into
+  // claims.js and account creation and is idempotent per account, which is
+  // what closes the 7-day trial hole: a trial invoices $0 and so grants
+  // nothing on invoice.paid, but the welcome grant still lands, so a trial
+  // is metered rather than unlimited.
+  //
+  // Done before the first paying customer rather than after, so nobody is
+  // ever cut off mid-use by a switch being thrown under them.
+  enforceCredits: true,
 };
 
 // ---- helpers ----------------------------------------------------------------

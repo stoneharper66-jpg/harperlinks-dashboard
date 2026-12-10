@@ -150,7 +150,7 @@ test("reserved credits are released if the work dies mid-flight", async () => {
 
 test("with enforcement off, nothing is ever refused — but usage is still recorded", async () => {
   const original = catalog.FLAGS.enforceCredits;
-  catalog.FLAGS.enforceCredits = false;      // the state it actually ships in
+  catalog.FLAGS.enforceCredits = false;      // the pre-credits grace path
   try {
   await as(freshAccount(), async () => {
     // no grant at all: balance zero
