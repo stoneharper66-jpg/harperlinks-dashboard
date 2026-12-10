@@ -1079,7 +1079,18 @@ app.post("/api/twilio/call", adminOnly, async (req, res) => {
 
 
 // ---- Google Calendar -------------------------------------------------------
-app.get("/api/gcal/health", adminOnly, async (req, res) => {
+/* These four were adminOnly, which meant only HarperLinks staff could ever
+   connect a calendar — a customer pressing Connect got "Only the HarperLinks
+   team can do that", while the Connections card told them it was theirs to do.
+   Customers connect their own now.
+
+   Safe to open because the isolation is already there and does not depend on
+   this guard: the /api gate above refuses anyone without a session and runs
+   the whole request inside tenant.run(their accountId), and gcal-auth is a
+   per-account collection, so a token physically lands in the caller's own
+   folder. The google-app credentials are global scope, which is what lets a
+   customer's context read the one shared client ID. */
+app.get("/api/gcal/health", async (req, res) => {
   try {
     const status = await gcal.health();
     res.json(status);
@@ -1088,7 +1099,7 @@ app.get("/api/gcal/health", adminOnly, async (req, res) => {
   }
 });
 
-app.get("/api/gcal/auth-url", adminOnly, (req, res) => {
+app.get("/api/gcal/auth-url", (req, res) => {
   try {
     const url = gcal.getAuthUrl(req.user.id);
     res.json({ url });
@@ -1102,7 +1113,7 @@ app.get("/api/gcal/auth-url", adminOnly, (req, res) => {
    finished a successful connection staring at raw JSON on a white page,
    with no way back and no idea whether it had worked. It had; it just
    never said so anywhere they were looking. */
-app.get("/api/gcal/callback", adminOnly, async (req, res) => {
+app.get("/api/gcal/callback", async (req, res) => {
   const back = (status) => res.redirect("/#/integrations?gcal=" + status);
   try {
     const { code } = req.query;
@@ -1118,7 +1129,7 @@ app.get("/api/gcal/callback", adminOnly, async (req, res) => {
   }
 });
 
-app.get("/api/gcal/calendar", adminOnly, async (req, res) => {
+app.get("/api/gcal/calendar", async (req, res) => {
   try {
     const token = gcal.getToken();
     if (!token) return res.status(401).json({ error: "Not authenticated with Google Calendar." });
