@@ -33,10 +33,13 @@ const DEFINITIONS = [
     name: "Harper",
     role: "AI Receptionist",
     emoji: "📞",
-    description: "Answers calls, books and reschedules appointments, and takes messages. Phone line requires a Twilio connection.",
-    capabilities: ["Book & reschedule appointments", "Take messages", "Answer business questions"],
-    ready: false,
-    needs: ["Twilio phone number + voice AI connection"],
+    // Works in chat today: books (clash-checked, and against Google Calendar
+    // when it's connected), takes messages, answers questions. Phone
+    // answering isn't built — there's no voice webhook — so it isn't claimed.
+    description: "Books appointments without double-booking you, answers questions about your business and takes messages. Answering phone calls isn't switched on yet.",
+    capabilities: ["Book appointments (checked against your Google Calendar when connected)", "Take messages", "Answer business questions"],
+    ready: true,
+    needs: ["A phone line, to answer calls — not available yet"],
   },
   {
     id: "sales",

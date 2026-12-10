@@ -19,6 +19,12 @@ const { toolSchemas } = require("../src/tools");
 
 let seq = 0;
 const inAccount = (fn) => tenant.run("health-" + ++seq, fn);
+function notReady(id, fn) {
+  const def = employees.DEFINITIONS.find((d) => d.id === id);
+  const was = def.ready;
+  def.ready = false;
+  try { return fn(); } finally { def.ready = was; }
+}
 const find = (h, id) => h.team.find((t) => t.id === id);
 const check = (t, key) => t.checks.find((c) => c.key === key);
 
@@ -97,11 +103,15 @@ test("paused and not-set-up are the two things that do need you", () => {
     assert.equal(sage.stateWord, "Paused");
     assert.ok(sage.fix, "a card that needs you has to say what to do");
 
-    const harper = find(h, "receptionist");  // the not-ready one
+  });
+  // No employee is not-ready in this build any more, so borrow one to keep
+  // the not-set-up path covered.
+  notReady("receptionist", () => inAccount(() => {
+    const harper = find(health.teamHealth(), "receptionist");
     assert.equal(check(harper, "setup").tone, "bad");
     assert.equal(harper.stateWord, "Needs setup");
     assert.match(check(harper, "setup").detail, /Waiting on/);
-  });
+  }));
 });
 
 test("switching the team on clears the things that needed you", () => {
@@ -112,7 +122,7 @@ test("switching the team on clears the things that needed you", () => {
     }
     const after = health.teamHealth();
     assert.ok(after.summary.needsYou < before, "turning them on must register");
-    // Harper still needs setup — that one is a real blocker, not a switch
+    // Harper was left off, so she still needs you — a switch, not a blocker
     assert.equal(find(after, "receptionist").needsYou, true);
     assert.equal(find(after, "social").needsYou, false);
   });

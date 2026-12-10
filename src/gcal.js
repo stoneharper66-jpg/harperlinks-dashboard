@@ -65,7 +65,7 @@ async function refreshToken(refreshToken) {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Token refresh failed");
-      return json.access_token;
+      return json;
     } finally {
       clearTimeout(timer);
     }
@@ -108,6 +108,28 @@ async function call(path, { method = "GET", body, accessToken } = {}) {
 }
 
 // Get the user's primary calendar
+/* A working access token for this account, refreshed when needed.
+   Google's access tokens last an hour. Everything used to read the stored
+   one as-is, so an hour after connecting every calendar call 401'd and the
+   Connections card went back to "not connected". The refresh token doesn't
+   expire, so it trades for a new access token and the result is saved. */
+async function accessToken() {
+  const data = store.getCol("gcal-auth", {});
+  const t = data.token;
+  if (!t) return null;
+  const savedAt = new Date(data.savedAt || 0).getTime();
+  const expiresAt = t.expires_at || savedAt + (Number(t.expires_in) || 3600) * 1000;
+  if (t.access_token && Date.now() < expiresAt - 2 * 60 * 1000) return t.access_token;
+  if (!t.refresh_token) return t.access_token || null;
+  const fresh = await refreshToken(t.refresh_token);
+  saveToken(Object.assign({}, t, fresh, {
+    // Google only sends a refresh token the first time; keep the one we have.
+    refresh_token: fresh.refresh_token || t.refresh_token,
+    expires_at: Date.now() + (Number(fresh.expires_in) || 3600) * 1000,
+  }));
+  return fresh.access_token;
+}
+
 async function getPrimaryCalendar(accessToken) {
   const res = await call("/calendar/v3/users/me/calendarList/primary", { accessToken });
   return { id: res.id, name: res.summary, timeZone: res.timeZone };
@@ -273,10 +295,9 @@ async function appHealth() {
 // Health check for integrations page
 async function health() {
   if (!isConfigured()) return { connected: false, reason: "Google Calendar OAuth not configured." };
-  const token = getToken();
-  if (!token) return { connected: false, reason: "Not authenticated. Click Connect to authorize." };
+  if (!getToken()) return { connected: false, reason: "Not authenticated. Click Connect to authorize." };
   try {
-    const cal = await getPrimaryCalendar(token.access_token);
+    const cal = await getPrimaryCalendar(await accessToken());
     return { connected: true, calendar: cal };
   } catch (e) {
     return { connected: false, reason: e.message };
@@ -290,6 +311,7 @@ module.exports = {
   getToken,
   saveToken,
   refreshToken,
+  accessToken,
   getPrimaryCalendar,
   listEvents,
   createEvent,

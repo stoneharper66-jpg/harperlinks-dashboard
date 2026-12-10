@@ -60,10 +60,8 @@ test("every displayed ability has a human label, not a tool name", () => {
 });
 
 test("a locked employee is reported as unable to act", () => {
-  // Harper has no phone backend. Even set to autonomous she must not read as
-  // operational, because `enabled` is what the guard checks.
-  const harper = employees.DEFINITIONS.find((d) => d.id === "receptionist");
-  assert.equal(harper.ready, false, "Harper is the not-ready employee this guards");
+  // Switched off (the default for a new account), she must not act —
+  // `enabled` is what the guard checks, whatever the UI shows.
   assert.equal(guard.allows("receptionist", "act"), false,
     "a disabled employee must not be permitted to act, whatever the UI shows");
 });

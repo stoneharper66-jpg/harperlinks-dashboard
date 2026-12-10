@@ -26,9 +26,9 @@ const CONNECTORS = {
   gcal: {
     name: "Google Calendar",
     category: "calendar",
-    group: "customer",   // see NOT-YET note below — OAuth callback is adminOnly
+    group: "customer",
     scope: "account",
-    description: "Two-way appointment sync",
+    description: "Bookings go into your calendar; busy times can't be booked",
     setupMethod: "oauth",
     oauth: { provider: "google", scopes: ["https://www.googleapis.com/auth/calendar"] },
     needs: "google-app",
@@ -57,7 +57,10 @@ const CONNECTORS = {
   twilio: {
     name: "Twilio",
     category: "communication",
-    group: "customer",   // see NOT-YET note below — every Twilio route is adminOnly
+    group: "customer",
+    // Nothing in the product uses it yet (no AI tool, routes are
+    // admin-only), so customers don't see a card that would do nothing.
+    notYet: true,
     scope: "account",
     description: "Phone calls and SMS — what Harper answers on",
     setupMethod: "api-key",
@@ -73,7 +76,10 @@ const CONNECTORS = {
   whatsapp: {
     name: "WhatsApp Business",
     category: "communication",
-    group: "customer",   // see NOT-YET note below — wrong API host, no webhook verify
+    group: "customer",
+    // Nothing in the product uses it yet (no AI tool, routes are
+    // admin-only), so customers don't see a card that would do nothing.
+    notYet: true,
     scope: "account",
     description: "Customer messaging over WhatsApp",
     setupMethod: "api-key",
@@ -90,7 +96,10 @@ const CONNECTORS = {
   shopify: {
     name: "Shopify",
     category: "ecommerce",
-    group: "customer",   // see NOT-YET note below — all 8 routes adminOnly, AI cannot read it
+    group: "customer",
+    // Nothing in the product uses it yet (no AI tool, routes are
+    // admin-only), so customers don't see a card that would do nothing.
+    notYet: true,
     scope: "account",
     description: "Products, orders and customers from your store",
     setupMethod: "api-key",
@@ -106,7 +115,10 @@ const CONNECTORS = {
   wordpress: {
     name: "WordPress",
     category: "website",
-    group: "customer",   // see NOT-YET note below — all 10 routes adminOnly, no AI tool
+    group: "customer",
+    // Nothing in the product uses it yet (no AI tool, routes are
+    // admin-only), so customers don't see a card that would do nothing.
+    notYet: true,
     scope: "account",
     description: "Publishing posts and pages to your site",
     setupMethod: "api-key",

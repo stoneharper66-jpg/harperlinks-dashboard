@@ -31,6 +31,7 @@ const ghl = require("./src/ghl");
 const stripe = require("./src/stripe");
 const twilio = require("./src/twilio");
 const gcal = require("./src/gcal");
+const calendarSync = require("./src/calendar-sync");
 const videoai = require("./src/videoai");
 const whatsapp = require("./src/whatsapp");
 const shopify = require("./src/shopify");
@@ -911,16 +912,23 @@ app.post("/api/accounts/:accountId/ghl", adminOnly, async (req, res) => {
 function appOr403(req, res) {
   const app_ = connectorSetup.getConnector(req.params.id);
   if (!app_) { res.status(404).json({ error: "Unknown app" }); return null; }
-  if (app_.group === "hq" && (!req.user || req.user.role !== "admin")) {
+  if (!customerMaySee(req.params.id) && (!req.user || req.user.role !== "admin")) {
     res.status(403).json({ error: "That one is managed by HarperLinks." });
     return null;
   }
   return app_;
 }
 
+// HQ cards are ours to run, and "not yet" cards connect to nothing the AI
+// team can use — neither belongs in front of a customer.
+function customerMaySee(id) {
+  const c = connectorSetup.getConnector(id);
+  return !!c && c.group !== "hq" && !c.notYet;
+}
+
 app.get("/api/apps", (req, res) => {
   const isAdmin = req.user && req.user.role === "admin";
-  res.json(connectorSetup.list().filter((c) => isAdmin || c.group !== "hq"));
+  res.json(connectorSetup.list().filter((c) => isAdmin || customerMaySee(c.id)));
 });
 
 app.get("/api/apps/:id", (req, res) => {
@@ -1141,7 +1149,7 @@ app.get("/api/gcal/calendar", adminOnly, async (req, res) => {
   try {
     const token = gcal.getToken();
     if (!token) return res.status(401).json({ error: "Not authenticated with Google Calendar." });
-    const calendar = await gcal.getPrimaryCalendar(token.access_token);
+    const calendar = await gcal.getPrimaryCalendar((await gcal.accessToken()));
     res.json(calendar);
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -1153,11 +1161,11 @@ app.get("/api/gcal/events", adminOnly, async (req, res) => {
     const token = gcal.getToken();
     if (!token) return res.status(401).json({ error: "Not authenticated." });
     const { startTime, endTime } = req.query;
-    const cal = await gcal.getPrimaryCalendar(token.access_token);
+    const cal = await gcal.getPrimaryCalendar((await gcal.accessToken()));
     const events = await gcal.listEvents(cal.id, {
       startTime: startTime || new Date().toISOString(),
       endTime: endTime || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      accessToken: token.access_token,
+      accessToken: (await gcal.accessToken()),
     });
     res.json(events);
   } catch (e) {
@@ -1171,10 +1179,10 @@ app.post("/api/gcal/events", adminOnly, async (req, res) => {
     if (!token) return res.status(401).json({ error: "Not authenticated." });
     const { title, description, startTime, endTime, attendees } = req.body || {};
     if (!title || !startTime || !endTime) return res.status(400).json({ error: "title, startTime, endTime required." });
-    const cal = await gcal.getPrimaryCalendar(token.access_token);
+    const cal = await gcal.getPrimaryCalendar((await gcal.accessToken()));
     const event = await gcal.createEvent(cal.id, {
       title, description, startTime, endTime, attendees,
-      accessToken: token.access_token,
+      accessToken: (await gcal.accessToken()),
     });
     store.logActivity("calendar", `Event created: ${title}`);
     res.json(event);
@@ -1189,8 +1197,8 @@ app.get("/api/gcal/availability", adminOnly, async (req, res) => {
     if (!token) return res.status(401).json({ error: "Not authenticated." });
     const { startTime, endTime } = req.query;
     if (!startTime || !endTime) return res.status(400).json({ error: "startTime and endTime required." });
-    const cal = await gcal.getPrimaryCalendar(token.access_token);
-    const availability = await gcal.checkAvailability(cal.id, { startTime, endTime, accessToken: token.access_token });
+    const cal = await gcal.getPrimaryCalendar((await gcal.accessToken()));
+    const availability = await gcal.checkAvailability(cal.id, { startTime, endTime, accessToken: (await gcal.accessToken()) });
     res.json(availability);
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -2196,23 +2204,27 @@ app.delete("/api/leads/:id", (req, res) => {
 
 app.get("/api/appointments", (_req, res) => res.json(store.getCol("appointments")));
 
-app.post("/api/appointments", (req, res) => {
-  const appts = store.getCol("appointments");
+app.post("/api/appointments", async (req, res) => {
+  let appts = store.getCol("appointments");
   const { record, error } = appointments.buildNew(
     appts, req.body || {}, new Date(), () => store.newId("appt")
   );
   // A clash is the caller asking for a slot that's taken, not a malformed
   // request — 409 so the UI can say "that time is gone" rather than "bad input".
   if (error) return res.status(/^Clashes with /.test(error) ? 409 : 400).json({ error });
+  const busy = await calendarSync.clash(record.startsAt, record.durationMinutes);
+  if (busy) return res.status(409).json({ error: `Clashes with something in your Google Calendar at ${formatWhen(busy.start)}.` });
 
+  appts = store.getCol("appointments"); // re-read: the Google check was a wait
   appts.push(record);
   store.saveCol("appointments", appts);
   store.logActivity("appointment", `Appointment booked: ${record.customer_name} — ${record.service}, ${formatWhen(record.startsAt)}`, record.id);
   events.emit("appointment.booked", { appointmentId: record.id, summary: `${record.service} for ${record.customer_name}` });
+  await calendarSync.push(record);
   res.json(record);
 });
 
-app.patch("/api/appointments/:id", (req, res) => {
+app.patch("/api/appointments/:id", async (req, res) => {
   const appts = store.getCol("appointments");
   const appt = appts.find((a) => a.id === req.params.id);
   if (!appt) return res.status(404).json({ error: "Appointment not found." });
@@ -2221,8 +2233,19 @@ app.patch("/api/appointments/:id", (req, res) => {
   const { changes, error } = appointments.applyEdit(appt, appts, req.body || {}, new Date());
   if (error) return res.status(/^Clashes with /.test(error) ? 409 : 400).json({ error });
   if (!changes.length) return res.json(appt);
+  // applyEdit only changed the copy in memory, so refusing here saves nothing.
+  if (changes.includes("time") || changes.includes("duration")) {
+    const busy = await calendarSync.clash(appt.startsAt, appt.durationMinutes, appt.gcalEventId);
+    if (busy) return res.status(409).json({ error: `Clashes with something in your Google Calendar at ${formatWhen(busy.start)}.` });
+  }
 
-  store.saveCol("appointments", appts);
+  // Save onto a fresh read in case the Google check above was a wait.
+  const latest = store.getCol("appointments");
+  const idx = latest.findIndex((a) => a.id === appt.id);
+  if (idx === -1) return res.status(404).json({ error: "Appointment not found." });
+  latest[idx] = appt;
+  store.saveCol("appointments", latest);
+  await calendarSync.update(appt);
 
   // One line per thing that actually changed, so the activity feed reads like
   // a history instead of repeating "updated" after every save.
@@ -2528,15 +2551,13 @@ app.get("/api/integrations", async (req, res) => {
     },
     soon("twitter", "X (Twitter)", "Posts to X.", "Not available at all — our publishing engine dropped X support in December 2024. We won't pretend otherwise."),
     {
-      id: "gcal", name: "Google Calendar", desc: "Two-way appointment sync.",
+      id: "gcal", name: "Google Calendar", desc: "Bookings go into your calendar; busy times can't be booked.",
       group: "calendar", connectable: gcal.isConfigured(), connected: !!gcal.getToken(),
-      // Honest about the hour: refreshToken() exists and is called by
-      // nothing, and Google's access tokens last 3600 seconds. So this
-      // syncs for an hour after you authorise and then stops, silently,
-      // until somebody reconnects by hand.
-      detail: gcal.getToken() ? "Connected — but sync stops after an hour until reconnected" : undefined,
+      // The access token is refreshed on use (gcal.accessToken), so this
+      // keeps working past the first hour without a reconnect.
+      detail: gcal.getToken() ? "Connected" : undefined,
       how: gcal.isConfigured()
-        ? (gcal.getToken() ? "Connected to your Google Calendar for two-way sync." : "Click Connect to authorize.")
+        ? (gcal.getToken() ? "New bookings are added to your Google Calendar, and anything busy there can't be double-booked." : "Click Connect to authorize.")
         : "Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI in your environment.",
     },
     {

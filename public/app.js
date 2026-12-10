@@ -1002,7 +1002,7 @@
   // Reachable, just not in the sidebar. My Team is linked from Settings; the
   // three "coming soon" pages were three nav items advertising things that
   // don't work yet, which is an odd thing to show someone paying you.
-  HL.OFF_NAV = ["team", "inbox", "phone", "usage", "employee"];
+  HL.OFF_NAV = ["team", "inbox", "usage", "employee"];
 
   /* ---------- the sidebar: a branched menu ----------
      A port of React Bits' BranchedMenu. Same geometry — a trunk line down the

@@ -12,6 +12,7 @@ const media = require("./media");
 const memory = require("./memory");
 const charge = require("./credits/charge");
 const guard = require("./guard");
+const calendarSync = require("./calendar-sync");
 
 const PLATFORMS = ["instagram", "facebook", "tiktok"];
 
@@ -21,6 +22,13 @@ const PLATFORMS = ["instagram", "facebook", "tiktok"];
 function resolveWhen(text, base = dt.now(), index = 0) {
   const t = String(text || "").toLowerCase().trim();
   if (!t) return null;
+
+  // An exact timestamp means exactly that. The phrase parser below read
+  // "2026-12-13T02:00:00Z" as a different day at midnight.
+  if (/^\d{4}-\d{2}-\d{2}t\d{2}:\d{2}/.test(t)) {
+    const exact = new Date(String(text).trim());
+    if (!isNaN(exact)) return exact;
+  }
 
   // "in N minutes/hours" — great for watching the pipeline fire in a demo
   const rel = t.match(/\bin\s+(\d+)\s*(minute|min|hour|hr)s?\b/);
@@ -928,6 +936,9 @@ function makeHandlers(base = dt.now(), employeeId) {
       if (clash) {
         return { ok: false, content: `That time clashes with an existing booking (${clash.customer_name}, ${formatWhen(clash.startsAt)}). Offer a different time — do NOT confirm this one.` };
       }
+      if (await calendarSync.clash(when.toISOString(), duration)) {
+        return { ok: false, content: `That time is busy in the owner's Google Calendar. Offer a different time — do NOT confirm this one, and don't guess what the busy event is.` };
+      }
       const record = {
         id: store.newId("appt"),
         customer_name: input.customer_name,
@@ -944,7 +955,8 @@ function makeHandlers(base = dt.now(), employeeId) {
       store.logActivity("appointment", `Appointment booked: ${record.customer_name} — ${record.service}, ${formatWhen(record.startsAt)}`, record.id);
       events.emit("appointment.booked", { appointmentId: record.id, summary: `${record.service} for ${record.customer_name}` });
       await charge.run("booking.create", { refId: record.id }, async () => record);
-      return { ok: true, content: `Booked ${record.customer_name} — ${record.service} on ${formatWhen(record.startsAt)} (${record.id}).`, action: { type: "appointment", record } };
+      const inGoogle = await calendarSync.push(record);
+      return { ok: true, content: `Booked ${record.customer_name} — ${record.service} on ${formatWhen(record.startsAt)} (${record.id}).${inGoogle ? " Also added to the owner's Google Calendar." : ""}`, action: { type: "appointment", record } };
     },
 
     update_post(input) {

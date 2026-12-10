@@ -6004,50 +6004,6 @@
     },
   };
 
-  HL.pages.phone = {
-    title: "AI Phone",
-    render: function () {
-      return HL.api("/api/knowledge").then(function (kb) {
-        var root = HL.el("div");
-        root.appendChild(HL.setupNote("<b>Phone line not connected yet</b> — needs Twilio. The receptionist brain already works in chat."));
-        var grid = HL.el("div", "grid cols-2");
-
-        var what = HL.panel("What Harper will do on calls", "");
-        var wb = HL.el("div", "panel-body");
-        ["Answer with your greeting, 24/7", "Answer questions from the knowledge base", "Book, reschedule and cancel appointments (clash-checked)", "Take messages and alert you", "Transfer to a human on request", "Log every call with a transcript and summary"].forEach(function (c) {
-          var r = HL.el("div");
-          r.style.cssText = "display:flex;gap:8px;padding:5px 0;font-size:13.5px;color:var(--muted)";
-          r.innerHTML = "<span style='color:var(--ok)'>✓</span>" + HL.esc(c);
-          wb.appendChild(r);
-        });
-        what.appendChild(wb);
-        grid.appendChild(what);
-
-        var conf = HL.panel("Receptionist settings", "Takes effect the moment the line connects");
-        var cb = HL.el("div", "panel-body");
-        var rec = kb.receptionist || {};
-        var name = HL.input("Receptionist name", rec.name || "Harper");
-        var greeting = HL.input("Greeting", rec.greeting || "Thanks for calling — how can I help?");
-        var transfer = HL.input("Transfer calls to (your mobile)", rec.transfer || "");
-        var canBook = HL.select([{ value: "yes", label: "Yes — book directly (clash-checked)" }, { value: "confirm", label: "Pencil in, I confirm" }], rec.canBook || "yes");
-        cb.appendChild(HL.field("Name", name));
-        cb.appendChild(HL.field("Greeting", greeting));
-        cb.appendChild(HL.field("Transfer number", transfer));
-        cb.appendChild(HL.field("Booking permission", canBook));
-        var save = HL.el("button", "btn", "Save settings");
-        save.addEventListener("click", function () {
-          HL.post("/api/knowledge", { receptionist: { name: name.value, greeting: greeting.value, transfer: transfer.value, canBook: canBook.value } }, "PUT")
-            .then(function () { HL.toast("Saved — ready for when the line connects"); });
-        });
-        cb.appendChild(save);
-        conf.appendChild(cb);
-        grid.appendChild(conf);
-        root.appendChild(grid);
-        return root;
-      });
-    },
-  };
-
   HL.pages.billing = {
     title: "Billing",
     // Built from /api/billing/catalog and /api/credits rather than a list
