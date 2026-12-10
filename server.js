@@ -79,6 +79,24 @@ app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "
    exact and the dashboard's own hosts are carved out first: serving one
    business's site on another business's domain is the worst wrong there is.
    Runs before static/auth so a customer domain can never reach the app. */
+/* The marketing site has carried a full header set for a while and the app —
+   the half with the login form on it — carried none. A login page with no
+   X-Frame-Options can be framed and clicked through by a page the user
+   cannot see, which is the whole of clickjacking.
+
+   These five are safe on any response, so they go on everything, customer
+   sites included. The CSP is further down and deliberately does NOT cover
+   customer sites: their HTML is built from whatever the customer put in it
+   and I cannot test what a strict policy would break. */
+app.use((req, res, next) => {
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
+
 const domains = require("./src/domains");
 app.use((req, res, next) => {
   const dashHosts = [
@@ -90,6 +108,27 @@ app.use((req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD") return res.status(404).end();
   if (req.path !== "/" && req.path !== "/index.html") return res.status(404).send("Not found");
   serveBuiltSite(acct, res);
+});
+
+/* Only the dashboard reaches this line; customer sites were served and
+   returned above. 'unsafe-inline' is honest rather than ideal — app.html and
+   login.html both carry inline <script>, and a policy that silently breaks
+   the login is worse than one that admits what it allows. */
+app.use((req, res, next) => {
+  res.setHeader("Content-Security-Policy", [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline'",
+    "connect-src 'self' https://harperlinks.com https://www.harperlinks.com",
+    "form-action 'self'",
+    "upgrade-insecure-requests",
+  ].join("; "));
+  next();
 });
 
 app.use(express.json({ limit: "1mb" }));
