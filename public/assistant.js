@@ -825,9 +825,9 @@
       website: "web",              // Indi
       analytics: "manager",        // Darcy
       automations: "manager",
-      overview: "manager",
-      employees: "manager",
       health: "manager",
+      // Home and AI Team are the whole team's pages, so the house
+      // HarperLinks robot greets you there rather than one specialist.
       inbox: "support",            // Riley
       phone: "receptionist",
     };

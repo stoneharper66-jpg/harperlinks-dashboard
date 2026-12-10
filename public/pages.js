@@ -5771,20 +5771,47 @@
         var ppb = HL.el("div", "panel-body");
         var pfGrid = HL.el("div", "set-grid");
         var PF = [];
+        var DESC = {
+          name: "Shown on your website, posts and every message your team sends.",
+          businessType: "Helps your team write like someone in your trade.",
+          email: "Where customers can reach you. Quoted on your website.",
+          phone: "Quoted on your website and in replies.",
+          address: "Your shop or office, if customers visit.",
+          location: "Where you work — used for local posts and search.",
+          tagline: "One short line about what makes you different.",
+          services: "Separate with commas. Your team only offers what's here.",
+          timezone: "Opening hours, bookings and reminders all use this.",
+          audience: "Who your customers really are, in a sentence or two.",
+          tone: "How your team should sound when writing as you.",
+        };
+        function pfRow(key, label, el) {
+          var r = HL.el("div", "sf-row" + (el.tagName === "TEXTAREA" ? " tall" : ""));
+          var l = HL.el("div", "sf-l");
+          var t = HL.el("div", "sf-t");
+          t.appendChild(HL.el("label", null, label));
+          var badge = HL.el("span", "sf-badge", "Changed");
+          t.appendChild(badge);
+          l.appendChild(t);
+          if (DESC[key]) l.appendChild(HL.el("p", null, DESC[key]));
+          r.appendChild(l);
+          var c = HL.el("div", "sf-c");
+          c.appendChild(el);
+          r.appendChild(c);
+          pfGrid.appendChild(r);
+          return badge;
+        }
         function pfField(key, label, hint, kind, list) {
-          var w = HL.el("div", "fld" + (kind === "area" ? " wide" : ""));
-          w.appendChild(HL.el("label", "fld-l", label));
           var el = kind === "area" ? document.createElement("textarea") : document.createElement("input");
           if (kind === "area") el.rows = 3;
           if (kind === "email") el.type = "email";
           if (kind === "tel") el.type = "tel";
           el.className = "input";
           if (hint) el.placeholder = hint;
-          w.appendChild(el);
-          pfGrid.appendChild(w);
-          PF.push({ key: key, el: el, list: !!list });
+          var badge = pfRow(key, label, el);
+          PF.push({ key: key, el: el, list: !!list, badge: badge });
           return el;
         }
+        pfGrid.className = "sf-card";
 
         pfField("name", "Business name", "Rosie's Florist");
         pfField("businessType", "Industry", "Florist");
@@ -5795,11 +5822,6 @@
         pfField("tagline", "Tagline", "Flowers that say it properly");
         pfField("services", "Products and services", "bouquets, weddings, delivery", "text", true);
 
-        // Timezone: a real <select> of IANA zones, defaulted from the
-        // browser, because a free-text field here would quietly break every
-        // booking rule that reads it.
-        var tzWrap = HL.el("div", "fld");
-        tzWrap.appendChild(HL.el("label", "fld-l", "Timezone"));
         var TZ = ["Australia/Perth", "Australia/Adelaide", "Australia/Darwin", "Australia/Brisbane",
           "Australia/Sydney", "Australia/Melbourne", "Australia/Hobart", "Pacific/Auckland",
           "Europe/London", "America/New_York", "America/Los_Angeles", "UTC"];
@@ -5808,19 +5830,34 @@
         if (guess && TZ.indexOf(guess) < 0) TZ.unshift(guess);
         var tzSel = HL.select(TZ.map(function (z) { return { value: z, label: z.replace(/_/g, " ") }; }), guess);
         tzSel.className = "select";
-        tzWrap.appendChild(tzSel);
-        tzWrap.appendChild(HL.el("span", "fine", "Opening hours, bookings and reminders all read this. Without it, times mean whatever the server thinks."));
-        pfGrid.appendChild(tzWrap);
-        PF.push({ key: "timezone", el: tzSel });
+        PF.push({ key: "timezone", el: tzSel, badge: pfRow("timezone", "Timezone", tzSel) });
 
         pfField("audience", "Who you sell to", "who your customers actually are", "area");
         pfField("tone", "How you sound", "warm, plain-spoken, never salesy", "area");
         ppb.appendChild(pfGrid);
 
-        var pfBar = HL.el("div", "set-bar");
+        /* sticky save bar: sits at the foot of the card, sticks to the
+           bottom of the screen while there's something unsaved */
+        var pfBar = HL.el("div", "sf-bar");
+        var pfDirty = HL.el("span", "sf-bar-t", "All changes saved");
+        var pfCancel = HL.el("button", "btn ghost", "Cancel");
         var pfSave = HL.el("button", "btn", "Save changes");
-        var pfDirty = HL.el("span", "fine");
-        function pfMarkDirty() { pfDirty.textContent = "Unsaved changes"; pfDirty.className = "fine warnline"; }
+        var orig = {};
+        function pfMarkDirty() {
+          var n = 0;
+          PF.forEach(function (f) {
+            var ch = (f.el.value || "") !== (orig[f.key] || "");
+            f.badge.classList.toggle("on", ch);
+            if (ch) n++;
+          });
+          pfBar.classList.toggle("dirty", n > 0);
+          pfDirty.textContent = n ? n + " unsaved change" + (n > 1 ? "s" : "") + " in Business profile" : "All changes saved";
+          pfCancel.disabled = pfSave.disabled = !n;
+        }
+        pfCancel.addEventListener("click", function () {
+          PF.forEach(function (f) { f.el.value = orig[f.key] || ""; });
+          pfMarkDirty();
+        });
         pfSave.addEventListener("click", function () {
           var b = {};
           PF.forEach(function (f) {
@@ -5830,13 +5867,14 @@
           if (!b.name) return HL.toast("A business name is needed", true);
           pfSave.disabled = true; pfSave.textContent = "Saving…";
           HL.post("/api/profile", b, "PUT").then(function () {
-            pfDirty.textContent = "Saved"; pfDirty.className = "fine";
+            PF.forEach(function (f) { orig[f.key] = f.el.value; });
             HL.toast("Business profile saved");
           }).catch(function (e) { HL.toast(e.message || "Couldn't save", true); })
-            .then(function () { pfSave.disabled = false; pfSave.textContent = "Save changes"; });
+            .then(function () { pfSave.textContent = "Save changes"; pfMarkDirty(); });
         });
-        pfBar.appendChild(pfSave);
         pfBar.appendChild(pfDirty);
+        pfBar.appendChild(pfCancel);
+        pfBar.appendChild(pfSave);
         ppb.appendChild(pfBar);
         pp.appendChild(ppb);
         root.appendChild(pp);
@@ -5847,7 +5885,8 @@
             if (v == null || v === "") return;
             f.el.value = Array.isArray(v) ? v.join(", ") : v;
           });
-          PF.forEach(function (f) { f.el.addEventListener("input", pfMarkDirty); f.el.addEventListener("change", pfMarkDirty); });
+          PF.forEach(function (f) { orig[f.key] = f.el.value; f.el.addEventListener("input", pfMarkDirty); f.el.addEventListener("change", pfMarkDirty); });
+          pfMarkDirty();
         }).catch(function () {});
 
         tp.dataset.sec = "people";
@@ -6184,7 +6223,7 @@
           if (el.dataset && el.dataset.sec) { byTag[el.dataset.sec] = el; el.remove(); }
         });
 
-        var shell = HL.el("div", "set-shell");
+        var shell = HL.el("div", "set-shell sf-tabs");
         var nav = HL.el("nav", "set-nav");
         var body = HL.el("div", "set-body");
         shell.appendChild(nav);

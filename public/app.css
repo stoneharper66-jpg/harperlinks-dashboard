@@ -7938,3 +7938,45 @@ body.hl-touring .hl-fab:hover{opacity:1}
 .wview.is-empty.dev-tablet .we-mock{width:min(300px,70%)}
 .wview.dev-tablet .wsite-card{flex:none;width:var(--sw);height:100%;margin:0 auto;box-sizing:border-box;padding:0 24px;position:relative;z-index:1}
 .wst-prev .wview.dev-tablet,.wst-prev .wview.is-empty.dev-tablet{--ph:calc(100vh - 210px);height:auto}
+
+/* ================= Settings — tabbed form with sticky save bar ================= */
+.set-shell.sf-tabs{display:block!important;max-width:880px;margin:0 auto}
+.sf-tabs .set-nav{position:sticky;top:0;z-index:5;display:flex!important;flex-direction:row!important;flex-wrap:nowrap;gap:4px;overflow-x:auto;
+  padding:6px;margin:0 0 20px;background:#fff;border:1px solid var(--border,#E6E3DC);border-radius:14px;width:auto!important;scrollbar-width:none}
+.sf-tabs .set-nav::-webkit-scrollbar{display:none}
+.sf-tabs .set-nav-h{display:none}
+.sf-tabs .set-nav-i{flex:none;white-space:nowrap;border-radius:9px;padding:8px 14px;font-size:14px;margin:0;width:auto;background:none;border:0}
+.sf-tabs .set-nav-i:hover{background:#F5F3EE}
+.sf-tabs .set-nav-i.on{background:#1A1A1A;color:#fff}
+.sf-tabs .set-body{width:100%}
+.sf-card{display:block!important;border:1px solid var(--border,#E6E3DC);border-radius:16px;background:#fff;overflow:hidden}
+.sf-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:center;padding:16px 20px}
+.sf-row.tall{align-items:start}
+.sf-row + .sf-row{border-top:1px solid #F0EDE6}
+.sf-t{display:flex;align-items:center;gap:8px}
+.sf-t label{font-size:14.5px;font-weight:600}
+.sf-l p{margin:3px 0 0;font-size:13px;color:var(--muted,#6B675E);line-height:1.45}
+.sf-badge{display:none;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:#EAF1FD;color:#2E5BC2}
+.sf-badge.on{display:inline-block;animation:wstPop .2s ease}
+.sf-c .input,.sf-c .select,.sf-c textarea{width:100%;box-sizing:border-box}
+.sf-bar{position:sticky;bottom:12px;z-index:6;display:flex;align-items:center;gap:8px;margin-top:14px;padding:10px 12px 10px 18px;
+  border:1px solid var(--border,#E6E3DC);border-radius:14px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);transition:box-shadow .2s,border-color .2s}
+.sf-bar-t{flex:1;font-size:13.5px;color:var(--muted,#6B675E)}
+.sf-bar.dirty{border-color:#1A1A1A;box-shadow:0 14px 34px -16px rgba(20,20,20,.35)}
+.sf-bar.dirty .sf-bar-t{color:#1A1A1A;font-weight:500}
+.sf-bar .btn:disabled{opacity:.4;cursor:default}
+@media (max-width:700px){
+  .sf-row{grid-template-columns:1fr;gap:8px;padding:14px 16px}
+  .sf-bar{flex-wrap:wrap}.sf-bar-t{flex-basis:100%}
+}
+.sf-tabs .set-nav{height:auto!important;min-height:0!important;max-height:none!important;align-items:center!important;align-self:auto!important}
+.sf-tabs .set-nav::before,.sf-tabs .set-nav::after,.sf-tabs .set-nav-i::before,.sf-tabs .set-nav-i::after{display:none!important}
+.sf-tabs .set-nav-i{height:auto!important;min-height:0!important;line-height:1.2}
+.sf-tabs .set-pane > .panel{border:0;background:none;box-shadow:none;padding:0}
+.sf-tabs .set-pane > .panel > .panel-head{padding:0 4px 12px}
+.sf-tabs .set-pane > .panel > .panel-body{padding:0}
+.sf-tabs .set-nav{position:static!important}
+.set-shell.sf-tabs,.sf-tabs .set-body,.sf-tabs .set-pane,.sf-tabs .set-pane>.panel,.sf-tabs .panel-body{min-width:0;max-width:100%;width:auto;box-sizing:border-box}
+.sf-row>*{min-width:0}
+@media (max-width:700px){.sf-tabs .set-pane>.panel{margin:0}.set-shell.sf-tabs{width:100%}}
+.sf-tabs .set-pane,.sf-tabs .set-body,.sf-tabs .set-pane>.panel,.sf-tabs .panel-body,.set-page{overflow:visible!important}
