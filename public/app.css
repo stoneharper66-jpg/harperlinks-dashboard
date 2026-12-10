@@ -7646,3 +7646,16 @@ body.hl-touring .hl-fab:hover{opacity:1}
 .wview.dev-phone .wsite-card p{max-width:270px;margin-left:auto;margin-right:auto}
 .wview.dev-phone .wsite-card h3{font-size:17px}
 .wview.dev-tablet .wsite-card p{max-width:520px;margin-left:auto;margin-right:auto}
+
+/* ---- phone & tablet fit ---- */
+.set-grid .input,.set-grid input,.set-grid select,.set-grid textarea{box-sizing:border-box;max-width:100%}
+@media (max-width:900px){
+  .set-shell{grid-template-columns:minmax(0,1fr);gap:16px;padding-right:0}
+  .set-shell > :first-child{position:static}
+}
+@media (max-width:600px){
+  #topDate{display:none}
+  .set-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+#logoutBtn{white-space:nowrap}
+@media (max-width:600px){ #userChip{display:none} }
