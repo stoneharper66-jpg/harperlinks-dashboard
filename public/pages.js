@@ -1158,131 +1158,108 @@
     x.addEventListener("click", close);
     sheet.appendChild(x);
 
-    /* who */
-    var head = HL.el("div", "mc-head");
-    var face = HL.el("span", "mc-face");
+    /* Simple sheet: who + switch, how much freedom, hours, what they do,
+       one line if something needs you, and two buttons that go somewhere. */
+    sheet.classList.add("mc2");
+    sheet.dataset.who = e.id;
+    var SHORT = { assisted: "Ask me first", supervised: "Routine alone", autonomous: "Fully alone" };
+
+    var head = HL.el("div", "mc2-head");
+    var face = HL.el("span", "mc2-face");
     face.innerHTML = HL.botFace(e.id);
     head.appendChild(face);
-    var who = HL.el("div", "mc-who");
+    var who = HL.el("div", "mc2-who");
     who.appendChild(HL.el("b", null, e.name));
-    who.appendChild(HL.el("span", null, e.role));
+    var roleLine = HL.el("span");
+    who.appendChild(roleLine);
     head.appendChild(who);
-    var pill = HL.el("span", "hx-state", stateWord(e));
-    head.appendChild(pill);
-    sheet.appendChild(head);
-
-    sheet.appendChild(HL.el("p", "mc-desc", e.description));
-
-    /* on/off */
-    var onRow = HL.el("div", "mc-row");
-    var onT = HL.el("div", "mc-row-t");
-    var onB = HL.el("b");
-    var onS = HL.el("span");
-    // Describes the state it is in, not the one it isn't — the first draft
-    // said "Paused, …" on an employee that was plainly switched on.
-    function paintOnRow() {
-      if (!e.ready) {
-        onB.textContent = "Can't start yet";
-        onS.textContent = "Needs " + (e.needs || [])[0] + ".";
-        return;
-      }
-      onB.textContent = e.enabled ? "Switched on" : "Paused";
-      onS.textContent = e.enabled
-        ? e.name + " can act, within the limits below."
-        : e.name + " still answers questions, but takes no action.";
-    }
-    paintOnRow();
-    onT.appendChild(onB);
-    onT.appendChild(onS);
-    onRow.appendChild(onT);
+    var pill = HL.el("span", "hx-state");   // kept for state updates, hidden
     var sw = HL.switchEl(e.enabled, function (isOn) {
       HL.post("/api/employees/" + e.id, { enabled: isOn }, "PATCH")
         .then(function () {
           e.enabled = isOn;
-          pill.textContent = stateWord(e);
           sheet.dataset.state = teamState(e);
-          paintOnRow();
-          paintModes();
-          HL.toast(e.name + (isOn ? " is on duty" : " paused"));
+          paint();
+          HL.toast(e.name + (isOn ? " is on" : " is paused"));
           if (onChanged) onChanged();
         })
         .catch(function (err) { HL.toast(err.message, true); });
     });
-    if (!e.ready) {
-      sw.classList.add("is-locked");
-      var si = sw.querySelector("input");
-      if (si) si.disabled = true;
-    }
-    onRow.appendChild(sw);
-    sheet.appendChild(onRow);
+    if (!e.ready) { sw.classList.add("is-locked"); var si = sw.querySelector("input"); if (si) si.disabled = true; }
+    head.appendChild(sw);
+    sheet.appendChild(head);
 
-    /* autonomy — the three real levels, saving straight away */
-    var modeWrap = HL.el("div", "mc-modes");
-    sheet.appendChild(HL.el("div", "mc-label", "How much it decides alone"));
-    sheet.appendChild(modeWrap);
-    function paintModes() {
-      modeWrap.innerHTML = "";
+    sheet.appendChild(HL.el("p", "mc2-desc", e.description));
+
+    // freedom
+    var fr = HL.el("div", "mc2-sec");
+    fr.appendChild(HL.el("div", "mc2-h", "How much can " + e.name + " do alone?"));
+    var seg = HL.el("div", "mc2-seg");
+    var segNote = HL.el("p", "mc2-note");
+    fr.appendChild(seg); fr.appendChild(segNote);
+    sheet.appendChild(fr);
+
+    // hours
+    var hr = HL.el("div", "mc2-line");
+    hr.innerHTML = '<span class="mc2-k">Works</span><b>' + HL.esc(e.scheduleLabel || "Always on") + "</b>" +
+      (e.onDuty === false && e.nextOnDutyLabel ? '<em>back ' + HL.esc(e.nextOnDutyLabel) + "</em>" : "");
+    var hrGo = HL.el("button", "mc2-link", "Change");
+    hrGo.type = "button";
+    hrGo.addEventListener("click", function () { close(); location.hash = "#/workflows?emp=" + e.id; });
+    hr.appendChild(hrGo);
+    sheet.appendChild(hr);
+
+    // one thing that needs you, if any
+    var issue = health && (health.checks || []).filter(function (c) { return c.tone === "bad" || c.tone === "warn"; })[0];
+    if (!e.ready) issue = { label: "Needs setting up", detail: "Needs " + (e.needs || [])[0] + "." };
+    if (issue) {
+      var iw = HL.el("div", "mc2-issue");
+      iw.innerHTML = "<b>" + HL.esc(issue.label) + "</b><span>" + HL.esc(issue.detail || "") + "</span>";
+      sheet.appendChild(iw);
+    }
+
+    function paint() {
+      roleLine.textContent = e.role + " · " + stateWord(e);
+      seg.innerHTML = "";
       LEVELS.forEach(function (lv) {
-        var b = HL.el("button", "mc-mode" + (e.mode === lv.id ? " on" : ""));
+        var b = HL.el("button", "mc2-opt" + (e.mode === lv.id ? " on" : ""), SHORT[lv.id] || lv.name);
         b.type = "button";
         b.disabled = !e.enabled || !e.ready;
-        b.appendChild(HL.el("b", null, lv.name));
-        b.appendChild(HL.el("span", null, lv.blurb));
         b.addEventListener("click", function () {
           if (e.mode === lv.id) return;
           var prev = e.mode;
-          e.mode = lv.id;
-          paintModes();
+          e.mode = lv.id; paint();
           HL.post("/api/employees/" + e.id, { mode: lv.id }, "PATCH")
-            .then(function () {
-              HL.toast(e.name + " set to " + lv.name);
-              if (onChanged) onChanged();
-            })
-            .catch(function (err) { e.mode = prev; paintModes(); HL.toast(err.message, true); });
+            .then(function () { HL.toast(e.name + ": " + (SHORT[lv.id] || lv.name)); if (onChanged) onChanged(); })
+            .catch(function (err) { e.mode = prev; paint(); HL.toast(err.message, true); });
         });
-        modeWrap.appendChild(b);
+        seg.appendChild(b);
       });
+      var cur = LEVELS.filter(function (l) { return l.id === e.mode; })[0];
+      segNote.textContent = !e.enabled ? "Switch " + e.name + " on to choose." : (cur ? cur.blurb : "");
     }
-    paintModes();
+    paint();
 
-    /* hours — read from the stored schedule the guard enforces */
-    var hrs = HL.el("div", "mc-row");
-    var hrsT = HL.el("div", "mc-row-t");
-    hrsT.appendChild(HL.el("b", null, e.scheduleLabel || "Always on"));
-    hrsT.appendChild(HL.el("span", null, e.onDuty === false && e.nextOnDutyLabel
-      ? "Off shift — back " + e.nextOnDutyLabel + "."
-      : "Working hours. Outside them the server refuses anything it tries."));
-    hrs.appendChild(hrsT);
-    sheet.appendChild(HL.el("div", "mc-label", "When it works"));
-    sheet.appendChild(hrs);
-
-    /* the five checks */
-    if (health && (health.checks || []).length) {
-      var cl = HL.el("div", "mc-label mc-label-row");
-      cl.appendChild(HL.el("span", null, "How it's doing"));
-      cl.appendChild(HL.el("b", "mc-tally" + (health.needsYou ? " needs" : ""),
-        health.ok + " of " + health.total + " clear"));
-      sheet.appendChild(cl);
-      sheet.appendChild(buildChecks(health));
-    }
-
-    /* out */
-    var acts = HL.el("div", "mc-acts");
+    // buttons that go somewhere
+    var acts = HL.el("div", "mc2-acts");
     if (!e.ready) {
       var fix = HL.el("button", "btn", "Set up " + e.name);
       fix.type = "button";
       fix.addEventListener("click", function () { close(); location.hash = "#/integrations"; });
       acts.appendChild(fix);
     } else {
-      var open = HL.el("button", "btn", "Open workspace");
-      open.type = "button";
-      open.addEventListener("click", function () { close(); location.hash = "#/employee?emp=" + e.id; });
-      acts.appendChild(open);
+      var ask = HL.el("button", "btn mc2-ask", "Ask " + e.name + " something");
+      ask.type = "button";
+      ask.addEventListener("click", function () {
+        close();
+        setTimeout(function () { if (HL.openAssistant) HL.openAssistant(e.name + ", "); }, 200);
+      });
+      acts.appendChild(ask);
     }
-    var flows = HL.el("button", "btn ghost", "Hours & automations");
-    flows.type = "button";
-    flows.addEventListener("click", function () { close(); location.hash = "#/workflows?emp=" + e.id; });
-    acts.appendChild(flows);
+    var work = HL.el("button", "btn ghost", "See their work");
+    work.type = "button";
+    work.addEventListener("click", function () { close(); location.hash = "#/employee?emp=" + e.id; });
+    acts.appendChild(work);
     sheet.appendChild(acts);
 
     sheet.dataset.state = teamState(e);
@@ -1518,7 +1495,7 @@
   }
 
   HL.pages.workflows = {
-    title: "Workflows & hours",
+    title: "Hours",
     render: function () {
       var q = new URLSearchParams((location.hash.split("?")[1] || ""));
       var id = q.get("emp") || "social";
@@ -1537,6 +1514,7 @@
         (opts.triggers || []).forEach(function (t) { triggerLabel[t.id] = t.label; });
 
         var root = HL.el("div", "wf");
+        root.dataset.who = id;
 
         var back = HL.el("button", "wf-back", "← Back to the team");
         back.type = "button";
@@ -1575,12 +1553,9 @@
         if (!mine.length) {
           var none = HL.el("div", "empty-note");
           if (!isStaffed(e.id, staff)) {
-            none.appendChild(HL.el("b", null, "No automated step runs as " + e.name));
+            none.appendChild(HL.el("b", null, e.name + " works when you ask"));
             none.appendChild(HL.el("p", null,
-              "In this build the automation engine performs steps as Sage and Flynn only — drafting content " +
-              "and working leads. " + e.name + " does real work, but it happens when you ask, in chat, " +
-              "rather than on a trigger. Nothing here is waiting to be switched on; the steps simply " +
-              "don't exist yet."));
+              "Automations run as Sage and Flynn for now. Ask " + e.name + " anything in chat."));
           } else {
             none.appendChild(HL.el("b", null, "Nothing scheduled for " + e.name + " yet"));
             none.appendChild(HL.el("p", null,
@@ -1659,7 +1634,7 @@
         /* ---- when they work ---- */
         var hoursSec = HL.el("section", "dash-sec");
         hoursSec.appendChild(sectionHead("When " + e.name + " works",
-          "Outside these hours " + e.name + " won't act — but can still look things up and answer you."));
+          "Outside these hours " + e.name + " won't do anything on their own — automations wait until they're back. You can still ask for anything in chat."));
 
         var saved = e.schedule || null;
         var grid = gridFromSchedule(saved);
@@ -1790,6 +1765,8 @@
           var dirty = !sameSchedule(next, saved);
           saveBtn.disabled = !dirty;
           resetBtn.disabled = !dirty;
+          if (dirty) HL.unsaved.set("hours", { el: root, save: function () { saveBtn.click(); }, cancel: function () { resetBtn.click(); } });
+          else HL.unsaved.clear("hours");
           dirtyNote.textContent = dirty ? "Unsaved changes" : "";
         }
 
@@ -1913,6 +1890,7 @@
       return HL.api("/api/employees").then(function (emps) {
         var e = emps.find(function (x) { return x.id === id; }) || emps[0];
         var root = HL.el("div", "emp-office");
+        root.dataset.who = id;
 
         // What this build genuinely doesn't record. Collected as the page
         // fills and said once, quietly, at the bottom — rather than as three
@@ -2031,9 +2009,11 @@
            is the autonomy ceiling in src/guard.js, set by the picker higher
            up this page — so a skill can be ticked and still be refused, and
            the level headings say exactly when. */
-        var permSec = HL.el("section", "dash-sec");
-        permSec.appendChild(sectionHead("What " + e.name + " can do",
-          "Tick what they're allowed to use. Enforced on the server before anything runs."));
+        // The full skill list is a power-user tool: folded away by default.
+        var permSec = HL.el("details", "dash-sec emp-adv");
+        var permSum = HL.el("summary", null);
+        permSum.innerHTML = "<b>Fine-tune what " + HL.esc(e.name) + " can do</b><span>Advanced · tick individual skills on or off</span>";
+        permSec.appendChild(permSum);
         var permBox = HL.el("div");
         permBox.appendChild(HL.el("div", "sk-line"));
         permSec.appendChild(permBox);

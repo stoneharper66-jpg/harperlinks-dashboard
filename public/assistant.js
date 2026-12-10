@@ -1278,6 +1278,11 @@
     /* Other parts of the app (the setup checklist) hand the assistant a
        question as if the owner had typed it: open the panel, send it. */
     var askExtra = null;
+    HL.openAssistant = function (prefill) {
+      if (!panel.classList.contains("open")) toggle();
+      if (prefill != null) input.value = prefill;
+      setTimeout(function () { input.focus(); try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {} }, 60);
+    };
     HL.askAssistant = function (text, extra) {
       if (!panel.classList.contains("open")) toggle();
       if (busy) return;

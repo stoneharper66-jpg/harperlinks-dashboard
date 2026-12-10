@@ -66,6 +66,13 @@ async function runAction(action, event, payload, workflow) {
       store.logActivity("automation", `Workflow "${workflow.name}" skipped "${action.type}" — ${emp.name} (${emp.role}) is switched off`);
       return { ok: false, error: `${emp.name} is switched off` };
     }
+    // Working hours are a real fence for automations too: a teammate who is
+    // off shift doesn't do their step until they're back on.
+    const v = require("./guard").verdict(staffId, "prepare");
+    if (!v.ok && v.why === "offhours") {
+      store.logActivity("automation", `Workflow "${workflow.name}" skipped "${action.type}" — ${emp.name} is outside their working hours`);
+      return { ok: false, error: `${emp.name} is outside their working hours` };
+    }
   }
   const actionType = String(action.type || "").startsWith("send_webhook") ? "send_webhook" : action.type;
   switch (actionType) {
