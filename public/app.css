@@ -8221,3 +8221,22 @@ body.mc-open #hlFab,body.mc-open .bot-save{display:none!important}
 .wf[data-who] .empty-note{border:1px solid #ECE9E1!important;border-style:solid!important;background:#fff!important;padding:18px 20px!important}
 .wf[data-who] .empty-note p{margin:4px 0 0;color:#6B675E;font-size:13.5px}
 .wf[data-who] .tt-actions{display:none!important}
+/* popup: two quiet links side by side */
+.mc2-links{display:flex;justify-content:center;gap:4px;flex-wrap:wrap}
+.mc2-links .btn{flex:none!important}
+/* hours templates */
+.tt-tools{flex-direction:column;align-items:stretch!important;gap:14px}
+.tt-presets{display:flex;flex-direction:column;gap:10px;width:100%}
+.tt-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tt-chip{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:1px solid #E6E3DC;background:#fff;border-radius:12px;padding:8px 12px;font:inherit;cursor:pointer;text-align:left;transition:border-color .15s,background .15s}
+.tt-chip span{font-size:13px;font-weight:600}
+.tt-chip small{font-size:11.5px;color:#9A968B}
+.tt-chip:hover{border-color:color-mix(in srgb,var(--rc,#3E7BEA) 45%,#E6E3DC)}
+.tt-chip.on{border-color:var(--rc,#3E7BEA);background:color-mix(in srgb,var(--rc,#3E7BEA) 8%,#fff);box-shadow:inset 0 0 0 1px var(--rc,#3E7BEA)}
+.tt-chip.mine{padding-right:28px;background:color-mix(in srgb,var(--rc,#3E7BEA) 5%,#fff)}
+.tt-chip-x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;color:#8E897C}
+.tt-chip-x:hover{background:#F1EEE7;color:#1A1A1A}
+.tt-mine-l{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#9A968B;margin-right:4px}
+.tt-chip.tt-save{border-style:dashed;color:color-mix(in srgb,var(--rc,#3E7BEA) 80%,#1A1A1A);font-size:13px;font-weight:500;padding:9px 12px}
+.tt-h{font-size:10.5px!important;white-space:nowrap}
+body[data-page] .tt-presets .tt-chip.on{background:color-mix(in srgb,var(--rc,#3E7BEA) 8%,#fff)!important;color:#1A1A1A!important;border-color:var(--rc,#3E7BEA)!important}

@@ -1671,6 +1671,35 @@ app.post("/api/reset", (req, res) => {
 // ---- memory -----------------------------------------------------------------
 // Everything the AI has saved, visible and deletable by the owner. A memory
 // the owner can't see is a memory they can't correct.
+/* Saved hour templates — the owner's own presets for the Hours grid. */
+app.get("/api/hour-templates", (_req, res) => {
+  res.json({ ok: true, items: store.getCol("hourTemplates", []) });
+});
+app.post("/api/hour-templates", (req, res) => {
+  const { name, schedule } = req.body || {};
+  const nm = String(name || "").trim().slice(0, 40);
+  if (!nm) return res.status(400).json({ error: "Give the template a name." });
+  if (!schedule || typeof schedule !== "object" || typeof schedule.days !== "object") return res.status(400).json({ error: "That template has no hours in it." });
+  const days = {};
+  for (const d of ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]) {
+    const spans = Array.isArray(schedule.days[d]) ? schedule.days[d] : [];
+    const ok = spans.filter((p) => Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && p[0] >= 0 && p[1] <= 24 && p[0] < p[1]);
+    if (ok.length) days[d] = ok;
+  }
+  const items = store.getCol("hourTemplates", []).filter((t) => t.name.toLowerCase() !== nm.toLowerCase());
+  const t = { id: store.newId("ht"), name: nm, schedule: { days }, createdAt: new Date().toISOString() };
+  items.push(t);
+  store.saveCol("hourTemplates", items.slice(-20));
+  res.json({ ok: true, item: t });
+});
+app.delete("/api/hour-templates/:id", (req, res) => {
+  const items = store.getCol("hourTemplates", []);
+  const next = items.filter((t) => t.id !== req.params.id);
+  if (next.length === items.length) return res.status(404).json({ error: "Not found." });
+  store.saveCol("hourTemplates", next);
+  res.json({ ok: true });
+});
+
 app.get("/api/memory", (_req, res) => {
   res.json({ ok: true, items: memory.all(), max: memory.MAX });
 });

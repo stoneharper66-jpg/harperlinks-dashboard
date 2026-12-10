@@ -1210,7 +1210,7 @@
     sheet.appendChild(hr);
 
     // one thing that needs you, if any
-    var issue = health && (health.checks || []).filter(function (c) { return c.tone === "bad" || c.tone === "warn"; })[0];
+    var issue = e.enabled && health && (health.checks || []).filter(function (c) { return c.tone === "bad" || c.tone === "warn"; })[0];
     if (!e.ready) issue = { label: "Needs setting up", detail: "Needs " + (e.needs || [])[0] + "." };
     if (issue) {
       var iw = HL.el("div", "mc2-issue");
@@ -1256,10 +1256,15 @@
       });
       acts.appendChild(ask);
     }
+    var links = HL.el("div", "mc2-links");
     var work = HL.el("button", "btn ghost", "See their work");
     work.type = "button";
     work.addEventListener("click", function () { close(); location.hash = "#/employee?emp=" + e.id; });
-    acts.appendChild(work);
+    var hrsBtn = HL.el("button", "btn ghost", "Set hours · " + (e.scheduleLabel || "Always on"));
+    hrsBtn.type = "button";
+    hrsBtn.addEventListener("click", function () { close(); location.hash = "#/workflows?emp=" + e.id; });
+    links.appendChild(work); links.appendChild(hrsBtn);
+    acts.appendChild(links);
     sheet.appendChild(acts);
 
     sheet.dataset.state = teamState(e);
@@ -1644,18 +1649,66 @@
         var summary = HL.el("div", "tt-summary");
         tools.appendChild(summary);
         var presets = HL.el("div", "tt-presets");
-        [
-          { l: "Always on", fn: function () { return gridFromSchedule(null); } },
-          { l: "Business hours", fn: function () {
-            return gridFromSchedule({ days: { mon: [[9, 17]], tue: [[9, 17]], wed: [[9, 17]], thu: [[9, 17]], fri: [[9, 17]] } });
-          } },
-          { l: "Clear", fn: function () { return gridFromSchedule({ days: {} }); } },
-        ].forEach(function (p) {
-          var b = HL.el("button", "btn ghost sm", p.l);
+        function wk(days, a, b) { var o = {}; days.forEach(function (d) { o[d] = [[a, b]]; }); return { days: o }; }
+        var WEEK = ["mon", "tue", "wed", "thu", "fri"];
+        var BUILTIN = [
+          { l: "Always on", s: null },
+          { l: "Business hours", hint: "Mon–Fri 9am–5pm", s: wk(WEEK, 9, 17) },
+          { l: "Long days", hint: "Mon–Fri 7am–7pm", s: wk(WEEK, 7, 19) },
+          { l: "Shop hours", hint: "Mon–Fri 9–5, Sat 9–1", s: (function () { var x = wk(WEEK, 9, 17); x.days.sat = [[9, 13]]; return x; })() },
+          { l: "Every day", hint: "7 days 8am–8pm", s: wk(DAY_ORDER, 8, 20) },
+          { l: "Evenings", hint: "Every day 5pm–10pm", s: wk(DAY_ORDER, 17, 22) },
+          { l: "Weekends", hint: "Sat–Sun 8am–6pm", s: wk(["sat", "sun"], 8, 18) },
+          { l: "Clear", s: { days: {} } },
+        ];
+        function chip(label, hint, sched, del) {
+          var b = HL.el("button", "tt-chip" + (del ? " mine" : ""));
           b.type = "button";
-          b.addEventListener("click", function () { grid = p.fn(); paintAll(); });
-          presets.appendChild(b);
-        });
+          b.innerHTML = "<span>" + HL.esc(label) + "</span>" + (hint ? "<small>" + HL.esc(hint) + "</small>" : "");
+          b.addEventListener("click", function (ev) {
+            if (ev.target.closest(".tt-chip-x")) return;
+            grid = gridFromSchedule(sched); paintAll();
+            presets.querySelectorAll(".tt-chip").forEach(function (x) { x.classList.toggle("on", x === b); });
+          });
+          if (del) {
+            var x = HL.el("i", "tt-chip-x", "×");
+            x.title = "Delete template";
+            x.addEventListener("click", function () {
+              if (!confirm("Delete the “" + label + "” template?")) return;
+              HL.api("/api/hour-templates/" + del, { method: "DELETE" }).then(drawMine);
+            });
+            b.appendChild(x);
+          }
+          return b;
+        }
+        var builtinRow = HL.el("div", "tt-chips");
+        BUILTIN.forEach(function (p) { builtinRow.appendChild(chip(p.l, p.hint, p.s)); });
+        presets.appendChild(builtinRow);
+        var mineRow = HL.el("div", "tt-chips tt-mine");
+        presets.appendChild(mineRow);
+        function drawMine() {
+          HL.api("/api/hour-templates").then(function (r) {
+            mineRow.innerHTML = "";
+            var items = (r && r.items) || [];
+            if (items.length) mineRow.appendChild(HL.el("span", "tt-mine-l", "Yours"));
+            items.forEach(function (t) { mineRow.appendChild(chip(t.name, null, t.schedule, t.id)); });
+            var save = HL.el("button", "tt-chip tt-save", "+ Save these hours as a template");
+            save.type = "button";
+            save.addEventListener("click", function () {
+              var sched = scheduleFromGrid(grid);
+              if (!sched) sched = gridToAlways();
+              var name = prompt("Name this template (e.g. “Summer hours”)");
+              if (!name || !name.trim()) return;
+              HL.post("/api/hour-templates", { name: name.trim(), schedule: sched && sched.days ? sched : { days: fullWeek() } })
+                .then(function () { HL.toast("Template saved"); drawMine(); })
+                .catch(function (e) { HL.toast(e.message || "Couldn't save that", true); });
+            });
+            mineRow.appendChild(save);
+          }).catch(function () {});
+        }
+        function fullWeek() { var o = {}; DAY_ORDER.forEach(function (d) { o[d] = [[0, 24]]; }); return o; }
+        function gridToAlways() { return { days: fullWeek() }; }
+        drawMine();
         tools.appendChild(presets);
         hoursSec.appendChild(tools);
 
@@ -1664,7 +1717,7 @@
         var headRow = HL.el("div", "tt-row tt-head");
         headRow.appendChild(HL.el("div", "tt-day"));
         for (var h = 0; h < 24; h++) {
-          var hl = HL.el("div", "tt-h", h % 3 === 0 ? String(h) : "");
+          var hl = HL.el("div", "tt-h", h % 3 === 0 ? (h === 0 ? "12am" : h === 12 ? "12pm" : h < 12 ? h + "am" : (h - 12) + "pm") : "");
           headRow.appendChild(hl);
         }
         tt.appendChild(headRow);
@@ -1786,7 +1839,7 @@
               pill.innerHTML = "";
               pill.appendChild(HL.el("i"));
               pill.appendChild(document.createTextNode(s2.label));
-              HL.toast(e.name + "'s hours saved — " + (updated.scheduleLabel || "always on"));
+              HL.toast(e.name + "'s hours saved" + (updated.scheduleLabel ? " — " + updated.scheduleLabel : next ? "" : " — always on"));
             })
             .catch(function (err) {
               saveBtn.disabled = false;
@@ -1992,7 +2045,7 @@
         sbox.appendChild(HL.el("p", null, sline +
           " Outside these hours the server refuses anything " + e.name + " tries to do, so this is a real fence rather than a label."));
         schSec.appendChild(sbox);
-        var schLink = HL.el("button", "btn ghost", "Edit hours & view automations");
+        var schLink = HL.el("button", "btn ghost", "Set hours");
         schLink.type = "button";
         schLink.addEventListener("click", function () { location.hash = "#/workflows?emp=" + e.id; });
         schSec.appendChild(schLink);
