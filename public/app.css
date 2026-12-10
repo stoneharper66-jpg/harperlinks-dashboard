@@ -1359,7 +1359,7 @@ body:has(.work-pill:not([hidden])) .toast-wrap{bottom:76px}
 @media(prefers-reduced-motion:reduce){.work-pill,.work-done,.wscan-line .wsl-bar,.workdot{animation:none!important}}
 
 /* ======================= robot feelings ======================= */
-.px-bot .face-hurt{display:none}
+.face-hurt{display:none}
 .px-bot.hurt .face-normal{display:none}
 .px-bot.hurt .face-hurt{display:block}
 .px-say{position:fixed;left:0;top:0;z-index:1302;pointer-events:none;white-space:nowrap;

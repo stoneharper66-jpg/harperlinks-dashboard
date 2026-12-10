@@ -7,72 +7,6 @@
   var HL = window.HL;
   var POS_KEY = "hl-fab-pos";
 
-  /* The robot, on one 49x50 grid — the same art the website ships, so both
-     products draw the same machine. Rows 0-14 are the crown, 15-49 the head.
-     The eyes are holes in the visor, not painted cells, which is why the
-     face takes the colour of whatever it is sitting on.
-     K ink · C crown (takes the employee's colour) · F face · E eye · . nothing
-
-     F and E are only painted when the robot has to be opaque. The avatars
-     leave them clear, the way the site does, so the face takes the colour of
-     the card behind it; the floating mascot fills them, because it drifts
-     over the page and you would otherwise read the page through its head. */
-  var ART = [
-    ".....................KKKKKKK.....................",
-    ".....................KCCCCCK.....................",
-    "............KKKKK....KCCCCCK....KKKKK............",
-    "............KCCCK....KCCCCCK....KCCCK............",
-    "............KCCCKKKKKKCCCCCKKKKKKCCCK............",
-    "............KCCCCCCCCCCCCCCCCCCCCCCCK............",
-    "............KCCCCCCCCCCCCCCCCCCCCCCCK............",
-    "............KCCCCCCCCCCCCCCCCCCCCCCCK............",
-    "............KCCCCCCCCCCCCCCCCCCCCCCCK............",
-    "............KCCCCCCCCCCCCCCCCCCCCCCCK............",
-    "............KKKKKKKKKKKKKKKKKKKKKKKKK............",
-    ".............KKKKKKKKKKKKKKKKKKKKKKK.............",
-    ".............KCCCCCCCCCCCCCCCCCCCCCK.............",
-    ".............KCCCCCCCCCCCCCCCCCCCCCK.............",
-    ".............KKKKKKKKKKKKKKKKKKKKKKK.............",
-    "............KKKKKKKKKKKKKKKKKKKKKKKKK............",
-    "............KKKKKKKKKKKKKKKKKKKKKKKKK............",
-    "........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK........",
-    "........KKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKK........",
-    "........KKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKK........",
-    "........KKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKK........",
-    "....KKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKKK....",
-    "....KKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKKK....",
-    "....KKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKKK....",
-    "....KKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKKK....",
-    "KKKKKKFFFFFFFKKKKKKKKKKKKKKKKKKKKKKKFFFFFFFKKKKKK",
-    "KKKKKKFFFFFFFKKKKKKKKKKKKKKKKKKKKKKKFFFFFFFKKKKKK",
-    "KKKKKKFFFFKKKKKKKKKKKKKKKKKKKKKKKKKKKKKFFFFKKKKKK",
-    "KKKKKKFFFFKKKKKKKKKKKKKKKKKKKKKKKKKKKKKFFFFKKKKKK",
-    "KKKKKKFFFFKKKKKKKEEKKKKKKKKKKKEEKKKKKKKFFFFKKKKKK",
-    "KKKKKKFFFFKKKKKKEEEEKKKKKKKKKEEEEKKKKKKFFFFKKKKKK",
-    "KKKKKKFFFFKKKKKKEEEEKKKKKKKKKEEEEKKKKKKFFFFKKKKKK",
-    "KKKKKKFFFFKKKKKKEEEEKKKKKKKKKEEEEKKKKKKFFFFKKKKKK",
-    "KKKKKKFFFFKKKKKKEEEEKKKKKKKKKEEEEKKKKKKFFFFKKKKKK",
-    "KKKKKKFFFFKKKKKKKEEKKKKKKKKKKKEEKKKKKKKFFFFKKKKKK",
-    "KKKKKKFFFFKKKKKKKKKKKKKKKKKKKKKKKKKKKKKFFFFKKKKKK",
-    "KKKKKKFFFFKKKKKKKKKKKKKKKKKKKKKKKKKKKKKFFFFKKKKKK",
-    "KKKKKKFFFFFFFKKKKKKKKKKKKKKKKKKKKKKKFFFFFFFKKKKKK",
-    "...KKKFFFFFFFKKKKKKKKKKKKKKKKKKKKKKKFFFFFFFKKK...",
-    "...KKKFFFFFFFKKKKKKKKKKKKKKKKKKKKKKKFFFFFFFKKK...",
-    "...KKKKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKKKKK...",
-    "......KKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKK......",
-    "......KKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKKK......",
-    "......KKKKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKKKK......",
-    "........KKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKK........",
-    "........KKKKFFFFFFFFFFFFFFFFFFFFFFFFFKKKK........",
-    "........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK........",
-    "............KKKKKKKKKKKKKKKKKKKKKKKKK............",
-    "............KKKKKKKKKKKKKKKKKKKKKKKKK............",
-    "............KKKKKKKKKKKKKKKKKKKKKKKKK............"
-  ];
-  var ART_W = 49, CROWN_H = 15;
-  /* Holes cannot blink, so anything that wants an eye to shut paints one in
-     and then hides the paint. Two 4x6 blocks inside the visor. */
-  var EYES = [[16, 29], [29, 29]], EYE_W = 4, EYE_H = 6;
   var SKIN = "#1A1A1A";
 
   /* The house robot. Was electric violet with a cyan screen and a pink
@@ -106,60 +40,31 @@
      through to this and the unowned FAB stays the one in charge. */
   var GOLD = "#F6C445";   /* antique, not neon */
 
-  function px(x, y, fill) {
-    return '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + fill + '"/>';
+  /* The robot, drawn smooth. One head (graphite shell, white face, black
+     visor, two eyes) and a status light across the forehead in the
+     teammate's colour. Replaced the pixel art + crown, which read as a
+     kids' game. Same 49x50 box and the same part names the animations
+     hook into: px-u/px-c eyes blink, face-hurt is the ouch face, px-arm is
+     the light (it used to be the crown) and px-crown is what gets recoloured. */
+  var _botN = 0;
+  function smoothBot(colour, cls) {
+    var n = ++_botN, s = "sb" + n;
+    return '<svg' + (cls ? ' class="' + cls + '"' : "") + ' viewBox="0 0 49 50" aria-hidden="true"><defs>' +
+      '<linearGradient id="' + s + 'h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A3C"/><stop offset="1" stop-color="#111"/></linearGradient>' +
+      '<linearGradient id="' + s + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#E9E7E3"/></linearGradient></defs>' +
+      '<g transform="translate(0 7.5)">' +
+        '<rect x="0.6" y="0" width="47.8" height="34.4" rx="15" fill="url(#' + s + 'h)"/>' +
+        '<rect x="4.6" y="3.4" width="39.8" height="27.6" rx="11.5" fill="url(#' + s + 'f)"/>' +
+        '<rect x="9" y="10.4" width="31" height="13.4" rx="6.7" fill="#141416"/>' +
+        '<g class="face-normal"><rect class="px-c" x="16.6" y="14" width="3" height="6" rx="1.5" fill="#fff"/>' +
+          '<rect class="px-c" x="29.4" y="14" width="3" height="6" rx="1.5" fill="#fff"/></g>' +
+        '<g class="face-hurt"><path d="M16.3 14.4l3.6 5.2M19.9 14.4l-3.6 5.2M29.1 14.4l3.6 5.2M32.7 14.4l-3.6 5.2" stroke="#FF6B81" stroke-width="1.3" stroke-linecap="round" fill="none"/></g>' +
+        '<g class="px-arm"><rect class="px-crown" x="17" y="5.6" width="15" height="2.2" rx="1.1" fill="' + colour + '"/></g>' +
+      '</g></svg>';
   }
-
-  /* Adjacent 1x1 rects leave hairline seams once the SVG is scaled up. On ink
-     that is invisible; on a white eye sitting over a black visor it reads as a
-     grid drawn across the eye. So each colour's cells are merged into the
-     fewest rectangles that cover them — runs across, then rows that match. */
-  function merge(want, y0, y1) {
-    var runs = [], y, x, s, row;
-    for (y = y0; y < y1; y++) {
-      row = [];
-      for (x = 0; x < ART_W; x++)
-        if (ART[y][x] === want) { s = x; while (x < ART_W && ART[y][x] === want) x++; row.push([s, x - s]); }
-      runs.push(row);
-    }
-    function same(a, b) {
-      if (a.length !== b.length) return false;
-      for (var k = 0; k < a.length; k++) if (a[k][0] !== b[k][0] || a[k][1] !== b[k][1]) return false;
-      return true;
-    }
-    var out = [], i = 0, h, j;
-    while (i < runs.length) {
-      h = 1;
-      while (i + h < runs.length && same(runs[i + h], runs[i])) h++;
-      for (j = 0; j < runs[i].length; j++) out.push([runs[i][j][0], y0 + i, runs[i][j][1], h]);
-      i += h;
-    }
-    return out;
-  }
-  function band(want, y0, y1, fill, cls) {
-    var r = merge(want, y0, y1), out = "", k;
-    for (k = 0; k < r.length; k++)
-      out += '<rect x="' + r[k][0] + '" y="' + r[k][1] + '" width="' + r[k][2] +
-             '" height="' + r[k][3] + '" fill="' + fill + '"' +
-             (cls ? ' class="' + cls + '"' : "") + "/>";
-    return out;
-  }
-
-  /* The whole crown — ink outline and all — so it tips as one piece rather
-     than the colour sliding off an outline that stayed put. */
-  function crownPixels(colour) {
-    return band("K", 0, CROWN_H, SKIN) + band("C", 0, CROWN_H, colour);
-  }
-  function headPixels(solid) {
-    return (solid ? band("F", CROWN_H, ART.length, "#FFFFFF") : "") +
-           band("K", CROWN_H, ART.length, SKIN);
-  }
-  HL.crownPixels = crownPixels;
 
   HL.botFace = function (id) {
-    var colour = (TEAM_PAL[id] && TEAM_PAL[id].B) || GOLD;
-    return '<svg viewBox="0 0 49 50" shape-rendering="crispEdges" aria-hidden="true">' +
-      '<g class="px-arm">' + crownPixels(colour) + '</g>' + headPixels() + "</svg>";
+    return smoothBot((TEAM_PAL[id] && TEAM_PAL[id].B) || GOLD);
   };
 
 
@@ -176,23 +81,7 @@
        crisp at any size and we can animate parts (arm wave, cursor blink).
        B blue · L highlight · D shade · S screen · C cyan · U blinking cursor */
 
-    function botSVG() {
-      // Drawn from the art's own E cells, so the eye keeps the shape the
-      // site draws instead of squaring off, and stays in step if the art moves.
-      var eyes = band("E", CROWN_H, ART.length, "#FFFFFF", "px-u px-c"), hurt = "";
-      // the OUCH face: a cross through each eye, shown on impacts
-      EYES.forEach(function (e) {
-        [[0,0],[3,0],[1,1],[2,1],[1,2],[2,2],[1,3],[2,3],[1,4],[2,4],[0,5],[3,5]]
-          .forEach(function (c) { hurt += px(e[0] + c[0], e[1] + c[1], "#FF6B81"); });
-      });
-      // The crown rides in px-arm because the arm is gone with the body, and
-      // a crown that tips when you hover is the same greeting the site gives.
-      return '<svg class="px-bot" viewBox="0 0 49 50" shape-rendering="crispEdges" aria-hidden="true">' +
-        '<g>' + headPixels(true) + '</g>' +
-        '<g class="face-normal">' + eyes + '</g>' +
-        '<g class="face-hurt">' + hurt + '</g>' +
-        '<g class="px-arm">' + crownPixels(GOLD) + '</g></svg>';
-    }
+    function botSVG() { return smoothBot(GOLD, "px-bot"); }
     fab.innerHTML = '<span class="px-wrap"><span class="fab-spark s1"></span><span class="fab-spark s2"></span><span class="fab-spark s3"></span>' + botSVG() + "</span>" + '<span class="fab-tip">Ask HarperLinks</span>';
     document.body.appendChild(fab);
 
