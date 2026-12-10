@@ -2774,6 +2774,43 @@ app.get("/api/website", (req, res) => {
   res.json(Object.assign({}, w, { publicPath: w.mode === "built" ? "/site/" + req.user.accountId : null }));
 });
 
+// Before a fresh build the Website studio asks a few quick tap-to-answer
+// questions, the way a good designer would, so the first draft is close.
+// Tailored by a small fast model when there's a key; a solid fixed set when
+// not (or if the model is slow or returns junk) — never blocks the build.
+const WEB_Q_FALLBACK = [
+  { id: "goal", q: "What should the site do first?", options: ["Get bookings", "Get enquiries", "Show our work", "Sell products"] },
+  { id: "style", q: "What feel are you after?", options: ["Clean and minimal", "Bold and modern", "Warm and friendly", "Premium and luxe"] },
+  { id: "colour", q: "Colours?", options: ["Match my logo/brand", "Light and airy", "Dark and moody", "Surprise me"] },
+  { id: "sections", q: "Anything it must include?", multi: true, options: ["Services and prices", "Reviews", "Opening hours", "Photo gallery", "Contact form"] },
+];
+app.post("/api/website/questions", async (req, res) => {
+  const prompt = String((req.body || {}).prompt || "").slice(0, 600);
+  if (!process.env.ANTHROPIC_API_KEY) return res.json({ ok: true, questions: WEB_Q_FALLBACK, source: "fixed" });
+  try {
+    const Anthropic = require("@anthropic-ai/sdk");
+    const client = new Anthropic();
+    const p = store.getProfile() || {};
+    const brief = { name: p.name, businessType: p.businessType, services: p.services, location: p.location, tagline: p.tagline };
+    const call = client.messages.create({
+      model: "claude-haiku-4-5",
+      max_tokens: 700,
+      system: "You help a small-business owner brief a one-page website build. Write 3 or 4 short multiple-choice questions that would most change the design, tailored to their business and request. Skip anything already answered by the request or the profile. Each question: under 9 words; 3-5 options, each under 5 words; set multi:true only when several answers make sense. Reply with ONLY JSON: [{\"id\":\"...\",\"q\":\"...\",\"options\":[\"...\"],\"multi\":false}]",
+      messages: [{ role: "user", content: "Business: " + JSON.stringify(brief) + "\nRequest: " + (prompt || "Build me a website") }],
+    });
+    const resp = await Promise.race([call, new Promise((_, no) => setTimeout(() => no(new Error("slow")), 9000))]);
+    budget.record("claude.message", 1, "website questions");
+    const raw = resp.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+    const arr = JSON.parse(raw.slice(raw.indexOf("["), raw.lastIndexOf("]") + 1));
+    const qs = (Array.isArray(arr) ? arr : []).filter((x) => x && x.q && Array.isArray(x.options) && x.options.length >= 2)
+      .slice(0, 4).map((x, i) => ({ id: String(x.id || "q" + i).slice(0, 30), q: String(x.q).slice(0, 90),
+        options: x.options.slice(0, 5).map((o) => String(o).slice(0, 40)), multi: !!x.multi }));
+    res.json({ ok: true, questions: qs.length >= 2 ? qs : WEB_Q_FALLBACK, source: qs.length >= 2 ? "model" : "fixed" });
+  } catch (e) {
+    res.json({ ok: true, questions: WEB_Q_FALLBACK, source: "fixed" });
+  }
+});
+
 app.post("/api/website/link", (req, res) => {
   try {
     res.json(website.setExternal((req.body || {}).url));

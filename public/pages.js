@@ -4179,7 +4179,7 @@
             "Your AI team writes all four sections using what it already knows about " +
             (profile && profile.name ? profile.name : "your business") + ". About a minute."));
           var mk = HL.el("button", "btn", "Build it now");
-          mk.addEventListener("click", function () { askAI("Build me a website for my business"); });
+          mk.addEventListener("click", function () { openStudio("Build me a website for my business"); });
           say.appendChild(mk);
           /* The question everyone has before pressing a button labelled
              "build my website" is whether it goes out in public. */
@@ -4392,7 +4392,319 @@
             if (!settled) finish(e.message || "Couldn't reach your AI team.", false);
           });
         }
-        askForm.addEventListener("submit", function (e) { e.preventDefault(); askAI(askInput.value); });
+        askForm.addEventListener("submit", function (e) { e.preventDefault(); openStudio(askInput.value); });
+
+        /* ================= the studio =================
+           Typing a request turns the page into a two-pane builder: the
+           conversation on the left, the live preview on the right. A fresh
+           build starts with a few tap-to-answer questions so the first draft
+           is close; edits go straight to work. */
+        var studio = null;
+        var SUGGEST = [
+          "Build me a website for my business",
+          "Build me a one-page site that gets bookings",
+          "Make the hero section darker and bolder",
+          "Make it feel more premium",
+          "Make the headline shorter and punchier",
+          "Add our opening hours",
+          "Add a contact form at the bottom",
+          "Add a section with customer reviews",
+          "Add a photo gallery of our work",
+          "Add a services section with prices",
+          "Add a big booking button at the top",
+          "Use dark colours with gold accents",
+          "Use light colours and lots of white space",
+          "Use my brand colours",
+          "Change the font to something more modern",
+          "Then I want you to add a booking section",
+          "Then I want you to make it mobile friendly",
+          "Then I want you to add our reviews",
+          "Then I want you to publish it",
+          "Rewrite the text so it sounds friendlier",
+          "Rewrite the text so it sounds more professional"
+        ];
+        function ghostFor(val) {
+          if (!val || val.length < 2 || /\n/.test(val)) return "";
+          var low = val.toLowerCase(), best = "";
+          // match the tail of what's typed (last 1-6 words) against a phrase start
+          var words = low.split(/(\s+)/);
+          for (var k = Math.min(words.length, 11); k >= 1; k--) {
+            var tail = words.slice(words.length - k).join("");
+            if (tail.trim().length < 2) continue;
+            for (var i = 0; i < SUGGEST.length; i++) {
+              var sg = SUGGEST[i], sl = sg.toLowerCase();
+              if (sl.indexOf(tail.replace(/^\s+/, "")) === 0 && sl.length > tail.trim().length) {
+                best = sg.slice(tail.replace(/^\s+/, "").length);
+                return best;
+              }
+            }
+          }
+          return best;
+        }
+
+        function openStudio(text) {
+          text = String(text || "").trim();
+          if (!text) return;
+          if (!studio) buildStudio();
+          studio.send(text);
+        }
+
+        function buildStudio() {
+          var home = stage.parentNode, next = stage.nextSibling;
+          var wrap = HL.el("div", "wst");
+          var chat = HL.el("aside", "wst-chat");
+          var top = HL.el("div", "wst-top");
+          var back = HL.el("button", "wst-back");
+          back.type = "button";
+          back.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>';
+          back.title = "Back to the Website page";
+          back.setAttribute("aria-label", "Back to the Website page");
+          top.appendChild(back);
+          top.appendChild(HL.el("div", "wst-title", isBuilt ? "Editing your website" : "Building your website"));
+          chat.appendChild(top);
+          var msgs = HL.el("div", "wst-msgs");
+          chat.appendChild(msgs);
+
+          var comp = HL.el("form", "wst-comp");
+          var field = HL.el("div", "wst-field");
+          var ghost = HL.el("div", "wst-ghost");
+          var ta = document.createElement("textarea");
+          ta.rows = 1;
+          ta.placeholder = "Ask for a change…";
+          ta.setAttribute("aria-label", "Message your AI team");
+          field.appendChild(ghost); field.appendChild(ta);
+          var hint = HL.el("span", "wst-hint", "Tab");
+          field.appendChild(hint);
+          var go = HL.el("button", "wst-send");
+          go.type = "submit";
+          go.setAttribute("aria-label", "Send");
+          go.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+          comp.appendChild(field); comp.appendChild(go);
+          chat.appendChild(comp);
+
+          var right = HL.el("div", "wst-prev");
+          wrap.appendChild(chat); wrap.appendChild(right);
+          root.insertBefore(wrap, root.firstChild);
+          right.appendChild(stage);
+          root.classList.add("studio-on");
+          document.body.classList.add("wst-open");
+          requestAnimationFrame(function () { wrap.classList.add("in"); });
+
+          function paintGhost() {
+            var g = ghostFor(ta.value);
+            ghost.innerHTML = "";
+            ghost.appendChild(document.createTextNode(ta.value));
+            if (g && ta.selectionStart === ta.value.length) {
+              var sp = HL.el("span", null, g); ghost.appendChild(sp);
+              field.classList.add("has-ghost");
+            } else field.classList.remove("has-ghost");
+            ta.style.height = "auto";
+            ta.style.height = Math.min(140, ta.scrollHeight) + "px";
+          }
+          ta.addEventListener("input", paintGhost);
+          ta.addEventListener("keyup", paintGhost);
+          ta.addEventListener("keydown", function (e) {
+            var g = ghostFor(ta.value);
+            if (g && (e.key === "Tab" || (e.key === "ArrowRight" && ta.selectionStart === ta.value.length))) {
+              e.preventDefault(); ta.value += g; paintGhost(); return;
+            }
+            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); comp.requestSubmit(); }
+          });
+          comp.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var v = ta.value.trim();
+            if (!v || busyS) return;
+            ta.value = ""; paintGhost();
+            send(v);
+          });
+
+          function close() {
+            if (busyS) return;
+            wrap.classList.remove("in"); wrap.classList.add("out");
+            setTimeout(function () {
+              if (next && next.parentNode === home) home.insertBefore(stage, next); else home.appendChild(stage);
+              wrap.remove(); root.classList.remove("studio-on"); document.body.classList.remove("wst-open");
+              studio = null;
+              if (builtSomething) HL.navigate();
+            }, 260);
+          }
+          back.addEventListener("click", close);
+
+          function scroll() { msgs.scrollTop = msgs.scrollHeight; }
+          function bubble(who, html) {
+            var b = HL.el("div", "wst-msg " + who);
+            if (html != null) b.innerHTML = html;
+            msgs.appendChild(b); scroll(); return b;
+          }
+          function typeInto(el, text, cb) {
+            var n = 0, step = Math.max(2, Math.round(text.length / 140));
+            (function tick() {
+              n = Math.min(text.length, n + step);
+              el.innerHTML = HL.md(text.slice(0, n));
+              scroll();
+              if (n < text.length) setTimeout(tick, 16); else if (cb) cb();
+            })();
+          }
+
+          var busyS = false, asked = false, builtSomething = false, built = isBuilt;
+
+          /* one question at a time, tap to answer */
+          function askQuestions(prompt, done) {
+            var wait = bubble("ai", '<div class="wst-wait"><i></i><i></i><i></i><span>Getting a few details…</span></div>');
+            HL.post("/api/website/questions", { prompt: prompt }).catch(function () { return { questions: [] }; }).then(function (out) {
+              wait.remove();
+              var qs = (out && out.questions) || [];
+              if (!qs.length) return done([]);
+              bubble("ai", HL.md("Before I start — a few quick taps so the first draft is right."));
+              var answers = [], i = 0;
+              var card = HL.el("div", "wst-q");
+              msgs.appendChild(card);
+              function showQ() {
+                var q = qs[i];
+                card.classList.remove("swap"); void card.offsetWidth; card.classList.add("swap");
+                card.innerHTML = "";
+                var hd = HL.el("div", "wst-q-hd");
+                hd.appendChild(HL.el("span", "wst-q-n", (i + 1) + " of " + qs.length));
+                var skip = HL.el("button", "wst-q-skip", "Skip");
+                skip.type = "button";
+                hd.appendChild(skip);
+                card.appendChild(hd);
+                card.appendChild(HL.el("div", "wst-q-t", q.q));
+                if (q.multi) card.appendChild(HL.el("div", "wst-q-sub", "Pick any"));
+                var list = HL.el("div", "wst-q-opts");
+                var picked = [];
+                q.options.forEach(function (o, k) {
+                  var b = HL.el("button", "wst-opt");
+                  b.type = "button";
+                  b.innerHTML = '<span class="wst-opt-k">' + (k + 1) + "</span><span>" + HL.esc(o) + "</span>";
+                  b.addEventListener("click", function () {
+                    if (q.multi) {
+                      var at = picked.indexOf(o);
+                      if (at >= 0) picked.splice(at, 1); else picked.push(o);
+                      b.classList.toggle("on", at < 0);
+                      okBtn.disabled = !picked.length;
+                    } else answer(o);
+                  });
+                  list.appendChild(b);
+                });
+                card.appendChild(list);
+                var other = HL.el("form", "wst-q-other");
+                var oi = HL.input("Something else…");
+                other.appendChild(oi);
+                var okBtn = HL.el("button", "wst-q-ok", q.multi ? "Done" : "Use this");
+                okBtn.type = "submit";
+                if (q.multi) okBtn.disabled = true;
+                other.appendChild(okBtn);
+                card.appendChild(other);
+                oi.addEventListener("input", function () { if (q.multi) okBtn.disabled = !picked.length && !oi.value.trim(); });
+                other.addEventListener("submit", function (e) {
+                  e.preventDefault();
+                  var extra = oi.value.trim();
+                  if (q.multi) answer(picked.concat(extra ? [extra] : []).join(", "));
+                  else if (extra) answer(extra);
+                });
+                skip.addEventListener("click", function () { answer(null); });
+                scroll();
+              }
+              function answer(a) {
+                if (a) answers.push({ q: qs[i].q, a: a });
+                i++;
+                if (i < qs.length) showQ();
+                else {
+                  card.remove();
+                  if (answers.length) bubble("me", answers.map(function (x) {
+                    return '<span class="wst-ans"><b>' + HL.esc(x.q.replace(/\?$/, "")) + "</b>" + HL.esc(x.a) + "</span>";
+                  }).join(""));
+                  done(answers);
+                }
+              }
+              showQ();
+            });
+          }
+
+          function run(prompt) {
+            busyS = true; go.disabled = true;
+            var b = bubble("ai");
+            var head = HL.el("div", "wt-head");
+            head.innerHTML = '<span class="wt-dots"><i></i><i></i><i></i></span><span class="wt-label">Thinking…</span>';
+            b.appendChild(head);
+            var steps = HL.el("div", "wt-steps"); b.appendChild(steps);
+            var body = HL.el("div", "wst-body"); b.appendChild(body);
+            var waiting = {}, done = 0, settled = false, wrote = false;
+            var job = HL.jobStart ? HL.jobStart("website", prompt.slice(0, 42)) : null;
+            function label(t) { return (HL.STEP_LABELS && HL.STEP_LABELS[t]) || t.replace(/_/g, " "); }
+            viewport.classList.add("building");
+            function finish(msg, ok) {
+              if (settled) return; settled = true;
+              var d = head.querySelector(".wt-dots"); if (d) d.remove();
+              head.querySelector(".wt-label").textContent = done ? "Did " + done + " step" + (done > 1 ? "s" : "") : (ok ? "Done" : "Stopped");
+              viewport.classList.remove("building");
+              if (job) HL.jobDone(job, ok ? (done ? "Website updated" : "Answered") : "Couldn't finish", ok);
+              typeInto(body, msg, function () { busyS = false; go.disabled = false; ta.focus(); });
+              if (!ok) b.classList.add("bad");
+              if (ok && wrote) { builtSomething = true; built = true; showDraft(); }
+            }
+            var framed = "[Request from the Website page" +
+              (built ? " — a HarperLinks-built site already exists; read it and edit it" : "") + "] " + prompt;
+            HL.stream("/api/chat/stream", { thread: "web", message: framed, employee: "web" }, function (ev) {
+              if (ev.phase === "tool-start") {
+                head.querySelector(".wt-label").textContent = "Working…";
+                if (job) HL.jobStep(job, label(ev.tool) + "…");
+                var r = HL.el("div", "wt-step pending");
+                r.innerHTML = '<span class="wt-spin"></span><span>' + HL.esc(label(ev.tool)) + "</span>";
+                steps.appendChild(r); scroll();
+                (waiting[ev.tool] = waiting[ev.tool] || []).push(r);
+              } else if (ev.phase === "step") {
+                var row = (waiting[ev.tool] || []).shift();
+                if (!row) { row = HL.el("div", "wt-step"); steps.appendChild(row); }
+                row.className = "wt-step";
+                row.innerHTML = (ev.ok ? '<span class="wt-ok">✓</span>' : '<span class="wt-bad">!</span>') +
+                  "<span>" + HL.esc(label(ev.tool)) + "</span>";
+                done++;
+                if (ev.ok && /^(build|edit)_website$/.test(ev.tool)) { wrote = true; showDraft(); }
+              } else if (ev.phase === "done") finish(ev.reply || "Done.", true);
+              else if (ev.phase === "error") finish(ev.error, false);
+            }).then(function () {
+              if (!settled) finish("The connection dropped mid-change — nothing was lost, try again.", false);
+            }).catch(function (e) {
+              if (!settled) finish(e.message || "Couldn't reach your AI team.", false);
+            });
+          }
+
+          // swap whatever the preview shows for the latest draft
+          function showDraft() {
+            viewport.classList.remove("is-empty");
+            viewport.innerHTML = "";
+            var fr = document.createElement("iframe");
+            fr.className = "wframe";
+            fr.title = "Preview of your website";
+            fr.src = "/api/website/draft?t=" + Date.now();
+            viewport.appendChild(fr);
+            viewport.classList.remove("refreshing"); void viewport.offsetWidth; viewport.classList.add("refreshing");
+            if (typeof addr !== "undefined" && addr) addr.textContent = "Draft preview — not live yet";
+          }
+
+          function send(text) {
+            bubble("me", HL.esc(text).replace(/\n/g, "<br>"));
+            if (!built && !asked) {
+              asked = true; busyS = true; go.disabled = true;
+              askQuestions(text, function (answers) {
+                busyS = false; go.disabled = false;
+                var full = text + (answers.length ? "\n\nThe owner's answers:\n" + answers.map(function (x) { return "- " + x.q + " " + x.a; }).join("\n") : "");
+                run(full);
+              });
+            } else run(text);
+          }
+
+          // leaving the page by the menu: tidy up so nothing lingers
+          window.addEventListener("hashchange", function bye() {
+            window.removeEventListener("hashchange", bye);
+            document.body.classList.remove("wst-open"); studio = null;
+          });
+          setTimeout(function () { ta.focus(); }, 300);
+          studio = { send: send, close: close };
+        }
+
 
         /* ================= lower tools ================= */
         var tools = HL.el("div", "wtools");
