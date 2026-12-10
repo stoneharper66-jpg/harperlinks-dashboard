@@ -227,7 +227,16 @@
     var drag = null, flight = null;
     var calmMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    function savePos() {
+    /* Once someone drags or throws him he is "moved": Home stops parking him
+       above the ask box (home.css) and he stays exactly where he landed. */
+    function markMoved() {
+      fab.classList.add("moved");
+      try { localStorage.setItem(POS_KEY + ".moved", "1"); } catch (e) { /* ignore */ }
+    }
+    try { if (localStorage.getItem(POS_KEY + ".moved")) fab.classList.add("moved"); } catch (e) { /* ignore */ }
+
+    function savePos(isClick) {
+      if (!isClick) markMoved();
       var p = clamp(fab.offsetLeft, fab.offsetTop);
       try { localStorage.setItem(POS_KEY, JSON.stringify(p)); } catch (e) { /* ignore */ }
     }
@@ -457,7 +466,7 @@
       var wasDrag = drag.moved;
       drag = null;
 
-      if (!wasDrag) { savePos(); toggle(); return; }       // a click
+      if (!wasDrag) { savePos(true); toggle(); return; }       // a click
       if (!calmMotion && Math.hypot(vx, vy) > 620) {        // a throw
         startThrow(vx, vy);
         return;

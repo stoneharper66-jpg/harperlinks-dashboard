@@ -451,19 +451,57 @@
 
   /* A plain line chart of one daily series. Zero days draw a flat line on
      the floor, which is the truth; nothing is smoothed into a shape. */
+  var STR_UNIT = {
+    leads: ["new customer", "new customers"], appointments: ["booking", "bookings"],
+    published: ["post published", "posts published"], automations: ["automation run", "automations run"],
+    scheduled: ["post scheduled", "posts scheduled"],
+  };
+  function strUnit(key, n) {
+    var u = STR_UNIT[key] || ["", ""];
+    return n + " " + (n === 1 ? u[0] : u[1]);
+  }
+  function strLongDay(iso) {
+    var d = new Date(iso + "T00:00:00");
+    return isNaN(d) ? iso : d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
+  }
+
+  /* A plain line chart of one daily series. Zero days draw a flat line on
+     the floor, which is the truth; nothing is smoothed into a shape.
+     Hovering shows a guide, a dot on the day under the cursor and what
+     happened that day. */
   function strChart(series, key, h) {
     var pts = (series || []).map(function (d) { return Number(d[key]) || 0; });
     var w = 600, top = 6, bot = h - 2;
     var max = Math.max.apply(null, pts.concat([1]));
     var n = Math.max(pts.length - 1, 1);
+    function yOf(v) { return bot - (v / max) * (bot - top); }
     var line = pts.map(function (v, i) {
-      return (i ? "L" : "M") + ((i / n) * w).toFixed(1) + " " + (bot - (v / max) * (bot - top)).toFixed(1);
+      return (i ? "L" : "M") + ((i / n) * w).toFixed(1) + " " + yOf(v).toFixed(1);
     }).join("");
     var wrap = HL.el("div", "h3-chart");
     wrap.style.height = h + "px";
     wrap.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
       '<line x1="0" x2="' + w + '" y1="' + bot + '" y2="' + bot + '" class="base" vector-effect="non-scaling-stroke"/>' +
       (pts.length ? '<path d="' + line + '" class="ln" vector-effect="non-scaling-stroke"/>' : "") + "</svg>";
+    if (!pts.length) return wrap;
+    var guide = HL.el("i", "h3-guide"), dot = HL.el("i", "h3-dot"), tip = HL.el("div", "h3-tip");
+    wrap.appendChild(guide); wrap.appendChild(dot); wrap.appendChild(tip);
+    function show(e) {
+      var r = wrap.getBoundingClientRect();
+      var i = Math.max(0, Math.min(pts.length - 1, Math.round(((e.clientX - r.left) / r.width) * n)));
+      var x = (i / n) * 100, y = (yOf(pts[i]) / h) * 100;
+      guide.style.left = x + "%";
+      dot.style.left = x + "%"; dot.style.top = y + "%";
+      tip.innerHTML = "";
+      tip.appendChild(HL.el("b", null, strUnit(key, pts[i])));
+      tip.appendChild(HL.el("span", null, strLongDay(series[i].day)));
+      tip.style.left = x + "%";
+      tip.classList.toggle("flip", x > 70);
+      tip.classList.toggle("start", x < 18);
+      wrap.classList.add("hover");
+    }
+    wrap.addEventListener("mousemove", show);
+    wrap.addEventListener("mouseleave", function () { wrap.classList.remove("hover"); });
     return wrap;
   }
 
@@ -495,7 +533,10 @@
     slot.appendChild(nums);
     slot.appendChild(strChart(ser, "leads", 120));
     slot.appendChild(strAxis(ser));
-    slot.addEventListener("click", function () { location.hash = "#/crm"; });
+    slot.addEventListener("click", function () {
+      strSeriesDrawer(s, "leads", "New " + word.toLowerCase(), "#/crm", word, [
+        ["Today", today], ["Yesterday", yday], ["Total " + word.toLowerCase(), s.totals.leads], ["Won", s.totals.won || 0]]);
+    });
   }
 
   function strNeeds(slot, s) {
@@ -509,16 +550,20 @@
     var h = HL.el("div", "h3-ph");
     h.appendChild(HL.el("b", null, "Needs you"));
     slot.appendChild(h);
+    slot.classList.add("h3-click");
+    slot.onclick = function () { strNeedsDrawer(items); };
     if (!items.length) { slot.appendChild(HL.el("p", "h3-empty", "Nothing is waiting on you.")); return; }
-    items.slice(0, 3).forEach(function (it) {
-      var r = HL.el("button", "h3-row");
-      r.type = "button";
-      r.appendChild(HL.el("b", null, String(it.n)));
-      r.appendChild(HL.el("span", null, it.text));
-      r.appendChild(HL.el("em", null, "View"));
-      r.addEventListener("click", function () { location.hash = it.go; });
-      slot.appendChild(r);
-    });
+    items.slice(0, 3).forEach(function (it) { slot.appendChild(strNeedRow(it)); });
+  }
+
+  function strNeedRow(it) {
+    var r = HL.el("button", "h3-row");
+    r.type = "button";
+    r.appendChild(HL.el("b", null, String(it.n)));
+    r.appendChild(HL.el("span", null, it.text));
+    r.appendChild(HL.el("em", null, "View"));
+    r.addEventListener("click", function (e) { e.stopPropagation(); strCloseDrawer(); location.hash = it.go; });
+    return r;
   }
 
   function strRecent(slot, rows) {
@@ -530,23 +575,142 @@
         if (seen[k]) return false;
         seen[k] = 1;
         return true;
-      }).slice(0, 3);
+      });
+    var allGroups = groups;
+    groups = groups.slice(0, 3);
     slot.innerHTML = "";
+    slot.classList.add("h3-click");
+    slot.onclick = function () { strRecentDrawer(allGroups); };
     var h = HL.el("div", "h3-ph");
     h.appendChild(HL.el("b", null, "Recent activity"));
-    var all = HL.el("a", null, "View");
-    all.href = "#/analytics";
-    h.appendChild(all);
+    h.appendChild(HL.el("span", "h3-more", "View all"));
     slot.appendChild(h);
     if (!groups.length) { slot.appendChild(HL.el("p", "h3-empty", "Nothing yet. Your team's work shows up here.")); return; }
-    groups.forEach(function (g) {
-      var r = HL.el("div", "h3-row h3-act");
-      r.appendChild(HL.el("span", null, runLabel(g)
-        .replace(/^(\w+) \([^)]*\) activated$/, "$1 switched on")
-        .replace(/^(\w+) \([^)]*\) paused$/, "$1 paused")));
-      r.appendChild(HL.el("em", null, agoLabel(g.at)));
-      slot.appendChild(r);
+    groups.forEach(function (g) { slot.appendChild(strActRow(g)); });
+  }
+
+  function strActRow(g) {
+    var r = HL.el("div", "h3-row h3-act");
+    r.appendChild(HL.el("span", null, runLabel(g)
+      .replace(/^(\w+) \([^)]*\) activated$/, "$1 switched on")
+      .replace(/^(\w+) \([^)]*\) paused$/, "$1 paused")));
+    r.appendChild(HL.el("em", null, agoLabel(g.at)));
+    return r;
+  }
+
+  /* ---- the half-page panel a box opens into ----
+     Same pattern as the HQ manage panel: slides in from the right over the
+     page, which dims and blurs behind it. Esc, the cross or a click on the
+     page closes it. Everything inside is the same real data as the box,
+     shown in full. */
+  var strOpenShade = null;
+  function strCloseDrawer() {
+    var sh = strOpenShade;
+    if (!sh) return;
+    strOpenShade = null;
+    sh.classList.remove("in");
+    document.removeEventListener("keydown", sh._esc);
+    setTimeout(function () { sh.remove(); }, 260);
+  }
+  function strDrawer(title, sub) {
+    strCloseDrawer();
+    var shade = HL.el("div", "h3-shade");
+    var panel = HL.el("aside", "h3-drawer");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", title);
+    var head = HL.el("div", "h3-dh");
+    var t = HL.el("div", "h3-dt");
+    t.appendChild(HL.el("h2", null, title));
+    if (sub) t.appendChild(HL.el("span", null, sub));
+    head.appendChild(t);
+    var x = HL.el("button", "h3-dx", "×");
+    x.type = "button";
+    x.setAttribute("aria-label", "Close");
+    x.addEventListener("click", strCloseDrawer);
+    head.appendChild(x);
+    panel.appendChild(head);
+    var body = HL.el("div", "h3-db");
+    panel.appendChild(body);
+    shade.appendChild(panel);
+    shade.addEventListener("click", function (e) { if (e.target === shade) strCloseDrawer(); });
+    shade._esc = function (e) { if (e.key === "Escape") strCloseDrawer(); };
+    document.addEventListener("keydown", shade._esc);
+    document.body.appendChild(shade);
+    strOpenShade = shade;
+    requestAnimationFrame(function () { shade.classList.add("in"); x.focus({ preventScroll: true }); });
+    return body;
+  }
+  function strGo(label, hash) {
+    var b = HL.el("button", "h3-btn h3-dgo", label + " →");
+    b.type = "button";
+    b.addEventListener("click", function () { strCloseDrawer(); location.hash = hash; });
+    return b;
+  }
+  function strFacts(rows) {
+    var g = HL.el("div", "h3-facts");
+    rows.forEach(function (r) {
+      var c = HL.el("div", "h3-fact");
+      c.appendChild(HL.el("span", null, r[0]));
+      c.appendChild(HL.el("b", null, String(r[1])));
+      g.appendChild(c);
     });
+    return g;
+  }
+
+  function strSeriesDrawer(s, key, title, go, pageName, extra) {
+    var ser = s.series || [];
+    var pts = ser.map(function (d) { return Number(d[key]) || 0; });
+    var total = strSum(ser, key);
+    var body = strDrawer(title, "Last 30 days");
+    var hero = HL.el("div", "h3-dhero");
+    hero.appendChild(HL.el("b", null, String(total)));
+    var tr = trendOf(ser, key);
+    if (tr) hero.appendChild(HL.el("span", "h3-tr " + tr.dir, tr.label));
+    body.appendChild(hero);
+    var box = HL.el("div", "h3-dchart");
+    box.appendChild(strChart(ser, key, 200));
+    box.appendChild(strAxis(ser));
+    body.appendChild(box);
+    var busiest = -1, bi = -1, active = 0;
+    pts.forEach(function (v, i) { if (v > 0) active++; if (v > busiest) { busiest = v; bi = i; } });
+    var facts = [["Average a day", (total / Math.max(pts.length, 1)).toFixed(1).replace(/\.0$/, "")],
+      ["Active days", active + " of " + pts.length],
+      ["Busiest day", busiest > 0 ? strLongDay(ser[bi].day) + " (" + busiest + ")" : "None yet"]];
+    body.appendChild(strFacts((extra || []).concat(facts)));
+    body.appendChild(HL.el("h3", "h3-dsub", "Day by day"));
+    var days = ser.map(function (d, i) { return [d.day, pts[i]]; }).filter(function (d) { return d[1] > 0; }).reverse();
+    if (!days.length) body.appendChild(HL.el("p", "h3-empty", "Nothing in the last 30 days."));
+    days.forEach(function (d) {
+      var r = HL.el("div", "h3-row h3-act");
+      r.appendChild(HL.el("span", null, strLongDay(d[0])));
+      r.appendChild(HL.el("b", null, strUnit(key, d[1])));
+      body.appendChild(r);
+    });
+    body.appendChild(strGo("Open " + String(pageName).toLowerCase(), go));
+  }
+
+  function strTotalDrawer(w, t) {
+    var body = strDrawer(w.name, w.note);
+    var v = w.total(t);
+    var hero = HL.el("div", "h3-dhero");
+    hero.appendChild(HL.el("b", null, v == null ? "—" : String(v)));
+    body.appendChild(hero);
+    body.appendChild(strFacts([["Customers", t.leads || 0], ["Won", t.won || 0], ["Not contacted yet", t.leadsNew || 0],
+      ["Posts waiting", t.drafts || 0], ["Calls handled", t.callsHandled || 0], ["Active teammates", t.activeEmployees || 0]]));
+    body.appendChild(strGo("Open " + w.name.toLowerCase(), w.go));
+  }
+
+  function strNeedsDrawer(items) {
+    var body = strDrawer("Needs you", items.length ? items.length + (items.length === 1 ? " thing" : " things") + " waiting" : "All clear");
+    if (!items.length) { body.appendChild(HL.el("p", "h3-empty", "Nothing is waiting on you.")); return; }
+    items.forEach(function (it) { body.appendChild(strNeedRow(it)); });
+  }
+
+  function strRecentDrawer(groups) {
+    var body = strDrawer("Recent activity", "What your team has done");
+    if (!groups.length) { body.appendChild(HL.el("p", "h3-empty", "Nothing yet. Your team's work shows up here.")); return; }
+    groups.slice(0, 40).forEach(function (g) { body.appendChild(strActRow(g)); });
+    body.appendChild(strGo("Open analytics", "#/analytics"));
   }
 
   /* ---- Performance widgets, edited like Stripe's ----
@@ -679,7 +843,10 @@
           paint();
         });
       } else {
-        c.addEventListener("click", function () { location.hash = w.go; });
+        c.addEventListener("click", function () {
+          if (w.series) strSeriesDrawer(s, w.series, w.name, w.go, w.name);
+          else strTotalDrawer(w, s.totals);
+        });
       }
       return c;
     }

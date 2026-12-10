@@ -166,10 +166,61 @@ html.dark .home3 .h3-chat .pbar-input{min-height:36px!important;padding-top:12px
 .h3-none{grid-column:1/-1;display:grid;place-items:center}
 .h3-addmenu{position:fixed!important;overflow-y:auto}
 /* keep the robot clear of the send button: it sits just above the ask box on Home */
-html:has(.home3) .hl-fab{bottom:132px!important;transition:bottom .25s}
-html:has(.home3.engaged) .hl-fab{bottom:140px!important}
-html:has(.home3) .hl-fab:not(.dragging){top:auto!important;left:auto!important;right:24px!important}
+html:has(.home3) .hl-fab:not(.moved):not(.dragging):not(.flying):not(.busy):not(.walking){bottom:132px!important}
+html:has(.home3.engaged) .hl-fab:not(.moved):not(.dragging):not(.flying):not(.busy):not(.walking){bottom:140px!important}
+html:has(.home3) .hl-fab:not(.moved):not(.dragging):not(.flying):not(.busy):not(.walking){top:auto!important;left:auto!important;right:24px!important}
 
 /* the house robot, brighter everywhere: a soft light rim so the silver body
    separates from the dark page */
 html.dark .hl-fab .px-bot{filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 10px rgba(255,255,255,.14)) drop-shadow(0 6px 10px rgba(0,0,0,.35))!important}
+
+/* ---- chart hover: guide, dot and a readout for the day under the cursor ---- */
+.h3-chart{position:relative;cursor:crosshair}
+.h3-guide,.h3-dot,.h3-tip{position:absolute;pointer-events:none;opacity:0;transition:opacity .12s}
+.h3-chart.hover .h3-guide,.h3-chart.hover .h3-dot,.h3-chart.hover .h3-tip{opacity:1}
+.h3-guide{top:0;bottom:0;width:1px;background:rgba(255,255,255,.22);transform:translateX(-.5px)}
+.h3-dot{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#5B8DEF;box-shadow:0 0 0 3px rgba(91,141,239,.25),0 0 0 1px #111}
+.h3-tip{bottom:calc(100% + 6px);transform:translateX(-50%);z-index:5;white-space:nowrap;display:flex;flex-direction:column;gap:1px;
+  padding:7px 10px;border-radius:8px;background:#F2F2F2;color:#111;box-shadow:0 8px 24px -8px rgba(0,0,0,.7)}
+.h3-tip.flip{transform:translateX(-90%)}
+.h3-tip.start{transform:translateX(-10%)}
+.h3-tip b{font-size:12.5px;font-weight:650;color:#111!important}
+.h3-tip span{font-size:11.5px;color:#555!important}
+.h3-metric .h3-tip,.h3-main .h3-tip{bottom:auto;top:-8px;transform:translate(-50%,-100%)}
+.h3-metric .h3-tip.flip,.h3-main .h3-tip.flip{transform:translate(-90%,-100%)}
+.h3-metric .h3-tip.start,.h3-main .h3-tip.start{transform:translate(-10%,-100%)}
+.h3-panel{overflow:visible!important}
+.h3-small{overflow:hidden!important}
+.h3-click{cursor:pointer}
+.h3-click:hover{border-color:#333}
+.h3-more{margin-left:auto;font-size:12.5px;color:#9A9A9A}
+
+/* ---- the half-page panel (same pattern as HQ's manage panel, blurred) ---- */
+.h3-shade{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,0);backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0);
+  transition:background .22s,backdrop-filter .22s,-webkit-backdrop-filter .22s}
+.h3-shade.in{background:rgba(0,0,0,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.h3-drawer{position:absolute;top:0;right:0;bottom:0;width:min(50vw,680px);min-width:min(440px,100vw);background:#141414;border-left:1px solid #262626;
+  display:flex;flex-direction:column;transform:translateX(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1);box-shadow:-30px 0 80px -30px rgba(0,0,0,.8)}
+.h3-shade.in .h3-drawer{transform:none}
+.h3-dh{display:flex;align-items:flex-start;gap:14px;padding:22px 26px 16px;border-bottom:1px solid #232323}
+.h3-dt{flex:1;min-width:0}
+.h3-dt h2{margin:0;font-size:20px;font-weight:600;color:#F2F2F2!important}
+.h3-dt span{display:block;margin-top:3px;font-size:13px;color:#7A7A7A}
+.h3-dx{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;border:1px solid #2A2A2A;color:#BDBDBD;font-size:18px}
+.h3-dx:hover{color:#FFF;border-color:#444}
+.h3-db{flex:1;overflow-y:auto;padding:20px 26px 32px;display:flex;flex-direction:column;gap:14px}
+.h3-dhero{display:flex;align-items:baseline;gap:12px}
+.h3-dhero b{font-size:40px;font-weight:600;color:#F2F2F2;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}
+.h3-dhero .h3-tr{margin-left:0;font-size:13px}
+.h3-dchart{background:#181818;border:1px solid #242424;border-radius:12px;padding:46px 16px 12px}
+.h3-dchart .h3-tip{bottom:auto;top:-10px;transform:translate(-50%,-100%)}
+.h3-dchart .h3-tip.flip{transform:translate(-90%,-100%)}
+.h3-dchart .h3-tip.start{transform:translate(-10%,-100%)}
+.h3-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.h3-fact{background:#181818;border:1px solid #242424;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.h3-fact span{font-size:12px;color:#7A7A7A}
+.h3-fact b{font-size:15px;font-weight:600;color:#EDEDED}
+.h3-dsub{margin:6px 0 0;font-size:14px;font-weight:600;color:#D4D4D4!important}
+.h3-db .h3-row b{margin-left:auto;font-weight:500;color:#D4D4D4}
+.h3-dgo{align-self:flex-start;margin-top:6px}
+@media (max-width:760px){.h3-drawer{width:100vw;min-width:0}}
