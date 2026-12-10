@@ -141,3 +141,21 @@ html.dark .hl-apanel .ap-setup .setup-ring{background:conic-gradient(var(--bot,#
   -webkit-mask:radial-gradient(circle,transparent 7px,#000 7.5px)!important;mask:radial-gradient(circle,transparent 7px,#000 7.5px)!important;
   width:18px!important;height:18px!important;box-shadow:none!important;border:0!important}
 html.dark .hl-apanel .ap-setup .setup-ring::before,html.dark .hl-apanel .ap-setup .setup-ring::after{display:none!important}
+
+/* Sidebar never scrolls (Dec 10). Rows tighten on shorter screens so
+   everything still fits, instead of a scrollbar appearing. */
+.sidebar{overflow:hidden!important;scrollbar-width:none}
+.sidebar::-webkit-scrollbar{display:none}
+.side-nav{min-height:0}
+@media (max-height:900px){.side-nav{--bm-row:31px!important}}
+@media (max-height:800px){.side-nav{--bm-row:28px!important}}
+@media (max-height:700px){.side-nav{--bm-row:23px!important}}
+@media (max-height:860px){
+  .sidebar .brand{padding-top:12px!important;padding-bottom:8px!important}
+  .side-nav .bm-head.bm-leaf{padding-top:6px!important;padding-bottom:6px!important}
+}
+@media (max-height:720px){
+  .sidebar .side-foot{padding-top:8px!important;padding-bottom:8px!important}
+  .side-nav .bm-head.bm-leaf{padding-top:4px!important;padding-bottom:4px!important}
+}
+@media (max-height:700px){.sidebar .brand{padding-top:8px!important;padding-bottom:4px!important}}
