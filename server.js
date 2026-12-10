@@ -1079,7 +1079,15 @@ app.post("/api/twilio/call", adminOnly, async (req, res) => {
 
 
 // ---- Google Calendar -------------------------------------------------------
-/* These four were adminOnly, which meant only HarperLinks staff could ever
+/* The CALLBACK is the one that had to open. Google redirects the person's
+   browser to it, so it is reached by whoever is connecting — and that is the
+   customer now, not only HarperLinks staff.
+
+   The other gcal routes keep adminOnly: the flow starts at
+   /api/apps/:id/oauth-url, which appOr403 already gates by group, so opening
+   health/auth-url/calendar would widen the surface for nothing.
+
+   Opening the callback is safe for reasons that do not depend on this guard:
    connect a calendar — a customer pressing Connect got "Only the HarperLinks
    team can do that", while the Connections card told them it was theirs to do.
    Customers connect their own now.
@@ -1090,7 +1098,7 @@ app.post("/api/twilio/call", adminOnly, async (req, res) => {
    per-account collection, so a token physically lands in the caller's own
    folder. The google-app credentials are global scope, which is what lets a
    customer's context read the one shared client ID. */
-app.get("/api/gcal/health", async (req, res) => {
+app.get("/api/gcal/health", adminOnly, async (req, res) => {
   try {
     const status = await gcal.health();
     res.json(status);
@@ -1099,7 +1107,7 @@ app.get("/api/gcal/health", async (req, res) => {
   }
 });
 
-app.get("/api/gcal/auth-url", (req, res) => {
+app.get("/api/gcal/auth-url", adminOnly, (req, res) => {
   try {
     const url = gcal.getAuthUrl(req.user.id);
     res.json({ url });
@@ -1129,7 +1137,7 @@ app.get("/api/gcal/callback", async (req, res) => {
   }
 });
 
-app.get("/api/gcal/calendar", async (req, res) => {
+app.get("/api/gcal/calendar", adminOnly, async (req, res) => {
   try {
     const token = gcal.getToken();
     if (!token) return res.status(401).json({ error: "Not authenticated with Google Calendar." });

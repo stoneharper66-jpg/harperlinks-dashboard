@@ -26,7 +26,7 @@ const CONNECTORS = {
   gcal: {
     name: "Google Calendar",
     category: "calendar",
-    group: "hq",   // see NOT-YET note below — OAuth callback is adminOnly
+    group: "customer",   // see NOT-YET note below — OAuth callback is adminOnly
     scope: "account",
     description: "Two-way appointment sync",
     setupMethod: "oauth",
@@ -57,7 +57,7 @@ const CONNECTORS = {
   twilio: {
     name: "Twilio",
     category: "communication",
-    group: "hq",   // see NOT-YET note below — every Twilio route is adminOnly
+    group: "customer",   // see NOT-YET note below — every Twilio route is adminOnly
     scope: "account",
     description: "Phone calls and SMS — what Harper answers on",
     setupMethod: "api-key",
@@ -73,7 +73,7 @@ const CONNECTORS = {
   whatsapp: {
     name: "WhatsApp Business",
     category: "communication",
-    group: "hq",   // see NOT-YET note below — wrong API host, no webhook verify
+    group: "customer",   // see NOT-YET note below — wrong API host, no webhook verify
     scope: "account",
     description: "Customer messaging over WhatsApp",
     setupMethod: "api-key",
@@ -90,7 +90,7 @@ const CONNECTORS = {
   shopify: {
     name: "Shopify",
     category: "ecommerce",
-    group: "hq",   // see NOT-YET note below — all 8 routes adminOnly, AI cannot read it
+    group: "customer",   // see NOT-YET note below — all 8 routes adminOnly, AI cannot read it
     scope: "account",
     description: "Products, orders and customers from your store",
     setupMethod: "api-key",
@@ -106,7 +106,7 @@ const CONNECTORS = {
   wordpress: {
     name: "WordPress",
     category: "website",
-    group: "hq",   // see NOT-YET note below — all 10 routes adminOnly, no AI tool
+    group: "customer",   // see NOT-YET note below — all 10 routes adminOnly, no AI tool
     scope: "account",
     description: "Publishing posts and pages to your site",
     setupMethod: "api-key",
@@ -123,7 +123,7 @@ const CONNECTORS = {
   videoai: {
     name: "Video AI",
     category: "media",
-    group: "hq",   // see NOT-YET note below — nothing in the product can invoke it
+    group: "customer",   // see NOT-YET note below — nothing in the product can invoke it
     scope: "account",
     description: "Turning scripts into finished video",
     setupMethod: "api-key",
