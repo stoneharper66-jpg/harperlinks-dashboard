@@ -1348,11 +1348,24 @@
         // you, that; otherwise how many are actually on.
         var needs = hd ? hd.summary.needsYou : 0;
         var on = emps.filter(function (x) { return x.enabled && x.onDuty !== false; }).length;
-        var score = HL.el("div", "hx-score" + (needs ? " warn" : ""));
-        score.appendChild(HL.el("b", null, String(needs || on)));
-        score.appendChild(HL.el("span", null, needs
-          ? (needs === 1 ? "needs you" : "need you")
-          : "of " + emps.length + " on duty"));
+        var score = HL.el("button", "hx-score2" + (needs ? " warn" : ""));
+        score.type = "button";
+        var dots = HL.el("span", "hx-dots");
+        emps.forEach(function (x) {
+          var d = HL.el("i", "hx-dot" + (x.enabled && x.onDuty !== false ? " on" : ""));
+          d.dataset.who = x.id;
+          d.title = x.name + (x.enabled ? (x.onDuty !== false ? " · on duty" : " · off shift") : " · switched off");
+          dots.appendChild(d);
+        });
+        score.appendChild(dots);
+        var st = HL.el("span", "hx-score2-t");
+        st.innerHTML = "<span><b>" + on + "/" + emps.length + "</b> on duty</span>" +
+          (needs ? '<em>' + needs + (needs === 1 ? " needs" : " need") + " you</em>" : "");
+        score.appendChild(st);
+        score.addEventListener("click", function () {
+          var first = document.querySelector(needs ? '.hx-card[data-state="needs"], .hx-card[data-state="wait"]' : ".hx-card");
+          if (first) { first.scrollIntoView({ behavior: "smooth", block: "center" }); first.classList.add("hx-flash"); setTimeout(function () { first.classList.remove("hx-flash"); }, 1200); }
+        });
         head.appendChild(score);
         root.appendChild(head);
 
