@@ -752,13 +752,40 @@
 
     /* A step is a button: it takes you to the right page and the assistant
        walks you through it there, one click at a time. */
+    /* The walkthrough for each step: the exact things to click on that page,
+       pointed at one by one. Posts are the one step the AI does for you. */
+    var TOURS = {
+      learn: [
+        { label: "Business name", say: "Type your business name, the way customers know it." },
+        { label: "Industry", say: "What you do, e.g. plumber, florist or cafe." },
+        { label: "Business phone", say: "The number customers should call." },
+        { label: "Area you serve", say: "Your suburb, city or region." },
+        { label: "Products and services", say: "List what you sell, with commas between them." },
+        { label: "Timezone", say: "Pick your local time, so bookings and posts land at the right hour." },
+        { label: "How you sound", say: "One line on your voice, e.g. friendly and down-to-earth." },
+        { label: "Save changes", say: "Press Save changes. Your AI team learns it straight away." },
+      ],
+      website: [
+        { label: "Link & learn", say: "Already have a website? Paste its address in the box, then press Link & learn." },
+        { label: "Build it now", say: "No website yet? Press Build it now and your team writes one in about a minute. Nothing goes live until you publish." },
+      ],
+      socials: [
+        { label: "Where your content goes", say: "Each platform has its own row. Press Connect on the one you post to most, then approve on that platform's own screen." },
+      ],
+    };
     function guide(st) {
+      HL.setupFolded = true;   // stays folded when the page change rebuilds it
+      card.classList.add("shut");
+      var steps = TOURS[st.id];
+      if (steps && HL.tour) {
+        if (st.go) location.hash = st.go;
+        setTimeout(function () { HL.tour(steps); }, st.go ? 450 : 0);
+        return;
+      }
       if (st.go) location.hash = st.go;
-      card.classList.add("shut"); HL.setupFolded = true;
       var ask = st.chat ? st.chat : "Walk me through: " + st.title;
       var extra = st.chat ? null : "I'm on that page now. Tell me exactly what to click and fill in, in plain words, one step at a time. The page really looks like this: " + (st.guide || st.how);
       if (HL.askAssistant) setTimeout(function () { HL.askAssistant(ask, extra); }, st.go ? 350 : 0);
-      else if (st.go) return;
     }
     var next = ck.steps.filter(function (x) { return !x.done; })[0];
 

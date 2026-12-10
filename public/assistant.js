@@ -102,8 +102,11 @@
         miniBot(26) +
         '<span class="ap-who"><span class="ap-title">HarperLinks Assistant</span>' +
         '<span class="ap-sub"><i class="ap-on"></i>online · does real work</span></span>' +
+        '<button class="ap-hist" type="button" aria-label="Your chats" title="Your chats">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button>' +
         '<button class="ap-x" type="button" aria-label="Close">×</button>' +
       "</div>" +
+      '<div class="ap-hlist" hidden></div>' +
       '<div class="ap-msgs" id="apMsgs"></div>' +
       '<div class="ap-chips">' +
         '<button type="button">Write 3 posts for this week</button>' +
@@ -973,8 +976,25 @@
     // a completed step elsewhere should clear the badge without a reload
     window.addEventListener("hashchange", function () { setTimeout(paintSetup, 400); });
 
-    /* ---------- open / close ---------- */
+    /* ---------- open / close ----------
+       Each time the owner opens the assistant after closing it, it starts a
+       fresh conversation; the old one is saved and listed under "Your chats".
+       Closing it for a walkthrough (the tour) is not the owner closing it, so
+       the conversation carries on when they come back. */
+    function newThread() { return "a-" + Date.now().toString(36); }
+    var thread = newThread(), hasTurns = false, freshNext = false;
     var greeted = false, greetEl = null;
+    function startFresh() {
+      thread = newThread(); hasTurns = false;
+      msgs.innerHTML = "";
+      chips.classList.remove("off");
+      greetEl = add("bot", castOf(ownerNow).hi);
+    }
+    function hidePanel() {
+      panel.classList.remove("open");
+      fab.classList.remove("active");
+      hlist.hidden = true;
+    }
     function toggle() {
       var opening = !panel.classList.contains("open");
       if (opening) {
@@ -982,34 +1002,199 @@
         placePanel(clamp(fab.offsetLeft, fab.offsetTop));
         panel.classList.add("open");
         fab.classList.add("active");
-        if (!greeted) {
-          greeted = true;
-          // Pick the thread back up where it was left — this little panel is
-          // the one the owner uses most, so losing its thread on a page
-          // change was the most annoying version of the forgetting problem.
-          HL.api("/api/chat/history?thread=assistant")
-            .then(function (out) {
-              var t = (out && out.transcript) || [];
-              if (!t.length) {
-                greetEl = add("bot", castOf(ownerNow).hi);
-                return;
-              }
-              t.slice(-8).forEach(function (m) { if (m.text) add(m.role === "user" ? "user" : "bot", m.text); });
-            })
-            .catch(function () {
-              greetEl = add("bot", castOf(ownerNow).hi);
-            });
-        }
+        if (HL.endTour) HL.endTour();
+        if (!greeted) { greeted = true; startFresh(); }
+        else if (freshNext && hasTurns) startFresh();
+        freshNext = false;
         setTimeout(function () { input.focus(); }, 180);
       } else {
-        panel.classList.remove("open");
-        fab.classList.remove("active");
+        hidePanel();
+        freshNext = true;
       }
     }
     panel.querySelector(".ap-x").addEventListener("click", toggle);
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && panel.classList.contains("open")) toggle();
     });
+
+    /* ---------- your chats ---------- */
+    var hlist = panel.querySelector(".ap-hlist");
+    function when(iso) {
+      if (!iso) return "Earlier";
+      var d = new Date(iso), now = new Date();
+      if (d.toDateString() === now.toDateString())
+        return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      return d.toLocaleDateString([], { day: "numeric", month: "short" });
+    }
+    function openThread(id) {
+      hlist.hidden = true;
+      HL.api("/api/chat/history?thread=" + encodeURIComponent(id)).then(function (out) {
+        var t = (out && out.transcript) || [];
+        thread = id; hasTurns = t.length > 0;
+        msgs.innerHTML = "";
+        if (!t.length) { greetEl = add("bot", castOf(ownerNow).hi); return; }
+        t.slice(-40).forEach(function (m) { if (m.text) add(m.role === "user" ? "user" : "bot", m.text); });
+        msgs.scrollTop = msgs.scrollHeight;
+      });
+    }
+    panel.querySelector(".ap-hist").addEventListener("click", function () {
+      if (!hlist.hidden) { hlist.hidden = true; return; }
+      hlist.innerHTML = "";
+      var fresh = HL.el("button", "ap-hnew", "+ New chat");
+      fresh.type = "button";
+      fresh.addEventListener("click", function () { hlist.hidden = true; startFresh(); input.focus(); });
+      hlist.appendChild(fresh);
+      var box = HL.el("div", "ap-hitems");
+      box.appendChild(HL.el("p", "ap-hnote", "Loading your chats…"));
+      hlist.appendChild(box);
+      hlist.hidden = false;
+      HL.api("/api/chat/threads").then(function (out) {
+        var list = ((out && out.threads) || []).filter(function (t) { return t.thread !== thread || hasTurns; });
+        box.innerHTML = "";
+        if (!list.length) { box.appendChild(HL.el("p", "ap-hnote", "No saved chats yet. They'll show up here after you talk to me.")); return; }
+        list.forEach(function (t) {
+          var b = HL.el("button", "ap-hitem" + (t.thread === thread ? " on" : ""));
+          b.type = "button";
+          b.appendChild(HL.el("b", null, t.title || "Chat"));
+          b.appendChild(HL.el("i", null, when(t.updatedAt)));
+          b.addEventListener("click", function () { openThread(t.thread); });
+          box.appendChild(b);
+        });
+      }).catch(function () { box.innerHTML = ""; box.appendChild(HL.el("p", "ap-hnote", "Couldn't load your chats.")); });
+    });
+
+    /* ---------- show me where ----------
+       When the assistant takes the owner somewhere to do something, it gets
+       out of the way: the chat closes and a ring + note points at each thing
+       to click, one at a time. Points are found by their visible label. */
+    var tour = null;
+    function norm(t) { return String(t || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+    function visible(el) {
+      var r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+    }
+    function mine(el) { return panel.contains(el) || fab.contains(el) || (tour && tour.tip.contains(el)); }
+    function findTarget(label) {
+      var want = norm(label);
+      if (!want) return null;
+      var best = null, score = 0;
+      var cands = document.querySelectorAll("button,a,label,[role=tab],input,textarea,select,h1,h2,h3,h4,legend");
+      for (var i = 0; i < cands.length; i++) {
+        var el = cands[i];
+        if (mine(el) || !visible(el)) continue;
+        var t = norm(el.innerText || el.value || el.placeholder || el.getAttribute("aria-label"));
+        if (!t) continue;
+        var sc = t === want ? 4 : t.indexOf(want) === 0 && t.length < want.length + 25 ? 3
+          : t.indexOf(want) > -1 && t.length < want.length * 2 + 10 ? 2 : 0;
+        if (sc > score) { score = sc; best = el; }
+      }
+      if (!best) {
+        // any element whose own text is exactly the label
+        var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (w.nextNode()) {
+          var p = w.currentNode.parentElement;
+          if (p && norm(w.currentNode.nodeValue) === want && !mine(p) && visible(p)) { best = p; break; }
+        }
+      }
+      if (!best) return null;
+      // a field label points at its field too
+      var field = null;
+      if (best.tagName === "LABEL") {
+        field = (best.htmlFor && document.getElementById(best.htmlFor)) || best.querySelector("input,select,textarea");
+        if (!field) {
+          var n = best.nextElementSibling;
+          while (n && !field) { field = /INPUT|SELECT|TEXTAREA/.test(n.tagName) ? n : n.querySelector && n.querySelector("input,select,textarea"); n = n.nextElementSibling; }
+        }
+        if (!field && best.parentElement) field = best.parentElement.querySelector("input,select,textarea");
+      }
+      return { el: best, field: field && visible(field) ? field : null };
+    }
+    function box(t) {
+      var a = t.el.getBoundingClientRect();
+      if (!t.field) return a;
+      var b = t.field.getBoundingClientRect();
+      var l = Math.min(a.left, b.left), tp = Math.min(a.top, b.top);
+      return { left: l, top: tp, width: Math.max(a.right, b.right) - l, height: Math.max(a.bottom, b.bottom) - tp,
+        right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) };
+    }
+    function placeTour() {
+      if (!tour) return;
+      var tip = tour.tip, ring = tour.ring;
+      if (!tour.target) {
+        ring.hidden = true;
+        tip.style.left = Math.max(12, (window.innerWidth - tip.offsetWidth) / 2) + "px";
+        tip.style.top = "90px";
+        return;
+      }
+      var r = box(tour.target), P = 6;
+      ring.hidden = false;
+      ring.style.left = (r.left - P) + "px"; ring.style.top = (r.top - P) + "px";
+      ring.style.width = (r.width + P * 2) + "px"; ring.style.height = (r.height + P * 2) + "px";
+      var w = tip.offsetWidth, h = tip.offsetHeight, G = 14;
+      var left = Math.min(Math.max(12, r.left), window.innerWidth - w - 12);
+      var top = r.bottom + G + h < window.innerHeight - 8 ? r.bottom + G : Math.max(8, r.top - G - h);
+      tip.style.left = left + "px"; tip.style.top = top + "px";
+      tip.classList.toggle("above", top < r.top);
+    }
+    function showStep() {
+      var st = tour.steps[tour.i], tries = 0;
+      tour.tip.querySelector(".tour-n").textContent = tour.steps.length > 1 ? "Step " + (tour.i + 1) + " of " + tour.steps.length : "";
+      tour.tip.querySelector(".tour-say").textContent = st.say;
+      tour.tip.querySelector(".tour-next").textContent = tour.i < tour.steps.length - 1 ? "Next" : "Done";
+      tour.target = null;
+      tour.ring.hidden = true;
+      tour.tip.classList.add("wait");
+      (function look() {
+        if (!tour) return;
+        var t = findTarget(st.label);
+        if (!t && tries++ < 20) { setTimeout(look, 150); return; }   // page still drawing
+        tour.target = t;
+        tour.tip.classList.remove("wait");
+        if (!t) tour.tip.querySelector(".tour-say").textContent = st.say + " (Look for “" + st.label + "”.)";
+        if (t) t.el.scrollIntoView({ block: "center", behavior: "smooth" });
+        setTimeout(placeTour, t ? 380 : 0);
+        placeTour();
+      })();
+    }
+    HL.endTour = function () {
+      if (!tour) return;
+      tour.ring.remove(); tour.tip.remove();
+      window.removeEventListener("scroll", placeTour, true);
+      window.removeEventListener("resize", placeTour);
+      document.removeEventListener("click", tour.onClick, true);
+      document.body.classList.remove("hl-touring");
+      tour = null;
+    };
+    HL.tour = function (steps) {
+      steps = (steps || []).filter(function (x) { return x && x.label; });
+      HL.endTour();
+      if (!steps.length) return;
+      hidePanel();                       // out of the way — not a "close", so no reset
+      var ring = HL.el("div", "hl-tour-ring");
+      var tip = HL.el("div", "hl-tour-tip");
+      tip.innerHTML = '<span class="tour-n"></span><p class="tour-say"></p>' +
+        '<div class="tour-row"><button type="button" class="tour-x">Stop</button><button type="button" class="tour-next">Next</button></div>';
+      document.body.appendChild(ring); document.body.appendChild(tip);
+      document.body.classList.add("hl-touring");
+      tour = { steps: steps, i: 0, ring: ring, tip: tip, target: null };
+      function next() {
+        if (!tour) return;
+        if (tour.i >= tour.steps.length - 1) { HL.endTour(); return; }
+        tour.i++; showStep();
+      }
+      tip.querySelector(".tour-next").addEventListener("click", next);
+      tip.querySelector(".tour-x").addEventListener("click", HL.endTour);
+      // pressing the highlighted button counts as doing the step
+      tour.onClick = function (e) {
+        if (!tour || !tour.target || tip.contains(e.target)) return;
+        var el = tour.target.el;
+        if (/BUTTON|A/.test(el.tagName) && el.contains(e.target)) setTimeout(next, 250);
+      };
+      document.addEventListener("click", tour.onClick, true);
+      window.addEventListener("scroll", placeTour, true);
+      window.addEventListener("resize", placeTour);
+      showStep();
+    };
 
     /* ---------- messages ---------- */
     var typingNow = null;
@@ -1114,7 +1299,8 @@
 
       var think = thinkBlock();
       var settled = false;
-      var payload = { thread: "assistant", message: askExtra ? text + "\n\n(" + askExtra + ")" : text };
+      hasTurns = true;
+      var payload = { thread: thread, message: askExtra ? text + "\n\n(" + askExtra + ")" : text };
       askExtra = null;
       var startPage = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
       var job = HL.jobStart ? HL.jobStart(startPage, text.slice(0, 42)) : null;
@@ -1132,7 +1318,15 @@
         // The AI asked to open a page. He walks there and the page changes —
         // this is the one place the assistant genuinely drives the app.
         var nav = (out.actions || []).filter(function (a) { return a.type === "navigate"; })[0];
-        if (nav) { HL.buddy.goToPage(nav.page, nav.why); return; }
+        if (nav) {
+          var pts = nav.points || [];
+          var here = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0];
+          if (pts.length && here === nav.page) { HL.tour(pts); return; }
+          if (pts.length) hidePanel();
+          HL.buddy.goToPage(nav.page, nav.why);
+          if (pts.length) setTimeout(function () { HL.tour(pts); }, 1500);
+          return;
+        }
 
         // otherwise refresh only if the user is still where the work landed —
         // never yank them off a different page

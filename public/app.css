@@ -7545,3 +7545,43 @@ h1{font-size:clamp(28px,3.4vw,40px)}
   .wframe{transition:none}
   .wdev-b{transition:none}
 }
+
+/* ---- assistant: your chats ---- */
+.hl-apanel .ap-hist{width:32px;height:32px;border-radius:50%;border:0;background:rgba(26,26,26,.05);
+  color:var(--dim);display:grid;place-items:center;cursor:pointer;margin-left:auto;margin-right:6px;flex:none}
+.hl-apanel .ap-hist svg{width:16px;height:16px}
+.hl-apanel .ap-hist:hover{color:var(--text);background:rgba(26,26,26,.09)}
+.hl-apanel .ap-head .ap-x{margin-left:0}
+.ap-hlist{position:absolute;left:0;right:0;top:var(--ap-head-h,82px);bottom:0;z-index:5;background:var(--surface,#fff);
+  display:flex;flex-direction:column;padding:12px;gap:8px;border-radius:0 0 inherit inherit}
+.ap-hlist[hidden]{display:none}
+.ap-hnew{font:inherit;font-weight:600;font-size:14px;padding:11px 14px;border-radius:12px;border:1px solid var(--border);
+  background:var(--text,#1A1A1A);color:#fff;cursor:pointer;text-align:left}
+.ap-hitems{overflow-y:auto;display:flex;flex-direction:column;gap:2px;min-height:0;flex:1}
+.ap-hitem{font:inherit;display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;padding:10px 12px;
+  border:0;border-radius:10px;background:none;cursor:pointer;color:var(--text)}
+.ap-hitem:hover,.ap-hitem.on{background:rgba(26,26,26,.05)}
+.ap-hitem b{flex:1;min-width:0;font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap-hitem i{font-style:normal;font-size:12px;color:var(--dim);flex:none}
+.ap-hnote{color:var(--dim);font-size:13px;padding:8px 4px;margin:0}
+
+/* ---- show me where ---- */
+.hl-tour-ring{position:fixed;z-index:9998;border-radius:12px;pointer-events:none;
+  box-shadow:0 0 0 3px #3E7BEA,0 0 0 9999px rgba(14,17,22,.28);
+  transition:left .3s var(--ease-out,ease),top .3s var(--ease-out,ease),width .3s,height .3s;
+  animation:tourPulse 1.6s ease-in-out infinite}
+@keyframes tourPulse{0%,100%{box-shadow:0 0 0 3px #3E7BEA,0 0 0 9999px rgba(14,17,22,.28)}
+  50%{box-shadow:0 0 0 6px rgba(62,123,234,.55),0 0 0 9999px rgba(14,17,22,.28)}}
+.hl-tour-tip{position:fixed;z-index:9999;width:min(320px,calc(100vw - 24px));background:#fff;color:var(--text,#1A1A1A);
+  border-radius:16px;padding:14px 16px 12px;box-shadow:0 18px 48px rgba(14,17,22,.22),0 0 0 1px rgba(14,17,22,.06);
+  transition:left .3s var(--ease-out,ease),top .3s var(--ease-out,ease),opacity .2s}
+.hl-tour-tip.wait{opacity:.6}
+.hl-tour-tip .tour-n{display:block;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#3E7BEA;margin-bottom:4px}
+.hl-tour-tip .tour-n:empty{display:none}
+.hl-tour-tip .tour-say{margin:0 0 12px;font-size:14.5px;line-height:1.45}
+.hl-tour-tip .tour-row{display:flex;justify-content:flex-end;gap:8px}
+.hl-tour-tip button{font:inherit;font-size:13.5px;font-weight:600;border-radius:999px;padding:7px 14px;cursor:pointer;border:1px solid var(--border,#ddd);background:#fff;color:var(--text,#1A1A1A)}
+.hl-tour-tip .tour-next{background:#1A1A1A;color:#fff;border-color:#1A1A1A}
+body.hl-touring .hl-fab{opacity:.45;transition:opacity .2s}
+body.hl-touring .hl-fab:hover{opacity:1}
+@media (prefers-reduced-motion: reduce){.hl-tour-ring{animation:none;transition:none}.hl-tour-tip{transition:none}}

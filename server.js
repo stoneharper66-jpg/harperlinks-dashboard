@@ -1509,6 +1509,7 @@ function keepTurn(thread, session, message, out) {
   try {
     chatlog.record(session, message, out);
     chatlog.save(thread, session);
+    noteThread(thread, message);
   } catch (e) {
     console.error("chat save failed:", e.message);
   }
@@ -1619,6 +1620,27 @@ app.post("/api/chat/stream", async (req, res) => {
     send({ phase: "error", error: "The bot hit a snag — try that again." });
   }
   if (!res.writableEnded) res.end();
+});
+
+// The assistant starts a fresh conversation each time it's opened; each one
+// is its own thread ("a-…"), listed here so an old chat can be reopened.
+function noteThread(thread, message) {
+  if (!/^a-/.test(thread)) return;
+  const list = store.getCol("chat-index", []).filter((t) => t.thread !== thread);
+  const prev = store.getCol("chat-index", []).find((t) => t.thread === thread);
+  const title = (prev && prev.title) || String(message || "").replace(/\n\n\(I'm on that page now[\s\S]*$/, "").replace(/\s+/g, " ").trim().slice(0, 60) || "Chat";
+  list.unshift({ thread, title, updatedAt: new Date().toISOString() });
+  store.saveCol("chat-index", list.slice(0, 50));
+}
+app.get("/api/chat/threads", (req, res) => {
+  const list = store.getCol("chat-index", []).slice();
+  // the single thread the assistant used before chats were split up
+  const legacy = chatlog.transcript("assistant");
+  if (legacy.length) {
+    const first = legacy.find((m) => m.role === "user");
+    list.push({ thread: "assistant", title: first ? String(first.text).slice(0, 60) : "Earlier chat", updatedAt: null });
+  }
+  res.json({ ok: true, threads: list });
 });
 
 // The conversation so far, so a reloaded page draws the thread back instead

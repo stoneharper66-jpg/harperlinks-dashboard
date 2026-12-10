@@ -416,6 +416,14 @@ const toolSchemas = [
           description: "overview=home, employees=the AI team, crm=customers & leads, integrations=connect apps",
         },
         why: { type: "string", description: "Short reason shown to the owner, e.g. 'Here's this week's calendar'" },
+        point_at: {
+          type: "array", maxItems: 6,
+          description: "When the owner asks how or where to do something, walk them through it ON the page: each item highlights one thing to click or fill, in order. Your chat window closes while they follow along. Use the exact visible label (button text, field name or tab name), e.g. 'Save changes', 'Business name', 'Link & learn'.",
+          items: { type: "object", properties: {
+            label: { type: "string", description: "Exact visible text of the button, link, tab or field label" },
+            say: { type: "string", description: "One short instruction, e.g. 'Type your business name here'" },
+          }, required: ["label", "say"] },
+        },
       },
       required: ["page"],
     },
@@ -735,8 +743,11 @@ function makeHandlers(base = dt.now(), employeeId) {
       // owner may be reading it on a page that didn't change.
       return {
         ok: true,
-        content: `Opened the ${page} page for them.`,
-        action: { type: "navigate", page, why: String(input.why || "").slice(0, 80) },
+        content: `Opened the ${page} page for them${(input.point_at || []).length ? " and started pointing at each step on screen — keep your reply short, they're following the highlights" : ""}.`,
+        action: { type: "navigate", page, why: String(input.why || "").slice(0, 80),
+          points: (Array.isArray(input.point_at) ? input.point_at : []).slice(0, 6)
+            .map((p) => ({ label: String(p.label || "").slice(0, 60), say: String(p.say || "").slice(0, 160) }))
+            .filter((p) => p.label) },
       };
     },
 
