@@ -53,6 +53,10 @@ const CATALOGUE = {
   // --- customers ---
   create_lead:          { label: "Add a customer", group: "Customers" },
   book_appointment:     { label: "Book a real appointment", group: "Customers" },
+  list_leads:           { label: "Look up customers", group: "Customers" },
+  update_lead:          { label: "Update a customer", group: "Customers" },
+  list_appointments:    { label: "See bookings", group: "Customers" },
+  cancel_appointment:   { label: "Cancel a booking", group: "Customers" },
 
   // --- website ---
   get_website:          { label: "Read your website", group: "Website" },
@@ -69,6 +73,9 @@ const CATALOGUE = {
   list_automation_options: { label: "See automation building blocks", group: "Running the business" },
   create_automation:    { label: "Build an automation", group: "Running the business" },
   test_automation:      { label: "Run an automation for real", group: "Running the business" },
+  update_automation:    { label: "Change or pause an automation", group: "Running the business" },
+  delete_automation:    { label: "Delete an automation", group: "Running the business" },
+  update_business_profile: { label: "Update the business profile", group: "Knowledge" },
   manage_employee:      { label: "Change another employee's settings", group: "Running the business" },
   open_page:            { label: "Open a page for you", group: "Running the business" },
 };
@@ -87,9 +94,9 @@ const SHARED = [
    existing. "Reset" means exactly: forget the override, fall back to this. */
 const PRESETS = {
   social:       ["ingest_website", "create_post", "schedule_post", "list_scheduled_posts", "update_post", "generate_image", "generate_video", "get_insights"],
-  support:      ["create_lead"],
-  receptionist: ["book_appointment", "create_lead"],
-  sales:        ["create_lead", "book_appointment"],
+  support:      ["create_lead", "list_leads", "update_lead", "list_appointments"],
+  receptionist: ["book_appointment", "create_lead", "list_leads", "update_lead", "list_appointments", "cancel_appointment"],
+  sales:        ["create_lead", "book_appointment", "list_leads", "update_lead", "list_appointments"],
   web:          ["ingest_website", "get_website", "build_website", "edit_website", "publish_website", "get_website_html", "generate_image", "research_competitor"],
   manager:      null,   // the generalist — see GENERALISTS
 };

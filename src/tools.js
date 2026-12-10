@@ -251,6 +251,104 @@ const toolSchemas = [
     },
   },
 
+  {
+    name: "update_automation",
+    description: "Change an existing automation: switch it on or off, rename it, change what starts it (trigger) or replace its steps. Use list_automations for the id and list_automation_options for valid trigger/action ids. Only pass what's changing.",
+    input_schema: {
+      type: "object",
+      properties: {
+        workflowId: { type: "string", description: "The workflow id" },
+        enabled: { type: "boolean", description: "true to switch it on, false to pause it" },
+        name: { type: "string", description: "New name" },
+        trigger: { type: "string", description: "New trigger id" },
+        actions: {
+          type: "array",
+          description: "The full new list of steps, in order (replaces the old ones)",
+          items: { type: "object", properties: { type: { type: "string" }, note: { type: "string" } }, required: ["type"] },
+        },
+      },
+      required: ["workflowId"],
+    },
+  },
+  {
+    name: "delete_automation",
+    description: "Delete an automation for good. Only when the owner clearly asks to delete/remove it — to stop it temporarily, use update_automation with enabled:false instead.",
+    input_schema: {
+      type: "object",
+      properties: { workflowId: { type: "string", description: "The workflow id" } },
+      required: ["workflowId"],
+    },
+  },
+
+  // ---- customers & bookings: reading and changing what's there ----
+  {
+    name: "list_leads",
+    description: "Look up customers/leads in the CRM — by name, email, phone or interest, and/or by stage. Use before updating one, or when the owner asks who's in the pipeline.",
+    input_schema: {
+      type: "object",
+      properties: {
+        search: { type: "string", description: "Text to match against name, email, phone or interest" },
+        status: { type: "string", enum: ["new", "contacted", "qualified", "proposal", "negotiation", "won", "lost"] },
+        limit: { type: "integer", description: "Max results, default 15" },
+      },
+    },
+  },
+  {
+    name: "update_lead",
+    description: "Update a customer/lead: move them to a new stage, add a note, set a follow-up reminder, or fix their contact details. Use list_leads first for the id. Marking a lead 'won' fires any 'Lead marked as won' automations.",
+    input_schema: {
+      type: "object",
+      properties: {
+        leadId: { type: "string" },
+        status: { type: "string", enum: ["new", "contacted", "qualified", "proposal", "negotiation", "won", "lost"] },
+        note: { type: "string", description: "A note to add to their record" },
+        followUp: { type: "string", description: "What the follow-up reminder should say" },
+        followUpInHours: { type: "integer", description: "When the follow-up is due, in hours from now (default 24)" },
+        phone: { type: "string" },
+        email: { type: "string" },
+        interest: { type: "string" },
+      },
+      required: ["leadId"],
+    },
+  },
+  {
+    name: "list_appointments",
+    description: "See bookings — upcoming by default. Use before rescheduling or cancelling, or when the owner asks what's coming up.",
+    input_schema: {
+      type: "object",
+      properties: {
+        include_past: { type: "boolean", description: "Include past and cancelled bookings too" },
+        limit: { type: "integer", description: "Max results, default 15" },
+      },
+    },
+  },
+  {
+    name: "cancel_appointment",
+    description: "Cancel a booking (also removes it from Google Calendar if connected, and fires any 'Appointment cancelled' automations). Only when the owner asks. Use list_appointments for the id.",
+    input_schema: {
+      type: "object",
+      properties: { appointmentId: { type: "string" }, reason: { type: "string" } },
+      required: ["appointmentId"],
+    },
+  },
+
+  // ---- the business profile ----
+  {
+    name: "update_business_profile",
+    description: "Save changes to the business profile everything else works from (name, what they do, services, area, contact details, tone, timezone…). Use when the owner tells you a fact that belongs there, e.g. a new phone number or service. Only pass fields that change.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string" }, businessType: { type: "string" }, tagline: { type: "string" },
+        services: { type: "array", items: { type: "string" }, description: "The full list of services" },
+        audience: { type: "string" }, tone: { type: "string" }, location: { type: "string" },
+        keywords: { type: "array", items: { type: "string" } },
+        email: { type: "string" }, phone: { type: "string" }, address: { type: "string" },
+        timezone: { type: "string", description: "IANA name, e.g. Australia/Perth" },
+      },
+    },
+  },
+
   // ---- building things: the customer's website ----
   {
     name: "get_website",
@@ -525,6 +623,132 @@ function makeHandlers(base = dt.now(), employeeId) {
           (needs.length ? ` Heads up: ${[...new Set(needs)].join(" and ")} isn't connected, so those steps will skip with a logged reason until it is.` : ""),
         action: { type: "automation", record },
       };
+    },
+
+    update_automation(input) {
+      const ev = require("./events");
+      const wfs = store.getCol("workflows");
+      const wf = wfs.find((w) => w.id === input.workflowId);
+      if (!wf) return { ok: false, content: "No workflow with that id — call list_automations." };
+      const changed = [];
+      if (input.trigger) {
+        if (!ev.TRIGGERS.some((t) => t.id === input.trigger)) return { ok: false, content: `"${input.trigger}" isn't a real trigger. Call list_automation_options first.` };
+        wf.trigger = input.trigger; changed.push("trigger");
+      }
+      if (Array.isArray(input.actions)) {
+        const acts = input.actions.filter((a) => a && a.type);
+        if (!acts.length) return { ok: false, content: "A workflow needs at least one step." };
+        const bad = acts.find((a) => !ev.ACTIONS.some((x) => x.id === a.type) && !String(a.type).startsWith("send_webhook"));
+        if (bad) return { ok: false, content: `"${bad.type}" isn't a real action. Call list_automation_options first.` };
+        wf.actions = acts.map((a) => ({ type: a.type, note: a.note || undefined })); changed.push("steps");
+      }
+      if (input.name && String(input.name).trim()) { wf.name = String(input.name).trim().slice(0, 80); changed.push("name"); }
+      if (typeof input.enabled === "boolean") { wf.enabled = input.enabled; changed.push(input.enabled ? "switched on" : "paused"); }
+      if (!changed.length) return { ok: false, content: "Nothing to change — pass enabled, name, trigger or actions." };
+      store.saveCol("workflows", wfs);
+      store.logActivity("automation", `Your AI team updated "${wf.name}" (${changed.join(", ")})`);
+      return { ok: true, content: `Updated [${wf.id}] "${wf.name}": ${changed.join(", ")}. It's ${wf.enabled ? "ON" : "OFF"}.`, action: { type: "automation", record: wf } };
+    },
+
+    delete_automation(input) {
+      const wfs = store.getCol("workflows");
+      const idx = wfs.findIndex((w) => w.id === input.workflowId);
+      if (idx === -1) return { ok: false, content: "No workflow with that id — call list_automations." };
+      const [gone] = wfs.splice(idx, 1);
+      store.saveCol("workflows", wfs);
+      store.logActivity("automation", `Your AI team deleted the automation "${gone.name}"`);
+      return { ok: true, content: `Deleted "${gone.name}".` };
+    },
+
+    list_leads(input) {
+      const q = String(input.search || "").toLowerCase().trim();
+      let leads = store.getCol("leads").slice().reverse();
+      if (input.status) leads = leads.filter((l) => l.status === input.status);
+      if (q) leads = leads.filter((l) => [l.name, l.email, l.phone, l.interest].some((v) => String(v || "").toLowerCase().includes(q)));
+      const n = Math.min(50, input.limit || 15);
+      if (!leads.length) return { ok: true, content: "No matching leads." };
+      return {
+        ok: true,
+        content: leads.slice(0, n).map((l) =>
+          `[${l.id}] ${l.name} · ${l.status}${l.interest ? " · " + l.interest : ""}${l.phone ? " · " + l.phone : ""}${l.email ? " · " + l.email : ""}` +
+          `${(l.followUps || []).filter((f) => !f.done).length ? " · " + (l.followUps || []).filter((f) => !f.done).length + " open follow-up(s)" : ""}`
+        ).join("\n") + (leads.length > n ? `\n…and ${leads.length - n} more.` : ""),
+      };
+    },
+
+    update_lead(input) {
+      const STAGES = ["new", "contacted", "qualified", "proposal", "negotiation", "won", "lost"];
+      const leads = store.getCol("leads");
+      const lead = leads.find((l) => l.id === input.leadId);
+      if (!lead) return { ok: false, content: "No lead with that id — call list_leads." };
+      const did = [];
+      let won = false;
+      ["phone", "email", "interest"].forEach((k) => { if (typeof input[k] === "string" && input[k].trim()) { lead[k] = input[k].trim(); did.push(k); } });
+      if (input.status && STAGES.includes(input.status) && input.status !== lead.status) {
+        lead.history = lead.history || [];
+        lead.history.push({ at: new Date().toISOString(), from: lead.status, to: input.status, by: "ai" });
+        lead.status = input.status; did.push("moved to " + input.status);
+        won = input.status === "won";
+      }
+      if (input.note && input.note.trim()) {
+        lead.notes = lead.notes || [];
+        lead.notes.push({ at: new Date().toISOString(), text: input.note.trim(), by: "ai" });
+        did.push("note added");
+      }
+      if (input.followUp && input.followUp.trim()) {
+        lead.followUps = lead.followUps || [];
+        lead.followUps.push({ id: store.newId("fu"), note: input.followUp.trim(),
+          due: new Date(Date.now() + (input.followUpInHours || 24) * 3600e3).toISOString(), done: false, createdBy: "ai" });
+        did.push("follow-up set");
+      }
+      if (!did.length) return { ok: false, content: "Nothing to change." };
+      store.saveCol("leads", leads);
+      store.logActivity("lead", `${lead.name}: ${did.join(", ")}`, lead.id);
+      if (won) events.emit("lead.won", { leadId: lead.id, summary: lead.name });
+      return { ok: true, content: `Updated ${lead.name}: ${did.join(", ")}.`, action: { type: "lead", record: lead } };
+    },
+
+    list_appointments(input) {
+      const now = Date.now();
+      let appts = store.getCol("appointments").slice().sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+      if (!input.include_past) appts = appts.filter((a) => a.status !== "cancelled" && new Date(a.startsAt).getTime() >= now - 3600e3);
+      const n = Math.min(50, input.limit || 15);
+      if (!appts.length) return { ok: true, content: input.include_past ? "No bookings at all yet." : "Nothing booked coming up." };
+      return { ok: true, content: appts.slice(0, n).map((a) =>
+        `[${a.id}] ${formatWhen(a.startsAt)} · ${a.customer_name} · ${a.service} · ${a.durationMinutes || 60} min · ${a.status}`).join("\n") };
+    },
+
+    async cancel_appointment(input) {
+      const appts = store.getCol("appointments");
+      const appt = appts.find((a) => a.id === input.appointmentId);
+      if (!appt) return { ok: false, content: "No booking with that id — call list_appointments." };
+      if (appt.status === "cancelled") return { ok: true, content: "That booking was already cancelled." };
+      appt.status = "cancelled";
+      if (input.reason) appt.cancelReason = String(input.reason).slice(0, 200);
+      store.saveCol("appointments", appts);
+      await calendarSync.update(appt);
+      store.logActivity("appointment", `Cancelled ${appt.customer_name}'s ${appt.service}`, appt.id);
+      events.emit("appointment.cancelled", { appointmentId: appt.id, summary: appt.customer_name });
+      return { ok: true, content: `Cancelled ${appt.customer_name} — ${appt.service} on ${formatWhen(appt.startsAt)}.`, action: { type: "appointment", record: appt } };
+    },
+
+    update_business_profile(input) {
+      const FIELDS = ["name", "businessType", "tagline", "services", "audience", "tone", "location", "keywords", "email", "phone", "address", "timezone"];
+      const LISTS = new Set(["services", "keywords"]);
+      const profile = store.getProfile() || {};
+      const did = [];
+      for (const f of FIELDS) {
+        if (!(f in input) || input[f] == null) continue;
+        let v = input[f];
+        if (LISTS.has(f)) v = (Array.isArray(v) ? v : String(v).split(",")).map((x) => String(x).trim()).filter(Boolean);
+        else v = String(v).trim();
+        profile[f] = v; did.push(f);
+      }
+      if (!did.length) return { ok: false, content: "No profile fields given." };
+      if (profile.name) profile.configured = true;
+      store.saveProfile(profile);
+      store.logActivity("knowledge", `Your AI team updated the business profile (${did.join(", ")})`);
+      return { ok: true, content: `Saved to the business profile: ${did.join(", ")}.` };
     },
 
     async test_automation(input) {

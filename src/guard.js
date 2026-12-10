@@ -35,15 +35,18 @@ const LEVELS = {
     "get_business_profile", "get_knowledge", "get_usage", "get_website",
     "get_website_html", "get_insights", "list_scheduled_posts", "list_tasks",
     "list_automations", "list_automation_options", "recall", "open_page",
+    "list_leads", "list_appointments",
   ],
   prepare: [
     "ingest_website", "create_post", "update_post", "add_task", "complete_task",
     "create_lead", "build_website", "edit_website", "generate_image",
     "generate_video", "research_competitor", "create_automation",
-    "remember", "forget",
+    "remember", "forget", "update_lead", "update_business_profile",
   ],
   act: [
-    "schedule_post", "book_appointment",
+    "schedule_post", "book_appointment", "cancel_appointment",
+    // switching an automation on lets it act on real events; deleting one is permanent
+    "update_automation", "delete_automation",
   ],
   critical: [
     // publish_website puts a page in front of the public.

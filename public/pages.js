@@ -2157,233 +2157,292 @@
     },
   };
 
+  /* ================= AUTOMATIONS =================
+     Redesigned around one plain sentence: "when THIS happens, your team
+     does THAT." Every label below is human words for the engine's real
+     trigger/action ids (the ids still come from /api/workflow-options, so
+     nothing here can offer a step the server can't run). */
+  var AU_ICON = {
+    lead: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>',
+    won: '<svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>',
+    cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>',
+    calx: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M10 13l4 4M14 13l-4 4"/></svg>',
+    post: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3.5"/></svg>',
+    web: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"/></svg>',
+    note: '<svg viewBox="0 0 24 24"><path d="M6 4h9l3 3v13H6z"/><path d="M9 10h6M9 14h6"/></svg>',
+    bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20h4"/></svg>',
+    pen: '<svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>',
+    reply: '<svg viewBox="0 0 24 24"><path d="M10 8L5 12l5 4"/><path d="M5 12h9a5 5 0 0 1 5 5v1"/></svg>',
+    img: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l5-4 4 3 2-2 3 3"/></svg>',
+    send: '<svg viewBox="0 0 24 24"><path d="M4 12l16-7-6 16-3-6z"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7L12 6.3"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+    sms: '<svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.4"/><path d="M11 18h2"/></svg>',
+    mail: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg>',
+  };
+  var AU_TRIG = {
+    "lead.created":          { t: "Someone sends an enquiry", d: "A new customer or lead lands in your Customers list", i: "lead" },
+    "lead.won":              { t: "You win a job", d: "A customer is marked as won", i: "won" },
+    "appointment.booked":    { t: "Someone books in", d: "A new appointment is made", i: "cal" },
+    "appointment.cancelled": { t: "A booking is cancelled", d: "An appointment gets cancelled", i: "calx" },
+    "post.published":        { t: "A post goes live", d: "One of your social posts is published", i: "post" },
+    "website.ingested":      { t: "Your website changes", d: "Your team re-reads the website and learns something new", i: "web" },
+  };
+  var AU_ACT = {
+    draft_reply:       { t: "Write a reply to the customer", d: "Saved on their record — you send it", i: "reply" },
+    create_followup:   { t: "Remind you to follow up", d: "A reminder for tomorrow, on their record or your task list", i: "bell", note: "What should the reminder say? (optional)" },
+    draft_social_post: { t: "Write a social post about it", d: "Saved as a draft for you to check first", i: "pen" },
+    generate_image:    { t: "Design an image for the post", d: "A branded picture to go with it", i: "img" },
+    publish_everywhere:{ t: "Post it to all your social accounts", d: "Goes live straight away — no check step", i: "send", warn: true },
+    log_note:          { t: "Add a note to your activity feed", d: "So you can see it happened", i: "note", note: "What should the note say? (optional)" },
+    send_sms:          { t: "Send a text message", d: "Needs Twilio connected first", i: "sms", note: "The message to send" },
+    send_email:        { t: "Send an email", d: "Needs email connected first", i: "mail", note: "The message to send" },
+  };
+  function auAct(id, options) {
+    if (AU_ACT[id]) return AU_ACT[id];
+    var def = (options.actions || []).find(function (a) { return a.id === id; }) || { label: id };
+    return { t: def.label.replace(/^Send the event to /, "Send it to "), d: "Passes the details on to your connected tool", i: "link" };
+  }
+  function auIcon(k) { return '<span class="au-ic">' + (AU_ICON[k] || AU_ICON.note) + "</span>"; }
+
+  var AU_RECIPES = [
+    { name: "Reply to every new enquiry", why: "Flynn writes a reply and reminds you to follow up — nobody waits.", trigger: "lead.created", actions: ["draft_reply", "create_followup"] },
+    { name: "Shout about a win", why: "Sage turns a won job into a post with a picture, ready to check.", trigger: "lead.won", actions: ["draft_social_post", "generate_image"] },
+    { name: "Confirm every booking", why: "A reminder lands on your list the moment someone books.", trigger: "appointment.booked", actions: ["create_followup", "log_note"] },
+    { name: "Win back a cancellation", why: "A follow-up reminder so a cancelled booking gets rebooked.", trigger: "appointment.cancelled", actions: ["create_followup"] },
+    { name: "Tell people the site changed", why: "A post drafted whenever your website is updated.", trigger: "website.ingested", actions: ["draft_social_post"] },
+  ];
+
+  var AU_SHORT = {
+    draft_reply: "writes a reply", create_followup: "reminds you to follow up",
+    draft_social_post: "writes a post about it", generate_image: "designs an image",
+    publish_everywhere: "posts it everywhere", log_note: "adds a note to your feed",
+    send_sms: "sends a text", send_email: "sends an email",
+  };
   HL.pages.automations = {
     title: "Automations",
     render: function () {
-      return Promise.all([HL.api("/api/workflows"), HL.api("/api/workflow-options")]).then(function (res) {
-        var workflows = res[0], options = res[1];
-        var root = HL.el("div");
-        var intro = HL.el("p", "sec-intro");
-        intro.innerHTML = "<b>When</b> something happens → <b>do</b> these steps. Local actions run for real; SMS/email wait for their integrations.";
-        root.appendChild(intro);
-
-        function builder(wf) {
-          var body = HL.el("div");
-          var name = HL.input("Workflow name, e.g. New lead follow-up", wf ? wf.name : "");
-          var trig = HL.select(options.triggers.map(function (t) { return { value: t.id, label: t.label }; }), wf ? wf.trigger : options.triggers[0].id);
-          body.appendChild(HL.field("Name", name));
-          body.appendChild(HL.field("WHEN this happens…", trig));
-
-          var actionsWrap = HL.el("div");
-          body.appendChild(HL.field("…DO these steps", actionsWrap));
-          var steps = [];
-          function addStep(preset) {
-            var rowEl = HL.el("div", "frow");
-            rowEl.style.marginBottom = "8px";
-            var sel = HL.select(options.actions.map(function (a) { return { value: a.id, label: a.label }; }), preset ? preset.type : options.actions[0].id);
-            var note = HL.input("Optional note / message", preset ? preset.note || "" : "");
-            var del = HL.el("button", "btn ghost sm", "✕");
-            del.type = "button";
-            del.addEventListener("click", function () {
-              steps = steps.filter(function (s) { return s.row !== rowEl; });
-              rowEl.remove();
-            });
-            rowEl.appendChild(sel); rowEl.appendChild(note); rowEl.appendChild(del);
-            actionsWrap.appendChild(rowEl);
-            steps.push({ row: rowEl, sel: sel, note: note });
-          }
-          (wf ? wf.actions : [null]).forEach(addStep);
-          var addBtn = HL.el("button", "btn ghost sm", "+ Add step");
-          addBtn.type = "button";
-          addBtn.addEventListener("click", function () { addStep(); });
-          body.appendChild(addBtn);
-
-          HL.modal(wf ? "Edit workflow" : "New workflow", body, function () {
-            var payload = {
-              name: name.value.trim(),
-              trigger: trig.value,
-              actions: steps.map(function (s) { return { type: s.sel.value, note: s.note.value.trim() || undefined }; }),
-            };
-            if (!payload.name) { HL.toast("Give it a name", true); return true; }
-            var req = wf ? HL.post("/api/workflows/" + wf.id, payload, "PATCH") : HL.post("/api/workflows", payload);
-            return req.then(function () { HL.toast("Workflow saved"); HL.navigate(); });
+      return Promise.all([
+        HL.api("/api/workflows"), HL.api("/api/workflow-options"),
+        HL.api("/api/employees").catch(function () { return []; }),
+      ]).then(function (res) {
+        var workflows = res[0], options = res[1], emps = res[2] || [];
+        var staff = options.staff || {};
+        var empById = {};
+        emps.forEach(function (e) { empById[e.id] = e; });
+        var validT = {}, validA = {};
+        (options.triggers || []).forEach(function (t) { validT[t.id] = t; });
+        (options.actions || []).forEach(function (a) { validA[a.id] = a; });
+        function trigT(id) { return (AU_TRIG[id] || { t: (validT[id] || {}).label || id }).t; }
+        function short(id) {
+          if (AU_SHORT[id]) return AU_SHORT[id];
+          return auAct(id, options).t.replace(/^Send it to /, "sends it to ").toLowerCase();
+        }
+        /* "When someone books in, Flynn reminds you to follow up and adds a note to your feed." */
+        function sentence(trigger, actions) {
+          var parts = [], lastWho = null;
+          actions.forEach(function (a) {
+            var e = empById[staff[a.type]];
+            var nm = e ? e.name : "";
+            parts.push((nm && nm !== lastWho ? nm + " " : "") + short(a.type).replace(/s /, nm ? "s " : "s ") );
+            lastWho = nm;
           });
+          var tail = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0] || "";
+          return "When " + trigT(trigger).charAt(0).toLowerCase() + trigT(trigger).slice(1) + ", " + tail + ".";
+        }
+        function offFor(actions) {
+          var out = [];
+          actions.forEach(function (a) { var e = empById[staff[a.type]]; if (e && e.enabled === false && out.indexOf(e.name) < 0) out.push(e.name); });
+          return out;
         }
 
-        var head = HL.el("div");
-        head.style.cssText = "display:flex;justify-content:flex-end;margin-bottom:14px";
-        var newBtn = HL.el("button", "btn", "+ New workflow");
+        var root = HL.el("div", "au2");
+
+        var head = HL.el("div", "au2-head");
+        var hl = HL.el("div");
+        hl.appendChild(HL.el("p", null, "Jobs your AI team does on its own, every time something happens."));
+        head.appendChild(hl);
+        var newBtn = HL.el("button", "btn", "New");
         newBtn.addEventListener("click", function () { builder(null); });
         head.appendChild(newBtn);
         root.appendChild(head);
 
-        if (!workflows.length) {
-          // One empty state, not two. This was a panel headed "No workflows
-          // yet" wrapped around a blank slate headed "No automations yet" —
-          // the same sentence twice, in two different nouns for one thing.
-          // No panel head at all now, so there's no empty header strip left
-          // where the duplicate title used to be.
-          /* The empty state used to be one paragraph defining the word
-             "automation" and a button that opened a blank builder with six
-             triggers and eight actions to choose between. That is a lot to
-             ask of someone who has just been told what the feature is.
+        var ask = HL.el("form", "au2-ask");
+        var askIn = HL.input("Describe one and your team will set it up…");
+        askIn.className = "au2-ask-in";
+        var askGo = HL.el("button", "au2-ask-go");
+        askGo.type = "submit"; askGo.setAttribute("aria-label", "Set it up");
+        askGo.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+        ask.appendChild(askIn); ask.appendChild(askGo);
+        ask.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var v = askIn.value.trim();
+          if (!v) { askIn.focus(); return; }
+          askIn.value = "";
+          if (HL.askAssistant) HL.askAssistant("Set up an automation for me: " + v + ". Build it, switch it on, then test it and tell me in plain words what it does.");
+        });
+        root.appendChild(ask);
 
-             It now SHOWS the shape — when this, do that — and offers four
-             finished ones to take. Every recipe below is built from the
-             real trigger and action ids the server returns, and every one
-             uses local actions only, so each genuinely runs on a fresh
-             account with nothing connected. Nothing here needs Twilio or
-             Gmail; those are offered in the builder, where the fact they
-             need connecting is stated. */
-          var RECIPES = [
-            {
-              name: "New enquiry follow-up",
-              why: "The one almost everybody starts with.",
-              trigger: "lead.created",
-              actions: ["draft_reply", "create_followup"],
-            },
-            {
-              name: "Shout about a win",
-              why: "Turns a won job into something to post.",
-              trigger: "lead.won",
-              actions: ["draft_social_post", "generate_image"],
-            },
-            {
-              name: "Confirm a booking",
-              why: "Puts a reminder on you the moment one lands.",
-              trigger: "appointment.booked",
-              actions: ["create_followup", "log_note"],
-            },
-            {
-              name: "Tell people the site changed",
-              why: "Drafts a post whenever the website is updated.",
-              trigger: "website.ingested",
-              actions: ["draft_social_post"],
-            },
-          ];
-
-          var tLabel = {}, aLabel = {};
-          (options.triggers || []).forEach(function (t) { tLabel[t.id] = t.label; });
-          (options.actions || []).forEach(function (a) { aLabel[a.id] = a.label; });
-
-          var empty = HL.el("section", "auto-start");
-
-          var ex = HL.el("div", "auto-ex");
-          ex.appendChild(HL.el("h3", null, "An automation is one sentence"));
-          ex.appendChild(HL.el("p", null,
-            "When something happens, do these steps \u2014 without you. "
-            + "Here is what one looks like:"));
-          var flow = HL.el("div", "auto-flow");
-          function node(kind, label) {
-            var n = HL.el("div", "auto-node " + kind);
-            n.appendChild(HL.el("span", "auto-node-k", kind === "when" ? "WHEN" : "DO"));
-            n.appendChild(HL.el("b", null, label));
-            return n;
-          }
-          flow.appendChild(node("when", tLabel["lead.created"] || "New enquiry"));
-          flow.appendChild(HL.el("span", "auto-arrow", "\u2192"));
-          flow.appendChild(node("do", aLabel["draft_reply"] || "Draft a reply"));
-          flow.appendChild(HL.el("span", "auto-arrow", "\u2192"));
-          flow.appendChild(node("do", aLabel["create_followup"] || "Remind me"));
-          ex.appendChild(flow);
-          empty.appendChild(ex);
-
-          var pick = HL.el("div", "auto-pick");
-          pick.appendChild(HL.el("h3", null, "Take one to start"));
-          pick.appendChild(HL.el("p", null,
-            "These all work straight away \u2014 nothing to connect first. "
-            + "You can change any of it afterwards."));
-          var grid = HL.el("div", "auto-recipes");
-          RECIPES.forEach(function (r) {
-            var c = HL.el("button", "auto-recipe");
-            c.type = "button";
-            var t = HL.el("div", "auto-recipe-t");
-            t.appendChild(HL.el("b", null, r.name));
-            t.appendChild(HL.el("span", null, r.why));
-            c.appendChild(t);
-            var steps = HL.el("div", "auto-recipe-s");
-            steps.appendChild(HL.el("i", "auto-when", tLabel[r.trigger] || r.trigger));
-            r.actions.forEach(function (a) {
-              steps.appendChild(HL.el("i", "auto-do", aLabel[a] || a));
-            });
-            c.appendChild(steps);
-            c.appendChild(HL.el("span", "auto-recipe-go", "Add this \u2192"));
-            c.addEventListener("click", function () {
-              c.disabled = true;
-              HL.post("/api/workflows", {
-                name: r.name, trigger: r.trigger, enabled: true,
-                actions: r.actions.map(function (a) { return { type: a }; }),
-              }).then(function () {
-                HL.toast(r.name + " added \u2014 it's on now");
-                HL.navigate();
-              }).catch(function (err) {
-                c.disabled = false;
-                HL.toast(err.message || "Couldn't add that one.", true);
-              });
-            });
-            grid.appendChild(c);
-          });
-          pick.appendChild(grid);
-
-          var own = HL.el("button", "btn ghost", "\u2026or build one from scratch");
-          own.type = "button";
-          own.addEventListener("click", function () { builder(null); });
-          pick.appendChild(own);
-          empty.appendChild(pick);
-
-          root.appendChild(empty);
-          return root;
+        if (workflows.length) {
+          root.appendChild(HL.el("div", "au2-label", "Yours"));
+          var box = HL.el("div", "au2-group");
+          workflows.forEach(function (wf) { box.appendChild(row(wf)); });
+          root.appendChild(box);
         }
 
-        var list = HL.el("div", "grid cols-2");
-        workflows.forEach(function (wf) {
-          var card = HL.panel(wf.name, "");
-          var headEl = card.querySelector(".panel-head");
-          headEl.appendChild(HL.switchEl(wf.enabled, function (on) {
-            HL.post("/api/workflows/" + wf.id, { enabled: on }, "PATCH").then(function () { HL.toast(wf.name + (on ? " enabled" : " paused")); });
-          }));
-          var body = HL.el("div", "panel-body");
-          var trigLabel = (options.triggers.find(function (t) { return t.id === wf.trigger; }) || {}).label || wf.trigger;
-          var flow = HL.el("div");
-          flow.style.cssText = "font-size:13px;color:var(--muted);line-height:1.7";
-          flow.innerHTML = "<b style='color:var(--accent)'>WHEN</b> " + HL.esc(trigLabel) + "<br>" +
-            wf.actions.map(function (a) {
-              var def = options.actions.find(function (x) { return x.id === a.type; }) || { label: a.type, local: true };
-              return "<b style='color:var(--accent2)'>DO</b> " + HL.esc(def.label) + (def.local ? "" : " <span class='pill-st amber'>needs " + HL.esc(def.needs || "integration") + "</span>");
-            }).join("<br>");
-          body.appendChild(flow);
-
-          var runs = wf.runs || [];
-          var runInfo = HL.el("div");
-          runInfo.style.cssText = "margin-top:10px;font-size:12px;color:var(--dim)";
-          if (runs.length) {
-            var last = runs[runs.length - 1];
-            var okAll = last.results.every(function (r) { return r.ok; });
-            runInfo.innerHTML = runs.length + " run" + (runs.length > 1 ? "s" : "") + " · last " + HL.fmtWhen(last.at) + " " +
-              (okAll ? "<span class='pill-st green'>ok</span>" : "<span class='pill-st amber'>partial</span>");
-          } else {
-            runInfo.textContent = "Never run yet";
-          }
-          body.appendChild(runInfo);
-
-          var acts = HL.el("div");
-          acts.style.cssText = "display:flex;gap:8px;margin-top:12px";
-          var test = HL.el("button", "btn ghost sm", "Test run");
-          test.addEventListener("click", function () {
-            HL.post("/api/workflows/" + wf.id + "/test", {}).then(function () { HL.toast("Test fired — check the activity feed"); HL.navigate(); });
-          });
-          var edit = HL.el("button", "btn ghost sm", "Edit");
-          edit.addEventListener("click", function () { builder(wf); });
-          var del = HL.el("button", "btn danger sm", "Delete");
-          del.addEventListener("click", function () {
-            HL.api("/api/workflows/" + wf.id, { method: "DELETE" }).then(function () { HL.toast("Deleted"); HL.navigate(); });
-          });
-          acts.appendChild(test); acts.appendChild(edit); acts.appendChild(del);
-          body.appendChild(acts);
-          card.appendChild(body);
-          list.appendChild(card);
+        var have = {};
+        workflows.forEach(function (w) { have[w.name] = 1; have[w.trigger + "|" + w.actions.map(function (a) { return a.type; }).join(",")] = 1; });
+        var recipes = AU_RECIPES.filter(function (r) {
+          return validT[r.trigger] && r.actions.every(function (a) { return validA[a]; }) && !have[r.name] && !have[r.trigger + "|" + r.actions.join(",")];
         });
-        root.appendChild(list);
+        if (recipes.length) {
+          root.appendChild(HL.el("div", "au2-label", workflows.length ? "Suggested" : "Start with one"));
+          var g2 = HL.el("div", "au2-group");
+          recipes.forEach(function (r) {
+            var acts = r.actions.map(function (a) { return { type: a }; });
+            var it = HL.el("div", "au2-row");
+            it.innerHTML = auIcon((AU_TRIG[r.trigger] || {}).i) +
+              '<div class="au2-txt"><b>' + HL.esc(r.name) + "</b><span>" + HL.esc(sentence(r.trigger, acts)) + "</span></div>";
+            var add = HL.el("button", "au2-add", "Add");
+            add.addEventListener("click", function () {
+              add.disabled = true;
+              HL.post("/api/workflows", { name: r.name, trigger: r.trigger, enabled: true, actions: acts })
+                .then(function () { HL.toast(r.name + " is on"); HL.navigate(); })
+                .catch(function (err) { add.disabled = false; HL.toast(err.message || "Couldn't add that one.", true); });
+            });
+            it.appendChild(add);
+            g2.appendChild(it);
+          });
+          root.appendChild(g2);
+        }
+
+        function row(wf) {
+          var it = HL.el("div", "au2-row mine" + (wf.enabled ? "" : " off"));
+          var off = offFor(wf.actions);
+          var runs = wf.runs || [];
+          var sub = sentence(wf.trigger, wf.actions);
+          it.innerHTML = auIcon((AU_TRIG[wf.trigger] || {}).i) +
+            '<div class="au2-txt"><b>' + HL.esc(wf.name) + "</b><span>" + HL.esc(sub) + "</span>" +
+            (off.length && wf.enabled ? '<em class="au2-warn">' + HL.esc(off.join(" and ")) + (off.length > 1 ? " are" : " is") + ' off — <a href="#/employees">switch on</a></em>'
+              : runs.length ? '<em>Ran ' + runs.length + "× · last " + HL.esc(HL.fmtWhen(runs[runs.length - 1].at)) + "</em>" : "") +
+            "</div>";
+          var tools = HL.el("div", "au2-tools");
+          var more = HL.el("button", "au2-more");
+          more.type = "button"; more.setAttribute("aria-label", "More");
+          more.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+          var menu = HL.el("div", "au2-menu");
+          [["Try it now", function () {
+              if (!confirm("Run “" + wf.name + "” once now, using your latest customer?")) return;
+              HL.post("/api/workflows/" + wf.id + "/test", {}).then(function (upd) {
+                var r = (upd.runs || [])[(upd.runs || []).length - 1];
+                var res = (r && r.results) || [];
+                var okN = res.filter(function (x) { return x.ok; }).length;
+                HL.toast(res.length ? okN + " of " + res.length + " steps worked" + (okN < res.length ? " — " + (res.find(function (x) { return !x.ok; }).error || "") : "") : "Nothing to act on yet", okN < res.length);
+                HL.navigate();
+              });
+            }],
+           ["Change", function () { builder(wf); }],
+           ["Delete", function () {
+              if (!confirm("Delete “" + wf.name + "”? Pause it instead if you might want it back.")) return;
+              HL.api("/api/workflows/" + wf.id, { method: "DELETE" }).then(function () { HL.toast("Deleted"); HL.navigate(); });
+            }, "danger"]].forEach(function (m) {
+            var b = HL.el("button", m[2] || "", m[0]);
+            b.type = "button";
+            b.addEventListener("click", function (e) { e.stopPropagation(); menu.classList.remove("open"); m[1](); });
+            menu.appendChild(b);
+          });
+          more.addEventListener("click", function (e) {
+            e.stopPropagation();
+            document.querySelectorAll(".au2-menu.open").forEach(function (x) { if (x !== menu) x.classList.remove("open"); });
+            menu.classList.toggle("open");
+          });
+          tools.appendChild(more); tools.appendChild(menu);
+          tools.appendChild(HL.switchEl(wf.enabled, function (on) {
+            HL.post("/api/workflows/" + wf.id, { enabled: on }, "PATCH").then(function () {
+              it.classList.toggle("off", !on); HL.toast(wf.name + (on ? " is on" : " is paused"));
+            });
+          }));
+          it.appendChild(tools);
+          it.querySelector(".au2-txt").addEventListener("click", function () { builder(wf); });
+          return it;
+        }
+        document.addEventListener("click", function () {
+          document.querySelectorAll(".au2-menu.open").forEach(function (x) { x.classList.remove("open"); });
+        });
+
+        /* builder: two plain lists and a name */
+        function builder(wf) {
+          var body = HL.el("div", "au2-b");
+          var trig = wf ? wf.trigger : null;
+          var picked = wf ? wf.actions.map(function (a) { return { type: a.type, note: a.note || "" }; }) : [];
+          var nameTouched = !!wf;
+
+          body.appendChild(HL.el("div", "au2-b-l", "When"));
+          var tl = HL.el("div", "au2-group au2-pick");
+          (options.triggers || []).forEach(function (t) {
+            var m = AU_TRIG[t.id] || { t: t.label, i: "note" };
+            var b = HL.el("button", "au2-opt" + (trig === t.id ? " on" : ""));
+            b.type = "button";
+            b.innerHTML = auIcon(m.i) + "<span>" + HL.esc(m.t) + '</span><i class="au2-tick"></i>';
+            b.addEventListener("click", function () {
+              trig = t.id;
+              tl.querySelectorAll(".au2-opt").forEach(function (x) { x.classList.toggle("on", x === b); });
+              autoName();
+            });
+            tl.appendChild(b);
+          });
+          body.appendChild(tl);
+
+          body.appendChild(HL.el("div", "au2-b-l", "Then your team"));
+          var al = HL.el("div", "au2-group au2-pick");
+          (options.actions || []).forEach(function (a) {
+            var m = auAct(a.id, options);
+            var e = empById[staff[a.id]];
+            var b = HL.el("button", "au2-opt multi");
+            b.type = "button";
+            function sync() {
+              var k = picked.findIndex(function (p) { return p.type === a.id; });
+              b.classList.toggle("on", k >= 0);
+              b.querySelector(".au2-tick").textContent = k >= 0 ? String(k + 1) : "";
+            }
+            b.innerHTML = auIcon(m.i) + "<span>" + HL.esc(m.t) +
+              (e ? '<small>' + HL.esc(e.name) + "</small>" : "") +
+              (a.local === false ? '<small class="au2-need">needs ' + HL.esc(a.needs || "connecting") + "</small>" : "") +
+              '</span><i class="au2-tick"></i>';
+            b.addEventListener("click", function () {
+              var k = picked.findIndex(function (p) { return p.type === a.id; });
+              if (k >= 0) picked.splice(k, 1); else picked.push({ type: a.id, note: "" });
+              al.querySelectorAll(".au2-opt").forEach(function (x) { if (x._sync) x._sync(); });
+              autoName();
+            });
+            b._sync = sync;
+            al.appendChild(b);
+            sync();
+          });
+          body.appendChild(al);
+
+          body.appendChild(HL.el("div", "au2-b-l", "Name"));
+          var name = HL.input("e.g. Reply to every new enquiry", wf ? wf.name : "");
+          name.addEventListener("input", function () { nameTouched = true; });
+          body.appendChild(name);
+          function autoName() {
+            if (nameTouched || !trig) return;
+            name.value = trigT(trig);
+          }
+
+          HL.modal(wf ? "Change automation" : "New automation", body, function () {
+            if (!trig) { HL.toast("Pick what starts it", true); return true; }
+            if (!picked.length) { HL.toast("Pick at least one thing for your team to do", true); return true; }
+            var payload = {
+              name: name.value.trim() || trigT(trig),
+              trigger: trig,
+              actions: picked.map(function (p) { return { type: p.type, note: (p.note || "").trim() || undefined }; }),
+            };
+            var req = wf ? HL.post("/api/workflows/" + wf.id, payload, "PATCH") : HL.post("/api/workflows", payload);
+            return req.then(function () { HL.toast(wf ? "Saved" : "It's on"); HL.navigate(); });
+          }, wf ? "Save" : "Turn it on");
+          HL.$("modal").classList.add("au-modal");
+        }
+
         return root;
       });
     },

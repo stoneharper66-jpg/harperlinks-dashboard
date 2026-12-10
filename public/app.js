@@ -476,7 +476,7 @@
   HL.modal = function (title, bodyEl, onSave, saveLabel) {
     var back = HL.$("modalBackdrop"), m = HL.$("modal");
     m.innerHTML = "";
-    m.classList.remove("scan-modal", "scan-done", "scan-failed", "thinking");
+    m.classList.remove("scan-modal", "scan-done", "scan-failed", "thinking", "au-modal");
     m.appendChild(HL.el("h3", null, title));
     m.appendChild(bodyEl);
     var foot = HL.el("div", "m-foot");
