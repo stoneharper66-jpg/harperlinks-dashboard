@@ -476,6 +476,7 @@
   HL.modal = function (title, bodyEl, onSave, saveLabel) {
     var back = HL.$("modalBackdrop"), m = HL.$("modal");
     m.innerHTML = "";
+    m.classList.remove("scan-modal", "scan-done", "scan-failed", "thinking");
     m.appendChild(HL.el("h3", null, title));
     m.appendChild(bodyEl);
     var foot = HL.el("div", "m-foot");
@@ -511,7 +512,7 @@
     var first = m.querySelector("input,select,textarea");
     if (first) first.focus();
   };
-  HL.closeModal = function () { HL.$("modalBackdrop").hidden = true; };
+  HL.closeModal = function () { if (HL.modalLocked) return; HL.$("modalBackdrop").hidden = true; };
 
   /* ---------- watching a website scan happen ----------
      Reading a site takes a minute. The server has always written its real
@@ -543,33 +544,90 @@
     var step = HL.el("div", "scan-step", "Opening the site…");
     m.appendChild(step);
 
+    /* A bar and a rough wait, so it's obviously working. It eases toward the
+       end on a clock (a typical read is well under half a minute), creeps
+       forward with every page actually read, and only fills completely when
+       the server says it's finished — then the findings appear. */
+    var EXPECT = 30;                       // seconds, a typical site
+    var prog = HL.el("div", "scan-prog");
+    var bar = HL.el("div", "scan-bar"); bar.appendChild(HL.el("i"));
+    var eta = HL.el("div", "scan-eta", "About " + EXPECT + " seconds");
+    prog.appendChild(bar); prog.appendChild(eta);
+    m.appendChild(prog);
+    m.classList.add("scan-running");
+    var t0 = Date.now(), pct = 0, pagesNow = 0;
+    function tick() {
+      var sec = (Date.now() - t0) / 1000;
+      var byTime = 90 * (1 - Math.exp(-sec / (EXPECT * 0.45)));
+      pct = Math.max(pct, Math.min(94, byTime + pagesNow * 2));
+      bar.firstChild.style.width = pct.toFixed(1) + "%";
+      var left = Math.round(EXPECT - sec);
+      eta.textContent = left > 5 ? "About " + left + " seconds left" : "Almost done…";
+    }
+    var clock = setInterval(tick, 250);
+    tick();
+    function finishBar(cb) {
+      clearInterval(clock);
+      bar.firstChild.style.width = "100%";
+      eta.textContent = "Done";
+      setTimeout(function () { m.classList.remove("scan-running"); cb(); }, 650);
+    }
+
     var counts = HL.el("div", "scan-counts");
     var cPages = HL.el("div", "scan-count");
     cPages.innerHTML = '<b>0</b><span>pages read</span>';
     var cPhotos = HL.el("div", "scan-count");
-    cPhotos.innerHTML = '<b>0</b><span>photos found</span>';
+    cPhotos.innerHTML = '<b>0</b><span>words read</span>';
     counts.appendChild(cPages); counts.appendChild(cPhotos);
     m.appendChild(counts);
 
     var list = HL.el("div", "scan-list");
     m.appendChild(list);
 
+    /* Locked while it reads: no clicking out, no Escape. The button only
+       appears once there's a result, and "Great" takes you to the Website
+       page to see what was learned. */
     var foot = HL.el("div", "m-foot");
-    var close = HL.el("button", "btn ghost", "Hide");
-    close.title = "The scan keeps going in the background";
-    close.addEventListener("click", function () { stop(); HL.closeModal(); });
+    var close = HL.el("button", "btn", "Great");
+    close.hidden = true;
+    close.addEventListener("click", function () {
+      stop();
+      HL.modalLocked = false;
+      HL.closeModal();
+      m.classList.remove("scan-modal", "scan-done", "scan-failed", "thinking");
+      if (!close.dataset.fail) {
+        if (!/^#\/website/.test(location.hash)) location.hash = "#/website";
+        else if (HL.navigate) HL.navigate();
+      }
+    });
     foot.appendChild(close);
     m.appendChild(foot);
+    HL.modalLocked = true;
     back.hidden = false;
 
     var seen = {};        // url -> row, so a page never lists twice
     var timer = null, stopped = false;
-    function stop() { stopped = true; clearInterval(timer); m.classList.remove("scan-modal"); }
+    function stop() { stopped = true; clearInterval(timer); }
 
+    /* Numbers run up to the real count rather than jumping to it. The target
+       is always the server's own figure. */
+    function countTo(el, to) {
+      var from = Number(el.dataset.n || 0);
+      if (to === from) return;
+      el.dataset.n = to;
+      var t0 = performance.now(), dur = Math.min(900, 250 + Math.abs(to - from));
+      (function frame(now) {
+        var k = Math.min(1, (now - t0) / dur);
+        el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))).toLocaleString();
+        if (k < 1 && Number(el.dataset.n) === to) requestAnimationFrame(frame);
+      })(t0);
+    }
     function paint(scan) {
       if (scan.step) step.textContent = scan.step;
-      cPages.querySelector("b").textContent = scan.pagesRead || 0;
-      cPhotos.querySelector("b").textContent = scan.imagesFound || 0;
+      countTo(cPages.querySelector("b"), scan.pagesRead || 0);
+      cPages.querySelector("span").textContent = (scan.pagesRead || 0) === 1 ? "page read" : "pages read";
+      countTo(cPhotos.querySelector("b"), scan.wordsRead || 0);
+      pagesNow = scan.pagesRead || 0;
       (scan.visited || []).forEach(function (v) {
         if (seen[v.url]) return;
         var row = HL.el("div", "scan-row");
@@ -593,18 +651,27 @@
           paint(scan);
           if (scan.status === "done") {
             stop();
-            step.textContent = scan.step || "Done";
-            m.classList.add("scan-done");
-            orb.classList.add("done");
-            close.textContent = "Great";
-            close.className = "btn";
-            resolve(scan);
-            if (opts.onDone) opts.onDone(scan);
+            finishBar(function () {
+              step.textContent = scan.step || "Done";
+              m.classList.add("scan-done");
+              orb.classList.add("done");
+              close.textContent = "Great — show me my website";
+              close.hidden = false;
+              HL.modalLocked = false;
+              close.focus();
+              resolve(scan);
+            });
           } else if (scan.status === "failed") {
             stop();
+            clearInterval(clock);
+            m.classList.remove("scan-running");
+            prog.hidden = true;
             m.classList.add("scan-failed");
             step.textContent = scan.error || "The scan failed.";
             close.textContent = "Close";
+            close.dataset.fail = "1";
+            close.hidden = false;
+            HL.modalLocked = false;
             reject(new Error(scan.error || "The scan failed."));
           }
         }).catch(function () { /* a dropped poll is not a failed scan */ });

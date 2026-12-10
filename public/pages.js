@@ -4018,29 +4018,8 @@
         }
         head.appendChild(hl);
 
-        /* device switcher — only meaningful when there's something to preview */
-        var currentDevice = "desktop";
+        /* (the size switch lives in the preview bar below — one switch, not two) */
         var viewport;
-        if (isBuilt || isExternal) {
-          var devices = HL.el("div", "wdevs");
-          [["desktop", "Desktop", '<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>'],
-           ["tablet", "Tablet", '<svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18.5h2"/></svg>'],
-           ["phone", "Phone", '<svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>']
-          ].forEach(function (d) {
-            var b = HL.el("button", "wdev" + (d[0] === "desktop" ? " on" : ""));
-            b.type = "button";
-            b.title = d[1];
-            b.innerHTML = d[2];
-            b.addEventListener("click", function () {
-              currentDevice = d[0];
-              devices.querySelectorAll(".wdev").forEach(function (x) { x.classList.remove("on"); });
-              b.classList.add("on");
-              viewport.className = "wview dev-" + d[0];
-            });
-            devices.appendChild(b);
-          });
-          head.appendChild(devices);
-        }
         root.appendChild(head);
 
         /* ================= the preview stage ================= */
@@ -4065,7 +4044,9 @@
         devWrap.setAttribute("aria-label", "Preview size");
         var devBtns = {};
         function setDevice(id) {
-          viewport.className = "wview dev-" + id;
+          // only swap the device class — the viewport carries others (is-empty)
+          viewport.classList.remove("dev-desktop", "dev-tablet", "dev-phone");
+          viewport.classList.add("wview", "dev-" + id);
           Object.keys(devBtns).forEach(function (k) {
             var on = k === id;
             devBtns[k].classList.toggle("on", on);

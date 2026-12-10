@@ -7585,3 +7585,64 @@ h1{font-size:clamp(28px,3.4vw,40px)}
 body.hl-touring .hl-fab{opacity:.45;transition:opacity .2s}
 body.hl-touring .hl-fab:hover{opacity:1}
 @media (prefers-reduced-motion: reduce){.hl-tour-ring{animation:none;transition:none}.hl-tour-tip{transition:none}}
+
+/* ---- reading your website: bigger, calmer ---- */
+#modal.scan-modal{max-width:620px;width:min(620px,calc(100vw - 32px));padding:34px 34px 28px;border-radius:24px}
+.scan-modal .scan-head{gap:18px;margin-bottom:20px}
+.scan-modal .scan-orb{width:64px;height:64px}
+.scan-modal .scan-title{font-size:22px;font-weight:650;letter-spacing:-.01em}
+.scan-modal .scan-host{font-size:14.5px;margin-top:2px}
+.scan-modal .scan-step{font-size:15px;padding:14px 16px;border-radius:14px}
+.scan-modal .scan-counts{gap:14px;margin:18px 0}
+.scan-modal .scan-count{padding:20px 12px;border-radius:16px}
+.scan-modal .scan-count b{font-size:34px}
+.scan-modal .scan-count span{font-size:13px}
+.scan-modal .scan-list{max-height:260px;gap:7px}
+.scan-modal .scan-row{padding:12px 14px;border-radius:12px}
+.scan-modal .scan-rname{font-size:14.5px}
+.scan-modal .scan-rurl{font-size:12.5px}
+.scan-modal .m-foot{margin-top:20px}
+.scan-modal .m-foot .btn{width:100%;padding:15px 18px;font-size:15.5px;border-radius:14px}
+.scan-modal .m-foot .btn[hidden]{display:none}
+.scan-modal .m-foot:has(.btn[hidden]){display:none}
+
+/* progress while reading; the findings wait until it's finished */
+.scan-prog{margin:18px 0 4px}
+.scan-prog[hidden]{display:none}
+.scan-bar{height:10px;border-radius:999px;background:rgba(26,26,26,.07);overflow:hidden;position:relative}
+.scan-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#3E7BEA,#6AA0F5);
+  transition:width .6s cubic-bezier(.2,.7,.2,1);position:relative;overflow:hidden}
+.scan-bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);
+  animation:scanShine 1.3s linear infinite;transform:translateX(-100%)}
+@keyframes scanShine{to{transform:translateX(100%)}}
+.scan-eta{font-size:13.5px;color:var(--muted);margin-top:9px;text-align:right;font-variant-numeric:tabular-nums}
+.scan-modal.scan-running .scan-list{display:none}
+.scan-modal.scan-done .scan-prog{display:none}
+.scan-modal.scan-done .scan-counts,.scan-modal.scan-done .scan-list{animation:scanReveal .45s var(--ease-out,ease) both}
+@keyframes scanReveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.scan-bar i::after{animation:none}.scan-bar i{transition:none}}
+
+/* ---- website preview sizes ----
+   The device switch group shares its class name with an older single-button
+   rule (.wdev{width:36px}), which squeezed all three buttons into 36px. */
+.wbar .wdev{width:auto;height:auto;gap:4px;padding:4px;margin-left:12px}
+.wbar .wdev-b{width:40px;height:34px;display:grid;place-items:center}
+.wbar .wdev-b svg{width:17px;height:17px}
+/* Before there's a site, iPad and phone still show what the page will look
+   like at that size: the empty state sits inside the device's screen. */
+.wview.is-empty.dev-tablet,.wview.is-empty.dev-phone{display:flex;justify-content:center;padding:26px 0}
+.wview.is-empty.dev-tablet .wempty,.wview.is-empty.dev-phone .wempty{
+  flex-direction:column;flex-wrap:nowrap;text-align:center;margin:0 auto;z-index:4}
+.wview.is-empty.dev-tablet .wempty{width:744px;max-width:calc(100% - 48px);min-height:540px;border-radius:15px}
+.wview.is-empty.dev-phone .wempty{width:358px;max-width:calc(100% - 48px);min-height:640px;border-radius:33px;padding:48px 22px 32px}
+.wview.is-empty.dev-phone .we-mock{width:200px}
+/* screen sized to sit exactly inside the bezel (bezel width minus its border) */
+.wview.is-empty.dev-tablet{padding:22px 0}
+.wview.is-empty.dev-phone{padding:21px 0}
+.wview.is-empty.dev-tablet .wempty{width:calc(min(772px, 100% - 20px) - 28px);max-width:none}
+.wview.is-empty.dev-phone .wempty{width:calc(min(384px, 100% - 20px) - 26px);max-width:none}
+.wview.is-empty.dev-tablet .wempty{width:min(772px, 100% - 20px);flex:none;min-width:0;box-sizing:border-box}
+.wview.is-empty.dev-phone .wempty{width:min(384px, 100% - 20px);flex:none;min-width:0;box-sizing:border-box}
+.wview.dev-phone .wsite-card p{max-width:270px;margin-left:auto;margin-right:auto}
+.wview.dev-phone .wsite-card h3{font-size:17px}
+.wview.dev-tablet .wsite-card p{max-width:520px;margin-left:auto;margin-right:auto}

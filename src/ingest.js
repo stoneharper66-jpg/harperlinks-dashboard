@@ -193,6 +193,7 @@ async function crawl(startUrl, onStep) {
   const images = [];
   let total = 0;
 
+  let words = 0;   // real words of page text read, shown counting up while it scans
   while (queue.length && pages.length < MAX_PAGES && total < MAX_TOTAL_CHARS) {
     const url = queue.shift();
     if (visited.has(url)) continue;
@@ -215,7 +216,8 @@ async function crawl(startUrl, onStep) {
     }
     harvestImages(html, url).forEach((i) => { if (!images.includes(i)) images.push(i); });
 
-    if (onStep) onStep({ url, pagesRead: pages.length, imagesFound: images.length, title: page.title });
+    words += (page.text.match(/\S+/g) || []).length;
+    if (onStep) onStep({ url, pagesRead: pages.length, imagesFound: images.length, wordsRead: words, title: page.title });
 
     if (pages.length < MAX_PAGES) {
       discoverLinks(html, url).forEach((l) => {
@@ -289,7 +291,7 @@ async function ingestWebsite(rawUrl) {
 
   setScan({
     status: "crawling", url, startedAt: new Date().toISOString(),
-    pagesRead: 0, imagesFound: 0, step: "Opening the site", visited: [], error: null,
+    pagesRead: 0, imagesFound: 0, wordsRead: 0, step: "Opening the site", visited: [], error: null,
   });
 
   let site;
@@ -298,7 +300,7 @@ async function ingestWebsite(rawUrl) {
       const cur = store.getCol("scan", {});
       const visited = (cur.visited || []).concat([{ url: s.url, title: s.title }]).slice(-MAX_PAGES);
       setScan({
-        status: "crawling", pagesRead: s.pagesRead, imagesFound: s.imagesFound,
+        status: "crawling", pagesRead: s.pagesRead, imagesFound: s.imagesFound, wordsRead: s.wordsRead,
         step: `Reading ${prettyPath(s.url)}`, visited,
       });
     });
@@ -373,7 +375,9 @@ async function ingestWebsite(rawUrl) {
     `Read ${site.pages.length} page${site.pages.length === 1 ? "" : "s"} of ${profile.name} and found ${site.images.length} photo${site.images.length === 1 ? "" : "s"}`);
   setScan({
     status: "done", step: `Learned ${profile.name}`, pagesRead: site.pages.length,
-    imagesFound: site.images.length, finishedAt: new Date().toISOString(),
+    imagesFound: site.images.length,
+    wordsRead: site.pages.reduce((n, p) => n + ((p.text || "").match(/\S+/g) || []).length, 0),
+    finishedAt: new Date().toISOString(),
   });
   require("./events").emit("website.ingested", { summary: profile.name });
   return profile;
