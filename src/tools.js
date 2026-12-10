@@ -377,11 +377,11 @@ const toolSchemas = [
   },
   {
     name: "remember",
-    description: "Save something the owner has told you so you still know it in future conversations — a preference ('call me Tez'), a standing rule ('we never discount'), a person, a goal, or a fact about how they work. ONLY save what the owner has actually said or confirmed; never save a guess, and never save something already in the business profile or knowledge base.",
+    description: "Save something the owner has told you so you still know it in future conversations — a preference (e.g. how they like to be addressed), a standing rule ('we never discount'), a person, a goal, or a fact about how they work. ONLY save what the owner has actually said or confirmed; never save a guess, and never save something already in the business profile or knowledge base.",
     input_schema: {
       type: "object",
       properties: {
-        fact: { type: "string", description: "The thing to remember, in one short sentence, written as a fact ('Terry prefers to be called Tez')" },
+        fact: { type: "string", description: "The thing to remember, in one short sentence, written as a fact (e.g. 'The owner prefers texts to phone calls')" },
         category: { type: "string", enum: ["preference", "business", "person", "rule", "goal", "other"], description: "What kind of fact this is" },
       },
       required: ["fact"],
