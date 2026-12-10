@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
 <meta charset="utf-8" />
 <title>Sign in — HarperLinks</title>
@@ -17,6 +17,9 @@
 <link rel="preload" href="/assets/fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="/assets/fonts/eb-garamond-400.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="app.css" />
+<link rel="stylesheet" href="dark.css" />
+<link rel="stylesheet" href="dark-fix.css" />
+<link rel="stylesheet" href="gate.css" />
 <style>
   /* Without this, `width:100%` on an input means 100% of the card PLUS
      its own 28px of padding and 2px of border — so every field ran
@@ -50,54 +53,6 @@
     background:#F5F5F7;border:1px solid #1D1D1F;color:#1D1D1F;font-weight:600}
   .gate-note{margin-top:18px;text-align:center;color:var(--dim,#636366);font-size:12px;line-height:1.6}
 
-/* ==================================================================
-   TILTED TILES — a wall of product surfaces sliding past behind the card
-
-   Asked for as the React Bits Pro component. This project has no React,
-   no Tailwind and no build step — login.html is a static file Express
-   serves — so `shadcn add` has nothing to install into. Hand-built to
-   the same idea instead: columns of tiles, alternating direction, the
-   whole wall rotated behind the sign-in box.
-
-   The tiles are real: screenshots of our own pricing, features, FAQ and
-   hero, cut from the live site. Nothing stock.
-
-   The card itself is untouched. This sits behind it.
-   ================================================================== */
-.gate{position:relative;overflow:hidden;isolation:isolate}
-.gate-card{position:relative;z-index:2}
-
-.tilt-wall{position:absolute;left:50%;top:50%;z-index:0;pointer-events:none;
-  display:flex;gap:16px;align-items:flex-start;
-  transform-origin:center;
-  transform:translate(-50%,-50%) rotate(-16deg);
-  opacity:.55;
-  -webkit-mask-image:radial-gradient(135% 100% at 50% 50%, #000 38%, rgba(0,0,0,.55) 62%, transparent 86%);
-          mask-image:radial-gradient(135% 100% at 50% 50%, #000 38%, rgba(0,0,0,.55) 62%, transparent 86%);
-}
-.tw-col{flex:0 0 var(--tw-col,170px);display:flex;flex-direction:column;gap:16px;
-  animation:twUp 54s linear infinite;will-change:transform}
-.tw-col:nth-child(even){animation-name:twDown;animation-duration:44s}
-.tw-col:nth-child(3n){animation-duration:66s}
-.tw-col img{width:100%;height:auto;display:block;border-radius:14px;
-  box-shadow:0 12px 34px rgba(14,17,22,.16),0 1px 2px rgba(14,17,22,.06);
-  filter:saturate(.7) contrast(.95)}
-/* Each column holds its tiles twice and travels exactly half its height,
-   which is what makes the loop seamless rather than jumping at the end. */
-@keyframes twUp{from{transform:translateY(0)}to{transform:translateY(-50%)}}
-@keyframes twDown{from{transform:translateY(-50%)}to{transform:translateY(0)}}
-
-/* The card has to stay the easiest thing to read on the page. */
-.tw-veil{position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:radial-gradient(620px 500px at 50% 50%,
-    rgba(255,255,255,.93), rgba(255,255,255,.62) 52%, rgba(255,255,255,.3) 100%)}
-
-@media(max-width:560px){
-  .tilt-wall{opacity:.42}
-}
-@media(prefers-reduced-motion:reduce){
-  .tw-col{animation:none}
-}
 </style>
 </head>
 <body>
@@ -111,6 +66,7 @@
   <div class="tilt-wall" id="tiltWall" aria-hidden="true"></div>
   <div class="tw-veil" aria-hidden="true"></div>
   <form class="gate-card" id="form" autocomplete="on">
+    <div class="gate-team" id="gateTeam" aria-hidden="true"></div>
     <div class="gate-brand">
       <span class="logo-glossy brandmark" aria-hidden="true"></span>
       <span class="logo-word">Harper<b>Links</b></span>
@@ -227,69 +183,11 @@
   });
 })();
 </script>
+<script src="characters.js"></script>
+<script src="gate-team.js"></script>
+<script src="gate-wall.js"></script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js");</script>
 
-<script>
-/* Builds the wall and sizes it so it actually covers the screen.
 
-   A W x H box rotated by t only covers a viewport if
-     W >= vw*cos(t) + vh*sin(t)   and   H >= vw*sin(t) + vh*cos(t)
-   which is why a guessed inset and scale left bare corners — five fixed
-   columns came to about 1000px and sat centred in a much wider box.
-   Columns and tiles-per-column are both derived from that size, so the
-   wall fills whatever window it is given.
-
-   Each column holds its tiles twice and travels exactly -50%, which is
-   what makes the loop seamless instead of jumping at the end. */
-(function(){
-  var wall=document.getElementById('tiltWall');
-  if(!wall) return;
-  if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-  var N=14, TILES=[], i;
-  for(i=0;i<N;i++) TILES.push('/assets/tiles/t'+(i<10?'0':'')+i+'.jpg');
-
-  var DEG=16, RAD=DEG*Math.PI/180, GAP=16, RATIO=375/300;
-
-  function build(){
-    var gate=wall.parentNode;
-    var vw=gate.clientWidth, vh=gate.clientHeight;
-    var colW=vw<560?110:(vw<900?140:170);
-    wall.style.setProperty('--tw-col', colW+'px');
-
-    var W=Math.ceil(vw*Math.abs(Math.cos(RAD))+vh*Math.abs(Math.sin(RAD)))+80;
-    var H=Math.ceil(vw*Math.abs(Math.sin(RAD))+vh*Math.abs(Math.cos(RAD)))+80;
-    wall.style.width=W+'px'; wall.style.height=H+'px';
-
-    var cols=Math.ceil(W/(colW+GAP))+1;
-    var tileH=colW*RATIO;
-    var per=Math.ceil(H/(tileH+GAP))+1;
-
-    var html='', c, t, pass, pick, k;
-    for(c=0;c<cols;c++){
-      /* Shuffle the full set per column and deal from it, so a column never
-         repeats a tile until it has used all fourteen, and no two columns
-         run the same order. The arithmetic version of this clustered the
-         same three cards together down the wall. */
-      var bag=TILES.slice();
-      for(k=bag.length-1;k>0;k--){ var j=Math.floor(Math.random()*(k+1)); var tmp=bag[k]; bag[k]=bag[j]; bag[j]=tmp; }
-      pick=[];
-      for(k=0;k<per;k++) pick.push(bag[k%bag.length]);
-      var inner='';
-      for(pass=0;pass<2;pass++)
-        for(t=0;t<pick.length;t++)
-          inner+='<img src="'+pick[t]+'" alt="" loading="lazy" decoding="async" draggable="false">';
-      html+='<div class="tw-col" style="animation-delay:'+(-c*6)+'s">'+inner+'</div>';
-    }
-    wall.innerHTML=html;
-  }
-
-  build();
-  var t=null;
-  window.addEventListener('resize',function(){
-    clearTimeout(t); t=setTimeout(build,220);   // rebuilding is cheap; doing it per resize event is not
-  },{passive:true});
-})();
-</script>
 </body>
 </html>

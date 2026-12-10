@@ -1,0 +1,33 @@
+/* ==================================================================
+   CLEAN PASS (Dec 10) — loaded last. Flat, quiet, one border colour.
+   - no glossy white top-edges or drop shadows on cards
+   - labels in sentence case, not shouty small caps
+   - quieter top bar
+   ================================================================== */
+
+/* 1. flat surfaces: kill the light-theme gloss + shadows in the page */
+html.dark #view *:not(.soc-tab.on):not(.ibx-row.on):not(.mine.on){box-shadow:none!important}
+html.dark #view input:focus,html.dark #view textarea:focus,html.dark #view select:focus{box-shadow:0 0 0 3px rgba(62,123,234,.22)!important;border-color:#3E7BEA!important}
+
+/* 2. one border colour, slightly softer than before */
+html.dark #view .panel,html.dark #view .card,html.dark #view [class*="-card"],html.dark #view .metric,
+html.dark #view .skpi,html.dark #view .crm-lat,html.dark #view .soc-rec,html.dark #view .soc-connect,
+html.dark #view .bill-plan,html.dark #view .bill-now,html.dark #view .set-nav,html.dark #view .bigcal-grid,
+html.dark #view .d2-chart,html.dark #view .ins-reco,html.dark #view .tw{border-color:#262626!important}
+
+/* 3. labels: sentence case, muted, no tracking */
+html.dark #view .m-label,html.dark #view .tw-when,html.dark #view .skpi-l,html.dark #view .bigcal-dow,
+html.dark #view .dom-label,html.dark #view .pf-label,html.dark #view .au2-label,html.dark #view .cmd-h,
+html.dark #view .ana-label,html.dark #view .set-nav-h,html.dark #view .bill-label{
+  text-transform:none!important;letter-spacing:0!important;font-weight:500!important;color:#8E8E8E!important}
+html.dark #view .m-label,html.dark #view .skpi-l,html.dark #view .ana-label,html.dark #view .bill-label{font-size:14px!important}
+html.dark #view .bill-badge{text-transform:none!important;letter-spacing:0!important}
+
+/* 4. quieter top bar (page name stays: Analytics and Billing have no header of their own) */
+html.dark .os-topbar{background:#121212!important;border-bottom-color:#1F1F1F!important}
+html.dark .topbar-right .top-date,html.dark .topbar-right .user-chip{background:none!important;border:0!important;color:#8E8E8E!important;padding-left:6px!important;padding-right:6px!important}
+html.dark .topbar-right>*{box-shadow:none!important}
+
+/* 5. the home composer: no box behind the placeholder */
+html.dark #view .pbar-field input,html.dark #view .pbar-field textarea{background:transparent!important;border:0!important}
+html.dark #view .pbar-field input:focus,html.dark #view .pbar-field textarea:focus{box-shadow:none!important}

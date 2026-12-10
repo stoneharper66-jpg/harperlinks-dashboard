@@ -1,0 +1,295 @@
+/* The team window — the AI Team page's top half, laid out like a chat app:
+   teammates down the left (the three that matter most as big tiles, the rest
+   as a list with their latest line), and a conversation with whoever is
+   picked on the right. The conversation is real: what they did (from the
+   activity log), anything waiting on you as a card with buttons, and a
+   composer that talks to that teammate through /api/chat. */
+(function () {
+  var HL = window.HL;
+
+  function ago(iso) {
+    if (!iso) return "";
+    var d = new Date(iso), now = new Date();
+    var mins = Math.round((now - d) / 60000);
+    if (mins < 1) return "Just now";
+    if (mins < 60) return mins + "m ago";
+    var sameDay = d.toDateString() === now.toDateString();
+    var t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    if (sameDay) return "Today " + t;
+    return d.toLocaleDateString([], { weekday: "long" }) + " " + t;
+  }
+
+  function face(id) {
+    var s = HL.el("span", "tw-face");
+    s.innerHTML = HL.botFace ? HL.botFace(id) : "";
+    return s;
+  }
+
+  // What each teammate has waiting on the owner, as action cards.
+  function cardsFor(e, stats, chats) {
+    var t = (stats && stats.totals) || {};
+    var out = [];
+    if (!e.enabled) out.push({
+      title: e.name + " is switched off",
+      note: "Nothing gets picked up until you turn " + e.name + " on.",
+      go: { label: "Switch on", settings: true }, alt: null,
+    });
+    if (e.id === "social" && t.drafts) out.push({
+      title: t.drafts + " post" + (t.drafts > 1 ? "s" : "") + " ready to go",
+      note: "Written in your voice. Nothing goes out until you say so.",
+      go: { label: "Review", href: "#/social" }, alt: { label: "Later" },
+    });
+    if (e.id === "sales" && t.leadsNew) out.push({
+      title: t.leadsNew + " customer" + (t.leadsNew > 1 ? "s" : "") + " not contacted yet",
+      note: "I can draft a follow-up for each one for you to check.",
+      go: { label: "Draft them", ask: "Draft a follow-up message for each customer we haven't contacted yet." },
+      alt: { label: "Review first", href: "#/crm" },
+    });
+    if (e.id === "support" && chats && chats.needs) out.push({
+      title: chats.needs + " website chat" + (chats.needs > 1 ? "s need" : " needs") + " you",
+      note: "I answered what I could and kept the rest for you.",
+      go: { label: "Open inbox", href: "#/inbox" }, alt: null,
+    });
+    return out;
+  }
+
+  HL.teamWindow = function (emps) {
+    // Layout: a team bar across the top (everyone, with a status light),
+    // then the conversation with whoever is picked, and beside it one
+    // "Waiting on you" stack that gathers every teammate's asks.
+    var root = HL.el("section", "tw tw2");
+    var bar = HL.el("div", "tw-bar");
+    var body = HL.el("div", "tw-body");
+    var right = HL.el("div", "tw-main");
+    var queue = HL.el("aside", "tw-queue");
+    body.appendChild(right);
+    body.appendChild(queue);
+    root.appendChild(bar);
+    root.appendChild(body);
+    var search = { value: "" }, tiles = bar, list = bar;
+
+    var stats = null, activity = [], chats = null, picked = null;
+
+    function lastLine(e) {
+      var a = activity.filter(function (x) { return String(x.message).indexOf(e.name) === 0; })[0];
+      if (!a) return e.description;
+      if (/\) activated$/.test(a.message)) return "Switched on and ready";
+      return a.message.replace(new RegExp("^" + e.name + "( \\([^)]*\\))? "), "");
+    }
+
+    // Who goes first: anyone with something waiting, then whoever is on.
+    function weight(e) {
+      return (cardsFor(e, stats, chats).filter(function (c) { return c.alt !== null || c.go.href; }).length ? 0 : 2) - (e.enabled ? 1 : 0);
+    }
+
+    function drawSide() {
+      bar.innerHTML = "";
+      emps.slice().sort(function (a, b) { return weight(a) - weight(b); }).forEach(function (e) {
+        var b = HL.el("button", "tw-mate" + (picked && picked.id === e.id ? " on" : "") + (e.enabled ? "" : " off"));
+        b.type = "button";
+        b.appendChild(face(e.id));
+        var t = HL.el("span", "tw-mt");
+        t.appendChild(HL.el("b", null, e.name));
+        t.appendChild(HL.el("span", null, e.enabled ? (e.onDuty !== false ? "On duty" : "Off shift") : "Switched off"));
+        b.appendChild(t);
+        b.addEventListener("click", function () { pick(e); });
+        bar.appendChild(b);
+      });
+      drawQueue();
+    }
+
+    function drawQueue() {
+      queue.innerHTML = "";
+      var h = HL.el("div", "tw-qh");
+      h.appendChild(HL.el("b", null, "Waiting on you"));
+      queue.appendChild(h);
+      var n = 0;
+      var offs = emps.filter(function (e) { return !e.enabled; });
+      emps.forEach(function (e) {
+        cardsFor(e, stats, chats).filter(function (c) { return !c.go.settings; }).forEach(function (c) {
+          n++;
+          var box = HL.el("div", "tw-qc");
+          var top = HL.el("div", "tw-qwho");
+          top.appendChild(face(e.id));
+          top.appendChild(HL.el("span", null, e.name));
+          box.appendChild(top);
+          box.appendChild(HL.el("b", null, c.title));
+          box.appendChild(HL.el("p", null, c.note));
+          var row = HL.el("div", "tw-acts");
+          var go = HL.el("button", "tw-go", c.go.label);
+          go.type = "button";
+          go.addEventListener("click", function () {
+            if (c.go.href) location.hash = c.go.href;
+            else if (c.go.settings) { var cc = document.querySelector('.hx-card[data-who="' + e.id + '"]'); if (cc) cc.click(); }
+            else if (c.go.ask) { box.remove(); pick(e, c.go.ask); }
+          });
+          row.appendChild(go);
+          if (c.alt) {
+            var alt = HL.el("button", "tw-ghost", c.alt.label);
+            alt.type = "button";
+            alt.addEventListener("click", function () { if (c.alt.href) location.hash = c.alt.href; else box.remove(); });
+            row.appendChild(alt);
+          }
+          box.appendChild(row);
+          queue.appendChild(box);
+        });
+      });
+      if (offs.length) {
+        n++;
+        var ob = HL.el("div", "tw-qc");
+        var faces = HL.el("div", "tw-qwho");
+        offs.forEach(function (e) { faces.appendChild(face(e.id)); });
+        ob.appendChild(faces);
+        ob.appendChild(HL.el("b", null, offs.length === 1 ? offs[0].name + " is switched off" : offs.length + " teammates are switched off"));
+        ob.appendChild(HL.el("p", null, offs.map(function (e) { return e.name; }).join(", ") + (offs.length === 1 ? " won't" : " won't") + " pick anything up until switched on."));
+        var r2 = HL.el("div", "tw-acts");
+        var sw = HL.el("button", "tw-go", offs.length === 1 ? "Set up " + offs[0].name : "Set them up");
+        sw.type = "button";
+        sw.addEventListener("click", function () { var t = document.querySelector(".hx-tree"); if (t) t.scrollIntoView({ behavior: "smooth" }); });
+        r2.appendChild(sw);
+        ob.appendChild(r2);
+        queue.appendChild(ob);
+      }
+      h.appendChild(HL.el("span", "tw-qn", String(n)));
+      if (!n) queue.appendChild(HL.el("p", "tw-qempty", "Nothing needs you right now."));
+    }
+
+    // right: header, thread, composer
+    var head = HL.el("div", "tw-head");
+    var who = HL.el("span", "tw-who");
+    var settings = HL.el("button", "tw-ghost", "Settings");
+    settings.type = "button";
+    head.appendChild(who);
+    head.appendChild(settings);
+    var thread = HL.el("div", "tw-thread");
+    var form = HL.el("form", "tw-compose");
+    var input = HL.el("input");
+    input.type = "text";
+    var send = HL.el("button", "tw-send");
+    send.type = "submit";
+    send.setAttribute("aria-label", "Send");
+    send.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    form.appendChild(input);
+    form.appendChild(send);
+    right.appendChild(head);
+    right.appendChild(thread);
+    right.appendChild(form);
+
+    settings.addEventListener("click", function () {
+      var c = picked && document.querySelector('.hx-card[data-who="' + picked.id + '"]');
+      if (c) c.click();
+    });
+
+    function bubble(role, text, at) {
+      if (at) thread.appendChild(HL.el("div", "tw-when", ago(at)));
+      var m = HL.el("div", "tw-msg " + (role === "user" ? "me" : "them"));
+      // light markdown: escape first, then **bold** and "- " bullets
+      var safe = String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      m.innerHTML = safe.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/^[-*] /gm, "• ");
+      thread.appendChild(m);
+      return m;
+    }
+
+    function card(c) {
+      var box = HL.el("div", "tw-card");
+      box.appendChild(HL.el("b", null, c.title));
+      box.appendChild(HL.el("p", null, c.note));
+      var row = HL.el("div", "tw-acts");
+      var go = HL.el("button", "tw-go", c.go.label);
+      go.type = "button";
+      go.addEventListener("click", function () {
+        if (c.go.href) location.hash = c.go.href;
+        else if (c.go.settings) settings.click();
+        else if (c.go.ask) { box.remove(); talk(c.go.ask); }
+      });
+      row.appendChild(go);
+      if (c.alt) {
+        var alt = HL.el("button", "tw-ghost", c.alt.label);
+        alt.type = "button";
+        alt.addEventListener("click", function () {
+          if (c.alt.href) location.hash = c.alt.href; else box.remove();
+        });
+        row.appendChild(alt);
+      }
+      box.appendChild(row);
+      thread.appendChild(box);
+    }
+
+    function pick(e, ask) {
+      picked = e;
+      drawSide();
+      who.innerHTML = "";
+      who.appendChild(face(e.id));
+      var wt = HL.el("span", "tw-wt");
+      wt.appendChild(HL.el("b", null, e.name));
+      wt.appendChild(HL.el("span", null, e.role));
+      who.appendChild(wt);
+      input.placeholder = "Message " + e.name + "…";
+      thread.innerHTML = "";
+      HL.api("/api/chat/history?employee=" + encodeURIComponent(e.id)).catch(function () { return {}; }).then(function (h) {
+        if (picked !== e) return;
+        var items = activity.filter(function (x) { return String(x.message).indexOf(e.name) === 0; })
+          .slice(0, 6).map(function (x) {
+            var t = x.message.replace(new RegExp("^" + e.name + " \\([^)]*\\) activated$"), "I'm switched on and ready.")
+              .replace(new RegExp("^" + e.name + " \\([^)]*\\) paused$"), "I've been paused.")
+              .replace(new RegExp("^" + e.name + " "), "I ");
+            return { role: "bot", text: t, at: x.at };
+          });
+        items = items.concat(((h && h.transcript) || []).slice(-12));
+        items.sort(function (a, b) { return new Date(a.at || 0) - new Date(b.at || 0); });
+        if (!items.length) bubble("bot", "Hi, I'm " + e.name + ". " + e.description);
+        var prev = 0;
+        items.forEach(function (m) {
+          var t = new Date(m.at || 0).getTime();
+          bubble(m.role, m.text, m.at && t - prev > 30 * 60000 ? m.at : null);
+          prev = t;
+        });
+        thread.scrollTop = thread.scrollHeight;
+        if (ask) talk(ask);
+      });
+    }
+
+    function talk(text) {
+      if (!picked) return;
+      var e = picked;
+      bubble("user", text);
+      var wait = HL.el("div", "tw-msg them tw-typing");
+      wait.innerHTML = "<i></i><i></i><i></i>";
+      thread.appendChild(wait);
+      thread.scrollTop = thread.scrollHeight;
+      HL.post("/api/chat", { employee: e.id, message: text }).then(function (r) {
+        wait.remove();
+        if (picked === e) bubble("bot", (r && r.reply) || "Done.");
+        thread.scrollTop = thread.scrollHeight;
+      }).catch(function () {
+        wait.remove();
+        bubble("bot", "I hit a snag there. Try that again?");
+      });
+    }
+
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var v = input.value.trim();
+      if (!v) return;
+      input.value = "";
+      talk(v);
+    });
+
+    Promise.all([
+      HL.api("/api/stats?days=30").catch(function () { return null; }),
+      HL.api("/api/activity").catch(function () { return []; }),
+      HL.api("/api/webchats").catch(function () { return null; }),
+    ]).then(function (r) {
+      stats = r[0];
+      activity = r[1] || [];
+      var wc = r[2];
+      var arr = wc && (wc.items || wc.chats || (Array.isArray(wc) ? wc : []));
+      chats = { needs: (arr || []).filter(function (c) { return c.needsYou && !c.done; }).length };
+      drawSide();
+      var first = emps.slice().sort(function (a, b) { return weight(a) - weight(b); })[0];
+      if (first) pick(first);
+    });
+
+    return root;
+  };
+})();

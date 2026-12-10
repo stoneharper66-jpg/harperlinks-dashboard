@@ -46,25 +46,22 @@
      kids' game. Same 49x50 box and the same part names the animations
      hook into: px-u/px-c eyes blink, face-hurt is the ouch face, px-arm is
      the light (it used to be the crown) and px-crown is what gets recoloured. */
-  var _botN = 0;
-  function smoothBot(colour, cls) {
-    var n = ++_botN, s = "sb" + n;
-    return '<svg' + (cls ? ' class="' + cls + '"' : "") + ' viewBox="0 0 49 50" aria-hidden="true"><defs>' +
-      '<linearGradient id="' + s + 'h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A3C"/><stop offset="1" stop-color="#111"/></linearGradient>' +
-      '<linearGradient id="' + s + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#E9E7E3"/></linearGradient></defs>' +
-      '<g transform="translate(0 7.5)">' +
-        '<rect x="0.6" y="0" width="47.8" height="34.4" rx="15" fill="url(#' + s + 'h)"/>' +
-        '<rect x="4.6" y="3.4" width="39.8" height="27.6" rx="11.5" fill="url(#' + s + 'f)"/>' +
-        '<rect x="9" y="10.4" width="31" height="13.4" rx="6.7" fill="#141416"/>' +
-        '<g class="face-normal"><rect class="px-c" x="16.6" y="14" width="3" height="6" rx="1.5" fill="#fff"/>' +
-          '<rect class="px-c" x="29.4" y="14" width="3" height="6" rx="1.5" fill="#fff"/></g>' +
-        '<g class="face-hurt"><path d="M16.3 14.4l3.6 5.2M19.9 14.4l-3.6 5.2M29.1 14.4l3.6 5.2M32.7 14.4l-3.6 5.2" stroke="#FF6B81" stroke-width="1.3" stroke-linecap="round" fill="none"/></g>' +
-        '<g class="px-arm"><rect class="px-crown" x="17" y="5.6" width="15" height="2.2" rx="1.1" fill="' + colour + '"/></g>' +
-      '</g></svg>';
+  /* Each teammate is their own flat character now (see characters.js):
+     one bold colour, two eyes, a shape that is theirs. The house robot is
+     the charcoal one. Same class hooks the animations use — px-c eyes,
+     face-hurt the ouch face. */
+  var TEAM_SHAPE = { receptionist: "bean", social: "sprout", sales: "flame", manager: "gem", support: "bubble", web: "star" };
+  var HOUSE = "#8C8C96";  /* reads on the dark page */
+  function smoothBot(colour, cls, id) {
+    var shape = TEAM_SHAPE[id] || "robot";
+    var c = TEAM_SHAPE[id] ? colour : HOUSE;
+    if (window.HLChars) return HLChars.svg(shape, c, cls || "px-face");
+    return "";
   }
+  HL.teamShape = function (id) { return TEAM_SHAPE[id] || "robot"; };
 
   HL.botFace = function (id) {
-    return smoothBot((TEAM_PAL[id] && TEAM_PAL[id].B) || GOLD);
+    return smoothBot((TEAM_PAL[id] && TEAM_PAL[id].B) || GOLD, "px-face", id);
   };
 
 

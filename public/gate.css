@@ -1,0 +1,107 @@
+/* Shared look for the sign-in, reset and claim pages: dark card,
+   scrolling tile wall behind it, six teammates on top. */
+/* ==================================================================
+   TILTED TILES — a wall of product surfaces sliding past behind the card
+
+   Asked for as the React Bits Pro component. This project has no React,
+   no Tailwind and no build step — login.html is a static file Express
+   serves — so `shadcn add` has nothing to install into. Hand-built to
+   the same idea instead: columns of tiles, alternating direction, the
+   whole wall rotated behind the sign-in box.
+
+   The tiles are real: screenshots of our own pricing, features, FAQ and
+   hero, cut from the live site. Nothing stock.
+
+   The card itself is untouched. This sits behind it.
+   ================================================================== */
+.gate{position:relative;overflow:hidden;isolation:isolate}
+.gate-card{position:relative;z-index:2}
+
+.tilt-wall{position:absolute;left:50%;top:50%;z-index:0;pointer-events:none;
+  display:flex;gap:16px;align-items:flex-start;
+  transform-origin:center;
+  transform:translate(-50%,-50%) rotate(-16deg);
+  opacity:.55;
+  -webkit-mask-image:radial-gradient(135% 100% at 50% 50%, #000 38%, rgba(0,0,0,.55) 62%, transparent 86%);
+          mask-image:radial-gradient(135% 100% at 50% 50%, #000 38%, rgba(0,0,0,.55) 62%, transparent 86%);
+}
+.tw-col{flex:0 0 var(--tw-col,170px);display:flex;flex-direction:column;gap:16px;
+  animation:twUp 54s linear infinite;will-change:transform}
+.tw-col:nth-child(even){animation-name:twDown;animation-duration:44s}
+.tw-col:nth-child(3n){animation-duration:66s}
+.tw-col img{width:100%;height:auto;display:block;border-radius:14px;
+  box-shadow:0 12px 34px rgba(14,17,22,.16),0 1px 2px rgba(14,17,22,.06);
+  filter:saturate(.7) contrast(.95)}
+/* Each column holds its tiles twice and travels exactly half its height,
+   which is what makes the loop seamless rather than jumping at the end. */
+@keyframes twUp{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+@keyframes twDown{from{transform:translateY(-50%)}to{transform:translateY(0)}}
+
+/* The card has to stay the easiest thing to read on the page. */
+.tw-veil{position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(620px 500px at 50% 50%,
+    rgba(255,255,255,.93), rgba(255,255,255,.62) 52%, rgba(255,255,255,.3) 100%)}
+
+@media(max-width:560px){
+  .tilt-wall{opacity:.42}
+}
+@media(prefers-reduced-motion:reduce){
+  .tw-col{animation:none}
+}
+
+/* ==================================================================
+   DARK SIGN-IN (Dec 10) — matches the dashboard: near-black, serif,
+   blue button, and the six teammates sitting on top of the card.
+   ================================================================== */
+html.dark .tilt-wall{opacity:.5}
+html.dark .tw-col img{filter:none;border:1px solid #232323;box-shadow:0 12px 34px rgba(0,0,0,.5)}
+html.dark .tw-veil{background:radial-gradient(620px 500px at 50% 50%,rgba(18,18,18,.94),rgba(18,18,18,.7) 52%,rgba(18,18,18,.35) 100%)}
+html.dark .gate{background:#121212}
+html.dark .gate-card{width:min(420px,100%);background:#1A1A1A!important;border:1px solid #2A2A2A!important;border-radius:22px;
+  padding:56px 32px 30px;box-shadow:0 30px 80px -30px rgba(0,0,0,.8)!important;overflow:visible}
+html.dark .gate-team{position:absolute;left:0;right:0;top:-38px;display:flex;justify-content:center;gap:4px;pointer-events:none}
+html.dark .gate-team span svg{transform-origin:50% 90%;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+/* always on: happy faces, and each one moving in its own way (no hover needed) */
+html.dark .gate-team span{pointer-events:none}
+html.dark .gate-team .face-normal{display:none}
+html.dark .gate-team .face-happy{display:inline!important}
+html.dark .gate-team span:nth-child(1) svg{animation:hbWave 1.6s ease-in-out infinite}            /* Riley: waves hello */
+html.dark .gate-team span:nth-child(2) svg{animation:hbBounce 1.1s ease-in-out .2s infinite}      /* Harper: excited bounce */
+html.dark .gate-team span:nth-child(3) svg{animation:hbFlare .9s ease-in-out .1s infinite}        /* Flynn: flares up */
+html.dark .gate-team span:nth-child(4) svg{animation:hbNod 1.4s ease-in-out .4s infinite}         /* Sage: happy nod */
+html.dark .gate-team span:nth-child(5) svg{animation:hbSpin 2.4s cubic-bezier(.5,0,.3,1) infinite} /* Indi: twirls, then rests */
+html.dark .gate-team span:nth-child(6) svg{animation:hbHop 1.5s ease-in-out .3s infinite}         /* Darcy: hops and floats */
+@keyframes hbWave{0%,100%{transform:translateY(-6px) rotate(0)}25%{transform:translateY(-8px) rotate(-14deg)}75%{transform:translateY(-8px) rotate(14deg)}}
+@keyframes hbBounce{0%,100%{transform:translateY(0) scale(1.12,.86)}40%{transform:translateY(-16px) scale(.9,1.14)}70%{transform:translateY(-10px) scale(1,1)}}
+@keyframes hbFlare{0%,100%{transform:translateY(-4px) scale(1.08,1.16)}50%{transform:translateY(-6px) scale(1.18,1.04) rotate(3deg)}}
+@keyframes hbNod{0%,100%{transform:translateY(-6px) rotate(0)}30%{transform:translateY(-3px) rotate(8deg)}60%{transform:translateY(-7px) rotate(-4deg)}}
+@keyframes hbSpin{0%,45%{transform:translateY(0) rotate(0)}85%,100%{transform:translateY(-6px) rotate(360deg)}}
+@keyframes hbHop{0%,100%{transform:translateY(0) scale(1.1,.9)}30%{transform:translateY(-18px) scale(.95,1.08)}55%{transform:translateY(-14px) rotate(-6deg)}80%{transform:translateY(-2px) scale(1.04,.96)}}
+@media (prefers-reduced-motion:reduce){html.dark .gate-team span svg{animation:none!important}}
+html.dark .gate-team span{width:50px;height:50px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.45))}
+html.dark .gate-team span svg{width:100%;height:100%;display:block;overflow:visible}
+html.dark .gate-team .face-hurt{display:none}
+html.dark .gate-brand .logo-word{font-size:24px;color:#EDEDED}
+html.dark .gate-sub{color:#8E8E8E!important;font-size:15px}
+html.dark .gate-field label{color:#9B9B9B!important;font-weight:500;font-size:13px}
+html.dark .gate-field input{background:#141414!important;border:1px solid #2E2E2E!important;color:#EDEDED!important;border-radius:12px;padding:13px 14px;font-size:15px}
+html.dark .gate-field input:focus{border-color:#3E7BEA!important;box-shadow:0 0 0 3px rgba(62,123,234,.2)!important}
+html.dark .gate-btn{background:#3E7BEA!important;color:#fff!important;border-radius:12px;font-weight:600;font-size:16px}
+html.dark .gate-btn:hover{background:#5A90F0!important;opacity:1}
+html.dark #forgot{color:#7FA6F2!important}
+html.dark #backToLogin{color:#9B9B9B!important}
+html.dark .gate-note{color:#7A7A7A!important;font-size:13px}
+html.dark .gate-note a{color:#7FA6F2}
+html.dark .gate-err{background:rgba(255,107,107,.08)!important;border-color:rgba(255,107,107,.4)!important;color:#FF8A8A!important}
+html.dark .gate-ok{background:rgba(62,123,234,.1)!important;border-color:rgba(62,123,234,.4)!important;color:#9DBBF5!important}
+@media (max-width:400px){html.dark .gate-team span{width:42px;height:42px}}
+
+/* reset + claim pages */
+html.dark .gate-field input:disabled{background:#1F1F1F!important;color:#8E8E8E!important}
+html.dark .plan-strip{background:rgba(62,123,234,.08)!important;border-color:rgba(62,123,234,.3)!important}
+html.dark .plan-strip .tick{background:#3E7BEA}
+html.dark .plan-strip b{color:#EDEDED!important}
+html.dark .plan-strip span{color:#9B9B9B!important}
+html.dark .gate-foot{color:#8E8E8E!important}
+html.dark .gate-foot a,html.dark .gate-card a{color:#7FA6F2!important}
+html.dark #loading{color:#9B9B9B!important}

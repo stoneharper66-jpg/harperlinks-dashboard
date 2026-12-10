@@ -1350,6 +1350,13 @@
         });
         head.appendChild(score);
         root.appendChild(head);
+        if (HL.teamWindow) {
+          root.appendChild(HL.teamWindow(emps));
+          var sh = HL.el("div", "tw-sub");
+          sh.appendChild(HL.el("h3", null, "How each one works"));
+          sh.appendChild(HL.el("p", null, "Switch them on, set how much they decide alone, and when they work."));
+          root.appendChild(sh);
+        }
 
         var tree = HL.el("section", "hx-tree");
         TEAM_TREE.forEach(function (ids, i) {
@@ -6508,13 +6515,319 @@
     },
   };
 
+
+
+  /* The throwable character on the customer's website: AI-picked, owner-editable,
+     previewed live in a mini page running the real widget. */
+  function lookCard(acct) {
+    var card = HL.el("div", "ibx-look");
+    var prev = HL.el("div", "ibx-lp");
+    var fr = document.createElement("iframe");
+    fr.src = "/chat-preview/" + acct;
+    fr.title = "Preview";
+    prev.appendChild(fr);
+    prev.appendChild(HL.el("small", null, "Try it — drag it, throw it, tap it"));
+    card.appendChild(prev);
+    var form = HL.el("div", "ibx-lf");
+    form.appendChild(HL.el("h3", null, "Your website character"));
+    form.appendChild(HL.el("p", null, "Picked by your AI to suit your business. Change anything you like."));
+    var cur = null, saved = null;
+    var charId = "robot";
+    var picks = HL.el("div", "ibx-picks");
+    var customSvg = null;
+    function drawPicks() {
+      picks.innerHTML = "";
+      if (customSvg) {
+        var cb = HL.el("button", "mine" + (charId === "custom" ? " on" : "")); cb.type = "button";
+        cb.title = "Your own";
+        cb.innerHTML = customSvg.replace(/^<svg\b/, '<svg class="ibx-pc"');
+        cb.addEventListener("click", function () { charId = "custom"; drawPicks(); change(); });
+        picks.appendChild(cb);
+      }
+      HLChars.ids.forEach(function (id) {
+        var b = HL.el("button", id === charId ? "on" : null); b.type = "button";
+        b.title = HLChars.label(id);
+        b.innerHTML = HLChars.svg(id, col.value || "#3E7BEA", "ibx-pc");
+        b.addEventListener("click", function () { charId = id; drawPicks(); change(); });
+        picks.appendChild(b);
+      });
+    }
+    var nm = HL.el("input"); nm.maxLength = 24;
+    var col = HL.el("input"); col.type = "color";
+    var gr = HL.el("input"); gr.maxLength = 200;
+    function row(label, el, extra) {
+      var r = HL.el("label", "ibx-lr");
+      r.appendChild(HL.el("span", null, label));
+      var c = HL.el("div", "ibx-lc"); c.appendChild(el); if (extra) c.appendChild(extra);
+      r.appendChild(c);
+      form.appendChild(r);
+    }
+    row("Character", picks);
+    row("Name", nm);
+    row("Colour", col);
+    row("Greeting", gr);
+    /* make your own: a prompt, a picture, or code -> the AI draws a character */
+    var gen = HL.el("div", "ibx-gen");
+    gen.appendChild(HL.el("b", null, "Make your own"));
+    gen.appendChild(HL.el("span", null, "Describe it, add a photo or logo, or paste code — the AI draws a character from it."));
+    var gp = HL.el("textarea"); gp.rows = 2; gp.maxLength = 600;
+    gp.placeholder = "e.g. a little orange spanner with a hard hat, or “our dog Biscuit” with a photo";
+    gen.appendChild(gp);
+    var gcode = HL.el("textarea", "ibx-gcode"); gcode.rows = 3; gcode.placeholder = "Paste SVG or code here (optional)"; gcode.hidden = true;
+    gen.appendChild(gcode);
+    var gbar = HL.el("div", "ibx-gbar");
+    var file = HL.el("input"); file.type = "file"; file.accept = "image/png,image/jpeg,image/webp,image/gif"; file.hidden = true;
+    var pic = HL.el("button", "btn ghost sm", "Add a picture"); pic.type = "button";
+    var picImg = null;
+    pic.addEventListener("click", function () { file.click(); });
+    file.addEventListener("change", function () {
+      var f = file.files && file.files[0]; if (!f) return;
+      // shrink in the browser so it fits the upload limit and costs less
+      var im = new Image(), rd = new FileReader();
+      rd.onload = function () { im.src = rd.result; };
+      im.onload = function () {
+        var k = Math.min(1, 640 / Math.max(im.width, im.height)), cv = document.createElement("canvas");
+        cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+        cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+        picImg = { type: "image/png", data: cv.toDataURL("image/png").split(",")[1] };
+        if (picImg.data.length > 800000) picImg = { type: "image/jpeg", data: cv.toDataURL("image/jpeg", 0.85).split(",")[1] };
+        pic.textContent = "Picture added ✓";
+        thumb.src = cv.toDataURL(); thumb.hidden = false;
+      };
+      rd.readAsDataURL(f);
+    });
+    var thumb = HL.el("img", "ibx-thumb"); thumb.hidden = true;
+    var codeBtn = HL.el("button", "btn ghost sm", "Paste code"); codeBtn.type = "button";
+    codeBtn.addEventListener("click", function () { gcode.hidden = !gcode.hidden; if (!gcode.hidden) gcode.focus(); });
+    var go = HL.el("button", "btn sm ibx-go", "Generate"); go.type = "button";
+    go.addEventListener("click", function () {
+      if (!gp.value.trim() && !picImg && !gcode.value.trim()) { HL.toast("Describe it, add a picture, or paste code first", true); return; }
+      go.disabled = true; go.textContent = "Drawing…";
+      HL.post("/api/chat-look/generate", { prompt: gp.value, image: picImg, code: gcode.value })
+        .then(function (l) {
+          customSvg = l.svg; charId = "custom";
+          nm.value = l.name; col.value = l.color; gr.value = l.greeting;
+          drawPicks(); change();
+          HL.toast("Here's " + l.name + " — try them in the preview, then save");
+        })
+        .catch(function (e) { HL.toast(e.message || "Couldn't draw that one", true); })
+        .then(function () { go.disabled = false; go.textContent = "Generate"; });
+    });
+    gbar.appendChild(file); gbar.appendChild(pic); gbar.appendChild(thumb); gbar.appendChild(codeBtn); gbar.appendChild(go);
+    gen.appendChild(gbar);
+    form.appendChild(gen);
+
+    var ai = HL.el("button", "btn ghost sm", "✨ Let the AI redesign it");
+    ai.type = "button";
+    ai.addEventListener("click", function () {
+      ai.disabled = true; ai.textContent = "Designing…";
+      HL.post("/api/chat-look/ai", {}).then(function (l) { saved = l; fill(l); HL.unsaved.clear("look"); HL.toast("New character: " + l.name + " the " + HLChars.label(l.character).toLowerCase()); })
+        .catch(function (e) { HL.toast(e.message, true); })
+        .then(function () { ai.disabled = false; ai.textContent = "✨ Let the AI redesign it"; });
+    });
+    form.appendChild(ai);
+    card.appendChild(form);
+    function val() { return { character: charId, svg: customSvg || undefined, name: nm.value.trim() || "Riley", color: col.value, greeting: gr.value.trim() }; }
+    function push() { try { fr.contentWindow.postMessage({ hlrLook: val() }, location.origin); } catch (e) {} }
+    function fill(l) { charId = l.character || "robot"; customSvg = l.svg || customSvg; nm.value = l.name; col.value = l.color; gr.value = l.greeting; drawPicks(); push(); }
+    function change() {
+      push();
+      var v = val(), dirty = !saved || ["character","name","color","greeting","svg"].some(function (k) { return (v[k] || "") !== (saved[k] || ""); });
+      if (dirty) HL.unsaved.set("look", { el: card, save: function () {
+        HL.post("/api/chat-look", val(), "PUT").then(function (l) { saved = l; HL.unsaved.clear("look"); HL.toast("Saved — it's live on your website"); });
+      }, cancel: function () { fill(saved); HL.unsaved.clear("look"); } });
+      else HL.unsaved.clear("look");
+    }
+    [nm, gr].forEach(function (el) { el.addEventListener("input", change); });
+    col.addEventListener("input", function () { drawPicks(); change(); });
+    HL.api("/api/chat-look").then(function (l) { saved = l; fill(l); });
+    fr.addEventListener("load", push);
+    return card;
+  }
+  /* Riley's Inbox: every chat from the bubble on the customer's website.
+     Riley answers on her own; the ones she can't answer, and every visitor
+     who leaves their details, are flagged "Needs you". */
+  HL.pages.inbox = {
+    title: "Inbox",
+    render: function () {
+      var root = HL.el("div", "ibx");
+      root.dataset.who = "support";
+      var sel = null;
+      return HL.api("/api/webchats").then(function (r) {
+        var items = r.items || [];
+        var acct = r.account;
+        var snippet = '<script src="' + location.origin + '/widget.js" data-account="' + acct + '" defer></script>';
+
+        var head = HL.el("div", "ibx-head");
+        var ht = HL.el("div");
+        ht.appendChild(HL.el("h2", null, "Riley answers your website chat"));
+        var need = items.filter(function (c) { return c.needsYou; }).length;
+        var headP = ht.appendChild(HL.el("p", null, items.length
+          ? items.length + " conversation" + (items.length === 1 ? "" : "s") + (need ? " · " + need + " need" + (need === 1 ? "s" : "") + " you" : " · all handled")
+          : "The chat bubble is on your website. Conversations show up here."));
+        head.appendChild(ht);
+        var hb = HL.el("div", "ibx-hb");
+        var view = HL.el("a", "btn ghost sm", "See it on your site");
+        view.href = "/site/" + acct; view.target = "_blank"; view.rel = "noopener";
+        var copy = HL.el("button", "btn ghost sm", "Copy code for another website");
+        copy.type = "button";
+        copy.addEventListener("click", function () {
+          (navigator.clipboard ? navigator.clipboard.writeText(snippet) : Promise.reject()).then(function () {
+            HL.toast("Copied — paste it just before </body> on your site");
+          }).catch(function () { prompt("Copy this code:", snippet); });
+        });
+        hb.appendChild(view); hb.appendChild(copy);
+        head.appendChild(hb);
+        root.appendChild(head);
+        root.appendChild(lookCard(acct));
+
+        if (!items.length) {
+          var es = HL.el("div", "ibx-empty");
+          es.innerHTML = '<div class="ibx-empty-b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div>' +
+            "<b>No chats yet</b><span>When a visitor messages your website, Riley replies straight away and the conversation lands here.</span>";
+          root.appendChild(es);
+        } else {
+          var TOP = { booking: "Booking", quote: "Quote", complaint: "Complaint", question: "Question" };
+          var filter = "all";
+          items.sort(function (a, b) { return (b.needsYou - a.needsYou) || (a.updatedAt < b.updatedAt ? 1 : -1); });
+          var chips = HL.el("div", "ibx-chips");
+          root.appendChild(chips);
+          function drawChips() {
+            chips.innerHTML = "";
+            [["all", "All"], ["needs", "Needs you"], ["booking", "Bookings"], ["quote", "Quotes"], ["question", "Questions"], ["complaint", "Complaints"]].forEach(function (f) {
+              var n = items.filter(function (c) { return f[0] === "all" || (f[0] === "needs" ? c.needsYou : c.topic === f[0]); }).length;
+              if (!n && f[0] !== "all" && f[0] !== filter) return;
+              var b = HL.el("button", "ibx-chip" + (filter === f[0] ? " on" : "") + " t-" + f[0]);
+              b.type = "button";
+              b.innerHTML = HL.esc(f[1]) + " <span>" + n + "</span>";
+              b.addEventListener("click", function () { filter = f[0]; drawChips(); drawList(); });
+              chips.appendChild(b);
+            });
+          }
+          var wrap = HL.el("div", "ibx-wrap");
+          var listEl = HL.el("div", "ibx-list");
+          var thread = HL.el("div", "ibx-thread");
+          wrap.appendChild(listEl); wrap.appendChild(thread);
+          root.appendChild(wrap);
+
+          function when(iso) {
+            var d = new Date(iso), now = new Date();
+            if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+            return d.toLocaleDateString([], { day: "numeric", month: "short" });
+          }
+          function nameOf(c) { return (c.contact && c.contact.name) || "Website visitor"; }
+          function drawList() {
+            var n = items.filter(function (c) { return c.needsYou; }).length;
+            headP.textContent = items.length + " conversation" + (items.length === 1 ? "" : "s") + (n ? " · " + n + " need" + (n === 1 ? "s" : "") + " you" : " · all handled");
+            listEl.innerHTML = "";
+            drawChips();
+            var shown = items.filter(function (c) { return filter === "all" || (filter === "needs" ? c.needsYou : c.topic === filter); });
+            if (!shown.length) listEl.appendChild(HL.el("div", "ibx-none", "Nothing here"));
+            shown.forEach(function (c) {
+              var row = HL.el("button", "ibx-row" + (sel === c.id ? " on" : "") + (c.unread ? " unread" : ""));
+              row.type = "button";
+              var top = HL.el("div", "ibx-rt");
+              top.appendChild(HL.el("b", null, nameOf(c)));
+              top.appendChild(HL.el("small", null, when(c.updatedAt)));
+              row.appendChild(top);
+              row.appendChild(HL.el("span", "ibx-last", (c.last.from === "visitor" ? "" : c.last.from === "owner" ? "You: " : "Riley: ") + c.last.text));
+              var tags = HL.el("div", "ibx-tags");
+              tags.appendChild(HL.el("i", "ibx-topic t-" + (c.topic || "question"), TOP[c.topic] || "Question"));
+              if (c.needsYou) tags.appendChild(HL.el("i", "ibx-need", "Needs you"));
+              row.appendChild(tags);
+              row.addEventListener("click", function () { open(c.id); });
+              listEl.appendChild(row);
+            });
+          }
+          function open(id) {
+            sel = id;
+            var c0 = items.filter(function (x) { return x.id === id; })[0];
+            if (c0) c0.unread = false;
+            drawList();
+            thread.innerHTML = "";
+            HL.api("/api/webchats/" + encodeURIComponent(id)).then(function (c) {
+              thread.innerHTML = "";
+              var th = HL.el("div", "ibx-th");
+              var who = HL.el("div");
+              who.appendChild(HL.el("b", null, nameOf(c)));
+              var bits = [];
+              if (c.contact && c.contact.phone) bits.push(c.contact.phone);
+              if (c.contact && c.contact.email) bits.push(c.contact.email);
+              who.appendChild(HL.el("small", null, bits.join(" · ") || "Hasn't left contact details yet"));
+              th.appendChild(who);
+              var tb = HL.el("div", "ibx-tb");
+              if (c.leadId) {
+                var lk = HL.el("button", "btn ghost sm", "Open in Customers");
+                lk.type = "button";
+                lk.addEventListener("click", function () { location.hash = "#/crm"; });
+                tb.appendChild(lk);
+              }
+              var done = HL.el("button", "btn ghost sm", c.needsYou ? "Mark handled" : "Handled ✓");
+              done.type = "button";
+              done.disabled = !c.needsYou;
+              done.addEventListener("click", function () {
+                HL.post("/api/webchats/" + id + "/done", { done: true }).then(function () {
+                  c0.needsYou = false; open(id);
+                });
+              });
+              tb.appendChild(done);
+              th.appendChild(tb);
+              thread.appendChild(th);
+
+              var msgs = HL.el("div", "ibx-msgs");
+              c.messages.forEach(function (m) {
+                var g = HL.el("div", "ibx-g " + m.from);
+                g.appendChild(HL.el("span", "ibx-gw", m.from === "visitor" ? nameOf(c) : m.from === "owner" ? "You" : "Riley"));
+                g.appendChild(HL.el("p", null, m.text));
+                msgs.appendChild(g);
+              });
+              thread.appendChild(msgs);
+
+              var f = HL.el("form", "ibx-f");
+              var ta = HL.el("textarea");
+              ta.rows = 2;
+              ta.placeholder = c.ownerTookOver ? "Reply to " + nameOf(c) + "…" : "Step in and reply yourself — Riley will let you take over";
+              var sb = HL.el("button", "btn", "Send");
+              sb.type = "submit";
+              f.appendChild(ta); f.appendChild(sb);
+              f.addEventListener("submit", function (ev) {
+                ev.preventDefault();
+                if (!ta.value.trim()) return;
+                sb.disabled = true;
+                HL.post("/api/webchats/" + id + "/reply", { text: ta.value }).then(function () {
+                  c0.needsYou = false; c0.last = { from: "owner", text: ta.value };
+                  HL.toast("Sent — they'll see it in the chat on your site");
+                  open(id);
+                }).catch(function (e) { sb.disabled = false; HL.toast(e.message, true); });
+              });
+              thread.appendChild(f);
+              if (c.contact && c.contact.email || c.contact && c.contact.phone) {
+                thread.appendChild(HL.el("div", "ibx-hint", "If they've left the chat, contact them directly on " + bits.join(" or ") + "."));
+              }
+              msgs.scrollTop = msgs.scrollHeight;
+            });
+          }
+          var first = items.filter(function (c) { return c.needsYou; })[0] || items[0];
+          open(first.id);
+        }
+
+        // Customers with their own GoHighLevel location also get their
+        // social/SMS/email inbox underneath.
+        return HL.api("/api/inbox").then(function (g) {
+          if (g && g.ok) return HL.pages.inboxGhl.render().then(function (el) { root.appendChild(el); return root; });
+          return root;
+        }).catch(function () { return root; });
+      });
+    },
+  };
+
   /* The inbox is real now — it reads GoHighLevel's conversations. It is also
      off for anyone on HarperLinks' shared publishing location, because there
      we genuinely cannot tell one customer's messages from another's. That's a
      boundary, not a fault, so it says so in those words. The old page was a
      list of six channels each labelled "needs Meta approval", which was honest
      but did nothing. */
-  HL.pages.inbox = {
+  HL.pages.inboxGhl = {
     title: "Inbox",
     render: function () {
       return HL.api("/api/inbox").then(function (r) {

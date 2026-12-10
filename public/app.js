@@ -1001,6 +1001,7 @@
 
   /* ---------- navigation ---------- */
   var IC = {
+    inbox: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
     /* A house, because the item is called Home. It was four rounded boxes —
        a dashboard grid, which is a fine glyph for a dashboard and says
        nothing about home, and which at 17px was near enough identical to
@@ -1049,6 +1050,7 @@
     { id: "social", label: "Social", icon: IC.social },
     { id: "crm", label: "Customers", icon: IC.crm },
     { id: "appointments", label: "Appointments", icon: IC.appointments },
+    { id: "inbox", label: "Inbox", icon: IC.inbox },
     // Collapsed by default. Real pages, just not daily ones — and the drawer
     // opens itself when you're on one, so nothing ever hides the page you're
     // looking at.
@@ -1069,7 +1071,7 @@
   // Reachable, just not in the sidebar. My Team is linked from Settings; the
   // three "coming soon" pages were three nav items advertising things that
   // don't work yet, which is an odd thing to show someone paying you.
-  HL.OFF_NAV = ["team", "inbox", "usage", "employee"];
+  HL.OFF_NAV = ["team", "usage", "employee"];
 
   /* ---------- the sidebar: a branched menu ----------
      A port of React Bits' BranchedMenu. Same geometry — a trunk line down the

@@ -453,6 +453,46 @@ app.post("/api/public/ask", async (req, res) => {
   }
 });
 
+// Riley's chat bubble on a customer's own website. Public by design: it runs
+// inside that one account's tenant and can only see that business's details.
+const webchat = require("./src/webchat");
+function chatAccount(id) {
+  return tenant.isValidId(id) && auth.getUsers().some((u) => u.accountId === id && !u.disabled);
+}
+function chatCors(res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+}
+app.options("/api/public/chat/:accountId", (_req, res) => { chatCors(res); res.status(204).end(); });
+app.post("/api/public/chat/:accountId", async (req, res) => {
+  chatCors(res);
+  const id = req.params.accountId;
+  if (!chatAccount(id)) return res.status(404).json({ error: "This chat isn't set up." });
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  if (rateLimited("chat:" + ip)) return res.status(429).json({ error: "One moment — give it a few seconds and send again." });
+  try {
+    const b = req.body || {};
+    res.json(await tenant.run(id, () => webchat.visitorSays({ visitorId: b.visitorId, chatId: b.chatId, message: b.message })));
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    console.error("webchat error:", e.message);
+    res.status(500).json({ error: "Sorry, I couldn't send that. Try again in a moment." });
+  }
+});
+app.get("/api/public/chat/:accountId/look", (req, res) => {
+  chatCors(res);
+  const id = req.params.accountId;
+  if (!chatAccount(id)) return res.status(404).json({ error: "Not found" });
+  res.setHeader("Cache-Control", "no-cache");
+  res.json(tenant.run(id, () => webchat.getLook()));
+});
+app.get("/api/public/chat/:accountId", (req, res) => {
+  chatCors(res);
+  const id = req.params.accountId;
+  if (!chatAccount(id)) return res.status(404).json({ error: "Not found" });
+  res.json(tenant.run(id, () => webchat.visitorPoll({ visitorId: req.query.v, chatId: String(req.query.c || "") })));
+});
+
 // Anonymous pageview beacon from the marketing site. Stores one counter per
 // day per page in the main account — no IPs, no cookies, nothing personal,
 // which is why there's no consent banner to go with it.
@@ -564,10 +604,21 @@ function serveBuiltSite(accountId, res) {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     // the page is authored by the AI for this account; stop it pulling in
     // anything remote and stop it being framed by other sites
-    res.setHeader("Content-Security-Policy", "default-src 'self' data:; style-src 'unsafe-inline' 'self'; img-src 'self' data:; script-src 'none'; frame-ancestors 'self'");
-    res.send(w.html);
+    // The only script allowed is our own Riley chat bubble (same origin) —
+    // the AI-written page itself still can't run any code.
+    res.setHeader("Content-Security-Policy", "default-src 'self' data:; style-src 'unsafe-inline' 'self'; img-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'self'");
+    const tag = `<script src="/widget.js" data-account="${accountId}" defer></script>`;
+    res.send(/<\/body>/i.test(w.html) ? w.html.replace(/<\/body>/i, tag + "</body>") : w.html + tag);
   });
 }
+
+// A blank stage running the real chat widget, for the dashboard's live preview.
+app.get("/chat-preview/:accountId", (req, res) => {
+  const id = req.params.accountId;
+  if (!tenant.isValidId(id)) return res.status(404).send("Not found");
+  res.setHeader("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline' 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'");
+  res.send(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:linear-gradient(160deg,#F7F6F2,#EEF1F6);overflow:hidden}</style></head><body><script src="/widget.js" data-account="${id}" data-preview defer></script></body></html>`);
+});
 
 app.get("/site/:accountId", (req, res) => {
   const id = req.params.accountId;
@@ -1671,6 +1722,31 @@ app.post("/api/reset", (req, res) => {
 // ---- memory -----------------------------------------------------------------
 // Everything the AI has saved, visible and deletable by the owner. A memory
 // the owner can't see is a memory they can't correct.
+/* Riley's website chats, owner side. */
+app.get("/api/webchats", (_req, res) => res.json({ ok: true, items: webchat.list(), account: _req.user.accountId }));
+app.get("/api/chat-look", (_req, res) => res.json(webchat.getLook()));
+app.put("/api/chat-look", (req, res) => res.json(webchat.setLook(req.body || {})));
+app.post("/api/chat-look/ai", async (_req, res) => {
+  try { res.json(await webchat.aiLook()); } catch (e) { res.status(500).json({ error: "Couldn't redesign it right now." }); }
+});
+app.post("/api/chat-look/generate", express.json({ limit: "1.5mb" }), async (req, res) => {
+  try { res.json(await webchat.generateLook(req.body || {})); }
+  catch (e) { console.error("chat-look generate:", e.message); res.status(e.status || 500).json({ error: e.status ? e.message : "Couldn't generate one right now — try again." }); }
+});
+app.get("/api/webchats/:id", (req, res) => {
+  const c = webchat.get(req.params.id);
+  if (!c) return res.status(404).json({ error: "Not found." });
+  res.json(c);
+});
+app.post("/api/webchats/:id/reply", (req, res) => {
+  try { res.json(webchat.ownerReply(req.params.id, (req.body || {}).text)); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+app.post("/api/webchats/:id/done", (req, res) => {
+  try { res.json(webchat.setDone(req.params.id, (req.body || {}).done !== false)); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
 /* Saved hour templates — the owner's own presets for the Hours grid. */
 app.get("/api/hour-templates", (_req, res) => {
   res.json({ ok: true, items: store.getCol("hourTemplates", []) });
