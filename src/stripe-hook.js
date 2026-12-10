@@ -145,7 +145,7 @@ async function handleCheckout(session) {
       createdAt: new Date().toISOString(),
     });
     store.saveCol("leads", leads);
-    store.logActivity("lead", `💰 New ${plan} customer: ${name || email}${business ? ` (${business})` : ""} — waiting on them to claim their account`);
+    store.logActivity("lead", `New ${plan} customer: ${name || email}${business ? ` (${business})` : ""} — waiting on them to claim their account`);
   });
 
   // One email, one button: finish setting up.
@@ -166,7 +166,7 @@ Any trouble at all, just reply to this email.
 — Stone and Terry
    HarperLinks`,
     notify.wrapHtml({
-      title: `One step left${business ? `, ${business}` : ""} 🎉`,
+      title: `One step left${business ? `, ${business}` : ""}`,
       bodyHtml:
         `<p style="margin:0 0 14px">Hi${name ? ` ${name.split(" ")[0]}` : ""}, your <b>${plan}</b> plan is live` +
         `${trialing ? " and your 7-day free trial has started" : ""}.</p>` +
@@ -178,7 +178,7 @@ Any trouble at all, just reply to this email.
   );
 
   const mail = await notify.sendToTeam(
-    `💰 New HarperLinks customer: ${business || name || email}`,
+    `New HarperLinks customer: ${business || name || email}`,
     `A ${plan} subscription just started${trialing ? " (7-day free trial)" : ""}.
 
 Name:     ${name || "—"}
@@ -191,7 +191,7 @@ which carries the ${plan} plan with it.
 
 ${welcome.sent
   ? `Their link has been emailed to them. Nothing for you to do unless they get stuck.`
-  : `⚠️ Their email did NOT send (${welcome.reason}).
+  : `Their email did NOT send (${welcome.reason}).
    Their link is in HQ → Customer Accounts → Waiting to claim. Send it to them today.`}
 
 Once they're in:
@@ -318,7 +318,7 @@ async function handleOneOffPurchase(session) {
           createdAt: new Date().toISOString(),
         });
         store.saveCol("tasks", tasks);
-        store.logActivity("system", `🎁 ${pack ? pack.name : packId} bought by ${user.email} — onboarding task created`);
+        store.logActivity("system", `${pack ? pack.name : packId} bought by ${user.email} — onboarding task created`);
       });
     }
   }
@@ -370,7 +370,7 @@ async function handle(rawBody, signature, secret) {
     const inv = event.data.object;
     const user = accountForCustomer(typeof inv.customer === "string" ? inv.customer : null, inv.customer_email);
     if (user) {
-      tenant.run(tenant.MAIN, () => store.logActivity("system", `⚠️ Payment failed for ${user.email} — credits not granted`));
+      tenant.run(tenant.MAIN, () => store.logActivity("system", `Payment failed for ${user.email} — credits not granted`));
     }
     return { status: 200, body: { received: true, noted: !!user } };
   }

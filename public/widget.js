@@ -26,7 +26,12 @@
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
   persist();
 
-  var look = { name: "Riley", character: "robot", color: "#3E7BEA", greeting: "Hi! 👋 How can I help?" };
+  // HarperLinks shows no emojis: strip them from greetings saved before that
+  // rule and from anything a model slips in. Visitors' own messages are left alone.
+  function noEmoji(t) {
+    return String(t || "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{FE0F}\u{200D}]/gu, "").replace(/ {2,}/g, " ").trim();
+  }
+  var look = { name: "Riley", character: "robot", color: "#3E7BEA", greeting: "Hi! How can I help?" };
   var root, ch, wrap, panel, box, form, input, nameEl, avEl;
   var msgs = [], busy = false, pollT = null;
 
@@ -124,7 +129,7 @@
     hit: ["ow!", "oof!", "bonk", "ouch."],
     land: ["...where am I?", "I'm fine. totally fine.", "again! again!"],
     pickup: ["hm?", "where we going?", "easy now…"],
-    idle: ["need a hand?", "ask me anything!", "👋"],
+    idle: ["need a hand?", "ask me anything!", "hello!"],
   };
   function clamp(x, y) {
     var w = ch.offsetWidth || 68, h = ch.offsetHeight || 68;
@@ -276,7 +281,7 @@
     var prev = null;
     list.forEach(function (m) {
       if (m.from === "owner" && prev !== "owner") { var w = document.createElement("div"); w.className = "hlr-who"; w.textContent = "The team"; box.appendChild(w); }
-      var g = document.createElement("div"); g.className = "hlr-g " + m.from; g.textContent = m.text; box.appendChild(g);
+      var g = document.createElement("div"); g.className = "hlr-g " + m.from; g.textContent = m.from === "visitor" ? m.text : noEmoji(m.text); box.appendChild(g);
       prev = m.from;
     });
     if (typing) { var t = document.createElement("div"); t.className = "hlr-typing"; t.textContent = look.name + " is typing…"; box.appendChild(t); }

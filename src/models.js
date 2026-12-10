@@ -91,9 +91,9 @@ EFFORTS.forEach((e) => { EFFORT_BY_ID[e.id] = e; });
 
 // The level the install runs at when nobody picks. EFFORT= still wins.
 const DEFAULT_EFFORT = (function () {
-  const want = String(process.env.EFFORT || "high").toLowerCase();
+  const want = String(process.env.EFFORT || "medium").toLowerCase();
   return EFFORT_BY_ID[want] ? want
-    : (EFFORTS.filter((e) => e.api === want)[0] || {}).id || "high";
+    : (EFFORTS.filter((e) => e.api === want)[0] || {}).id || "medium";
 })();
 
 /** The chosen effort, or the default. The value arrives from the request
@@ -109,11 +109,27 @@ function listEfforts() {
 const BY_ID = {};
 MODELS.forEach((m) => { BY_ID[m.id] = m; });
 
-// The default is whatever the install is configured for, so ANTHROPIC_MODEL
-// still wins. If that's set to something not in the list it's honoured for
-// the request but can't be chosen in the UI — an operator override, not a
-// customer-facing option.
-const DEFAULT_ID = process.env.ANTHROPIC_MODEL || process.env.MODEL || "claude-opus-4-8";
+/* ---- spend tiers (Dec 10) ------------------------------------------------
+   Every call used to run on Opus at high effort, because ANTHROPIC_MODEL was
+   set to Opus and every file read it — website chat replies, one-line
+   summaries, the lot. Now there are two tiers:
+
+   CHAT   the owner's chats with the team. Sonnet: nearly as sharp, far
+          cheaper. The owner can still pick Opus per message in the composer.
+   LIGHT  background and short jobs (website chat, summaries, insights,
+          call replies, site checks). Haiku.
+
+   CHAT_MODEL / LIGHT_MODEL override them. ANTHROPIC_MODEL is deliberately no
+   longer read: it's what pinned everything to Opus. */
+const DEFAULT_ID = process.env.CHAT_MODEL || "claude-sonnet-5";
+const LIGHT_ID = process.env.LIGHT_MODEL || "claude-haiku-4-5";
+
+/** output_config for a model, or nothing: Haiku 4.5 rejects the parameter. */
+function effortParam(modelId, effortApi) {
+  const m = BY_ID[modelId];
+  if (m && m.effort === false) return {};
+  return effortApi ? { output_config: { effort: effortApi } } : {};
+}
 
 /** The chosen model, or the default. Never returns an unvetted id: the value
  *  arrives from the request body, so anything unrecognised falls back. */
@@ -130,6 +146,6 @@ function list() {
 }
 
 module.exports = {
-  MODELS, list, resolve, DEFAULT_ID,
+  MODELS, list, resolve, DEFAULT_ID, LIGHT_ID, effortParam,
   EFFORTS, listEfforts, resolveEffort, DEFAULT_EFFORT,
 };

@@ -16,7 +16,7 @@ const employees = require("./employees");
 const events = require("./events");
 
 const HAS_KEY = !!process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-4-8";
+const MODEL = require("./models").LIGHT_ID; // spend tier, see src/models.js
 let anthropic = null;
 if (HAS_KEY) {
   const Anthropic = require("@anthropic-ai/sdk");
@@ -125,7 +125,7 @@ async function answer(chat, b) {
   if (!HAS_KEY || !budget.canSpend("claude.message").ok) return null;
   const system = `You are Riley, the friendly assistant in the chat box on ${b.name}'s website.
 Answer visitors using ONLY the business details below. Never invent prices, times, availability or promises.
-Keep replies short: 1-3 sentences, plain and warm.
+Keep replies short: 1-3 sentences, plain and warm. Never use emojis.
 If a visitor wants a quote, a booking, or to be contacted, ask for their name and a phone number or email so the team can get back to them.
 If the answer isn't in the details, say you'll pass it to the team, ask for their name and phone or email, and end your reply with ${HANDOFF}.
 Always end every reply with one tag saying what the visitor wants overall: [[TOPIC:booking]], [[TOPIC:quote]], [[TOPIC:complaint]] or [[TOPIC:question]]. A complaint always needs the team, so also add ${HANDOFF}.
@@ -136,7 +136,7 @@ ${b.text}`;
   const messages = chat.messages.slice(-12).filter((m) => m.from !== "system")
     .map((m) => ({ role: m.from === "visitor" ? "user" : "assistant", content: m.text }));
   while (messages.length && messages[0].role !== "user") messages.shift();
-  const resp = await anthropic.messages.create({ model: MODEL, max_tokens: 300, output_config: { effort: "low" }, system, messages });
+  const resp = await anthropic.messages.create({ model: MODEL, max_tokens: 300, ...require("./models").effortParam(MODEL, "low"), system, messages });
   budget.record("claude.message", 1, "Riley — website chat");
   return resp.content.filter((x) => x.type === "text").map((x) => x.text).join("\n").trim() || null;
 }
@@ -271,7 +271,7 @@ function autoLook() {
   const blob = [p.name, p.description, kb.description, [].concat(p.services || [], kb.services || []).join(" ")].join(" ");
   const hit = LOOKS.find((l) => l[0].test(blob));
   return { name: "Riley", character: hit ? hit[1] : "robot", color: hit ? hit[2] : "#3E7BEA",
-    greeting: `Hi! 👋 I'm Riley from ${p.name || "the team"}. How can I help?`, auto: true };
+    greeting: `Hi! I'm Riley from ${p.name || "the team"}. How can I help?`, auto: true };
 }
 function getLook() {
   const saved = store.getCol("chatWidget", null);
@@ -300,8 +300,8 @@ async function aiLook() {
   const p = store.getProfile() || {};
   const kb = store.getKnowledge() || {};
   const resp = await anthropic.messages.create({
-    model: MODEL, max_tokens: 200, output_config: { effort: "low" },
-    system: "You design a small throwable chat mascot for a small business website. Reply with ONLY JSON: {\"character\": the mascot that best fits the business, exactly one of: " + CHARACTERS.join(", ") + " (e.g. moto for a bike shop, drop for a plumber, helmet for builders), \"name\": a short friendly first name that fits, \"color\": a tasteful brand-ish hex colour, \"greeting\": one short warm greeting under 90 chars}.",
+    model: MODEL, max_tokens: 200, ...require("./models").effortParam(MODEL, "low"),
+    system: "You design a small throwable chat mascot for a small business website. Reply with ONLY JSON: {\"character\": the mascot that best fits the business, exactly one of: " + CHARACTERS.join(", ") + " (e.g. moto for a bike shop, drop for a plumber, helmet for builders), \"name\": a short friendly first name that fits, \"color\": a tasteful brand-ish hex colour, \"greeting\": one short warm greeting under 90 chars, no emojis}.",
     messages: [{ role: "user", content: `Business: ${p.name || ""}\nWhat they do: ${p.description || kb.description || ""}\nServices: ${[].concat(p.services || [], kb.services || []).join(", ")}` }],
   });
   budget.record("claude.message", 1, "Riley — design chat character");
@@ -338,7 +338,8 @@ async function generateLook({ prompt, image, code }) {
     (img ? "Use the attached picture as the reference (a logo, product, pet or photo): turn it into the mascot.\n" : "") +
     (c ? `Reference code/design they pasted (use it as the basis, restyled into the mascot):\n${c}\n` : "") });
   const resp = await anthropic.messages.create({
-    model: MODEL, max_tokens: 6000,
+    // drawing a mascot is a one-off, rare job that needs a sharper model
+    model: require("./models").DEFAULT_ID, max_tokens: 6000,
     system: `You draw a single cute mascot character as an SVG for a chat button on a small business website. It gets dragged, thrown and bounced, so it must read clearly at 70px.
 
 STYLE (match the HarperLinks robot below exactly in spirit):

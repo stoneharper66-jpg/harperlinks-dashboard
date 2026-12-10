@@ -68,7 +68,7 @@
     root.appendChild(body);
     var search = { value: "" }, tiles = bar, list = bar;
 
-    var stats = null, activity = [], chats = null, picked = null;
+    var stats = null, activity = [], chats = null, picked = null, unread = {};
 
     function lastLine(e) {
       var a = activity.filter(function (x) { return String(x.message).indexOf(e.name) === 0; })[0];
@@ -79,6 +79,7 @@
 
     // Who goes first: anyone with something waiting, then whoever is on.
     function weight(e) {
+      if (unread[e.id]) return -10;
       return (cardsFor(e, stats, chats).filter(function (c) { return c.alt !== null || c.go.href; }).length ? 0 : 2) - (e.enabled ? 1 : 0);
     }
 
@@ -92,6 +93,7 @@
         t.appendChild(HL.el("b", null, e.name));
         t.appendChild(HL.el("span", null, e.enabled ? (e.onDuty !== false ? "On duty" : "Off shift") : "Switched off"));
         b.appendChild(t);
+        if (unread[e.id]) b.appendChild(HL.el("span", "tw-new", String(unread[e.id])));
         b.addEventListener("click", function () { pick(e); });
         bar.appendChild(b);
       });
@@ -217,6 +219,7 @@
 
     function pick(e, ask) {
       picked = e;
+      if (unread[e.id]) { delete unread[e.id]; HL.post("/api/nudges/read", { employee: e.id }).catch(function () {}); if (HL.nudgeBadge) HL.nudgeBadge(); }
       drawSide();
       who.innerHTML = "";
       who.appendChild(face(e.id));
@@ -279,7 +282,10 @@
       HL.api("/api/stats?days=30").catch(function () { return null; }),
       HL.api("/api/activity").catch(function () { return []; }),
       HL.api("/api/webchats").catch(function () { return null; }),
+      HL.api("/api/nudges").catch(function () { return null; }),
     ]).then(function (r) {
+      unread = {};
+      ((r[3] && r[3].unread) || []).forEach(function (n) { unread[n.employee] = (unread[n.employee] || 0) + 1; });
       stats = r[0];
       activity = r[1] || [];
       var wc = r[2];
@@ -292,4 +298,35 @@
 
     return root;
   };
+})();
+
+/* Teammates message you first: check every minute (the server writes any due
+   message into that teammate's chat; templates, no AI), badge the AI Team nav
+   item with the unread count, and pop a toast for anything new. */
+(function () {
+  if (!window.HL || HL.nudgeBadge) return;
+  var count = 0;
+  HL.nudgeBadge = function () {
+    var a = document.querySelector('#sideNav a[data-page="employees"]');
+    if (!a) return;
+    var b = a.querySelector(".nbadge.nudge");
+    if (!count) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("span"); b.className = "nbadge nudge"; a.appendChild(b); }
+    b.textContent = String(count);
+  };
+  function check() {
+    if (document.hidden) return;
+    HL.api("/api/nudges").then(function (r) {
+      if (!r) return;
+      count = (r.unread || []).length;
+      HL.nudgeBadge();
+      (r.fresh || []).slice(0, 2).forEach(function (n) {
+        var nm = { support: "Riley", receptionist: "Harper", sales: "Flynn", social: "Sage", web: "Indi", manager: "Darcy" }[n.employee];
+        HL.toast((nm || "A teammate") + " messaged you: " + n.text.slice(0, 90) + (n.text.length > 90 ? "…" : ""));
+      });
+    }).catch(function () {});
+  }
+  setTimeout(check, 2500);
+  setInterval(check, 60000);
+  window.addEventListener("hashchange", function () { setTimeout(function () { HL.nudgeBadge(); }, 50); });
 })();

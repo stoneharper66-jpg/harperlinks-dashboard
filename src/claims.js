@@ -183,7 +183,7 @@ async function redeem({ token, sessionId, name, password, business }) {
       // it, but it needs a human: their billing events will land elsewhere.
       const t = require("./tenant");
       t.run(t.MAIN, () => store.logActivity("system",
-        `⚠️ Couldn't link ${c.email} to Stripe customer ${c.customerId} — ${e.message}`));
+        `Couldn't link ${c.email} to Stripe customer ${c.customerId} — ${e.message}`));
     }
   }
 

@@ -110,8 +110,9 @@ test("harder effort costs more, and high stays the measured baseline", () => inA
   assert.ok(at("medium") < at("high"), "medium < high");
   assert.ok(at("high") < at("max"), "high < max");
   assert.ok(at("max") < at("ultracode"), "max < ultracode");
-  // the model prices were measured at high, so high must be unchanged
-  assert.equal(at("high"), budget.canSpend("claude.message", 1, "claude-opus-4-8").cost);
+  // no effort given means the default level (medium since Dec 10, to save spend)
+  assert.equal(at(models.DEFAULT_EFFORT), budget.canSpend("claude.message", 1, "claude-opus-4-8").cost);
+  assert.equal(models.DEFAULT_EFFORT, "medium");
   assert.ok(at("ultracode") / at("low") > 5, "the range is wide enough to matter to the cap");
 }));
 

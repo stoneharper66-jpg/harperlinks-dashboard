@@ -1366,7 +1366,7 @@
       clearTimeout(skelTimer);
       if (current !== id) return;
       view.innerHTML = "";
-      view.appendChild(HL.emptyState("⚠️", "This page hit a snag: " + e.message, "Retry", HL.navigate));
+      view.appendChild(HL.emptyState("", "This page hit a snag: " + e.message, "Retry", HL.navigate));
     });
     HL.$("sidebar").classList.remove("open");
   };

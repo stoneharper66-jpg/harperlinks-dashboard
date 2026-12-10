@@ -121,7 +121,7 @@ async function runAction(action, event, payload, workflow) {
       const record = {
         id: store.newPostId(),
         platform: action.platform || "instagram",
-        content: `📣 ${profile.configured ? profile.name : "We"}'ve got news — ${subject}. More soon!`,
+        content: `${profile.configured ? profile.name : "We"}'ve got news — ${subject}. More soon!`,
         hashtags: (profile.keywords || []).slice(0, 4),
         status: "draft",
         scheduledAt: null,

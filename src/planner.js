@@ -19,7 +19,7 @@ const employees = require("./employees");
 const budget = require("./budget");
 
 const HAS_KEY = !!process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.ANTHROPIC_MODEL || process.env.MODEL || "claude-opus-4-8";
+const MODEL = require("./models").DEFAULT_ID; // spend tier, see src/models.js
 
 // Stone chose 3-4 a day. Spreading them across platforms and across the day is
 // what keeps that survivable rather than spammy.

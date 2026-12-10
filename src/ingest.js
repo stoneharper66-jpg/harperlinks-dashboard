@@ -14,7 +14,7 @@ const store = require("./store");
 const { assertSafeUrl } = require("./connectors");
 
 const HAS_KEY = !!process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.ANTHROPIC_MODEL || process.env.MODEL || "claude-opus-4-8";
+const MODEL = require("./models").LIGHT_ID; // spend tier, see src/models.js
 const MAX_BYTES = 500 * 1024;
 const MAX_CHARS = 8000;       // per page
 const MAX_TOTAL_CHARS = 26000; // across the whole crawl, keeps the Claude call sane
@@ -249,7 +249,7 @@ async function extractProfileLive(url, page) {
   const resp = await anthropic.messages.create({
     model: MODEL,
     max_tokens: 800,
-    output_config: { effort: "low" },
+    ...require("./models").effortParam(MODEL, "low"),
     system:
       "You extract business facts from website text. Reply with ONLY a JSON object — no prose, no markdown fences — with keys: " +
       'name (string), businessType (string), tagline (string), services (array of strings, max 6), audience (string), tone (string, e.g. "friendly, professional"), location (string or null), keywords (array of strings, max 8). ' +

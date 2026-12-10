@@ -4343,7 +4343,7 @@
               var card = HL.el("div", "wsite-card");
               var dom = String(site.externalUrl).replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
               card.innerHTML =
-                '<div class="wsc-globe">🌐</div>' +
+                '<div class="wsc-globe"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg></div>' +
                 '<h3>' + HL.esc(dom) + "</h3>" +
                 "<p>Your site is linked and your AI team reads it — it just doesn't allow being shown inside other pages. That's a privacy setting on their side, and it's common.</p>";
               var go = HL.el("a", "btn sm", "Open " + dom + " ↗");
@@ -5357,7 +5357,7 @@
               return panel;
             }
             var empty = HL.el("div", "ana-empty");
-            empty.appendChild(HL.el("div", "ana-empty-ic", "📈"));
+            empty.appendChild((function(){var d=HL.el("div","ana-empty-ic");d.innerHTML='<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 19h16M6 16l4-5 3 3 5-7"/></svg>';return d;})());
             empty.appendChild(HL.el("p", null, waitingFor));
             panel.appendChild(empty);
             return panel;
@@ -5395,7 +5395,7 @@
             }
             (ins.recommendations || []).forEach(function (t) {
               var r = HL.el("div", "ins-reco");
-              r.innerHTML = "<span class='ins-spark'>✦</span>" + HL.esc(t);
+              r.innerHTML = "<span class='ins-spark'>•</span>" + HL.esc(t);
               ip.appendChild(r);
             });
 
@@ -5403,14 +5403,14 @@
             var cp = HL.panel("Competition", "The team reads their actual websites — nothing invented");
             cp.style.marginTop = "16px";
             var addRow = HL.el("form", "comp-add");
-            var findB = HL.el("button", "btn sm", "✦ Find them for me");
+            var findB = HL.el("button", "btn sm", "Find them for me");
             findB.type = "button";
             findB.addEventListener("click", function () {
               findB.disabled = true; findB.textContent = "Hunting — checking real sites…";
               HL.post("/api/competitors/find", {}).then(function () {
                 HL.toast("Darcy's hunting — each candidate's real website gets checked. Back in a minute or two.");
                 setTimeout(function () { HL.navigate(); }, 75000);
-              }).catch(function (e2) { HL.toast(e2.message, true); findB.disabled = false; findB.textContent = "✦ Find them for me"; });
+              }).catch(function (e2) { HL.toast(e2.message, true); findB.disabled = false; findB.textContent = "Find them for me"; });
             });
             addRow.appendChild(findB);
             var cu = HL.input("or paste one: competitor-website.com.au");
@@ -5434,7 +5434,7 @@
               card.innerHTML = "<div class='comp-head'><b>" + HL.esc(c.name) + "</b><span>" + HL.esc(c.url) + " · " + c.pagesRead + " pages read</span></div>" +
                 "<div class='comp-offer'>" + HL.esc(c.offer || "") + "</div>" +
                 ((c.gaps || []).length ? "<div class='comp-gaps'>" + c.gaps.map(function (g) { return "<span>" + HL.esc(g) + "</span>"; }).join("") + "</div>" : "") +
-                (c.takeaway ? "<div class='comp-take'>✦ " + HL.esc(c.takeaway) + "</div>" : "");
+                (c.takeaway ? "<div class='comp-take'>" + HL.esc(c.takeaway) + "</div>" : "");
               cp.appendChild(card);
             });
             root.appendChild(cp);
@@ -6617,13 +6617,13 @@
     gen.appendChild(gbar);
     form.appendChild(gen);
 
-    var ai = HL.el("button", "btn ghost sm", "✨ Let the AI redesign it");
+    var ai = HL.el("button", "btn ghost sm", "Let the AI redesign it");
     ai.type = "button";
     ai.addEventListener("click", function () {
       ai.disabled = true; ai.textContent = "Designing…";
       HL.post("/api/chat-look/ai", {}).then(function (l) { saved = l; fill(l); HL.unsaved.clear("look"); HL.toast("New character: " + l.name + " the " + HLChars.label(l.character).toLowerCase()); })
         .catch(function (e) { HL.toast(e.message, true); })
-        .then(function () { ai.disabled = false; ai.textContent = "✨ Let the AI redesign it"; });
+        .then(function () { ai.disabled = false; ai.textContent = "Let the AI redesign it"; });
     });
     form.appendChild(ai);
     card.appendChild(form);
@@ -6834,7 +6834,7 @@
         var root = HL.el("div");
         if (!r.ok) {
           root.appendChild(HL.emptyState(
-            r.reason === "shared-location" ? "🔒" : "📭",
+            r.reason === "shared-location" ? "" : "",
             r.message || "The inbox isn't available yet."));
           return root;
         }
@@ -6871,7 +6871,7 @@
             line.style.cssText = "padding:7px 0;font-size:13.5px;border-bottom:1px solid var(--line)";
             line.appendChild(HL.el("div", "pf-detail", (m.inbound ? c.name : "You") + " · " + HL.fmtDay(m.at)));
             line.appendChild(HL.el("div", null, m.call
-              ? "📞 Call — " + m.call.status + (m.call.seconds ? " (" + m.call.seconds + "s)" : "")
+              ? "Call — " + m.call.status + (m.call.seconds ? " (" + m.call.seconds + "s)" : "")
               : m.body || "—"));
             body.appendChild(line);
           });
@@ -7114,364 +7114,5 @@
   };
 
   /* ===================== Customer Accounts (admin only) ===================== */
-  HL.pages.accounts = {
-    title: "Customer Accounts",
-    render: function () {
-      if (!HL.user || HL.user.role !== "admin") {
-        return Promise.resolve(HL.emptyState("🔒", "This page is for the HarperLinks team."));
-      }
-      /* The plan list comes from the catalog, not from here. It used to be a
-         hand-written {professional, business, enterprise} — no Starter. So
-         Starter could not be picked when setting someone up, and because the
-         lookup fell back to "Professional · A$249", every Starter customer's
-         pill in HQ read Professional. Same hand-written-list bug that put
-         three plans on the billing page and scrambled the mobile prices. */
-      return Promise.all([
-        HL.api("/api/accounts"),
-        HL.api("/api/plans").catch(function () { return null; }),
-      ]).then(function (both) {
-        var users = both[0];
-        var catalog = both[1] || { plans: [], defaultPlan: "starter" };
-        var PLAN_IDS = catalog.plans.map(function (p) { return p.id; });
-        var PLAN_LABEL = {};
-        catalog.plans.forEach(function (p) { PLAN_LABEL[p.id] = p.name + " · A$" + p.priceAUD; });
-        var DEFAULT_PLAN = catalog.defaultPlan;
-        var root = HL.el("div");
-        root.appendChild(HL.el("p", "sec-intro", "Every paying customer gets their own account here — their data, posts and connections are completely separate from everyone else's."));
-
-        /* Readiness, at the top of the page where customers get made. Every
-           check behind this is something that fails silently in production:
-           the dashboard looks fine and the customer is the one who finds out. */
-        var pf = HL.el("section", "panel preflight");
-        pf.style.cssText = "max-width:720px;margin:0 auto 18px";
-        var pfHead = HL.el("div", "panel-head");
-        pfHead.appendChild(HL.el("h2", null, "Ready for a customer?"));
-        var pfState = HL.el("span", "hint", "checking…");
-        pfHead.appendChild(pfState);
-        pf.appendChild(pfHead);
-        var pfBody = HL.el("div", "panel-body");
-        pf.appendChild(pfBody);
-        root.appendChild(pf);
-
-        HL.api("/api/preflight").then(function (r) {
-          pfState.textContent = r.ready
-            ? (r.state === "ok" ? "Everything's set" : "Nothing blocking — some things worth knowing")
-            : "Something would break for a real customer";
-          pfState.className = "hint pf-" + r.state;
-          r.checks.forEach(function (c) {
-            var row = HL.el("div", "pf-row-chk pf-" + c.state);
-            row.appendChild(HL.el("span", "pf-dot", c.state === "ok" ? "✓" : c.state === "warn" ? "!" : "✕"));
-            var mid = HL.el("div", "pf-mid");
-            mid.appendChild(HL.el("div", "pf-title", c.title));
-            mid.appendChild(HL.el("div", "pf-detail", c.detail));
-            if (c.fix) mid.appendChild(HL.el("div", "pf-fix", c.fix));
-            row.appendChild(mid);
-            pfBody.appendChild(row);
-          });
-        }).catch(function (e) {
-          pfState.textContent = "couldn't check";
-          pfBody.appendChild(HL.el("div", "pf-detail", e.message));
-        });
-
-        /* ---------- Waiting to claim ----------
-           Somebody has paid and has not made their account yet. The email
-           the sale sends you has always said "HQ → Customer Accounts →
-           Waiting to claim", and this panel did not exist — so the one
-           moment you most need to act was the one with no screen for it,
-           and the only recovery was hand-writing a request against an
-           admin API.
-
-           Since the Stripe success page now carries the session id, most
-           buyers never land here: they go straight from paying to making
-           their login. This is for the ones who closed the tab, or whose
-           welcome email bounced. Rare, and expensive when it happens.
-
-           Hidden entirely when nobody is waiting. An empty panel on the
-           page you open every day teaches you to stop reading it. */
-        var claimWrap = HL.el("div");
-        claimWrap.style.cssText = "max-width:720px;margin:0 auto 18px";
-        root.appendChild(claimWrap);
-
-        function paintPendingClaims() {
-          HL.api("/api/claims/pending").then(function (r) {
-            var list = (r && r.claims) || [];
-            claimWrap.innerHTML = "";
-            if (!list.length) return;             // nobody waiting, no panel
-
-            var p = HL.el("section", "panel claims-wait");
-            var head = HL.el("div", "panel-head");
-            head.appendChild(HL.el("h2", null, "Waiting to claim"));
-            head.appendChild(HL.el("span", "hint",
-              list.length === 1 ? "1 person has paid and hasn't signed in yet"
-                                : list.length + " people have paid and haven't signed in yet"));
-            p.appendChild(head);
-            var body = HL.el("div", "panel-body");
-
-            list.forEach(function (c) {
-              var row = HL.el("div", "cw-row");
-
-              var who = HL.el("div", "cw-who");
-              who.appendChild(HL.el("b", null, c.business || c.name || c.email));
-              var sub = HL.el("span", "cw-sub");
-              sub.textContent = c.email + (c.plan ? " · " + (PLAN_LABEL[c.plan] || c.plan) : "");
-              who.appendChild(sub);
-              row.appendChild(who);
-
-              // How long they've been stuck. Minutes is normal — they're
-              // mid-signup. A day old means something went wrong and they
-              // are sitting there having paid you.
-              var hrs = (Date.now() - new Date(c.createdAt).getTime()) / 3600000;
-              var age = HL.el("span", "cw-age" + (hrs >= 24 ? " stale" : ""),
-                hrs < 1 ? "just now"
-                  : hrs < 24 ? Math.round(hrs) + "h ago"
-                  : Math.round(hrs / 24) + "d ago");
-              age.title = "Paid " + HL.fmtWhen(c.createdAt);
-              row.appendChild(age);
-
-              var act = HL.el("button", "btn sm ghost", "Get their link");
-              act.addEventListener("click", function () {
-                act.disabled = true;
-                act.textContent = "…";
-                HL.post("/api/claims/" + encodeURIComponent(c.id) + "/link", {})
-                  .then(function (out) {
-                    act.remove();
-                    // Shown, not just copied: this gets pasted into a text
-                    // message or read down the phone as often as it gets
-                    // pasted into an email, and a clipboard you can't see
-                    // is a clipboard you can't trust.
-                    var box = HL.el("div", "cw-link");
-                    var field = HL.el("input", "input");
-                    field.readOnly = true;
-                    field.value = out.link;
-                    field.addEventListener("focus", function () { field.select(); });
-                    var copy = HL.el("button", "btn sm", "Copy");
-                    copy.addEventListener("click", function () {
-                      field.select();
-                      var done = function () { copy.textContent = "Copied"; setTimeout(function () { copy.textContent = "Copy"; }, 1400); };
-                      if (navigator.clipboard) navigator.clipboard.writeText(out.link).then(done, done);
-                      else { try { document.execCommand("copy"); } catch (e) {} done(); }
-                    });
-                    box.appendChild(field);
-                    box.appendChild(copy);
-                    row.appendChild(box);
-                    box.appendChild(HL.el("div", "cw-fine",
-                      "Send this to " + out.email + ". It opens the page where they set their password. One use only."));
-                  })
-                  .catch(function (e) {
-                    act.disabled = false;
-                    act.textContent = "Get their link";
-                    HL.toast(e.message || "Couldn't make a link.", false);
-                  });
-              });
-              row.appendChild(act);
-              body.appendChild(row);
-            });
-
-            p.appendChild(body);
-            claimWrap.appendChild(p);
-          }).catch(function () { /* no claims API, no panel */ });
-        }
-        paintPendingClaims();
-
-        var addWrap = HL.el("div");
-        addWrap.style.cssText = "max-width:720px;margin:0 auto 14px;display:flex;justify-content:flex-end";
-        var addBtn = HL.el("button", "btn", "+ New customer account");
-        addBtn.addEventListener("click", function () {
-          var body = HL.el("div");
-          var biz = HL.input("Business name — e.g. Bella's Cafe");
-          var nm = HL.input("Owner's name");
-          var em = HL.input("Their email (this is their sign-in)");
-          var pw = HL.input("Temporary password (they can change it later)");
-          // Which tier they bought. Without this every account made by hand
-          // landed on the catalog default with the wrong month's credits,
-          // whatever they actually paid for at the seminar.
-          var planSel = document.createElement("select");
-          planSel.className = "hl-select";
-          catalog.plans.forEach(function (p) {
-            var op = document.createElement("option");
-            op.value = p.id;
-            op.textContent = p.name + " · A$" + p.priceAUD + " · " + p.monthlyCredits.toLocaleString() + " credits";
-            if (p.id === DEFAULT_PLAN) op.selected = true;
-            planSel.appendChild(op);
-          });
-          body.appendChild(HL.field("Business", biz));
-          body.appendChild(HL.field("Owner", nm));
-          body.appendChild(HL.field("Email", em));
-          body.appendChild(HL.field("Plan they bought", planSel));
-          body.appendChild(HL.field("Temporary password — at least 8 characters", pw));
-          HL.modal("New customer account", body, function () {
-            return HL.post("/api/accounts", { business: biz.value, name: nm.value, email: em.value, password: pw.value, plan: planSel.value })
-              .then(function () { HL.toast("Account created — they can sign in now"); HL.navigate(); });
-          }, "Create account");
-        });
-        addWrap.appendChild(addBtn);
-        root.appendChild(addWrap);
-
-        var list = HL.el("div", "rowlist");
-        list.style.cssText = "max-width:720px;margin:0 auto";
-        var customers = users.filter(function (u) { return u.role !== "admin"; });
-        if (!customers.length) {
-          root.appendChild(HL.emptyState("🏁", "No customers yet. When someone pays, create their account here and set them up within 7 days."));
-          return root;
-        }
-        customers.forEach(function (u) {
-          var row = HL.el("div", "lrow acct-row");
-          row.appendChild(HL.el("div", "mono" + (u.disabled ? "" : " on"), (u.name || "?").charAt(0).toUpperCase()));
-          var main = HL.el("div", "lmain");
-
-          var nameLine = HL.el("div", "lname", u.name + (u.disabled ? " — disabled" : ""));
-          // subscription pill: click it to change plan or status
-          var planPill = HL.el("button", "plan-pill " + (u.planStatus || "trial"));
-          planPill.type = "button";
-          // No plan stored means the catalog default, which is what every
-          // credit calculation already uses. The old fallback here said
-          // "Professional · A$249" — a different guess from the rest of the
-          // app, shown on the one page where the team checks what someone is on.
-          planPill.textContent = (PLAN_LABEL[u.plan] || PLAN_LABEL[DEFAULT_PLAN] || "—")
-            + " · " + (u.planStatus || "trial");
-          planPill.title = "Change plan or subscription status";
-
-          /* How much of this month's allowance is left, colour-coded, because
-             the number alone doesn't say whether it's a problem. Green is
-             healthy, amber is the week to talk to them about a top-up, red is
-             their team already stopping mid-job. Scanning a list of balances
-             and doing the division in your head is exactly what this page
-             shouldn't make you do. */
-          var cr = u.credits, credChip = null;
-          if (cr && cr.allowance > 0) {
-            var left = Math.max(0, cr.balance);
-            var pct = left / cr.allowance;
-            var tone = left <= 0 ? "bad" : pct < 0.1 ? "bad" : pct < 0.25 ? "warn" : "ok";
-            credChip = HL.el("span", "cred-chip " + tone);
-            credChip.textContent = left.toLocaleString("en-AU") + " left";
-            credChip.title = left.toLocaleString("en-AU") + " of "
-              + cr.allowance.toLocaleString("en-AU") + " credits remaining this cycle · "
-              + Math.round(pct * 100) + "%"
-              + (tone === "bad" ? " — they will hit the wall" : tone === "warn" ? " — running low" : "");
-          }
-          planPill.addEventListener("click", function () {
-            var body = HL.el("div");
-            function sel(options, value) {
-              var s = document.createElement("select");
-              s.className = "hl-select";
-              options.forEach(function (o) {
-                var op = document.createElement("option");
-                op.value = o; op.textContent = o.charAt(0).toUpperCase() + o.slice(1);
-                if (o === value) op.selected = true;
-                s.appendChild(op);
-              });
-              return s;
-            }
-            // Every plan the catalog sells, labelled with its real price.
-            // The old list left Starter out entirely, so a Starter customer
-            // could not be recorded as one — and opening this box for them
-            // pre-selected Professional, quietly upgrading them on save.
-            var plan = sel(PLAN_IDS, u.plan || DEFAULT_PLAN);
-            [].forEach.call(plan.options, function (op) {
-              if (PLAN_LABEL[op.value]) op.textContent = PLAN_LABEL[op.value];
-            });
-            var status = sel(["trial", "active", "paused", "cancelled"], u.planStatus || "trial");
-            body.appendChild(HL.field("Plan", plan));
-            body.appendChild(HL.field("Subscription status", status));
-            var hint = HL.el("p", null, "Status is your record of where their payment stands. To actually lock them out, use Disable.");
-            hint.style.cssText = "color:var(--muted);font-size:12.5px;line-height:1.5;margin:4px 0 0";
-            body.appendChild(hint);
-            HL.modal("Subscription — " + u.name, body, function () {
-              return HL.post("/api/accounts/" + u.id, { plan: plan.value, planStatus: status.value }, "PATCH")
-                .then(function (out) {
-                  HL.toast(out && out.granted
-                    ? "Subscription updated — and their first month's credits granted"
-                    : "Subscription updated");
-                  HL.navigate();
-                });
-            }, "Save");
-          });
-          nameLine.appendChild(planPill);
-          if (credChip) nameLine.appendChild(credChip);
-          main.appendChild(nameLine);
-
-          var sub = HL.el("div", "lsub", u.email + " · account: " + u.accountId + " · ");
-          var ghlChip = HL.el("span", "ghl-chip " + (u.ghlConnected ? "on" : u.ghlConfigured ? "warn" : "off"),
-            u.ghlConnected ? "publishing connected" : u.ghlConfigured ? "publishing saved — not working" : "publishing not connected");
-          sub.appendChild(ghlChip);
-          main.appendChild(sub);
-          row.appendChild(main);
-
-          var ctl = HL.el("div", "lctl");
-          ctl.style.cssText = "display:flex;gap:7px;flex-wrap:wrap";
-
-          // step straight into their dashboard
-          var asBtn = HL.el("button", "btn sm", "Log in as");
-          asBtn.addEventListener("click", function () {
-            asBtn.disabled = true;
-            HL.post("/api/accounts/" + u.id + "/impersonate")
-              .then(function () { location.href = "/"; })
-              .catch(function (e) { asBtn.disabled = false; HL.toast(e.message || "Couldn't sign in", true); });
-          });
-          ctl.appendChild(asBtn);
-
-          if (u.ghlConfigured) {
-            var socBtn = HL.el("button", "btn ghost sm", "Socials ↗");
-            socBtn.title = "Open this account's publishing engine to link Instagram/Facebook/TikTok/LinkedIn/YouTube";
-            socBtn.addEventListener("click", function () {
-              HL.api("/api/accounts/" + u.accountId + "/connect-info").then(function (ci) {
-                if (ci.configured) window.open(ci.url, "_blank", "noopener");
-                else HL.toast("No engine on this account yet — Connect first", true);
-              });
-            });
-            ctl.appendChild(socBtn);
-          }
-
-          var ghlBtn = HL.el("button", "btn ghost sm", u.ghlConfigured ? "Reconnect" : "Connect");
-          ghlBtn.addEventListener("click", function () {
-            var body = HL.el("div");
-            var note = HL.el("p", null, "Paste their GHL Private Integration token, then the location — the full URL from the browser bar works, the id is pulled out automatically. Saved into their account only, tested immediately, never shown again.");
-            note.style.cssText = "color:var(--muted);font-size:13px;line-height:1.55";
-            var tok = HL.input("pit-…");
-            var loc = HL.input("Location id — or just paste the GHL URL");
-            // paste the whole GHL address bar → location id extracted for you
-            loc.addEventListener("input", function () {
-              var m = loc.value.match(/location\/([A-Za-z0-9]{10,})/);
-              if (m) { loc.value = m[1]; HL.toast("Location id pulled out of the URL"); }
-            });
-            body.appendChild(note);
-            body.appendChild(HL.field("Private Integration token", tok));
-            body.appendChild(HL.field("Location", loc));
-            HL.modal("Connect publishing — " + u.accountId, body, function () {
-              return HL.post("/api/accounts/" + u.accountId + "/ghl", { token: tok.value, locationId: loc.value })
-                .then(function (out) {
-                  HL.toast(out.connected ? "Connected · " + (out.detail || "working") : "Saved, but not working: " + out.detail, !out.connected);
-                  HL.navigate();
-                });
-            }, "Save & test");
-          });
-          ctl.appendChild(ghlBtn);
-
-          var pwBtn = HL.el("button", "btn ghost sm", "Reset password");
-          pwBtn.addEventListener("click", function () {
-            var body = HL.el("div");
-            var pw = HL.input("New password — at least 8 characters");
-            body.appendChild(HL.field("New password for " + u.email, pw));
-            HL.modal("Reset password", body, function () {
-              return HL.post("/api/accounts/" + u.id, { password: pw.value }, "PATCH")
-                .then(function () { HL.toast("Password updated"); });
-            }, "Update");
-          });
-          ctl.appendChild(pwBtn);
-
-          var disBtn = HL.el("button", "btn ghost sm", u.disabled ? "Re-enable" : "Disable");
-          disBtn.addEventListener("click", function () {
-            HL.post("/api/accounts/" + u.id, { disabled: !u.disabled }, "PATCH")
-              .then(function () { HL.toast(u.disabled ? "Account re-enabled" : "Account disabled — they can't sign in"); HL.navigate(); });
-          });
-          ctl.appendChild(disBtn);
-
-          row.appendChild(ctl);
-          list.appendChild(row);
-        });
-        root.appendChild(list);
-        return root;
-      });
-    },
-  };
+  // HQ -> Customer Accounts lives in hq-accounts.js (Dec 10 redesign).
 })();

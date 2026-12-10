@@ -403,7 +403,7 @@ app.post("/api/claim", async (req, res) => {
     store.logActivity("auth", `${out.user.email} created their account on the ${out.plan} plan`);
   });
   tenant.run(tenant.MAIN, () => {
-    store.logActivity("auth", `🎉 ${out.user.email} claimed their ${out.plan} account ("${out.accountId}")`);
+    store.logActivity("auth", `${out.user.email} claimed their ${out.plan} account ("${out.accountId}")`);
   });
   notify.sendToTeam(
     `✅ ${out.business || out.user.email} is in`,
@@ -461,6 +461,8 @@ app.post("/api/public/ask", async (req, res) => {
 // Riley's chat bubble on a customer's own website. Public by design: it runs
 // inside that one account's tenant and can only see that business's details.
 const webchat = require("./src/webchat");
+const nudges = require("./src/nudges");
+const insights = require("./src/account-insights");
 function chatAccount(id) {
   return tenant.isValidId(id) && auth.getUsers().some((u) => u.accountId === id && !u.disabled);
 }
@@ -750,7 +752,7 @@ app.post("/api/settings/email/test", adminOnly, async (_req, res) => {
   const out = await notify.sendTo(notify.NOTIFY_EMAIL, "HarperLinks test email",
     "This is the test email from your HarperLinks dashboard. If you're reading it, email is working.",
     notify.wrapHtml({
-      title: "Email is working 🎉",
+      title: "Email is working",
       bodyHtml: "This is the test email from your HarperLinks dashboard.<br><br>Password resets, customer welcome emails and your daily handovers will all send from here now.",
     }));
   res.status(out.sent ? 200 : 400).json(out);
@@ -782,9 +784,24 @@ app.get("/api/accounts", adminOnly, (_req, res) => {
         allowance: s.credits.allowance,
         used: s.credits.used,
       };
+      // HQ's at-a-glance verdict, money and growth for the card (src/account-insights.js)
+      try {
+        u.insight = tenant.run(u.accountId, () => insights.forAccount(u, { configured: s.configured, connected: u.ghlConnected }));
+      } catch (e) { console.error("insight", u.accountId, e.message); u.insight = null; }
     } catch { u.ghlConfigured = false; u.ghlConnected = false; u.credits = null; }
   });
   res.json(users);
+});
+
+// Manage a customer from HQ without logging in as them: bonus credits,
+// their AI spend cap, which teammates are switched on.
+app.post("/api/accounts/:accountId/manage", adminOnly, (req, res) => {
+  const id = req.params.accountId;
+  if (!tenant.isValidId(id)) return res.status(400).json({ error: "Bad account id." });
+  try {
+    const out = tenant.run(id, () => insights.manage(String((req.body || {}).action || ""), req.body || {}));
+    res.json(out);
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 
 // Where to link this customer's socials (their engine's Social Planner).
@@ -1666,7 +1683,8 @@ app.post("/api/call/turn", async (req, res) => {
   try {
     const session = getSession(req.user.accountId, "call");
     session.voice = true;
-    const out = await engine.respond(session, text, who, null);
+    // calls are short spoken replies: the light model at low effort is plenty
+    const out = await engine.respond(session, text, who, null, aiModels.LIGHT_ID, "low");
     keepTurn("call", session, text, out);
     const def = all.find((e) => e.id === who);
     const turns = [{ employee: who, name: def ? def.name : who, reply: out.reply, actions: out.actions || [] }];
@@ -1676,7 +1694,7 @@ app.post("/api/call/turn", async (req, res) => {
     const other = handoffTarget(out.reply, all.filter((e) => invited.includes(e.id) && e.id !== who));
     if (other) {
       const note = `${def ? def.name : "Your teammate"} just handed this to you on the call. The owner asked: "${text}"`;
-      const out2 = await engine.respond(session, note, other.id, null);
+      const out2 = await engine.respond(session, note, other.id, null, aiModels.LIGHT_ID, "low");
       keepTurn("call", session, note, out2);
       turns.push({ employee: other.id, name: other.name, reply: out2.reply, actions: out2.actions || [], handedBy: who });
     }
@@ -1761,6 +1779,34 @@ app.get("/api/chat/threads", (req, res) => {
 
 // The conversation so far, so a reloaded page draws the thread back instead
 // of greeting the owner as a stranger.
+// ---- teammates message you first (src/nudges.js) ----
+// Writes an unprompted message into a teammate's chat. The model's history
+// gets a stand-in user turn first, so the conversation still alternates and
+// the teammate knows what it said when you reply.
+function postFirst(accountId, employee, text, context) {
+  const session = getSession(accountId, employee);
+  session.history.push({ role: "user", content: "[Automatic check-in: you are messaging the owner first. They haven't said anything yet."
+    + (context ? " What you're messaging about:\n" + context : "") + "]" });
+  session.history.push({ role: "assistant", content: text });
+  session.transcript = session.transcript || [];
+  session.transcript.push({ role: "bot", text, first: true, at: new Date().toISOString() });
+  chatlog.save(employee, session);
+}
+app.get("/api/nudges", (req, res) => {
+  try {
+    const fresh = nudges.run((emp, text, ctx) => postFirst(req.user.accountId, emp, text, ctx))
+      .map(({ context, ...n }) => n);
+    res.json({ ok: true, fresh, unread: nudges.unread() });
+  } catch (e) {
+    console.error("nudges:", e.message);
+    res.json({ ok: true, fresh: [], unread: [] });
+  }
+});
+app.post("/api/nudges/read", (req, res) => {
+  nudges.markRead(String((req.body || {}).employee || "") || null);
+  res.json({ ok: true, unread: nudges.unread() });
+});
+
 app.get("/api/chat/history", (req, res) => {
   const thread = String(req.query.thread || req.query.employee || "main")
     .toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40) || "main";
@@ -3379,7 +3425,7 @@ app.get("/api/report", async (req, res) => {
       /* This called Anthropic with no budget check — the only AI call in the
          product that did. There is no rate limit on authenticated routes
          either, so a loop on this endpoint was an uncapped Opus loop. */
-      const reportModel = process.env.ANTHROPIC_MODEL || "claude-opus-4-8";
+      const reportModel = require("./src/models").LIGHT_ID; // a short report: the light tier is plenty
       const allowed = budget.canSpend("claude.message", 1, reportModel);
       if (!allowed.ok) {
         return res.json({ report: `I can't write today's report right now — ${allowed.reason}`, facts });

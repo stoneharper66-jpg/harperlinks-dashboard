@@ -720,7 +720,7 @@
           ev.innerHTML = (thumb
               ? '<img class="ev-thumb" src="' + HL.esc(thumb) + '" loading="lazy" alt="">'
               : '<i class="ev-dot"></i>') +
-            "<span>" + HL.esc((p.isVideo ? "🎬 " : "") + p.content.slice(0, 24)) + "</span>";
+            "<span>" + HL.esc((p.isVideo ? "" : "") + p.content.slice(0, 24)) + "</span>";
           ev.title = p.platform + " · " + p.status + " — click to edit";
           ev.addEventListener("click", function (e2) {
             e2.stopPropagation();
@@ -784,7 +784,7 @@
 
     if (post) {
       var row = HL.el("div", "pe-actions");
-      var improve = HL.el("button", "btn ghost sm", "✦ Ask Sage to improve it");
+      var improve = HL.el("button", "btn ghost sm", "Ask Sage to improve it");
       improve.type = "button";
       improve.addEventListener("click", function () {
         HL.closeModal();

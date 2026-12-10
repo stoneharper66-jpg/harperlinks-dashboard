@@ -35,6 +35,17 @@
         '<path d="M' + (mid - mw * 1.25).toFixed(1) + ' ' + (my - mw * 0.45).toFixed(1) + 'Q' + mid.toFixed(1) + ' ' + (my + mw * 1.5).toFixed(1) + ' ' + (mid + mw * 1.25).toFixed(1) + ' ' + (my - mw * 0.45).toFixed(1) + 'Z" fill="' + ink + '"/>' +
         '<circle cx="' + (c1 - r * 0.6).toFixed(1) + '" cy="' + (my - mw * 0.1).toFixed(1) + '" r="' + (r * 0.75).toFixed(1) + '" fill="#FF8FB1" opacity=".55"/>' +
         '<circle cx="' + (c2 + r * 0.6).toFixed(1) + '" cy="' + (my - mw * 0.1).toFixed(1) + '" r="' + (r * 0.75).toFixed(1) + '" fill="#FF8FB1" opacity=".55"/>' +
+      '</g>' +
+      // wink: one dot eye, one ^ eye, a cheeky grin. Hidden unless a page shows it.
+      '<g class="face-wink" style="display:none">' + eye(c1) +
+        '<path d="' + arc(c2) + '" stroke="' + ink + '" stroke-width="' + sw.toFixed(1) + '" stroke-linecap="round" fill="none"/>' +
+        '<path d="M' + (mid - mw * 1.1).toFixed(1) + ' ' + (my - mw * 0.5).toFixed(1) + 'Q' + (mid + mw * 0.2).toFixed(1) + ' ' + (my + mw * 0.9).toFixed(1) + ' ' + (mid + mw * 1.2).toFixed(1) + ' ' + (my - mw * 0.7).toFixed(1) + '" stroke="' + ink + '" stroke-width="' + sw.toFixed(1) + '" stroke-linecap="round" fill="none"/>' +
+      '</g>' +
+      // wow: big round eyes with a shine, and a little "o" mouth
+      '<g class="face-wow" style="display:none">' +
+        '<circle cx="' + c1.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (r * 1.35).toFixed(1) + '" fill="' + ink + '"/>' +
+        '<circle cx="' + c2.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (r * 1.35).toFixed(1) + '" fill="' + ink + '"/>' +
+        '<ellipse cx="' + mid.toFixed(1) + '" cy="' + (my + mw * 0.15).toFixed(1) + '" rx="' + (mw * 0.55).toFixed(1) + '" ry="' + (mw * 0.75).toFixed(1) + '" fill="' + ink + '"/>' +
       '</g>';
   }
   function wheel(cx, cy, r) {

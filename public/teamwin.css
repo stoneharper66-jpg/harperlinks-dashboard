@@ -45,3 +45,8 @@
 @keyframes twDot{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
 .tw-sub{margin:0 0 18px}.tw-sub h3{margin:0;font-size:20px;color:#EDEDED}.tw-sub p{margin:4px 0 0;color:#8E8E8E;font-size:14px}
 @media (max-width:1000px){.tw-body{grid-template-columns:1fr;height:auto}.tw-main{height:520px}.tw-queue{border-left:0;border-top:1px solid #232323}}
+
+/* unread first-messages */
+.tw-mate{position:relative}
+.tw-new{position:absolute;top:6px;right:6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#3E7BEA;color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center}
+#sideNav .nbadge.nudge{background:#3E7BEA!important;color:#fff!important}

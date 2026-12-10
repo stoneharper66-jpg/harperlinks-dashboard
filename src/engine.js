@@ -85,6 +85,37 @@ function trimHistory(history, max = 24) {
   return history;
 }
 
+// ---- prompt caching ---------------------------------------------------------
+// Up to four cache breakpoints per request; three are used. Copies only —
+// the stored history never carries cache_control.
+const EPHEMERAL = { type: "ephemeral" };
+function cachedTools(tools) {
+  if (!Array.isArray(tools) || !tools.length) return tools;
+  const out = tools.slice();
+  out[out.length - 1] = Object.assign({}, out[out.length - 1], { cache_control: EPHEMERAL });
+  return out;
+}
+// The clock line changes every minute, so it goes AFTER the cached block.
+function cachedSystem(text) {
+  const m = String(text).match(/Right now it is [^\n]*\n/);
+  const steady = m ? text.replace(m[0], "") : text;
+  const blocks = [{ type: "text", text: steady, cache_control: EPHEMERAL }];
+  if (m) blocks.push({ type: "text", text: m[0] });
+  return blocks;
+}
+function cachedHistory(history) {
+  if (!history.length) return history;
+  const out = history.slice();
+  const last = out[out.length - 1];
+  const content = typeof last.content === "string"
+    ? [{ type: "text", text: last.content }]
+    : last.content.slice();
+  if (!content.length) return out;
+  content[content.length - 1] = Object.assign({}, content[content.length - 1], { cache_control: EPHEMERAL });
+  out[out.length - 1] = Object.assign({}, last, { content });
+  return out;
+}
+
 // ---- LIVE ------------------------------------------------------------------
 
 async function respondLive(session, userMessage, employeeId, onStep, modelId, effortId, attachments) {
@@ -154,9 +185,12 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId, ef
       // The harder effort levels get more room — capped at 21,000 because
       // this is a non-streaming call; see the note in src/models.js.
       max_tokens: effort ? effort.maxTokens : 16000,
-      system,
-      tools: empTools,
-      messages: session.history,
+      // Prompt caching: tools, the steady part of the system prompt, and the
+      // conversation so far are cached, so each tool round and each follow-up
+      // re-reads them at a tenth of the price instead of paying in full.
+      system: cachedSystem(system),
+      tools: cachedTools(empTools),
+      messages: cachedHistory(session.history),
     // output_config.effort is rejected outright by Haiku 4.5, so it is sent
     // only for the models that accept it rather than always.
     }, effort ? { output_config: { effort: effort.api } } : {}));
@@ -172,6 +206,7 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId, ef
       i === 0 ? "chat turn" : `chat turn (tool round ${i + 1})`,
       model.id, effort && effort.id);
 
+    if (process.env.DEBUG_USAGE) console.log("usage", model.id, JSON.stringify(resp.usage));
     session.history.push({ role: "assistant", content: resp.content });
 
     // Ran out of output room: say so instead of passing off a half-finished

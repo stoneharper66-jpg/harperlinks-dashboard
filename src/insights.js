@@ -11,7 +11,7 @@ const store = require("./store");
 const budget = require("./budget");
 
 const HAS_KEY = !!process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.ANTHROPIC_MODEL || process.env.MODEL || "claude-opus-4-8";
+const MODEL = require("./models").LIGHT_ID; // spend tier, see src/models.js
 
 // ---- performance ------------------------------------------------------------
 
@@ -112,7 +112,7 @@ async function researchCompetitor(url) {
     const resp = await client.messages.create({
       model: MODEL,
       max_tokens: 900,
-      output_config: { effort: "low" },
+      ...require("./models").effortParam(MODEL, "low"),
       system:
         "You compare a competitor's website against your client's business. Reply with ONLY JSON: " +
         '{ "name": string, "offer": string (what they sell, 1 sentence), "strengths": [max 4 short strings], ' +
@@ -169,7 +169,7 @@ async function findCompetitors(max = 3) {
   const resp = await client.messages.create({
     model: MODEL,
     max_tokens: 500,
-    output_config: { effort: "low" },
+    ...require("./models").effortParam(MODEL, "low"),
     system: 'List real businesses that compete with the client described. Reply ONLY a JSON array of up to 6 items: [{"name": string, "url": "https://their-real-website"}]. Only include businesses you are confident actually exist with that website. If you are not sure of any, return [].',
     messages: [{ role: "user", content: JSON.stringify({ businessType: profile.businessType, location: profile.location, services: profile.services, notTheirOwnSite: profile.sourceUrl }) }],
   });

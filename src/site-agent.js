@@ -13,7 +13,7 @@ const budget = require("./budget");
 const { assertSafeUrl } = require("./connectors");
 
 const HAS_KEY = !!process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-4-8";
+const MODEL = require("./models").LIGHT_ID; // spend tier, see src/models.js
 
 let anthropic = null;
 if (HAS_KEY) {
@@ -231,7 +231,7 @@ async function ask(visitorId, message, persona) {
     const resp = await anthropic.messages.create({
       model: MODEL,
       max_tokens: 450,
-      output_config: { effort: "low" },
+      ...require("./models").effortParam(MODEL, "low"),
       system,
       tools: [READ_TOOL],
       messages: working,
