@@ -141,9 +141,37 @@ async function listAllAccounts() {
     name: a.name,
     platform: a.platform,
     // the face and handle, so Connections can show WHICH account it is
-    avatar: a.avatar || meta(a).avatar || meta(a).profilePicture || meta(a).picture || null,
+    avatar: findPicture(a),
     username: meta(a).username || meta(a).userName || meta(a).handle || a.username || null,
   }));
+}
+
+/* Each platform files the profile picture under its own name (avatar,
+   picture, profile_pic_url, avatar_url, thumbnails.default.url, ...), and GHL
+   passes them through in `meta`. Look for any field whose name says picture
+   and whose value is a web address, a few levels deep, rather than guessing
+   one name per platform. Logs the field names once when nothing is found. */
+const PIC_KEY = /avatar|picture|photo|image|thumbnail|profile_?pic|logo|icon/i;
+const loggedNoPic = new Set();
+function findPicture(acct) {
+  let found = null;
+  (function walk(o, keyHint, depth) {
+    if (found || o == null || depth > 4) return;
+    if (typeof o === "string") {
+      if (keyHint && /^https:\/\//i.test(o)) found = o;
+      return;
+    }
+    if (Array.isArray(o)) { o.forEach((v) => walk(v, keyHint, depth + 1)); return; }
+    if (typeof o === "object") {
+      Object.keys(o).forEach((k) => walk(o[k], keyHint || PIC_KEY.test(k), depth + 1));
+    }
+  })(acct, false, 0);
+  if (!found && !loggedNoPic.has(acct.id)) {
+    loggedNoPic.add(acct.id);
+    const keys = (o, p) => Object.keys(o || {}).map((k) => (o[k] && typeof o[k] === "object" && !Array.isArray(o[k]) ? keys(o[k], p + k + ".") : p + k)).flat();
+    console.warn(`[connect] no picture on ${acct.platform} account; fields: ${keys(acct, "").join(", ")}`);
+  }
+  return found;
 }
 
 /** This account's social accounts — never anybody else's. */
@@ -509,6 +537,7 @@ function isShared() {
 }
 
 module.exports = {
+  findPicture,
   isConfigured, saveConfig, listAccounts, listAllAccounts, owns, linkedPlatforms, publishPost, health, connectInfo,
   oauthPlatforms, oauthStart, oauthAccounts, oauthAttach, removeAccount,
   capabilities, friendlyError, isShared,
