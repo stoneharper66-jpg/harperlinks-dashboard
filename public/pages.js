@@ -6165,7 +6165,8 @@
             var initial = String(a0.name || a0.username || "?").trim().charAt(0).toUpperCase();
             if (a0.avatar) {
               var img = document.createElement("img");
-              img.alt = ""; img.referrerPolicy = "no-referrer"; img.src = a0.avatar;
+              // through our own server: the page may only load images from here
+              img.alt = ""; img.src = "/api/connect/avatar/" + encodeURIComponent(a0.id);
               img.onerror = function () { av.textContent = initial; img.remove(); };
               av.appendChild(img);
             } else av.textContent = initial;

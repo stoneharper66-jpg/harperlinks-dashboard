@@ -577,7 +577,9 @@
       placeholders: opts.bare ? opts.placeholders : null,
       // Addressing a turn only makes sense where the chat isn't already
       // somebody's — an employee's own workspace is scoped to them already.
-      sources: opts.employee ? null : HL.chatSources(),
+      // An employee's own chat still takes photos and videos (the attach
+      // row only), it just can't be re-addressed to someone else.
+      sources: opts.employee ? HL.chatSources().slice(0, 1) : HL.chatSources(),
       commands: HL.chatCommands(),
       models: HL.chatModels(function () { if (panel._bar) panel._bar.modelsReady(); }),
       efforts: HL.chatEfforts(),
@@ -589,6 +591,8 @@
     });
     panel.appendChild(form);
     panel._bar = form;
+    // drop a photo or video anywhere on the chat, not just on the text box
+    if (form._dropZone) { form._dropZone(panel); panel.classList.add("pbar-droppable"); }
     panel._send = function (t) { send(t); };
     return panel;
   };
@@ -604,7 +608,7 @@
        turn to somebody. */
     var list = [{
       key: "files", name: "Photos & files", attach: true,
-      description: "Up to four images a message",
+      description: "Up to four photos or videos a message",
       icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.8 1.8 0 0 1-2.5-2.5l7.4-7.4"/></svg>',
     }];
     function fill(emps) {

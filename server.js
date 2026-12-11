@@ -127,6 +127,9 @@ app.use((req, res, next) => {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "img-src 'self' data: blob:",
+    // blob: so a video dropped into a chat can be opened on the page to take
+    // stills from it; it never leaves the browser as a video.
+    "media-src 'self' blob:",
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     "script-src 'self' 'unsafe-inline'",
@@ -2915,6 +2918,35 @@ app.post("/api/connect/:platform/attach", async (req, res) => {
   } catch (e) {
     console.error(`connect/${req.params.platform}/attach failed:`, e.message);
     res.status(400).json({ error: ghl.friendlyError(e.message) });
+  }
+});
+
+// A connected account's profile picture, fetched here and passed on. The
+// page's security policy only allows images from this site, so a picture
+// on a platform's CDN can't be shown directly. Only for accounts this
+// business owns, images only, small, cached for an hour.
+app.get("/api/connect/avatar/:id", async (req, res) => {
+  const id = req.params.id;
+  if (!ghl.owns(id)) return res.status(404).end();
+  const cached = (store.getCol("linked-accounts", {}).accounts || []).find((a) => a.id === id) || {};
+  const url = cached.avatar || (store.getCol("account-faces", {})[id] || {}).avatar;
+  if (!url || !/^https:\/\//i.test(url)) return res.status(404).end();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, redirect: "follow" });
+    const type = String(r.headers.get("content-type") || "");
+    if (!r.ok || !/^image\//i.test(type)) return res.status(404).end();
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length > 3 * 1024 * 1024) return res.status(404).end();
+    res.setHeader("Content-Type", type);
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.end(buf);
+  } catch {
+    res.status(404).end();
+  } finally {
+    clearTimeout(timer);
   }
 });
 

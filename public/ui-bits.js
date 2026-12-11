@@ -429,16 +429,29 @@
       return !!(o.onAttach || (o.sources || []).some(function (s) { return s.attach; }));
     }
 
+    var reading = [];                  // [{key,preview,video}] still being read
     function paintStrip() {
       if (!strip) return;
       strip.innerHTML = "";
-      strip.hidden = !attached.length;
+      strip.hidden = !attached.length && !reading.length;
+      // Being read: the picture with a light sweeping over it, so it's clear
+      // the AI is taking it in. It turns into a normal chip once the server
+      // has it, which is the moment the AI can actually see it.
+      reading.forEach(function (p) {
+        var chip = HL.el("span", "pbar-att is-reading" + (p.video ? " is-video" : ""));
+        if (p.preview) { var pi = HL.el("img"); pi.src = p.preview; pi.alt = ""; chip.appendChild(pi); }
+        chip.appendChild(HL.el("i", "pbar-scan"));
+        chip.appendChild(HL.el("b", "pbar-read-t", p.video ? "Watching" : "Reading"));
+        strip.appendChild(chip);
+      });
       attached.forEach(function (a) {
-        var chip = HL.el("span", "pbar-att");
+        var chip = HL.el("span", "pbar-att" + (a.fresh ? " is-read" : "") + (a.video ? " is-video" : ""));
+        a.fresh = false;
         var img = HL.el("img");
         img.src = "/api/uploads/" + a.id;
         img.alt = a.name;
         chip.appendChild(img);
+        if (a.video) chip.appendChild(HL.el("b", "pbar-vid", "\u25B6"));
         var x = HL.el("button", "pbar-att-x");
         x.type = "button";
         x.innerHTML = "&times;";
@@ -454,29 +467,156 @@
       sync();
     }
 
+    /* Images go up as they are (shrunk first if they're over the size the
+       server takes). A video can't be sent to the AI, so four stills from
+       across it are laid out on one picture with their timestamps — that's
+       one attachment, and the AI reads it left to right like a storyboard. */
+    var MAX_UP = 5.5 * 1024 * 1024;
+    function loadImg(src) {
+      return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = src; });
+    }
+    function toJpeg(canvas) {
+      return new Promise(function (ok) { canvas.toBlob(ok, "image/jpeg", 0.86); });
+    }
+    function shrink(file) {
+      if (file.size <= MAX_UP && file.type !== "image/heic") return Promise.resolve(file);
+      var url = URL.createObjectURL(file);
+      return loadImg(url).then(function (img) {
+        var k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        return toJpeg(c);
+      });
+    }
+    function clock(t) { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); }
+    function videoSheet(file, onFirst) {
+      return new Promise(function (ok, no) {
+        var url = URL.createObjectURL(file);
+        var v = document.createElement("video");
+        v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+        var done = false;
+        var timer = setTimeout(function () { finish(new Error("That video took too long to open.")); }, 30000);
+        function finish(err, blob) {
+          if (done) return; done = true; clearTimeout(timer); URL.revokeObjectURL(url);
+          if (err) no(err); else ok(blob);
+        }
+        v.onerror = function () { finish(new Error("This browser can't open that video. Try an MP4.")); };
+        v.onloadedmetadata = function () {
+          // Some files (screen recordings, browser-made clips) don't say how
+          // long they are until you seek past the end once.
+          if (!isFinite(v.duration) || !v.duration) {
+            v.onseeked = function () { v.onseeked = null; v.currentTime = 0; setTimeout(build, 60); };
+            v.currentTime = 1e7;
+          } else build();
+        };
+        function build() {
+          var dur = isFinite(v.duration) ? v.duration : 0;
+          var cols = 2, n = 4;
+          var w = 640, h = Math.round(w * (v.videoHeight || 9) / (v.videoWidth || 16));
+          var head = 44;
+          var c = document.createElement("canvas");
+          c.width = w * cols; c.height = head + h * (n / cols);
+          var g = c.getContext("2d");
+          g.fillStyle = "#111"; g.fillRect(0, 0, c.width, c.height);
+          g.fillStyle = "#fff"; g.font = "600 22px system-ui, sans-serif";
+          g.fillText("Video: " + (file.name || "clip") + " (" + clock(dur) + ") \u2014 4 stills in order", 16, 29);
+          // distinct times, so every seek really moves (a seek to where the
+          // video already is never reports back)
+          var times = [0.08, 0.36, 0.64, 0.92].map(function (f, k) { return Math.max(dur * f, 0.05 + k * 0.05); });
+          var i = 0;
+          function next() {
+            if (i >= n) { toJpeg(c).then(function (b) { finish(null, b); }); return; }
+            v.currentTime = times[i];
+          }
+          v.onseeked = function () {
+            var x = (i % cols) * w, y = head + Math.floor(i / cols) * h;
+            g.drawImage(v, x, y, w, h);
+            g.fillStyle = "rgba(0,0,0,.65)"; g.fillRect(x + 10, y + 10, 74, 30);
+            g.fillStyle = "#fff"; g.font = "600 18px system-ui, sans-serif";
+            g.fillText(clock(times[i]), x + 20, y + 31);
+            if (i === 0 && onFirst) {
+              var t = document.createElement("canvas"); t.width = 160; t.height = Math.round(160 * h / w);
+              t.getContext("2d").drawImage(v, 0, 0, t.width, t.height);
+              onFirst(t.toDataURL("image/jpeg", 0.7));
+            }
+            i++; next();
+          };
+          next();
+        }
+      });
+    }
+    var readKey = 0;
     function takeFiles(list) {
-      var files = Array.prototype.slice.call(list || []);
-      if (!files.length) return;
-      var room = 4 - attached.length;           // the server caps at 4 per turn
-      if (room <= 0) { if (HL.toast) HL.toast("Four images a message is the limit.", true); return; }
+      var files = Array.prototype.slice.call(list || []).filter(function (f) {
+        return /^image\//.test(f.type) || /^video\//.test(f.type);
+      });
+      if (!files.length) { if (list && list.length && HL.toast) HL.toast("Drop a photo or a video.", true); return; }
+      var room = 4 - attached.length - reading.length;   // the server caps at 4 per turn
+      if (room <= 0) { if (HL.toast) HL.toast("Four a message is the limit.", true); return; }
       files.slice(0, room).forEach(function (f) {
-        fetch("/api/uploads", {
-          method: "POST",
-          headers: { "Content-Type": f.type || "application/octet-stream", "X-Filename": f.name || "image" },
-          body: f,
+        var isVid = /^video\//.test(f.type);
+        var p = { key: ++readKey, video: isVid, preview: isVid ? null : URL.createObjectURL(f) };
+        reading.push(p); paintStrip();
+        var started = Date.now();
+        var ready = isVid ? videoSheet(f, function (src) { p.preview = src; paintStrip(); }) : shrink(f);
+        ready.then(function (blob) {
+          return fetch("/api/uploads", {
+            method: "POST",
+            headers: { "Content-Type": blob.type || "application/octet-stream", "X-Filename": (f.name || "image").replace(/[^\w. -]/g, "") + (isVid ? " (stills).jpg" : "") },
+            body: blob,
+          });
         }).then(function (r) {
           return r.json().then(function (d) {
             if (!r.ok) throw new Error(d.error || "Couldn't attach that.");
             return d;
           });
         }).then(function (d) {
-          attached.push(d);
-          paintStrip();
+          // let the read animation finish one pass rather than flash
+          var wait = Math.max(0, 900 - (Date.now() - started));
+          setTimeout(function () {
+            reading = reading.filter(function (x) { return x !== p; });
+            d.fresh = true; d.video = isVid;
+            attached.push(d);
+            paintStrip();
+          }, wait);
         }).catch(function (err) {
+          reading = reading.filter(function (x) { return x !== p; });
+          paintStrip();
           if (HL.toast) HL.toast(err.message || "Couldn't attach that.", true);
+        }).then(function () {
+          if (!isVid && p.preview) setTimeout(function () { URL.revokeObjectURL(p.preview); }, 2000);
         });
       });
     }
+
+    /* Drag a photo or video anywhere onto the chat. The target is the whole
+       chat panel when there is one (o.dropTarget), else the composer. */
+    function dropZone(el) {
+      if (!el || el._hlDrop) return;
+      el._hlDrop = true;
+      var depth = 0;
+      function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; }
+      el.addEventListener("dragenter", function (e) {
+        if (!hasFiles(e)) return;
+        e.preventDefault(); depth++; el.classList.add("pbar-dropping");
+      });
+      el.addEventListener("dragover", function (e) {
+        if (!hasFiles(e)) return;
+        e.preventDefault(); e.dataTransfer.dropEffect = "copy";
+      });
+      el.addEventListener("dragleave", function () {
+        if (--depth <= 0) { depth = 0; el.classList.remove("pbar-dropping"); }
+      });
+      el.addEventListener("drop", function (e) {
+        if (!hasFiles(e)) return;
+        e.preventDefault(); depth = 0; el.classList.remove("pbar-dropping");
+        takeFiles(e.dataTransfer.files);
+        input.focus();
+      });
+    }
+    form._dropZone = dropZone;
 
     function pickFiles() {
       if (o.onAttach) { o.onAttach(); return; }
@@ -513,7 +653,7 @@
     if (canAttach()) {
       fileInput = HL.el("input");
       fileInput.type = "file";
-      fileInput.accept = "image/png,image/jpeg,image/gif,image/webp";
+      fileInput.accept = "image/png,image/jpeg,image/gif,image/webp,video/*";
       fileInput.multiple = true;
       fileInput.hidden = true;
       fileInput.addEventListener("change", function () { takeFiles(fileInput.files); fileInput.value = ""; });
@@ -526,6 +666,7 @@
       clip.addEventListener("mousedown", function (e) { e.preventDefault(); });
       clip.addEventListener("click", pickFiles);
       bar.appendChild(clip);
+      dropZone(form);
     }
 
     /* the microphone — only when the browser can actually transcribe.
@@ -921,6 +1062,7 @@
       // is most of why people attach a photo — so the send is armed by
       // either. The server still needs words, so a bare image carries a
       // plain default rather than an empty string.
+      if (reading.length) { if (HL.toast) HL.toast("One sec, still reading your file.", true); return; }
       if (!text && !attached.length) return;
       var send = text || "Have a look at this.";
       var files = attached.map(function (a) { return a.id; });
