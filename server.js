@@ -1116,6 +1116,7 @@ app.get("/api/accounts", adminOnly, (_req, res) => {
       try {
         const sv = require("./src/managed").status(u.accountId, u);
         u.service = { doneForYou: sv.doneForYou, progress: sv.progress, setupDue: sv.setupDue,
+          stepsDone: sv.checklist.filter((c) => c.done).length, steps: sv.checklist.length,
           offline: sv.site.offline, cancel: sv.cancel, github: !!sv.github };
       } catch { u.service = null; }
       u.credits = {

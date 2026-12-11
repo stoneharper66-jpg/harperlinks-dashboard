@@ -221,3 +221,63 @@ html.dark .hx-profit>b{color:#4ADE80}
 html.dark .hx-cnum.neg,html.dark .hx-profit.neg>b{color:#FF6B6B}
 .hx-sum{display:flex;flex-direction:column;gap:3px;padding:8px 0 4px;border-top:1px solid var(--line);margin-top:2px}
 .hx-sum>div{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+/* pop-ups opened from the centred window sit on top of it */
+body:has(.hq-shade) .modal-backdrop{z-index:2100}
+/* Applying list */
+.hx-atable .hx-tr{grid-template-columns:minmax(0,2.2fr) minmax(0,.8fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr) 14px}
+@container (max-width:760px){.hx-atable .hx-tr{grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.6fr) 14px}.hx-atable .hx-tr>:nth-child(4),.hx-atable .hx-tr>:nth-child(5){display:none}.hx-atable .hx-tr>:nth-child(6){display:block}}
+@container (max-width:520px){.hx-atable .hx-tr{grid-template-columns:minmax(0,1fr) auto}.hx-atable .hx-tr>:nth-child(2),.hx-atable .hx-tr>:nth-child(6){display:none}}
+.hx-cno{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;font-size:13px;color:var(--dim)}
+.hx-chealth small.plain{color:var(--dim)}
+.hx-chealth.pill{display:inline-grid;padding:6px 12px;border-radius:999px;background:var(--soft)}
+.hx-tile b.small{font-size:19px}
+.hx-tv{font-size:14px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
+.hx-tv a{color:#2F6BFF;text-decoration:none}
+.hx-tv em,.hx-tile em{color:var(--faint);font-style:normal}
+.hx-center .hx-tag{display:inline-block;font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:8px;background:var(--soft);margin:0 4px 4px 0}
+.hx-center .hx-tl{margin-top:6px}
+.hx-nline{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.hx-nline p{margin:0;font-size:14px}
+.hx-nline time{font-size:12px;color:var(--faint);white-space:nowrap}
+.hx-center .hx-noteform{display:flex;gap:8px;margin-top:6px}
+.hx-center .hx-noteform input{flex:1}
+.hx-link.danger{color:#E5484D;align-self:flex-start}
+.hx-tile .hx-tl-i b{font-size:13.5px;font-weight:600;letter-spacing:0;white-space:normal}
+
+/* ===== Setup walkthrough ===== */
+.hx-setup{border:1px solid #C7D7FE;background:#F2F6FF;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.hx-setup.done{border-color:#BBF7D0;background:#F0FDF4}
+html.dark .hx-setup{background:#121A2E;border-color:#24345C}
+html.dark .hx-setup.done{background:#0F2418;border-color:#1E4A2E}
+.hx-setup-top{display:flex;align-items:center;gap:14px}
+.hx-setup-top>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.hx-setup-top b{font-size:15.5px;font-weight:650}
+.hx-setup-top span{font-size:13px;color:var(--dim)}
+.hx-setup .hx-track i{background:#2F6BFF}
+.hx-setup.done .hx-track i{background:#22C55E}
+.hx-setup-sub{color:#2F6BFF!important;font-weight:600}
+.hx-wiz{gap:18px}
+.hx-wprog{display:flex;flex-direction:column;gap:8px}
+.hx-wprog>span{font-size:12.5px;color:var(--faint);font-weight:600}
+.hx-sdots{display:flex;flex-wrap:wrap;gap:6px}
+.hx-sdot{all:unset;cursor:pointer;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:650;background:var(--soft);color:var(--dim);border:2px solid transparent;box-sizing:border-box}
+.hx-sdot.done{background:#22C55E;color:#fff}
+.hx-sdot.on{border-color:#2F6BFF;color:var(--ink)}
+.hx-sdot.done.on{border-color:#15803D;color:#fff}
+.hx-scard{border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.hx-scard.done{border-color:#BBF7D0}
+html.dark .hx-scard.done{border-color:#1E4A2E}
+.hx-scard h3{margin:0;font-size:21px;font-weight:650;letter-spacing:-.01em;line-height:1.25}
+.hx-scard p{margin:0;font-size:15px;line-height:1.6;color:var(--dim)}
+.hx-step-do{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px;padding-top:14px;border-top:1px solid var(--line)}
+.hx-step-do .hq-team{width:100%}
+.hx-step-line{width:100%;font-size:13.5px;color:var(--dim)}
+.hx-step-line.good{color:#15803D;font-weight:600}
+.hx-step-line.warn{color:#C2410C;font-weight:600}
+html.dark .hx-step-line.good{color:#4ADE80}
+html.dark .hx-step-line.warn{color:#FDBA74}
+.hx-step-form{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+.hx-step-form input{flex:1;min-width:120px}
+.hx-wfoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hx-wfoot .hx-btn[disabled]{opacity:.4;cursor:default}
+a.hx-btn{text-decoration:none}

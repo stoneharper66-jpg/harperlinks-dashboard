@@ -31,20 +31,40 @@ const COL = "managed-service";
 
 const LEVEL = { starter: 0, professional: 1, business: 2, enterprise: 3 };
 
-// What each plan gets done for it. `auto` items tick themselves from data.
+// The setup steps HQ works through for each customer, in order. Every plan
+// gets the min-0 steps (HQ sets most accounts up by hand); done-for-you plans
+// add the website and the extras their plan promises.
+//   auto    ticks itself from their data
+//   action  what HQ can do right inside the step (see public/hq-accounts.js)
 const CHECKLIST = [
-  { id: "kickoff",   min: 1, label: "Kick-off: collect logo, photos, services and opening hours" },
-  { id: "site",      min: 1, label: "Website built in GitHub and connected here", auto: "site" },
-  { id: "synced",    min: 1, label: "Site synced and loading on their address", auto: "synced" },
-  { id: "domain",    min: 1, label: "Their domain pointed at the site (or harperlinks.com address agreed)" },
-  { id: "buddy",     min: 1, label: "AI buddy added and answers a test question correctly" },
-  { id: "profile",   min: 1, label: "Business profile nearly full (80%+)", auto: "profile" },
-  { id: "team",      min: 1, label: "Dashboard set up: teammates on, socials and calendar connected" },
-  { id: "works",     min: 1, label: "Tested everything as a customer: contact form, booking, chat, phone links" },
-  { id: "faqs",      min: 2, label: "AI buddy trained on their FAQs, prices and policies" },
-  { id: "flows",     min: 2, label: "3 automations set up and tested" },
-  { id: "monthly",   min: 3, label: "Monthly website changes booked in (first one done)" },
-  { id: "handover",  min: 1, label: "Handover sent: how to use the dashboard, who to contact" },
+  { id: "kickoff", min: 0, label: "Kick-off: get their logo, photos, services and opening hours", action: "email-kickoff",
+    help: "Email or call them and collect everything the team needs: logo, a few photos, their services and prices, opening hours, and the area they cover." },
+  { id: "profile", min: 0, label: "Fill in their business profile (80%+)", auto: "profile", action: "login",
+    help: "Log in as them and fill in Settings → Business profile with what they sent. It ticks itself at 80%." },
+  { id: "team", min: 0, label: "Switch on their AI teammates", auto: "team", action: "team",
+    help: "Turn on the teammates they'll use. Leave off anything they don't need yet." },
+  { id: "socials", min: 0, label: "Connect publishing and their socials", action: "publishing",
+    help: "Connect their publishing engine, then link their Instagram, Facebook and TikTok in it so posts can go out." },
+  { id: "calendar", min: 0, label: "Connect their calendar and booking", action: "login",
+    help: "Log in as them, go to Connections and link their Google Calendar so bookings land in the right place." },
+  { id: "site", min: 1, label: "Build their website in GitHub and connect it", auto: "site", action: "github",
+    help: "Build the site in a GitHub repo, then paste the repo name here." },
+  { id: "synced", min: 1, label: "Put the site live", auto: "synced", action: "sync",
+    help: "Press Sync to pull the site from GitHub. Check it loads." },
+  { id: "domain", min: 1, label: "Point their domain at the site", action: "tick",
+    help: "Point their domain's DNS at the site, or agree on a harperlinks.com address with them." },
+  { id: "buddy", min: 0, label: "Add the AI buddy and test it", action: "login",
+    help: "Add the chat bubble to their site and ask it a real question, like their opening hours. It should answer correctly." },
+  { id: "faqs", min: 2, label: "Train the AI buddy on their FAQs, prices and policies", action: "login",
+    help: "Add their common questions, prices and policies to the knowledge base so the buddy answers like them." },
+  { id: "flows", min: 2, label: "Set up 3 automations and test them", action: "login",
+    help: "Pick three that save them time (e.g. new enquiry reply, booking reminder, review request). Run each one once." },
+  { id: "works", min: 0, label: "Test everything as a customer would", action: "tick",
+    help: "Try the contact form, a booking, the chat and the phone links. Fix anything that doesn't work." },
+  { id: "monthly", min: 3, label: "Book in their monthly website changes", action: "tick",
+    help: "Agree on a day each month for website changes, and do the first one." },
+  { id: "handover", min: 0, label: "Send the handover", action: "email-handover",
+    help: "Tell them how to log in, what their team is doing for them, and who to contact." },
 ];
 
 function levelOf(planId) { return LEVEL[planId] != null ? LEVEL[planId] : 0; }
@@ -63,6 +83,11 @@ function read(accountId) {
 function write(accountId, d) { tenant.run(accountId, () => store.saveCol(COL, d)); return d; }
 function update(accountId, fn) { const d = read(accountId); fn(d); return write(accountId, d); }
 
+function teamOn(accountId) {
+  try { return tenant.run(accountId, () => (require("./employees").getEmployees() || []).filter((e) => e.enabled).length); }
+  catch { return 0; }
+}
+
 function profilePct(accountId) {
   try { return tenant.run(accountId, () => require("./onboarding").completeness().percent || 0); }
   catch { return 0; }
@@ -78,11 +103,13 @@ function status(accountId, user) {
     site: !!(d.github && d.github.repo),
     synced: !!(d.github && d.github.lastSync && d.github.lastSync.ok),
     profile: profilePct(accountId) >= 80,
+    team: teamOn(accountId) > 0,
   };
+  const pct = profilePct(accountId);
   const items = itemsFor(planId).map((c) => {
     const tick = (d.checklist || {})[c.id];
     const done = c.auto ? (auto[c.auto] || !!(tick && tick.done)) : !!(tick && tick.done);
-    return { id: c.id, label: c.label, done, auto: !!c.auto, at: tick && tick.at || null };
+    return { id: c.id, label: c.label, help: c.help, action: c.action, done, auto: !!c.auto, at: tick && tick.at || null, skipped: !!(tick && tick.skipped) };
   });
   const due = started && lvl > 0 ? new Date(new Date(started).getTime() + SETUP_DAYS * 864e5).toISOString() : null;
   return {
@@ -91,6 +118,8 @@ function status(accountId, user) {
     level: lvl,
     setupDue: due,
     checklist: items,
+    profilePct: pct,
+    teamOn: teamOn(accountId),
     progress: items.length ? Math.round(items.filter((i) => i.done).length / items.length * 100) : 100,
     github: d.github || null,
     site: { offline: !!(d.site && d.site.offline), offlineAt: d.site && d.site.offlineAt || null, reason: d.site && d.site.reason || null },

@@ -12,9 +12,11 @@ const m = require("../src/managed");
 
 const user = (plan) => ({ plan, createdAt: "2026-12-01T00:00:00Z" });
 
-test("Starter is self-serve; the higher plans get more done for them", () => {
+test("every plan gets setup steps; the higher plans get more done for them", () => {
   assert.equal(m.status("cafe", user("starter")).doneForYou, false);
-  assert.equal(m.status("cafe", user("starter")).checklist.length, 0);
+  const starter = m.status("cafe", user("starter")).checklist.map((i) => i.id);
+  assert.ok(starter.includes("kickoff") && starter.includes("handover") && !starter.includes("site"));
+  assert.ok(m.status("cafe", user("starter")).checklist.every((i) => i.help));
   const pro = m.itemsFor("professional").map((i) => i.id);
   const biz = m.itemsFor("business").map((i) => i.id);
   const ent = m.itemsFor("enterprise").map((i) => i.id);
