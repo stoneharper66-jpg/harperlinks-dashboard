@@ -54,7 +54,7 @@ function saveSettings(patch) {
 
 // ---- writing (Claude) -------------------------------------------------------
 
-const SYSTEM = () => `You write short social media videos for a small business, plus the caption that goes with them. The videos are premium motion graphics with music and sound effects, in the business's own brand colour, with their logo and website.
+const SYSTEM = () => `You write short social media videos for a business, plus the caption that goes with them. The videos are premium motion graphics with music and sound effects, in the business's own brand colour, with their logo and website.
 
 Reply with JSON only, no prose, no code fences:
 {"pieces":[{"title":"3-6 word name for this piece","caption":"the post caption, 1-3 short sentences, no hashtags","hashtags":["3-6 tags without #"],"theme":"premium","scenes":[...]}]}

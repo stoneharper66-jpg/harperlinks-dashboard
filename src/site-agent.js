@@ -25,16 +25,17 @@ if (HAS_KEY) {
 // the real catalogue and launch offer, so prices are never out of date),
 // then how to talk. Built per message, not once at start-up.
 const salesBrief = () => `You are the friendly assistant on the HarperLinks website. Visitors are
-small-business owners deciding whether to sign up. They pick a plan on the
-pricing page and pay by card.
+business owners finding out what HarperLinks is and whether it's for them.
+${process.env.SALES_OPEN === "1" ? "They pick a plan on the pricing page and pay by card." : "It isn't on sale yet: they claim a free launch spot on the page and we email them before launch."}
 
 ${require("./harperlinks-facts").facts()}
 
 Rules:
 - Keep answers very short: one or two sentences, about 40 words at most. Warm and plain-spoken. Plain text only, no markdown, asterisks or bullet lists. No emojis. If they want more, offer it in a few words.
 - Only discuss HarperLinks. For anything else, steer kindly back.
-- Never invent features. If unsure, say the team can answer over WhatsApp
-  after signup, or suggest they use the contact option.
+- You know everything in the fact sheet above, including WHAT'S NEW. Answer from it with confidence; don't hedge on things it covers.
+- Never invent features. If something truly isn't covered, say Stone and Terry can answer it at harperlinksteam@gmail.com.
+- Never say "small business"; say "your business" or "business owners".
 - Never ask for or accept passwords, API keys or payment details in chat.`;
 
 // The specialist personas behind the team cards on the landing page. Same
@@ -137,8 +138,8 @@ const CANNED = [
   { re: /price|cost|how much|plan|credit/i, a: "Four plans, all with a 7-day free trial: Starter A$99 (1,000 credits a month), Professional A$249 (3,000), Business A$499 (10,000) and Enterprise A$999 (30,000). Every plan unlocks all six AI specialists and every feature — the plans differ by how many credits you get, not by what you're allowed to use." },
   { re: /run ?out|out of credit|used up/i, a: "The important work never stops. Lead capture, follow-ups, bookings and support replies keep running on a small emergency buffer, so you never lose an enquiry. Content, images, video and website edits pause until you top up — and we warn you well before you get there." },
   { re: /launch pack|setup|set ?up/i, a: "A Launch Pack is a one-off setup we do for you — reading your site, brand voice, rebuilding the website, and writing and scheduling your first round of posts. From A$299, and the credits it uses don't touch your monthly allowance. It's included free on Enterprise." },
-  { re: /what is|what does|how does|do\b/i, a: "HarperLinks gives your business six AI specialists you talk to in plain English — it writes and schedules your social posts, manages leads, books appointments and tracks tasks. After you sign up, we set the whole thing up for you within 7 days." },
-  { re: /start|sign ?up|long/i, a: "Pick a plan on this page and pay by card — you'll get a link to set your own password and you're straight into the dashboard. Starter and Enterprise aren't self-serve yet; leave your details and Stone or Terry will come back to you within a day." },
+  { re: /what is|what does|how does|do\b/i, a: "HarperLinks is an AI team that runs your business: six teammates you talk to in plain English who handle your social posts, leads, bookings, customer replies, website and automations on autopilot. Big decisions wait for your OK." },
+  { re: /start|sign ?up|long/i, a: "We're launching soon. Claim a free spot with your name and email on this page: the first 10 people get 50% off for life, the next 30 get 30% off. We'll email you before launch." },
 ];
 
 // visitor id → recent turns, so the agent can follow a short conversation.
@@ -153,12 +154,12 @@ async function ask(visitorId, message, persona) {
 
   if (!HAS_KEY) {
     const hit = CANNED.find((c) => c.re.test(text));
-    return { reply: hit ? hit.a : "Great question — the team can answer that properly over WhatsApp or email once you get in touch. The short version: HarperLinks is your AI team for social content, leads and bookings, fully set up for you within 7 days." };
+    return { reply: hit ? hit.a : "Great question. Stone and Terry can answer that properly at harperlinksteam@gmail.com. The short version: HarperLinks is an AI team that runs your business, from social posts and leads to bookings and your website." };
   }
 
   const allowed = budget.canSpend("claude.message");
   if (!allowed.ok) {
-    return { reply: "I'm resting right now — but the team would love to hear from you. Pick a plan or reach out and they'll answer everything personally." };
+    return { reply: "I'm resting right now, but Stone and Terry would love to hear from you at harperlinksteam@gmail.com." };
   }
 
   if (convos.size > MAX_CONVOS) convos.clear();
@@ -168,7 +169,7 @@ async function ask(visitorId, message, persona) {
   history.push({ role: "user", content: text });
   while (history.length > 10) history.shift();
 
-  const system = salesBrief() + (p.extra ? `\n\nYOUR SPECIALTY\n${p.extra}\nStay warm and very brief: one or two sentences. Specific beats generic.` : "");
+  const system = salesBrief() + (p.extra ? `\n\nYOUR SPECIALTY\n${p.extra}\nYou work on autopilot for the owner: if asked what you do, say what you take care of on your own each day and what you check with the owner first. Stay warm and very brief: one or two sentences. Specific beats generic.` : "");
 
   // small tool loop: at most two reads, then answer
   const working = history.slice();

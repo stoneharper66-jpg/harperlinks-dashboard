@@ -21,7 +21,7 @@ const MAX_TOTAL_CHARS = 26000; // across the whole crawl, keeps the Claude call 
 const MAX_PAGES = 12;
 const MAX_IMAGES = 16;
 
-// Pages worth reading first — this is where a small business actually says
+// Pages worth reading first — this is where a business actually says
 // what it does, who it's for and how it talks.
 const PRIORITY = [
   /about/i, /service/i, /product/i, /menu/i, /price|pricing|packages/i,

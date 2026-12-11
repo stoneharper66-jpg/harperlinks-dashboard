@@ -40,6 +40,13 @@ function packs() {
   return { lp, ad, tu };
 }
 
+function connections() {
+  try {
+    const { CONNECTORS } = require("./connector-defs");
+    return Object.values(CONNECTORS).filter((c) => c.group !== "hq").map((c) => c.name).join(", ");
+  } catch { return "Instagram, Facebook, TikTok, Google Business, Google Calendar and more"; }
+}
+
 function offer() {
   // Before launch: nothing can be bought. The website is a coming-soon page
   // where people claim a launch spot for free.
@@ -60,12 +67,18 @@ function offer() {
   }
 }
 
+// The latest shipped changes, learned from our build history (src/learn.js).
+function news() {
+  try { const w = require("./learn").whatsNew(); return w ? "\n\n" + w : ""; } catch { return ""; }
+}
+
 /** The fact sheet. Plain text, ready to drop into a system prompt. */
 function facts() {
   const p = packs();
   const today = new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Perth" });
   return `ABOUT HARPERLINKS (current as of ${today}; this is the truth, use it confidently)
-HarperLinks is an AI business team for small businesses, made by a father-and-son business in Perth, Western Australia: Stone and Terry. Owners tell their AI team what to do in plain English and it does the work: social posts, leads, bookings, customer replies, the website and automations. Big things wait for the owner's OK.
+HarperLinks is an AI team that runs your business, made by a father-and-son business in Perth, Western Australia: Stone and Terry. It's for any business, from a one-person trade to a busy team. Owners tell their AI team what they want in plain English, and the team gets on with it on autopilot: social posts, leads and follow-ups, bookings, customer replies, the website and automations. It learns the business as it goes, and big things (spending money, anything public-facing for the first time, anything risky) wait for the owner's OK.
+HOW TO DESCRIBE US: say "your business", "business owners" or "any business". Never call HarperLinks a tool "for small businesses" or say "small business"; owners of every size find that off-putting.
 
 THE TEAM (seven): Sage (social content), Flynn (leads and sales follow-up), Harper (clash-checked bookings), Riley (customer support and the website chat bubble), Indi (builds and edits the website, with a security scan on every change), Darcy (automations), plus the HarperLinks robot in the corner of the dashboard that you can ask anything.${catalog.FLAGS.phoneReceptionist ? " An AI phone receptionist is available." : " An AI phone receptionist is coming but is NOT built yet; say so plainly."}
 
@@ -84,9 +97,11 @@ LAUNCH PACKS (one-off setup we do, so the busy first month doesn't eat monthly c
 ${p.lp}
 Add-ons: ${p.ad}.
 
+CONNECTIONS the team can plug into today: Instagram, Facebook, TikTok, Google Business, ${connections()}.
+
 USING THE DASHBOARD: new owners go through a short setup chat with Harper (website, details, connecting Instagram, Facebook, TikTok, Google Business and Google Calendar), then a welcome tour. Anyone can ask for the tutorial again at any time. Accounts connect on the Connections page; the website chat bubble is set up on the Chat bubble page; the website is built and edited on the Website page; plans and credits are on Billing.
 
-CONTACT: Stone and Terry reply personally. If a question about HarperLinks isn't answered above, say you'll check with them (or offer to add a task to ask them), never just "I can't confirm".`;
+CONTACT: Stone and Terry reply personally. If a question about HarperLinks isn't answered above, say you'll check with them (or offer to add a task to ask them), never just "I can't confirm".${news()}`;
 }
 
 module.exports = { facts };

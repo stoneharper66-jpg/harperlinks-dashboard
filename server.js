@@ -3349,7 +3349,7 @@ app.post("/api/website/questions", async (req, res) => {
     const call = client.messages.create({
       model: aiModels.LIGHT_ID,
       max_tokens: 700,
-      system: "You help a small-business owner brief a one-page website build. Write 3 or 4 short multiple-choice questions that would most change the design, tailored to their business and request. Skip anything already answered by the request or the profile. Each question: under 9 words; 3-5 options, each under 5 words; set multi:true only when several answers make sense. Reply with ONLY JSON: [{\"id\":\"...\",\"q\":\"...\",\"options\":[\"...\"],\"multi\":false}]",
+      system: "You help a business owner brief a one-page website build. Write 3 or 4 short multiple-choice questions that would most change the design, tailored to their business and request. Skip anything already answered by the request or the profile. Each question: under 9 words; 3-5 options, each under 5 words; set multi:true only when several answers make sense. Reply with ONLY JSON: [{\"id\":\"...\",\"q\":\"...\",\"options\":[\"...\"],\"multi\":false}]",
       messages: [{ role: "user", content: "Business: " + JSON.stringify(brief) + "\nRequest: " + (prompt || "Build me a website") }],
     });
     const resp = await Promise.race([call, new Promise((_, no) => setTimeout(() => no(new Error("slow")), 9000))]);
@@ -3816,7 +3816,7 @@ app.get("/api/report", async (req, res) => {
         model: reportModel,
         max_tokens: 400,
         output_config: { effort: "low" },
-        system: "You write a short, friendly daily report for a small-business owner. 3 short paragraphs max: what happened, what needs attention, one opportunity. Use ONLY the facts given — never invent numbers. Australian tone, no fluff.",
+        system: "You write a short, friendly daily report for a business owner. 3 short paragraphs max: what happened, what needs attention, one opportunity. Use ONLY the facts given — never invent numbers. Australian tone, no fluff.",
         messages: [{ role: "user", content: JSON.stringify(facts) }],
       });
       budget.record("claude.message", 1, "daily report", reportModel);

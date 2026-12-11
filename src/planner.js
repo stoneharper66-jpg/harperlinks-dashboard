@@ -61,7 +61,7 @@ function freeSlots(count) {
 
 // ---- writing the month ------------------------------------------------------
 
-const SYSTEM = `You plan a month of social media for a small business.
+const SYSTEM = `You plan a month of social media for a business.
 
 You will be given everything the team actually read from the business's own website. Work ONLY from that. Never invent a service, a price, an award, a testimonial, a statistic or an event that isn't in the material. If you don't know something, write around it.
 

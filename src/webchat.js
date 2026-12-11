@@ -301,7 +301,7 @@ async function aiLook() {
   const kb = store.getKnowledge() || {};
   const resp = await anthropic.messages.create({
     model: MODEL, max_tokens: 200, ...require("./models").effortParam(MODEL, "low"),
-    system: "You design a small throwable chat mascot for a small business website. Reply with ONLY JSON: {\"character\": the mascot that best fits the business, exactly one of: " + CHARACTERS.join(", ") + " (e.g. moto for a bike shop, drop for a plumber, helmet for builders), \"name\": a short friendly first name that fits, \"color\": a tasteful brand-ish hex colour, \"greeting\": one short warm greeting under 90 chars, no emojis}.",
+    system: "You design a small throwable chat mascot for a business website. Reply with ONLY JSON: {\"character\": the mascot that best fits the business, exactly one of: " + CHARACTERS.join(", ") + " (e.g. moto for a bike shop, drop for a plumber, helmet for builders), \"name\": a short friendly first name that fits, \"color\": a tasteful brand-ish hex colour, \"greeting\": one short warm greeting under 90 chars, no emojis}.",
     messages: [{ role: "user", content: `Business: ${p.name || ""}\nWhat they do: ${p.description || kb.description || ""}\nServices: ${[].concat(p.services || [], kb.services || []).join(", ")}` }],
   });
   budget.record("claude.message", 1, "Riley — design chat character");
@@ -333,14 +333,14 @@ async function generateLook({ prompt, image, code }) {
   const content = [];
   if (img) content.push({ type: "image", source: { type: "base64", media_type: img.type.replace("jpg", "jpeg"), data: img.data } });
   content.push({ type: "text", text:
-    `Business: ${profile.name || "a small business"}\n` +
+    `Business: ${profile.name || "a business"}\n` +
     (p ? `What they asked for: ${p}\n` : "") +
     (img ? "Use the attached picture as the reference (a logo, product, pet or photo): turn it into the mascot.\n" : "") +
     (c ? `Reference code/design they pasted (use it as the basis, restyled into the mascot):\n${c}\n` : "") });
   const resp = await anthropic.messages.create({
     // drawing a mascot is a one-off, rare job that needs a sharper model
     model: require("./models").DEFAULT_ID, max_tokens: 6000,
-    system: `You draw a single cute mascot character as an SVG for a chat button on a small business website. It gets dragged, thrown and bounced, so it must read clearly at 70px.
+    system: `You draw a single cute mascot character as an SVG for a chat button on a business website. It gets dragged, thrown and bounced, so it must read clearly at 70px.
 
 STYLE (match the HarperLinks robot below exactly in spirit):
 - viewBox="0 0 64 64", a full cut-out: NO background, NO frame, NO box behind it. Keep the drawing inside 2..62 on both axes, sitting on the bottom.

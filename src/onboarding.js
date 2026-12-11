@@ -95,7 +95,7 @@ async function learnFromTranscript(transcript) {
   const resp = await client.messages.create({
     model: models.DEFAULT_ID,
     max_tokens: 1200,
-    system: `A small business owner recorded themselves talking about their business. From what they said, reply with JSON only (no prose, no code fences):
+    system: `A business owner recorded themselves talking about their business. From what they said, reply with JSON only (no prose, no code fences):
 {"voice":"2-3 sentences describing how they talk, for an AI that will write and speak as them: their words, warmth, formality, humour, slang, sentence length","tone":"3-6 words","businessType":"","description":"one sentence","audience":"","location":"","services":[""],"hours":{"Mon-Fri":"9:00 AM - 5:00 PM"},"staff":[{"name":"","role":""}]}
 Only include facts they actually said. Leave a field empty ("" or [] or {}) if they didn't say it. Never guess.`,
     messages: [{ role: "user", content: `Business (from their website, may be empty): ${JSON.stringify({ name: p.name, businessType: p.businessType })}\n\nWhat they said:\n"""${transcript.slice(0, 6000)}"""` }],

@@ -34,7 +34,7 @@ function mediaDir() {
 // mangled, and a stock-looking composite reads as fake — so we ask for neither.
 function brief(prompt, profile) {
   const place = profile && profile.location ? ` in ${profile.location}` : "";
-  return `Editorial photograph for a small business${place}. ${prompt}. ` +
+  return `Editorial photograph for a business${place}. ${prompt}. ` +
     `Natural light, realistic, shallow depth of field, authentic and unposed. ` +
     `No text, no logos, no watermarks, no collage, no borders.`;
 }
