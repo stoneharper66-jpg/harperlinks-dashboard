@@ -562,7 +562,12 @@
     r.appendChild(HL.el("b", null, String(it.n)));
     r.appendChild(HL.el("span", null, it.text));
     r.appendChild(HL.el("em", null, "View"));
-    r.addEventListener("click", function (e) { e.stopPropagation(); strCloseDrawer(); location.hash = it.go; });
+    r.addEventListener("click", function (e) {
+      // On Home a row opens the Needs-you popup (the box's own click); inside
+      // the popup it goes straight to the page.
+      if (!r.closest(".h3-drawer")) return;
+      e.stopPropagation(); strCloseDrawer(); location.hash = it.go;
+    });
     return r;
   }
 
