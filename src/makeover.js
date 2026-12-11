@@ -168,6 +168,29 @@ function gridFor(platform) {
 
 const squash = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
+/* No handle from the connection: try the obvious ones made from the
+   account's own name ("Harper Links" → harperlinks, harper.links,
+   harper_links) and keep the first whose public profile carries that same
+   name. Nothing is guessed into place without that match. */
+async function guessHandle(platform, acct) {
+  const words = String(acct.name || "").toLowerCase().match(/[a-z0-9]+/g) || [];
+  if (!words.length || !["tiktok", "instagram"].includes(platform)) return null;
+  const tries = [...new Set([words.join(""), words.join("."), words.join("_")])].filter((h) => /^[a-z0-9._]{2,30}$/.test(h));
+  for (const h of tries) {
+    try {
+      if (platform === "tiktok") {
+        const t = await readTikTokEmbed(h);
+        if (t && t.name && squash(t.name) === squash(acct.name)) return t.handle || h;
+      } else {
+        const og = await readPreview(profileUrl(platform, h, acct));
+        const p = parsePreview(platform, og, h);
+        if (p.name && squash(p.name) === squash(acct.name)) return h;
+      }
+    } catch { /* try the next one */ }
+  }
+  return null;
+}
+
 async function capture(platform, { fresh, handle: typed } = {}) {
   if (!SOCIAL.includes(platform)) throw new Error("Makeovers work for Instagram, TikTok, YouTube and Facebook.");
   const c = col();
@@ -179,8 +202,14 @@ async function capture(platform, { fresh, handle: typed } = {}) {
   // Some connections (TikTok via the posting engine) don't say the handle.
   // Then the owner types it once, and it only counts if that profile's name
   // matches the connected account's name.
-  const fromConn = handleOf(acct);
+  let fromConn = handleOf(acct);
+  // A Facebook Page is reachable by its number even with no vanity name.
+  if (!fromConn && platform === "facebook" && /^\d{5,20}$/.test(String(acct.profileId || ""))) fromConn = String(acct.profileId);
   const saved = (col().handles || {})[platform] || null;
+  if (!fromConn && !typed && !saved) {
+    const g = await guessHandle(platform, acct);
+    if (g) { fromConn = g; const c1 = col(); c1.handles = Object.assign({}, c1.handles, { [platform]: g }); saveCol(c1); }
+  }
   const handle = fromConn || (typed ? String(typed).replace(/^@/, "").trim().slice(0, 40) : saved);
   if (handle && !/^[A-Za-z0-9._-]{1,40}$/.test(handle)) throw new Error("That doesn't look like a handle. Just the part after the @.");
   if (!handle && platform !== "youtube") {
@@ -552,4 +581,4 @@ function state(platform) {
   return { profile: (c.profiles || {})[platform] || null, report: (c.reports || {})[platform] || null, plan: getPlan() };
 }
 
-module.exports = { SOCIAL, capture, analyze, apply, story, getPlan, savePlan, runPlan, learning, proxyImage, state, todaysWork, fitToAllowance, _parsePreview: parsePreview };
+module.exports = { SOCIAL, capture, analyze, apply, story, getPlan, savePlan, runPlan, learning, proxyImage, state, todaysWork, fitToAllowance, _parsePreview: parsePreview, _guessHandle: guessHandle, _readPreview: readPreview };

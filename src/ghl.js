@@ -146,8 +146,41 @@ async function listAllAccounts() {
     platform: a.platform,
     // the face and handle, so Connections can show WHICH account it is
     avatar: findPicture(a),
-    username: meta(a).username || meta(a).userName || meta(a).handle || a.username || null,
+    username: meta(a).username || meta(a).userName || meta(a).handle || a.username || findHandle(a),
+    // The platform's own id for it (a Facebook Page's number). GHL's account
+    // id ends with it too: <location>_<oauthId>_<profileId>.
+    profileId: a.profileId || String(a.id || "").split("_").pop() || null,
   }));
+}
+
+/* The handle under whatever name the platform files it (unique_id,
+   screen_name, customUrl "@x", vanity, or a profile link to read it from).
+   Logs the meta field NAMES once when none is found, so the next platform's
+   name can be added. */
+const HANDLE_KEY = /^(user_?name|handle|unique_?id|screen_?name|custom_?url|vanity(_?url)?|display_?id)$/i;
+const LINK_KEY = /(profile_?)?(deep_?)?(link|url)$/i;
+const loggedNoHandle = new Set();
+function findHandle(acct) {
+  let found = null;
+  (function walk(o, depth) {
+    if (found || !o || typeof o !== "object" || depth > 4) return;
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (typeof v === "string") {
+        if (HANDLE_KEY.test(k) && /^@?[A-Za-z0-9._-]{2,40}$/.test(v.trim())) { found = v.trim().replace(/^@/, ""); return; }
+        if (LINK_KEY.test(k)) {
+          const m = v.match(/(?:tiktok\.com\/@|instagram\.com\/|youtube\.com\/@|facebook\.com\/)([A-Za-z0-9._-]{2,40})\/?(?:[?#]|$)/i);
+          if (m && !/^(profile\.php|pages|people|channel)$/i.test(m[1])) { found = m[1]; return; }
+        }
+      } else walk(v, depth + 1);
+    }
+  })(acct.meta || {}, 0);
+  if (!found && !loggedNoHandle.has(acct.id)) {
+    loggedNoHandle.add(acct.id);
+    const keys = (o, p) => Object.keys(o || {}).map((k) => (o[k] && typeof o[k] === "object" && !Array.isArray(o[k]) ? keys(o[k], p + k + ".") : p + k)).flat();
+    console.warn(`[connect] no handle on ${acct.platform} account; meta fields: ${keys(acct.meta, "").join(", ") || "none"}`);
+  }
+  return found;
 }
 
 /* Each platform files the profile picture under its own name (avatar,

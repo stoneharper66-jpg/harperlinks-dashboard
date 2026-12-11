@@ -98,7 +98,7 @@
     ph.appendChild(sc);
     var name = after ? (after.name || p.name) : p.name;
     var bio = after ? (after.bio || p.bio) : p.bio;
-    var handle = p.handle ? p.handle.replace(/^@/, "") : (p.name || "");
+    var handle = p.handle && !/^\d+$/.test(p.handle) ? p.handle.replace(/^@/, "") : (p.name || "");
 
     if (platform === "instagram") {
       sc.appendChild(el("div", "mk-ig-top", handle));
@@ -195,7 +195,8 @@
       t.appendChild(el("b", null, NAMES[platform] + " makeover"));
       var sub = el("span");
       if (st.profile) {
-        sub.textContent = "@" + String(st.profile.handle || st.profile.name || "").replace(/^@/, "");
+        var hh = st.profile.handle && !/^\d+$/.test(st.profile.handle) ? st.profile.handle : null;
+        sub.textContent = hh ? "@" + hh.replace(/^@/, "") : (st.profile.name || "");
         if (st.profile.verified) { var v = el("em", "mk-ok", "Your account ✓"); sub.appendChild(document.createTextNode(" ")); sub.appendChild(v); }
       } else sub.textContent = "Reading your profile…";
       t.appendChild(sub);
