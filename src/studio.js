@@ -144,12 +144,14 @@ async function write(userText, n, idea) {
   if (!process.env.ANTHROPIC_API_KEY) return fallback(idea, n);
   const Anthropic = require("@anthropic-ai/sdk");
   const client = new Anthropic();
-  const resp = await client.messages.create({
+  // A short social script doesn't need deep thought; low effort writes it in
+  // a fraction of the time. Only sent to models that accept effort.
+  const resp = await client.messages.create(Object.assign({
     model: MODEL,
     max_tokens: 2000 + 1600 * n,
     system: SYSTEM(),
     messages: [{ role: "user", content: `Business details:\n${JSON.stringify(brief())}\n\n${userText}\n\nWrite exactly ${n} piece(s).` }],
-  });
+  }, require("./models").effortParam(MODEL, "low")));
   budget.record("claude.message", 1, "writing a social video");
   const raw = resp.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
   try {

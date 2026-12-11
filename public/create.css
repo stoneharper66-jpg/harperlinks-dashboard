@@ -271,3 +271,5 @@ html.dark .cr-mpic em,html.dark .cr-mpic u,html.dark .cr-cnt-k{color:#A1A1A6}
 html .cr-chips .cr-chip.on{background:rgba(47,107,255,.12)!important;color:#2F6BFF!important}
 html.dark .cr-chips .cr-chip.on{background:rgba(94,140,255,.18)!important;color:#8FB0FF!important}
 html.dark .cr-need{color:#8FB0FF}
+/* estimated wait under the progress bar */
+.cr-eta{margin:-8px 0 0;font-size:12.5px;color:#8E8E93;font-variant-numeric:tabular-nums}

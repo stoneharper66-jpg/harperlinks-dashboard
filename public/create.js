@@ -411,7 +411,31 @@
     return { el: wrap, to: to };
   }
 
-  function busy(msg, steps, shapes) {
+  /* Wait estimates. Start from a sensible guess, then learn from how long
+     this browser's own jobs really took (blended, so one slow run doesn't
+     swing it). Stored per kind of job, per unit (a video). */
+  var WAIT_DEFAULT = { create: 18, change: 16, more: 13 };
+  function waitEst(kind, units) {
+    var v = parseFloat(localStorage.getItem("hl.wait." + kind));
+    var per = v > 0 ? v : WAIT_DEFAULT[kind] || 18;
+    return Math.max(4, per * (units || 1));
+  }
+  function waitLearn(kind, started, units) {
+    var took = (Date.now() - started) / 1000 / (units || 1);
+    if (!(took > 1 && took < 600)) return;
+    var old = parseFloat(localStorage.getItem("hl.wait." + kind));
+    var next = old > 0 ? old * 0.5 + took * 0.5 : took;
+    try { localStorage.setItem("hl.wait." + kind, next.toFixed(1)); } catch (e) { /* private mode */ }
+  }
+  function leftLabel(sec) {
+    if (sec <= 3) return "A few seconds left";
+    if (sec < 60) return "About " + (sec > 10 ? Math.ceil(sec / 5) * 5 : Math.ceil(sec)) + " seconds left";
+    var m = Math.floor(sec / 60), r = Math.ceil((sec % 60) / 10) * 10;
+    if (r === 60) { m++; r = 0; }
+    return "About " + m + " min" + (r ? " " + r + " sec" : "") + " left";
+  }
+
+  function busy(msg, steps, shapes, est) {
     var box = el("div", "cr-busy");
     var m = morpher();
     box.appendChild(m.el);
@@ -421,13 +445,21 @@
     var fill = el("span");
     bar.appendChild(fill);
     box.appendChild(bar);
+    var eta = el("p", "cr-eta");
+    if (est) box.appendChild(eta);
 
     var order = shapes || ["think", "pen", "play", "spark", "sage"];
     var started = Date.now();
     var tick = setInterval(function () {
       if (!box.isConnected) return clearInterval(tick);
       var sec = (Date.now() - started) / 1000;
-      fill.style.width = (92 * (1 - Math.exp(-sec / 14))).toFixed(1) + "%";
+      if (est) {
+        // follows the estimate, then creeps on slowly if it runs over
+        var p = sec <= est ? 94 * sec / est : 94 + 5 * (1 - Math.exp(-(sec - est) / 20));
+        fill.style.width = p.toFixed(1) + "%";
+        var txt = sec <= est ? leftLabel(est - sec) : "Taking a little longer than usual…";
+        if (eta.textContent !== txt) eta.textContent = txt;
+      } else fill.style.width = (92 * (1 - Math.exp(-sec / 14))).toFixed(1) + "%";
     }, 200);
     function say(text) {
       t.classList.remove("in");
@@ -708,8 +740,10 @@
         if (idea.length < 3) return;
         st.busy = true; paint();
         card.innerHTML = "";
-        card.appendChild(busy("", ["Sage is reading your idea…", "Writing the words…", "Animating the scenes…", "Rendering the video…", "Nearly there…"]));
+        card.appendChild(busy("", ["Sage is reading your idea…", "Writing the words…", "Animating the scenes…", "Rendering the video…", "Nearly there…"], null, waitEst("create")));
+        var t0 = Date.now();
         HL.post("/api/studio/create", { idea: idea, format: st.format }).then(function (p) {
+          waitLearn("create", t0);
           st.busy = false; st.post = p; st.extra = []; st.picked = []; st.idea = "";
           refreshList();
           go(1);
@@ -820,9 +854,11 @@
       function run(promise, msg) {
         st.busy = true;
         left.innerHTML = "";
-        left.appendChild(busy(msg));
+        left.appendChild(busy(msg, null, null, waitEst("change")));
         right.classList.add("cr-dim");
+        var t0 = Date.now();
         promise.then(function (np) {
+          waitLearn("change", t0);
           st.busy = false; st.post = np; refreshList(); paint();
         }).catch(function (e) {
           st.busy = false; paint();
@@ -934,8 +970,10 @@
       mk.addEventListener("click", function () {
         st.busy = true; paint();
         card.innerHTML = "";
-        card.appendChild(busy("", ["Sage is writing " + n + " more…", "Animating them…", "Rendering the videos…", "This one takes a minute…", "Nearly there…"]));
+        card.appendChild(busy("", ["Sage is writing " + n + " more…", "Animating them…", "Rendering the videos…", "This one takes a minute…", "Nearly there…"], null, waitEst("more", n)));
+        var t0 = Date.now();
         HL.post("/api/studio/" + p.id + "/more", { count: n, mode: st.moreMode }).then(function (res) {
+          waitLearn("more", t0, n);
           var made = res.posts || [];
           st.busy = false;
           if (res.note) HL.toast(res.note, true);

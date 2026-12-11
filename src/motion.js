@@ -445,6 +445,11 @@ async function render(scenes, opts) {
     else ff.stdin.once("drain", resolve);
   });
 
+  // Frames are built in order (cheap), but turning each one into pixels is
+  // the slow part, so several are drawn at once on sharp's thread pool and
+  // still written to ffmpeg strictly in order.
+  const AHEAD = Math.max(2, Math.min(12, require("os").cpus().length));
+  const pending = [];
   try {
     for (let f = 0; f < frames; f++) {
       const t = f / FPS;
@@ -486,10 +491,12 @@ async function render(scenes, opts) {
         }
       }
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs>${defs.join("")}</defs>${bg}${body}</svg>`;
-      const raw = await sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer();
-      await write(raw);
+      pending.push(sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer());
+      if (pending.length >= AHEAD) await write(await pending.shift());
     }
+    while (pending.length) await write(await pending.shift());
   } finally {
+    pending.forEach((p) => p.catch(() => {}));
     ff.stdin.end();
   }
   try { await done; } finally { try { fs.unlinkSync(wavPath); } catch { /* none */ } }
