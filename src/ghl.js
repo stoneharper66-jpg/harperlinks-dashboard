@@ -283,8 +283,13 @@ async function oauthStart(platform, userId) {
   if (!OAUTH_PLATFORMS[platform]) throw new Error(`${platform} can't be connected this way.`);
   if (!isConfigured()) throw new Error("HarperLinks' publishing engine isn't switched on yet — we're on it.");
   const { token, locationId } = config();
+  // Instagram defaults to "via Facebook", which only works when the Instagram
+  // account is linked to a Facebook Page the person manages, and otherwise
+  // comes back with nothing to post to. Direct Instagram login signs in on
+  // instagram.com and needs no Facebook Page.
   const url = `${API}/social-media-posting/oauth/${platform}/start` +
-    `?locationId=${encodeURIComponent(locationId)}&userId=${encodeURIComponent(userId || locationId)}`;
+    `?locationId=${encodeURIComponent(locationId)}&userId=${encodeURIComponent(userId || locationId)}` +
+    (platform === "instagram" ? "&loginType=instagram" : "");
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -314,14 +319,31 @@ async function oauthAccounts(platform, accountId) {
   const out = await call(`/social-media-posting/oauth/${locationId}/${platform}/accounts/${encodeURIComponent(accountId)}`);
   const r = (out && out.results) || {};
   if (r.error && r.error.code) throw new Error(`${platform} refused the connection (${r.error.code}).`);
-  // GHL names this list differently per platform; take whichever came back.
-  const raw = r.pages || r.accounts || r.channels || r.boards || r.locations || [];
-  return raw.map((p) => ({
+  // GHL names these lists differently per platform, and some send more than
+  // one: LinkedIn returns `pages` (company pages, often empty) AND `profile`
+  // (the person). Taking only the first list made a personal LinkedIn look
+  // like it had nowhere to post. Read every list, and a lone object too.
+  const KEYS = { pages: "page", profile: "profile", profiles: "profile", accounts: null, channels: null,
+    boards: null, locations: "location", groups: "group", businesses: "business" };
+  const raw = [];
+  Object.keys(KEYS).forEach((k) => {
+    const v = r[k];
+    const list = Array.isArray(v) ? v : v && typeof v === "object" && v.id ? [v] : [];
+    list.forEach((p) => raw.push(Object.assign({ _kind: KEYS[k] }, p)));
+  });
+  // An empty answer is the one we can't diagnose from the customer's side,
+  // so log the SHAPE GHL sent (key names and counts, never tokens or names).
+  if (!raw.length) {
+    const shape = Object.keys(r).map((k) => `${k}:${Array.isArray(r[k]) ? "list(" + r[k].length + ")" : typeof r[k]}`).join(", ");
+    console.warn(`[connect] ${platform} accounts came back empty: { ${shape || "no results"} }`);
+  }
+  const seen = new Set();
+  return raw.filter((p) => p && p.id && !seen.has(p.id) && seen.add(p.id)).map((p) => ({
     id: p.id,
-    name: p.name,
-    avatar: p.avatar || null,
+    name: p.name || p.username || p.displayName || "Account",
+    avatar: p.avatar || p.picture || null,
     alreadyConnected: !!p.isConnected,
-    type: p.type || null,
+    type: p.type || p._kind || null,
   }));
 }
 

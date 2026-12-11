@@ -203,6 +203,9 @@
           var asBtn = el("button", "btn ghost sm", "Log in as");
           asBtn.addEventListener("click", function (ev) { ev.stopPropagation(); logInAs(u, asBtn); });
           act.appendChild(asBtn);
+          var pwBtn = el("button", "btn ghost sm", "Password");
+          pwBtn.addEventListener("click", function (ev) { ev.stopPropagation(); resetPw(u); });
+          act.appendChild(pwBtn);
           c.appendChild(act);
 
           c.addEventListener("click", function () { openManage(u); });
@@ -405,13 +408,45 @@
         });
     }, "Save and test");
   }
+  /* Set a customer's password from HQ: type one or press Generate, see it in
+     plain text, copy it, save. Nothing is emailed; you pass it on yourself. */
   function resetPw(u) {
-    var body = HL.el("div");
-    var pw = HL.input("New password, at least 8 characters");
-    body.appendChild(HL.field("New password for " + u.email, pw));
-    HL.modal("Reset password", body, function () {
-      return HL.post("/api/accounts/" + u.id, { password: pw.value }, "PATCH").then(function () { HL.toast("Password updated"); });
-    }, "Update");
+    var body = HL.el("div", "pw-set");
+    var row = HL.el("div", "pw-row");
+    var pw = HL.input("At least 8 characters");
+    pw.type = "text";
+    pw.autocomplete = "new-password";
+    pw.spellcheck = false;
+    row.appendChild(pw);
+    var gen = HL.el("button", "btn ghost sm", "Generate");
+    gen.type = "button";
+    gen.addEventListener("click", function () {
+      var a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789", out = "";
+      var r = new Uint32Array(12);
+      crypto.getRandomValues(r);
+      for (var i = 0; i < 12; i++) out += a[r[i] % a.length];
+      pw.value = out;
+      pw.focus(); pw.select();
+    });
+    row.appendChild(gen);
+    var cp = HL.el("button", "btn ghost sm", "Copy");
+    cp.type = "button";
+    cp.addEventListener("click", function () {
+      if (!pw.value) return HL.toast("Nothing to copy yet", true);
+      navigator.clipboard.writeText(pw.value).then(function () { HL.toast("Copied"); });
+    });
+    row.appendChild(cp);
+    body.appendChild(HL.field("New password for " + (u.name ? u.name + " · " : "") + u.email, row));
+    body.appendChild(HL.el("p", "pw-note", "Takes effect straight away. Their old password stops working. Nothing is emailed, so send it to them yourself."));
+    HL.modal("Change password", body, function () {
+      if (String(pw.value).length < 8) { return Promise.reject(new Error("Use at least 8 characters")); }
+      var val = pw.value;
+      return HL.post("/api/accounts/" + u.id, { password: val }, "PATCH").then(function () {
+        if (navigator.clipboard) navigator.clipboard.writeText(val).catch(function () {});
+        HL.toast("Password changed for " + u.email + " (copied)");
+      });
+    }, "Save password");
+    setTimeout(function () { pw.focus(); }, 50);
   }
   function changePlan(u, catalog, PLAN_LABEL, DEFAULT_PLAN) {
     var body = HL.el("div");

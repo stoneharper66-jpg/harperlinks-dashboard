@@ -236,3 +236,58 @@ html.dark .hl-fab .px-bot{filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop
 /* text boxes in pop-up editors were content-box at width:100%, so their
    padding pushed them past the window's right edge */
 .modal .input,.modal .textarea,.modal input,.modal textarea{box-sizing:border-box;max-width:100%}
+
+/* HQ: change a customer's password */
+.pw-row{display:flex;gap:8px;align-items:center}
+.pw-row input{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;letter-spacing:.02em}
+.pw-row .btn{flex:none}
+.pw-note{margin:10px 0 0;font-size:12.5px;color:#8A8A8A;line-height:1.5}
+
+/* ---- Connections: the "?" guide for each social ---- */
+.conn-act{display:flex;align-items:center;gap:8px}
+.conn-help{all:unset;cursor:pointer;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+  border:1px solid #333;color:#BDBDBD;font-size:13px;font-weight:600;flex:none}
+.conn-help:hover{color:#FFF;border-color:#555}
+#modal.guide-modal{width:min(640px,calc(100vw - 32px))!important;max-width:none!important;max-height:86vh;overflow-y:auto}
+.guide-need{margin:0 0 6px;padding:12px 14px;border-radius:10px;background:#1C1C1C;border:1px solid #2A2A2A;color:#D4D4D4;font-size:13.5px;line-height:1.55}
+.guide-ph{margin-left:30px}
+.guide-phone{width:170px;height:auto;display:block}
+.gp-body{fill:#0E0E0E;stroke:#3A3A3A;stroke-width:1.5}
+.gp-screen{fill:#161616}
+.gp-notch{fill:#0E0E0E}
+.gp-title{font:600 10.5px var(--serif,serif);fill:#EDEDED}
+.gp-line{stroke:#262626}
+.gp-row{fill:#1E1E1E}
+.gp-row.hot{fill:rgba(91,141,239,.16);stroke:#5B8DEF;stroke-width:1.2}
+.gp-t{font:500 9.5px var(--serif,serif);fill:#9A9A9A}
+.gp-t.hot{fill:#FFFFFF;font-weight:600}
+.gp-chev{fill:none;stroke:#555;stroke-width:1.2}
+.gp-btn{fill:#5B8DEF}
+.gp-btn-t{font:600 9.5px var(--serif,serif);fill:#FFFFFF}
+.gp-tap{fill:rgba(255,255,255,.18);stroke:rgba(255,255,255,.55);stroke-width:1}
+.gp-tap-c{fill:#FFFFFF}
+html.dark .guide-say{color:#E4E4E4}
+html.dark .guide-num{background:#5B8DEF!important;color:#fff!important}
+html.dark .ga-win{fill:#121212;stroke:#2A2A2A}
+html.dark .ga-side,html.dark .ga-pane{fill:#181818;stroke:#262626}
+html.dark .ga-crumb,html.dark .ga-row{fill:#222}
+html.dark .ga-crumb.hot,html.dark .ga-row.hot{fill:rgba(91,141,239,.16);stroke:#5B8DEF}
+html.dark .ga-t{fill:#9A9A9A}html.dark .ga-t.hot{fill:#8FB0F5}html.dark .ga-arrow{fill:#5B8DEF}
+#modal.guide-modal{width:min(720px,calc(100vw - 32px))!important}
+#modal.guide-modal .conn-body,#modal.guide-modal .guide-wrap,#modal.guide-modal .guide-need{max-width:none!important;width:auto}
+#modal.guide-modal .guide-in{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:22px 18px;align-items:start}
+#modal.guide-modal .guide-step{gap:10px}
+#modal.guide-modal .guide-step:has(.guide-art){grid-column:1/-1}
+#modal.guide-modal .guide-ph{margin-left:0;display:flex;justify-content:center}
+#modal.guide-modal .guide-phone{width:150px}
+#modal.guide-modal .guide-art{margin-left:0;max-width:420px}
+#modal.guide-modal .guide-say{font-size:13px}
+#modal.guide-modal .guide-phone{width:170px}
+.gp-btn-t{font-size:8.6px!important}
+.ga-conn{display:flex;align-items:center;gap:12px;max-width:420px;padding:12px 14px;border-radius:12px;background:#181818;border:1px solid #262626}
+.ga-conn-ic{width:26px;height:26px;line-height:0;flex:none}
+.ga-conn-ic svg{width:100%;height:100%}
+.ga-conn b{flex:1;font-size:14px;font-weight:600;color:#EDEDED}
+.ga-conn-btn{position:relative;padding:6px 14px;border-radius:999px;border:1.5px solid #5B8DEF;color:#FFF;font-size:12.5px;font-weight:600;background:rgba(91,141,239,.16)}
+.ga-conn-tap{position:absolute;right:-6px;bottom:-8px;width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 0 0 4px rgba(0,0,0,0)}
+.ga-conn-tap::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#FFF}

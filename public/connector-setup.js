@@ -75,9 +75,109 @@
     return s + "</svg>";
   }
 
+  /* A phone screen for the steps that happen in the platform's own app:
+     the screen's title, its menu rows, and the one to tap lit up with a
+     finger mark. Drawn, not screenshotted, for the same reason as above. */
+  function phoneArt(ph) {
+    var rows = ph.rows || [];
+    var W = 190, H = Math.max(190, 70 + rows.length * 32 + 34);
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="guide-phone" aria-hidden="true">';
+    s += '<rect x="2" y="2" width="' + (W - 4) + '" height="' + (H - 4) + '" rx="26" class="gp-body"/>';
+    s += '<rect x="10" y="10" width="' + (W - 20) + '" height="' + (H - 20) + '" rx="19" class="gp-screen"/>';
+    s += '<rect x="' + (W / 2 - 22) + '" y="16" width="44" height="11" rx="5.5" class="gp-notch"/>';
+    s += '<text x="' + (W / 2) + '" y="50" text-anchor="middle" class="gp-title">' + esc(ph.title || "") + '</text>';
+    s += '<line x1="18" x2="' + (W - 18) + '" y1="60" y2="60" class="gp-line"/>';
+    var y = 70;
+    rows.forEach(function (r, i) {
+      var hot = i === ph.hot;
+      var big = ph.button && hot;
+      if (big) {
+        s += '<rect x="20" y="' + y + '" width="' + (W - 40) + '" height="26" rx="13" class="gp-btn"/>';
+        s += '<text x="' + (W / 2 - 8) + '" y="' + (y + 17) + '" text-anchor="middle" class="gp-btn-t">' + esc(r) + '</text>';
+      } else {
+        s += '<rect x="16" y="' + y + '" width="' + (W - 32) + '" height="26" rx="8" class="gp-row' + (hot ? ' hot' : '') + '"/>';
+        s += '<text x="26" y="' + (y + 17) + '" class="gp-t' + (hot ? ' hot' : '') + '">' + esc(r) + '</text>';
+        if (!hot) s += '<path d="M' + (W - 30) + ' ' + (y + 9) + ' l4 4 -4 4" class="gp-chev"/>';
+      }
+      if (hot) {
+        var fx = W - 30, fy = y + 13;
+        s += '<circle cx="' + fx + '" cy="' + fy + '" r="9" class="gp-tap"/>';
+        s += '<circle cx="' + fx + '" cy="' + fy + '" r="4" class="gp-tap-c"/>';
+      }
+      y += 32;
+    });
+    return s + "</svg>";
+  }
+  function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
   // Each step: what to do, and a picture of where. `copy` names the value
   // they're there to collect.
   var GUIDES = {
+
+    /* ---- the socials: get the account ready, then connect it ---- */
+    "social-instagram": {
+      need: "Instagram only lets apps post to a Professional account (Business or Creator). Personal accounts can't be connected. Switching is free, takes a minute and keeps your posts and followers.",
+      steps: [
+        { say: "In the Instagram app, open your profile and tap the menu (three lines, top right).", phone: { title: "Your profile", rows: ["Edit profile", "Share profile", "☰  Menu"], hot: 2 } },
+        { say: "Tap Account type and tools.", phone: { title: "Settings and activity", rows: ["Saved", "Archive", "Account type and tools", "Close friends"], hot: 2 } },
+        { say: "Tap Switch to professional account, then Continue through the screens.", phone: { title: "Account type and tools", rows: ["Switch to professional account"], hot: 0, button: true } },
+        { say: "Pick a category that fits, choose Business, and tap Done. Already Business or Creator? Skip to the next step.", phone: { title: "What best describes you?", rows: ["Creator", "Business", "Done"], hot: 1 } },
+        { say: "Back here, press Connect on Instagram. Sign in on Instagram's own screen and tap Allow. Your password goes to Instagram, never to us.", path: ["Connections", "Instagram", "Connect"] },
+      ],
+    },
+    "social-tiktok": {
+      need: "Personal TikTok accounts can connect, but a Business account works best for posting from an app. Switching is free and keeps your videos and followers.",
+      steps: [
+        { say: "In the TikTok app, go to Profile and tap the menu (three lines, top right).", phone: { title: "Profile", rows: ["Edit profile", "Share profile", "☰  Menu"], hot: 2 } },
+        { say: "Tap Settings and privacy, then Account.", phone: { title: "Settings and privacy", rows: ["Account", "Privacy", "Security"], hot: 0 } },
+        { say: "Tap Switch to Business Account, pick a category and tap Next.", phone: { title: "Account", rows: ["User information", "Switch to Business Account"], hot: 1 } },
+        { say: "Back here, press Connect on TikTok, log in on TikTok's own screen and tap Authorize.", path: ["Connections", "TikTok", "Connect"] },
+      ],
+    },
+    "social-facebook": {
+      need: "We post to a Facebook Page, not a personal profile. You need a Page that you're an admin of.",
+      steps: [
+        { say: "No Page yet? On Facebook, open the menu and tap Pages, then Create new Page.", phone: { title: "Menu", rows: ["Groups", "Pages", "Marketplace"], hot: 1 } },
+        { say: "Give it your business name and a category, then tap Create.", phone: { title: "Create a Page", rows: ["Page name", "Category", "Create Page"], hot: 2, button: true } },
+        { say: "Back here, press Connect on Facebook and log in. When it asks which Pages, leave your business Page ticked and keep every permission switched on. Unticking one is the usual reason nothing shows up.", path: ["Connections", "Facebook", "Connect"] },
+      ],
+    },
+    "social-linkedin": {
+      need: "Your personal LinkedIn profile works as it is. To post as a company, you need to be an admin of its Company Page.",
+      steps: [
+        { say: "Posting as a company? On the Company Page, check you're listed as an admin (Admin tools → Manage admins).", phone: { title: "Company Page", rows: ["Page posts", "Analytics", "Admin tools"], hot: 2 } },
+        { say: "Press Connect on LinkedIn, sign in on LinkedIn's screen and tap Allow, then pick your profile or the Company Page.", path: ["Connections", "LinkedIn", "Connect"] },
+      ],
+    },
+    "social-youtube": {
+      need: "You need a YouTube channel on the Google account you sign in with.",
+      steps: [
+        { say: "No channel yet? On YouTube, tap your picture, then Create a channel, and follow the steps.", phone: { title: "You", rows: ["Your channel", "Create a channel", "Settings"], hot: 1 } },
+        { say: "Press Connect on YouTube, choose that Google account and tap Allow.", path: ["Connections", "YouTube", "Connect"] },
+      ],
+    },
+    "social-google": {
+      need: "You need a verified Google Business Profile, and you must be its Owner or a Manager.",
+      steps: [
+        { say: "Search your business name on Google. If it says 'Own this business?', claim and verify it first.", phone: { title: "Google", rows: ["Your business", "Own this business?", "Verify"], hot: 1 } },
+        { say: "Press Connect on Google Business, choose the Google account that manages it, tap Allow and pick the location.", path: ["Connections", "Google Business", "Connect"] },
+      ],
+    },
+    "social-pinterest": {
+      need: "Pinterest posting needs a Business account. Switching is free.",
+      steps: [
+        { say: "In Pinterest, open your profile, then Settings, then Account management.", phone: { title: "Settings", rows: ["Edit profile", "Account management", "Privacy"], hot: 1 } },
+        { say: "Tap Convert to a business account and follow the steps.", phone: { title: "Account management", rows: ["Convert to a business account"], hot: 0, button: true } },
+        { say: "Press Connect on Pinterest, log in and tap Give access.", path: ["Connections", "Pinterest", "Connect"] },
+      ],
+    },
+    "social-threads": {
+      need: "Threads signs in with your Instagram login. Set up your Threads profile in the Threads app first.",
+      steps: [
+        { say: "Open the Threads app and sign in with Instagram to create your profile.", phone: { title: "Threads", rows: ["Log in with Instagram"], hot: 0, button: true } },
+        { say: "Press Connect on Threads, sign in and tap Allow.", path: ["Connections", "Threads", "Connect"] },
+      ],
+    },
     // Not an app — the fix for the publishing engine's own permissions.
     // Shown to ADMINS when the socials can't finish connecting; customers
     // never see GoHighLevel's name.
@@ -125,8 +225,9 @@
   };
 
   function buildGuide(id) {
-    var steps = GUIDES[id];
-    if (!steps) return null;
+    var g0 = GUIDES[id];
+    if (!g0) return null;
+    var steps = g0.steps || g0;
     var wrap = HL.el("div", "guide-wrap");
     var tog = HL.el("button", "guide-toggle");
     tog.type = "button";
@@ -139,7 +240,23 @@
       head.appendChild(HL.el("span", "guide-num", String(i + 1)));
       head.appendChild(HL.el("p", "guide-say", st.say));
       step.appendChild(head);
-      if (st.path) {
+      if (st.phone) {
+        var ph = HL.el("div", "guide-ph");
+        ph.innerHTML = phoneArt(st.phone);
+        step.appendChild(ph);
+      } else if (st.path && st.path[0] === "Connections" && st.path.length === 3) {
+        // the last step happens right here, so draw this page's own row
+        var pid = id.replace(/^social-/, "");
+        var mock = HL.el("div", "ga-conn");
+        var ic = HL.el("span", "ga-conn-ic");
+        if (HL.BRAND_ICONS && HL.BRAND_ICONS[pid]) ic.innerHTML = HL.BRAND_ICONS[pid];
+        mock.appendChild(ic);
+        mock.appendChild(HL.el("b", null, st.path[1]));
+        var cb = HL.el("span", "ga-conn-btn", "Connect");
+        cb.appendChild(HL.el("i", "ga-conn-tap"));
+        mock.appendChild(cb);
+        step.appendChild(mock);
+      } else if (st.path) {
         var art = HL.el("div");
         art.innerHTML = pathArt(st.path, st.copy);
         step.appendChild(art.firstChild);
@@ -157,6 +274,7 @@
   }
 
   /** A guide on its own, in a modal — for fixes that aren't an app's form. */
+  CS.hasGuide = function (key) { return !!GUIDES[key]; };
   CS.showGuide = function (key, title) {
     var body = HL.el("div", "conn-body");
     var g = buildGuide(key);
@@ -165,8 +283,16 @@
     // modal would be a button to reach a button
     g.querySelector(".guide-box").classList.add("open");
     g.querySelector(".guide-toggle").style.display = "none";
+    var need = GUIDES[key] && GUIDES[key].need;
+    if (need) body.appendChild(HL.el("p", "guide-need", need));
     body.appendChild(g);
     HL.modal(title, body);
+    var m = document.getElementById("modal");
+    if (m) {
+      m.classList.toggle("guide-modal", !!need);
+      var c = m.querySelector(".m-foot .btn.ghost");
+      if (c && need) c.textContent = "Got it";
+    }
   };
 
   /**
