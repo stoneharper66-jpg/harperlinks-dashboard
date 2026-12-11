@@ -568,6 +568,11 @@ app.options("/api/public/signup", (_req, res) => {
 // entry price — can be bought at all: Stripe only ever had three products
 // while the site sold four.
 app.post("/api/public/checkout", async (req, res) => {
+  // Coming soon: nothing can be bought from the website until SALES_OPEN=1.
+  if (process.env.SALES_OPEN !== "1") {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    return res.status(403).json({ error: "HarperLinks isn't on sale yet. Claim your launch spot on harperlinks.com." });
+  }
   const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?";
   if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
   const billing = require("./src/billing");
@@ -596,6 +601,46 @@ app.get("/api/public/launch-offer", (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Cache-Control", "no-store");
   res.json(require("./src/launch-offer").publicStatus());
+});
+
+// Coming-soon page: claim a launch spot (first 10 get 50% off for life, the
+// next 30 get 30%). Nothing is charged. The spot is counted straight away so
+// the page's counter is honest, and the person lands in the CRM.
+app.options("/api/public/reserve", (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.status(204).end();
+});
+app.post("/api/public/reserve", async (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
+  const b = req.body || {};
+  const name = String(b.name || "").trim().slice(0, 80);
+  const email = String(b.email || "").trim().slice(0, 120);
+  const business = String(b.business || "").trim().slice(0, 80);
+  if (!name) return res.status(400).json({ error: "What's your name?" });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "That email doesn't look right." });
+  const out = await require("./src/launch-offer").reserve({ name, email, business });
+  if (!out.ok) return res.status(409).json({ error: "Every launch spot has been claimed. We'll still let you know when we open.", full: true });
+  if (!out.already) {
+    await tenant.run(tenant.MAIN, async () => {
+      const leads = store.getCol("leads");
+      const record = {
+        id: store.newId("lead"), name, phone: "", email,
+        interest: `${business ? business + " — " : ""}claimed a launch spot (${out.percent}% off for life)`,
+        source: "coming soon page", status: "new", score: 85,
+        tags: ["launch-spot", out.tier], notes: [], followUps: [], createdAt: new Date().toISOString(),
+      };
+      leads.push(record);
+      store.saveCol("leads", leads);
+      store.logActivity("lead", `${name}${business ? ` (${business})` : ""} claimed a ${out.percent}% launch spot`, record.id);
+      events.emit("lead.created", { leadId: record.id, summary: record.interest });
+      Promise.resolve().then(() => notify.sendToTeam(`Launch spot claimed: ${name}${business ? ` — ${business}` : ""}`,
+        `${name} claimed a ${out.percent}% off for life launch spot.\n\nEmail: ${email}\nBusiness: ${business || "—"}\nSpots left in this tier: ${out.spotsLeft}`)).catch(() => {});
+    });
+  }
+  res.json({ ok: true, percent: out.percent, tier: out.tier, spotsLeft: out.spotsLeft, already: !!out.already });
 });
 
 app.post("/api/public/signup", async (req, res) => {

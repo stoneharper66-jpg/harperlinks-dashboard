@@ -35,7 +35,9 @@ const COL = "launch-offer";
 function read() {
   return tenant.run(tenant.MAIN, () => {
     const d = store.getCol(COL, null);
-    return d && Array.isArray(d.claims) ? d : { claims: [], pending: [] };
+    const out = d && Array.isArray(d.claims) ? d : { claims: [], pending: [] };
+    if (!Array.isArray(out.reservations)) out.reservations = [];
+    return out;
   });
 }
 function save(d) { tenant.run(tenant.MAIN, () => store.saveCol(COL, d)); }
@@ -47,7 +49,8 @@ function live(d, at = Date.now()) {
 
 function used(d, tierId) {
   return d.claims.filter((c) => c.tier === tierId && !c.released).length +
-    d.pending.filter((p) => p.tier === tierId).length;
+    d.pending.filter((p) => p.tier === tierId).length +
+    (d.reservations || []).filter((r) => r.tier === tierId && !r.released).length;
 }
 
 /** The tier a new customer gets right now, or null once all 40 are gone. */
@@ -157,4 +160,27 @@ function releaseIfUnpaid(customerId) {
   return changed;
 }
 
-module.exports = { TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };
+/**
+ * Before sales open: the coming-soon page lets people put their name on a
+ * spot. A reservation takes a spot in whichever tier has room, exactly like a
+ * held checkout, so the counter on the page is honest. One per email.
+ * Returns { ok, tier, percent, spotsLeft, already } or { ok:false, full:true }.
+ */
+function reserve({ name, email, business }) {
+  return exclusive(async () => {
+    const key = String(email || "").trim().toLowerCase();
+    const d = live(read());
+    const had = d.reservations.find((r) => r.email === key && !r.released);
+    if (had) {
+      const t = TIERS.find((x) => x.id === had.tier);
+      return { ok: true, already: true, tier: had.tier, percent: t ? t.percent : null, spotsLeft: t ? t.slots - used(d, t.id) : 0 };
+    }
+    const c = current();
+    if (!c) return { ok: false, full: true };
+    d.reservations.push({ tier: c.tier, email: key, name: String(name || "").slice(0, 80), business: String(business || "").slice(0, 80), at: new Date().toISOString(), released: false });
+    save(d);
+    return { ok: true, tier: c.tier, percent: c.percent, spotsLeft: c.spotsLeft - 1 };
+  });
+}
+
+module.exports = { reserve, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };
