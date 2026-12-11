@@ -178,6 +178,8 @@
             field("Wants help with", (d.needs || []).length ? d.needs.map(function (n) { return '<span class="hx-tag">' + HL.esc(n) + "</span>"; }).join(" ") : "<em>Not given</em>");
             var about = field("What they do", d.description ? HL.esc(d.description) : "<em>Not given</em>"); about.classList.add("wide");
             if (d.extra) field("Anything else", HL.esc(d.extra)).classList.add("wide");
+            if (d.verifiedBy) field("Verified", d.verifiedBy === "sms" ? "By text" : "By email");
+            field("You're in email", a.acceptedEmailAt ? "Sent " + HL.esc(new Date(a.acceptedEmailAt).toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })) : "<em>Not sent yet</em>");
             more.appendChild(grid);
 
             var notes = el("div", "hx-notes");
@@ -204,6 +206,7 @@
               statuses.forEach(function (s) {
                 var b = el("button", a.status === s ? "on" : "", SLABEL[s]); b.type = "button";
                 b.addEventListener("click", function () {
+                  if (s === "approved") return openAccept(a);
                   HL.post("/api/hq/applicants/" + encodeURIComponent(a.clientNo), { status: s })
                     .then(function () { HL.toast(a.clientNo + " is now " + SLABEL[s].toLowerCase()); reload(); })
                     .catch(function (e) { HL.toast(e.message, true); });
@@ -736,6 +739,40 @@
       return HL.post("/api/accounts", { business: biz.value, name: nm.value, email: em.value, password: pw.value, plan: planSel.value })
         .then(function () { HL.toast("Account created. They can sign in now."); HL.navigate(); });
     }, "Create account");
+  }
+  /* Approving someone: preview the "You're in" email, add a personal note if
+     you like, then send it. Or approve quietly without an email. */
+  function openAccept(a) {
+    var path = "/api/hq/applicants/" + encodeURIComponent(a.clientNo);
+    var body = HL.el("div", "hx-accept");
+    var to = HL.el("div", "hx-acc-to");
+    to.innerHTML = "To <b>" + HL.esc(a.name || "") + "</b> &lt;" + HL.esc(a.email) + "&gt;" + (a.acceptedEmailAt ? ' <span class="hx-tag">Already sent once</span>' : "");
+    body.appendChild(to);
+    var note = document.createElement("textarea");
+    note.className = "hx-acc-note"; note.rows = 3; note.maxLength = 1000;
+    note.placeholder = "Add a personal note (optional), e.g. Loved hearing about the vans. Can't wait to get your team going!";
+    body.appendChild(note);
+    var frameBox = HL.el("div", "hx-acc-frame");
+    var frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", ""); frame.title = "Email preview";
+    frameBox.appendChild(frame); body.appendChild(frameBox);
+    var quiet = HL.el("button", "hx-link", "Approve without sending an email"); quiet.type = "button";
+    body.appendChild(quiet);
+    var t = 0;
+    function preview() {
+      HL.api(path + "/acceptance?note=" + encodeURIComponent(note.value)).then(function (r) { frame.srcdoc = r.html; })
+        .catch(function (e) { frame.srcdoc = "<p style='font-family:sans-serif;padding:20px'>" + HL.esc(e.message) + "</p>"; });
+    }
+    note.addEventListener("input", function () { clearTimeout(t); t = setTimeout(preview, 350); });
+    preview();
+    quiet.addEventListener("click", function () {
+      HL.post(path + "/accept", { send: false }).then(function () {
+        HL.toast(a.clientNo + " approved. No email sent."); var c = document.querySelector("#modal .btn.ghost"); if (c) c.click(); HL.navigate();
+      }).catch(function (e) { HL.toast(e.message, true); });
+    });
+    HL.modal("Approve " + a.clientNo + " · " + (a.name || a.email), body, function () {
+      return HL.post(path + "/accept", { note: note.value }).then(function () { HL.toast("Sent. " + (a.name || a.email) + " knows they're in."); HL.navigate(); });
+    }, a.acceptedEmailAt ? "Send it again" : "Send & approve");
   }
   function paintClaims(wrap, PLAN_LABEL) {
     HL.api("/api/claims/pending").then(function (r) {

@@ -1,0 +1,57 @@
+/* Emails HQ sends to people by hand. Each builder returns
+   { subject, text, html } so HQ can preview exactly what will go out. */
+const notify = require("./notify");
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* "You're in": sent when HQ approves a launch-spot applicant. Nothing to do
+   yet; it confirms their client number and launch price and says what
+   happens next. `note` is an optional personal line from Stone or Terry. */
+function acceptance({ name, clientNo, percent, business, note }) {
+  const first = String(name || "").trim().split(/\s+/)[0] || "there";
+  const biz = String(business || "").trim();
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const pct = Number(percent) || 0;
+  const msg = String(note || "").trim();
+  const steps = [
+    ["Your spot is locked in", `You're client ${clientNo}${pct ? `, with ${pct}% off for life` : ""}. Nothing to pay before launch.`],
+    ["We get your team ready", biz ? `Your AI team starts learning about ${biz} so it's ready on day one.` : "Your AI team starts learning about your business so it's ready on day one."],
+    ["Launch day", "We email you your login. You'll be one of the first in."],
+  ];
+  const stepRows = steps.map(([h, p], i) => `
+    <tr>
+      <td valign="top" style="width:30px;padding:0 12px 16px 0"><div style="width:26px;height:26px;line-height:26px;border-radius:50%;background:#2F6BFF;color:#FFFFFF;font-family:${F};font-size:13px;font-weight:700;text-align:center">${i + 1}</div></td>
+      <td valign="top" style="padding:2px 0 16px;font-family:${F};text-align:left">
+        <div style="font-size:15px;font-weight:600;color:#1D1D1F">${esc(h)}</div>
+        <div style="font-size:14px;line-height:1.5;color:#6E6E73;margin-top:2px">${esc(p)}</div>
+      </td>
+    </tr>`).join("");
+  const noteHtml = msg
+    ? `<div style="margin:6px 0 4px;padding:16px 18px;border-radius:16px;background:#F5F5F7;text-align:left;font-family:${F}">
+         <div style="font-size:15px;line-height:1.6;color:#1D1D1F;white-space:pre-line">${esc(msg)}</div>
+         <div style="font-size:13px;color:#86868B;margin-top:8px">Stone &amp; Terry, HarperLinks</div>
+       </div>`
+    : "";
+  const bodyHtml = `Your HarperLinks launch spot is confirmed.
+    <div style="margin:20px auto 22px"><span style="display:inline-block;padding:8px 16px;border-radius:999px;background:#EEF3FF;color:#2F6BFF;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;font-weight:700;letter-spacing:1px">${esc(clientNo)}</span>${pct ? `<span style="display:inline-block;margin-left:8px;padding:8px 14px;border-radius:999px;background:#E9F8EF;color:#1F8A55;font-family:${F};font-size:14px;font-weight:600">${pct}% off for life</span>` : ""}</div>
+    <div style="border-top:1px solid #EFEFF2;margin:0 0 18px"></div>
+    <div style="font-family:${F};font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#A1A1A6;text-align:left;margin-bottom:14px">What happens next</div>
+    <table role="presentation" cellspacing="0" cellpadding="0" width="100%">${stepRows}</table>
+    ${noteHtml}
+    <div style="font-size:13.5px;color:#86868B;margin-top:14px">Questions? Email us at <a href="mailto:harperlinksteam@gmail.com" style="color:#2F6BFF;text-decoration:none">harperlinksteam@gmail.com</a></div>`;
+  const html = notify.wrapHtml({ title: `You're in, ${esc(first)}.`, bodyHtml, preheader: `Your HarperLinks spot is confirmed: you're ${clientNo}.` });
+  const text = [
+    `You're in, ${first}.`, "",
+    `Your HarperLinks launch spot is confirmed. You're client ${clientNo}${pct ? `, with ${pct}% off for life` : ""}.`, "",
+    "What happens next:",
+    ...steps.map(([h, p], i) => `${i + 1}. ${h}: ${p}`), "",
+    ...(msg ? [msg, "Stone & Terry, HarperLinks", ""] : []),
+    "Questions? Email us at harperlinksteam@gmail.com", "",
+    "HarperLinks · harperlinks.com",
+  ].join("\n");
+  return { subject: `You're in: HarperLinks spot ${clientNo} confirmed`, text, html };
+}
+
+module.exports = { acceptance };

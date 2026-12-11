@@ -134,7 +134,8 @@ app.use((req, res, next) => {
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'none'",
-    "img-src 'self' data: blob:",
+    // harperlinks.com: the logo and teammates in the HQ email preview.
+    "img-src 'self' data: blob: https://harperlinks.com",
     // blob: so a video dropped into a chat can be opened on the page to take
     // stills from it; it never leaves the browser as a video.
     "media-src 'self' blob:",
@@ -1024,6 +1025,36 @@ app.post("/api/hq/applicants/:no", adminOnly, async (req, res) => {
     if (!r) return res.status(404).json({ error: "No applicant with that number." });
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: e.message }); }
+});
+// HQ: the "You're in" email for an applicant, previewed and then sent.
+function acceptanceFor(no, note) {
+  const a = require("./src/launch-offer").getApplicant(no);
+  if (!a) return null;
+  const d = a.details || {};
+  const tier = require("./src/launch-offer").TIERS.find((t) => t.id === a.tier);
+  return { a, mail: require("./src/emails").acceptance({ name: a.name, clientNo: a.clientNo, percent: tier ? tier.percent : 0, business: d.company || a.business, note }) };
+}
+app.get("/api/hq/applicants/:no/acceptance", adminOnly, (req, res) => {
+  const out = acceptanceFor(req.params.no, String(req.query.note || "").slice(0, 1000));
+  if (!out) return res.status(404).json({ error: "No applicant with that number." });
+  res.json({ to: out.a.email, subject: out.mail.subject, html: out.mail.html, sentAt: out.a.acceptedEmailAt || null });
+});
+app.post("/api/hq/applicants/:no/accept", adminOnly, async (req, res) => {
+  const LO = require("./src/launch-offer");
+  const b = req.body || {};
+  const note = String(b.note || "").trim().slice(0, 1000);
+  const out = acceptanceFor(req.params.no, note);
+  if (!out) return res.status(404).json({ error: "No applicant with that number." });
+  if (out.a.released) return res.status(400).json({ error: "They were removed from the list." });
+  if (b.send === false) {
+    await LO.updateApplicant(out.a.clientNo, { status: "approved" });
+    return res.json({ ok: true, sent: false });
+  }
+  const sent = await tenant.run(tenant.MAIN, () => notify.sendTo(out.a.email, out.mail.subject, out.mail.text, out.mail.html));
+  if (!sent.sent) return res.status(502).json({ error: "The email didn't send (" + (sent.reason || "unknown reason") + "). Nothing changed." });
+  const at = new Date().toISOString();
+  await LO.updateApplicant(out.a.clientNo, { status: "approved", acceptedEmailAt: at, note: "Sent the You're in email" + (note ? ", with a note: " + note : "") });
+  res.json({ ok: true, sent: true, at });
 });
 app.delete("/api/hq/applicants/:no", adminOnly, async (req, res) => {
   const ok = await require("./src/launch-offer").removeApplicant(req.params.no);

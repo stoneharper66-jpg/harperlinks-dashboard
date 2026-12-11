@@ -97,3 +97,12 @@ html.dark .hx{--c:#161616;--line:#2A2A2A;--soft:#1F1F1F;--ink:#EDEDED;--dim:#A1A
 .hx-tags{flex-wrap:nowrap;overflow:hidden}
 .hx-row>*{min-width:0}
 .hx-row .hx-tags{justify-content:flex-start}
+/* Approve → "You're in" email preview */
+.hx-accept{display:flex;flex-direction:column;gap:12px;width:100%;box-sizing:border-box}
+#modal:has(.hx-accept){width:min(620px,calc(100vw - 32px))!important;max-width:none!important}
+.hx-acc-to{font-size:13.5px;color:var(--muted)}.hx-acc-to b{color:var(--text)}
+.hx-acc-note{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid var(--border);background:var(--field-bg);color:var(--text);padding:10px 12px;font:inherit;font-size:14px;resize:vertical}
+.hx-acc-note:focus{outline:none;border-color:#2F6BFF;box-shadow:0 0 0 3px rgba(47,107,255,.12)}
+.hx-acc-frame{height:min(56vh,560px);border-radius:14px;overflow:hidden;border:1px solid var(--border);background:#F5F5F7}
+.hx-acc-frame iframe{width:100%;height:100%;border:0;display:block}
+.hx-link{align-self:flex-start;border:0;background:none;padding:0;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}

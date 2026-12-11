@@ -244,7 +244,11 @@ function applicants() {
 }
 
 /* HQ: move an applicant along, or leave a note. */
-function updateApplicant(no, { status, note } = {}) {
+function getApplicant(no) {
+  return read().reservations.find((x) => x.clientNo === no) || null;
+}
+
+function updateApplicant(no, { status, note, acceptedEmailAt } = {}) {
   return exclusive(async () => {
     const d = read();
     const r = d.reservations.find((x) => x.clientNo === no);
@@ -253,6 +257,7 @@ function updateApplicant(no, { status, note } = {}) {
       if (!STATUSES.includes(status)) throw new Error("Status must be one of: " + STATUSES.join(", ") + ".");
       r.status = status; r.statusAt = new Date().toISOString();
     }
+    if (acceptedEmailAt) r.acceptedEmailAt = acceptedEmailAt;
     if (note) r.notes = (r.notes || []).concat([{ at: new Date().toISOString(), text: String(note).trim().slice(0, 1000) }]);
     save(d);
     return r;
@@ -290,4 +295,5 @@ function addDetails(token, details) {
   return r;
 }
 
-module.exports = { reserve, addDetails, applicants, updateApplicant, removeApplicant, NEEDS, STATUSES, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };
+module.exports = {
+  getApplicant, reserve, addDetails, applicants, updateApplicant, removeApplicant, NEEDS, STATUSES, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };
