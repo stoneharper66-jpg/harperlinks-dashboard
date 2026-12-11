@@ -340,3 +340,26 @@ html.dark .ga-t{fill:#9A9A9A}html.dark .ga-t.hot{fill:#8FB0F5}html.dark .ga-arro
 .mc-kind{opacity:.7}
 .mc-dl{color:#5B8DEF;text-decoration:none;font-weight:600}
 @media (max-width:700px){.studio-make{grid-template-columns:1fr}}
+
+/* Content fades in as each card fills, so nothing pops in */
+@keyframes h3in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.h3-panel:not(.sk)>*,.h3-fade{animation:h3in .28s cubic-bezier(.2,.7,.2,1) both}
+@media (prefers-reduced-motion:reduce){.h3-panel:not(.sk)>*,.h3-fade{animation:none}}
+
+/* On narrow screens the overview cards stack, so the row grows to fit them
+   instead of squeezing three cards into one desktop-height row. */
+@media (max-width:900px){
+  .h3-ov{height:auto!important;flex:none!important}
+  .h3-small{min-height:120px}
+}
+
+/* Recent activity: what kind of work each row is, in its teammate's colour */
+.h3-act{display:flex;align-items:center;gap:10px}
+.h3-act .act-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h3-act em{flex:none}
+.act-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--k)}
+.act-tag{flex:none;font-size:11.5px;font-weight:500;padding:2px 8px;border-radius:99px;
+  color:var(--k);background:color-mix(in srgb,var(--k) 12%,transparent)}
+.act-face{flex:none;width:22px;height:22px;display:grid;place-items:center}
+.act-face .act-ch{width:22px;height:22px;display:block}
+.h3-act .act-face{flex:none}

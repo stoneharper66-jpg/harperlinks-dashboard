@@ -66,8 +66,39 @@
     return (HL.niche.stages && HL.niche.stages[id]) || (id.charAt(0).toUpperCase() + id.slice(1));
   };
 
+  // Reads (GETs) ride out a deploy or a blip: a dropped connection, a
+  // 502/503/504 from the host while the new version starts, or a request
+  // that hangs for 15s all retry quietly (about 30s in total) instead of
+  // leaving a page stuck on its placeholder. Writes never retry by
+  // themselves: sending a post twice could do the thing twice.
+  function fetchSteady(path, opts) {
+    var isRead = !opts || !opts.method || String(opts.method).toUpperCase() === "GET";
+    if (!isRead) return fetch(path, opts);
+    var waits = [600, 1500, 3000, 5000, 8000];
+    function attempt(n) {
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+      var o = Object.assign({}, opts || {}, ctrl ? { signal: ctrl.signal } : {});
+      return fetch(path, o).then(function (r) {
+        clearTimeout(timer);
+        // Only the host's own error pages: the app sometimes answers 503 in
+        // JSON on purpose ("not switched on"), and that's a real answer.
+        var fromHost = !/json/i.test(r.headers.get("content-type") || "");
+        if ((r.status === 502 || r.status === 503 || r.status === 504) && fromHost && n < waits.length) {
+          return new Promise(function (ok) { setTimeout(ok, waits[n]); }).then(function () { return attempt(n + 1); });
+        }
+        return r;
+      }, function (e) {
+        clearTimeout(timer);
+        if (n >= waits.length) throw e;
+        return new Promise(function (ok) { setTimeout(ok, waits[n]); }).then(function () { return attempt(n + 1); });
+      });
+    }
+    return attempt(0);
+  }
+
   HL.api = function (path, opts) {
-    return fetch(path, opts).then(function (r) {
+    return fetchSteady(path, opts).then(function (r) {
       return r.json().then(function (d) {
         // session expired or signed out elsewhere → back to the door
         if (r.status === 401 && d.authRequired) { location.href = "/login.html"; throw new Error("Please sign in."); }

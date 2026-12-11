@@ -259,3 +259,15 @@ html.dark .cr-pl-time{color:#8E8E93}
 .cr-cnt-k{font-size:14px;font-weight:500}
 html.dark .cr-mpic.v i{background:#F5F5F7}
 html.dark .cr-mpic em,html.dark .cr-mpic u,html.dark .cr-cnt-k{color:#A1A1A6}
+
+/* Post starters: say what each makes, then what to add */
+.cr-chips-l{margin:12px 0 6px;font-size:12.5px;color:var(--dim,#8E8E93)}
+.cr-need{margin:6px 2px 0;font-size:13px;color:var(--accent,#2F6BFF)}
+.cr-need:empty{display:none}
+.cr-chip.on{background:color-mix(in srgb,var(--accent,#2F6BFF) 14%,transparent);color:var(--accent,#2F6BFF)}
+.cr-chips-l+.cr-chips{margin-top:0}
+/* the brand blue (--accent is ink in this theme) */
+.cr-need{color:#2F6BFF}
+html .cr-chips .cr-chip.on{background:rgba(47,107,255,.12)!important;color:#2F6BFF!important}
+html.dark .cr-chips .cr-chip.on{background:rgba(94,140,255,.18)!important;color:#8FB0FF!important}
+html.dark .cr-need{color:#8FB0FF}

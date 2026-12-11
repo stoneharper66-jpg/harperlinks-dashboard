@@ -57,15 +57,21 @@
     // Layout: a team bar across the top (everyone, with a status light),
     // then the conversation with whoever is picked, and beside it one
     // "Waiting on you" stack that gathers every teammate's asks.
-    var root = HL.el("section", "tw tw2");
-    var bar = HL.el("div", "tw-bar");
-    var body = HL.el("div", "tw-body");
+    // Laid out like Messages: conversations down the left, the chat on the
+    // right. What's waiting on you lives in that teammate's own chat, and
+    // their row carries a blue count, so nothing needs a separate panel.
+    var root = HL.el("section", "tw tw3");
+    var side = HL.el("aside", "tw-list");
+    var find = HL.el("input", "tw-find");
+    find.type = "search"; find.placeholder = "Search";
+    side.appendChild(find);
+    var bar = HL.el("div", "tw-rows");
+    side.appendChild(bar);
     var right = HL.el("div", "tw-main");
-    var queue = HL.el("aside", "tw-queue");
-    body.appendChild(right);
-    body.appendChild(queue);
-    root.appendChild(bar);
-    root.appendChild(body);
+    var queue = HL.el("div");                 // kept so older calls stay harmless
+    root.appendChild(side);
+    root.appendChild(right);
+    find.addEventListener("input", function () { drawSide(); });
     var search = { value: "" }, tiles = bar, list = bar;
 
     var stats = null, activity = [], chats = null, picked = null, unread = {};
@@ -74,7 +80,10 @@
       var a = activity.filter(function (x) { return String(x.message).indexOf(e.name) === 0; })[0];
       if (!a) return e.description;
       if (/\) activated$/.test(a.message)) return "Switched on and ready";
-      return a.message.replace(new RegExp("^" + e.name + "( \\([^)]*\\))? "), "");
+      var mode = a.message.match(/operating mode set to (\w+)/);
+      if (mode) return "Now working " + ({ supervised: "with your OK on everything", assisted: "with your OK on big things", autonomous: "on their own" }[mode[1]] || mode[1]);
+      var line = a.message.replace(new RegExp("^" + e.name + "( \\([^)]*\\))? "), "");
+      return line.charAt(0).toUpperCase() + line.slice(1);
     }
 
     // Who goes first: anyone with something waiting, then whoever is on.
@@ -83,21 +92,42 @@
       return (cardsFor(e, stats, chats).filter(function (c) { return c.alt !== null || c.go.href; }).length ? 0 : 2) - (e.enabled ? 1 : 0);
     }
 
+    function lastAt(e) {
+      var a = activity.filter(function (x) { return String(x.message).indexOf(e.name) === 0; })[0];
+      return a ? a.at : null;
+    }
+    function shortWhen(iso) {
+      if (!iso) return "";
+      var d = new Date(iso), now = new Date();
+      if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      if (now - d < 6 * 864e5) return d.toLocaleDateString([], { weekday: "long" });
+      return d.toLocaleDateString([], { day: "numeric", month: "numeric", year: "numeric" });
+    }
+    function waiting(e) {
+      return cardsFor(e, stats, chats).length + (unread[e.id] || 0);
+    }
+
     function drawSide() {
       bar.innerHTML = "";
-      emps.slice().sort(function (a, b) { return weight(a) - weight(b); }).forEach(function (e) {
-        var b = HL.el("button", "tw-mate" + (picked && picked.id === e.id ? " on" : "") + (e.enabled ? "" : " off"));
+      var q = (find.value || "").trim().toLowerCase();
+      emps.slice().sort(function (a, b) { return weight(a) - weight(b); }).filter(function (e) {
+        return !q || (e.name + " " + (e.role || "")).toLowerCase().indexOf(q) >= 0;
+      }).forEach(function (e) {
+        var b = HL.el("button", "tw-row" + (picked && picked.id === e.id ? " on" : "") + (e.enabled ? "" : " off"));
         b.type = "button";
         b.appendChild(face(e.id));
-        var t = HL.el("span", "tw-mt");
-        t.appendChild(HL.el("b", null, e.name));
-        t.appendChild(HL.el("span", null, e.enabled ? (e.onDuty !== false ? "On duty" : "Off shift") : "Switched off"));
+        var t = HL.el("span", "tw-rt");
+        var top = HL.el("span", "tw-rtop");
+        top.appendChild(HL.el("b", null, e.name));
+        top.appendChild(HL.el("time", null, shortWhen(lastAt(e))));
+        t.appendChild(top);
+        t.appendChild(HL.el("span", "tw-prev", e.enabled ? lastLine(e) : "Switched off"));
         b.appendChild(t);
-        if (unread[e.id]) b.appendChild(HL.el("span", "tw-new", String(unread[e.id])));
+        var n = waiting(e);
+        if (n) b.appendChild(HL.el("span", "tw-new", String(n)));
         b.addEventListener("click", function () { pick(e); });
         bar.appendChild(b);
       });
-      drawQueue();
     }
 
     function drawQueue() {
@@ -158,7 +188,7 @@
 
     // right: header, thread, composer
     var head = HL.el("div", "tw-head");
-    var who = HL.el("span", "tw-who");
+    var who = HL.el("span", "tw-who tw-who-c");
     var settings = HL.el("button", "tw-ghost", "Settings");
     settings.type = "button";
     head.appendChild(who);
@@ -169,7 +199,7 @@
     twStrip.hidden = true;
     var input = HL.el("input");
     input.type = "text";
-    input.placeholder = "Message, or drop something in…";
+    input.placeholder = "Message…";
     var send = HL.el("button", "tw-send");
     send.type = "submit";
     send.setAttribute("aria-label", "Send");
@@ -259,12 +289,16 @@
         items = items.concat(((h && h.transcript) || []).slice(-12));
         items.sort(function (a, b) { return new Date(a.at || 0) - new Date(b.at || 0); });
         if (!items.length) bubble("bot", "Hi, I'm " + e.name + ". " + e.description);
-        var prev = 0;
+        var prev = 0, last = "";
+        // the activity log repeats itself; keep only the latest of each line
+        var seen = {};
+        items = items.reverse().filter(function (m) { var k = m.role + m.text; if (m.role === "user" || !seen[k]) { seen[k] = 1; return true; } return false; }).reverse();
         items.forEach(function (m) {
           var t = new Date(m.at || 0).getTime();
           bubble(m.role, m.text, m.at && t - prev > 30 * 60000 ? m.at : null);
           prev = t;
         });
+        cardsFor(e, stats, chats).forEach(card);
         thread.scrollTop = thread.scrollHeight;
         if (ask) talk(ask);
       });

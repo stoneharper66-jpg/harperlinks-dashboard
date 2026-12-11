@@ -373,7 +373,10 @@
     col.appendChild(top);
     root.appendChild(col);
 
-    return HL.api("/api/profile").then(function (profile) {
+    // Draw the whole page now, placeholders shaped like the real cards, and
+    // fill it in as each answer arrives. Waiting on the profile first meant
+    // one plain grey box, then everything jumping in at once.
+    (function () {
       var now = new Date();
       var head = HL.el("div", "h3-head");
       var h1 = HL.el("h1", "h3-date", now.toLocaleDateString("en-AU", { weekday: "long" }) + ", ");
@@ -382,7 +385,14 @@
       top.appendChild(head);
 
       // Your overview
-      top.appendChild(strSection("Your overview", profile.configured && profile.name ? profile.name : null));
+      var ovSec = strSection("Your overview", null);
+      top.appendChild(ovSec);
+      HL.api("/api/profile").then(function (profile) {
+        if (profile && profile.configured && profile.name) {
+          var n = HL.el("span", "h3-fade", profile.name);
+          ovSec.appendChild(n);
+        }
+      }).catch(function () { /* the name is a nicety */ });
       var ov = HL.el("div", "h3-ov");
       var main = HL.el("section", "h3-panel h3-main sk");
       var side = HL.el("div", "h3-side");
@@ -416,9 +426,8 @@
       });
       HL.api("/api/activity").then(function (a) { strRecent(recent, a); })
         .catch(function () { recent.remove(); });
-
-      return root;
-    });
+    })();
+    return root;
   }
 
   function strSection(title, note) {
@@ -582,11 +591,41 @@
     groups.forEach(function (g) { slot.appendChild(strActRow(g)); });
   }
 
+  /* Which kind of work each activity is, so the list scans at a glance.
+     Each kind belongs to the teammate who does it, in their own colour. */
+  var ACT_KIND = {
+    customers: { label: "Customers", who: "Flynn", shape: "flame", color: "#F59E0B", types: ["lead", "message", "sms", "whatsapp"] },
+    calls: { label: "Calls", who: "Harper", shape: "bean", color: "#3E7BEA", types: ["call"] },
+    bookings: { label: "Bookings", who: "Harper", shape: "bean", color: "#3E7BEA", types: ["appointment", "calendar", "cancelled"] },
+    social: { label: "Social", who: "Sage", shape: "sprout", color: "#22C55E", types: ["content", "created", "scheduled", "published", "media", "video", "updated", "deleted", "failed"] },
+    website: { label: "Website", who: "Indi", shape: "star", color: "#E84393", types: ["website", "wordpress", "ingested", "knowledge"] },
+    automations: { label: "Automations", who: "Darcy", shape: "gem", color: "#8B5CF6", types: ["automation", "paused"] },
+    setup: { label: "Setup", who: "", shape: "", color: "#8E8E93", types: [] },
+  };
+  function actKind(type) {
+    for (var k in ACT_KIND) if (ACT_KIND[k].types.indexOf(type) >= 0) return ACT_KIND[k];
+    return ACT_KIND.setup;
+  }
+  // Three looks to choose from; ?act=dot | tag | face on the URL hash picks one.
+  function actStyle() {
+    var m = location.hash.match(/act=(dot|tag|face)/);
+    return (m && m[1]) || HL.actStyle || "dot";
+  }
   function strActRow(g) {
-    var r = HL.el("div", "h3-row h3-act");
-    r.appendChild(HL.el("span", null, runLabel(g)
+    var k = actKind(g.type), look = actStyle();
+    var r = HL.el("div", "h3-row h3-act look-" + look);
+    r.style.setProperty("--k", k.color);
+    if (look === "dot") r.appendChild(HL.el("i", "act-dot"));
+    if (look === "face") {
+      var f = HL.el("span", "act-face");
+      if (k.shape && window.HLChars) f.innerHTML = HLChars.svg(k.shape, k.color, "act-ch");
+      else f.appendChild(HL.el("i", "act-dot"));
+      r.appendChild(f);
+    }
+    r.appendChild(HL.el("span", "act-txt", runLabel(g)
       .replace(/^(\w+) \([^)]*\) activated$/, "$1 switched on")
       .replace(/^(\w+) \([^)]*\) paused$/, "$1 paused")));
+    if (look === "tag") r.appendChild(HL.el("b", "act-tag", k.label));
     r.appendChild(HL.el("em", null, agoLabel(g.at)));
     return r;
   }

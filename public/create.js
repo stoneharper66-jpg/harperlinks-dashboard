@@ -31,11 +31,15 @@
     { id: "square", label: "Square", sub: "1:1" },
     { id: "wide", label: "Wide", sub: "16:9" },
   ];
+  // Each starter says plainly what kind of post it makes, starts the brief,
+  // and tells the owner exactly what to add. The old chips ("Our weekend
+  // special") pasted their own words in, which made vague posts about nothing.
   var IDEAS = [
-    "Our weekend special",
-    "Meet the team",
-    "A quick tip for customers",
-    "Why people choose us",
+    { label: "Promote a deal", text: "A post promoting our deal: ", need: "Add what the deal is, the price or discount, and when it ends." },
+    { label: "Share a customer review", text: "A post sharing a happy customer's review: ", need: "Paste the review, or describe the job you did for them." },
+    { label: "Give a helpful tip", text: "A post with a helpful tip for our customers about ", need: "Name the topic, like keeping your car running in summer." },
+    { label: "Introduce the team", text: "A post introducing our team member ", need: "Add their name, their role and one thing customers would like about them." },
+    { label: "Announce something new", text: "A post announcing ", need: "Say what's new and why customers will care." },
   ];
   var KEY = "hl-create";
 
@@ -659,14 +663,28 @@
       ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) mk.click(); });
       card.appendChild(ta);
 
+      var need = el("p", "cr-need");
       var chips = el("div", "cr-chips");
+      card.appendChild(el("p", "cr-chips-l", "Not sure? Start with one of these:"));
       IDEAS.forEach(function (t) {
-        var c = el("button", "cr-chip", t);
+        var c = el("button", "cr-chip", t.label);
         c.type = "button";
-        c.addEventListener("click", function () { ta.value = st.idea = t; mk.disabled = false; ta.focus(); });
+        c.addEventListener("click", function () {
+          ta.value = st.idea = t.text;
+          need.textContent = t.need;
+          Array.prototype.forEach.call(chips.children, function (x) { x.classList.toggle("on", x === c); });
+          mk.disabled = true;               // they still need to fill in the details
+          ta.focus();
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+        });
         chips.appendChild(c);
       });
       card.appendChild(chips);
+      card.insertBefore(need, chips.previousSibling);
+      ta.addEventListener("input", function () {
+        var t = IDEAS.filter(function (x) { return ta.value.indexOf(x.text) === 0; })[0];
+        mk.disabled = ta.value.trim().length < 3 || (t && ta.value.trim().length <= t.text.trim().length + 2);
+      });
 
       var row = el("div", "cr-row");
       var fmts = el("div", "cr-pills");
