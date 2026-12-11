@@ -65,7 +65,8 @@
   }
 
   /* ---------- the page ---------- */
-  HL.pages.call = {
+  // Off the menu; #/call goes Home instead of a dead page.
+  if (false) HL.pages.call = {
     title: "Group call",
     render: function () {
       return HL.api("/api/employees").then(function (emps) {

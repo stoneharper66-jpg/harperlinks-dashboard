@@ -361,11 +361,11 @@
   /* ---- Home (Dec 10, Stripe layout) ----
      Stone's brief: plain colours that match the sidebar, laid out like
      Stripe's home, and never a made-up number. Top to bottom: the date, the
-     ask box, "Your overview" (a 30-day chart of new customers beside Needs
-     you and Recent activity), then "Performance" (three 30-day charts).
+     "Your overview" (a 30-day chart of new customers beside Needs you and
+     Recent activity), then "Performance" (six 30-day charts). No ask box:
+     the floating robot is where you talk to the team.
      Every figure comes from /api/stats or /api/activity; with nothing to
-     show, a panel says so instead of drawing something. Sending a message
-     collapses the page to the conversation. */
+     show, a panel says so instead of drawing something. */
   function renderHome3() {
     var root = HL.el("div", "dash2 home3");
     var col = HL.el("div", "h3-col");
@@ -400,23 +400,10 @@
       perfHead.appendChild(tools);
       top.appendChild(perfHead);
       var perf = HL.el("div", "h3-perf");
-      for (var i = 0; i < 3; i++) perf.appendChild(HL.el("section", "h3-panel h3-metric sk"));
+      for (var i = 0; i < 6; i++) perf.appendChild(HL.el("section", "h3-panel h3-metric sk"));
       top.appendChild(perf);
 
-      // the ask box lives at the bottom
-      var chat = HL.buildChat({
-        bare: true, greet: null,
-        placeholder: "Ask your AI team anything or give them a job…",
-        placeholders: profile.configured
-          ? ["Ask your AI team anything or give them a job…", "Show me customers I haven't contacted…",
-             "Book Jane in for Tuesday 2pm…", "Write this week's posts…"]
-          : ["Paste your website, or just ask…", "Write me 5 posts for next week…"],
-        onFirstSend: function () { root.classList.add("engaged"); },
-      });
-      var box = HL.el("div", "d2-chat h3-chat");
-      box.appendChild(chat);
-      box.appendChild(chat.querySelector(".pbar"));
-      col.appendChild(box);
+      // No ask box on Home: the floating robot is where you talk to the team.
 
       HL.api("/api/stats?days=30").then(function (st) {
         strMain(main, st);
@@ -730,6 +717,8 @@
     published: { name: "Posts published", series: "published", go: "#/social" },
     automations: { name: "Automations run", series: "automations", go: "#/automations" },
     leads: { name: "New customers", series: "leads", go: "#/crm" },
+    tasks: { name: "Jobs done", series: "tasks", go: "#/overview" },
+    media: { name: "Pictures & videos made", series: "media", go: "#/social" },
     scheduled: { name: "Posts scheduled", series: "scheduled", go: "#/social" },
     won: { name: "Customers won", total: function (t) { return t.won || 0; }, note: "All time", go: "#/crm" },
     conversion: { name: "Conversion rate", total: function (t) { return t.conversion != null ? t.conversion + "%" : null; }, note: "Customers won out of all", go: "#/crm" },
@@ -737,7 +726,9 @@
     calls: { name: "Calls handled", total: function (t) { return t.callsHandled || 0; }, note: "All time", go: "#/inbox" },
     team: { name: "Active teammates", total: function (t) { return t.activeEmployees || 0; }, note: "Switched on now", go: "#/team" },
   };
-  var STR_DEFAULT = ["appointments", "published", "automations"];
+  // Six charts by default, every one counted from real records (/api/stats).
+  var STR_DEFAULT = ["appointments", "published", "automations", "scheduled", "media", "tasks"];
+  var STR_OLD_DEFAULT = ["appointments", "published", "automations"];
 
   function strKey() {
     return "hl.home.widgets." + ((HL.user && (HL.user.id || HL.user.email)) || "me");
@@ -745,6 +736,8 @@
   function strLoad() {
     try {
       var v = JSON.parse(localStorage.getItem(strKey()) || "null");
+      // a layout saved before the three new charts existed gets them too
+      if (Array.isArray(v) && v.join() === STR_OLD_DEFAULT.join()) return STR_DEFAULT.slice();
       if (Array.isArray(v)) return v.filter(function (k) { return STR_WIDGETS[k]; });
     } catch (e) { /* fall through */ }
     return STR_DEFAULT.slice();
@@ -7598,14 +7591,14 @@
      them (Stone's rule: never a square behind an icon). */
   HL.BRAND_ICONS = {
     pinterest: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#E60023\" d=\"M12 2C6.477 2 2 6.477 2 12c0 4.237 2.636 7.855 6.356 9.312-.088-.791-.167-2.005.035-2.869.182-.78 1.176-4.971 1.176-4.971s-.3-.601-.3-1.489c0-1.395.809-2.436 1.816-2.436.856 0 1.27.643 1.27 1.414 0 .861-.549 2.149-.832 3.342-.236.999.501 1.814 1.486 1.814 1.783 0 3.154-1.88 3.154-4.594 0-2.402-1.726-4.082-4.19-4.082-2.855 0-4.53 2.141-4.53 4.354 0 .862.332 1.787.746 2.29a.3.3 0 0 1 .07.287c-.076.317-.246.999-.279 1.139-.044.183-.145.222-.335.134-1.25-.582-2.03-2.408-2.03-3.876 0-3.156 2.293-6.054 6.612-6.054 3.47 0 6.167 2.473 6.167 5.777 0 3.448-2.174 6.222-5.192 6.222-1.013 0-1.967-.527-2.293-1.149l-.624 2.379c-.226.868-.835 1.956-1.243 2.62A10 10 0 0 0 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2\"/></svg>",
-    threads: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#F2F2F2\" d=\"M17.1 11.4q-.14-.07-.29-.13c-.17-3.12-1.87-4.9-4.73-4.92h-.04c-1.71 0-3.13.73-4.01 2.06l1.57 1.08c.65-.99 1.68-1.2 2.44-1.2h.03c.94.01 1.65.28 2.11.81.33.38.56.91.67 1.58a12 12 0 0 0-2.65-.13c-2.67.15-4.39 1.71-4.27 3.87.06 1.1.61 2.04 1.54 2.65.79.52 1.8.77 2.86.71 1.4-.08 2.49-.61 3.26-1.59.58-.74.95-1.7 1.11-2.91.67.4 1.16.93 1.44 1.57.47 1.08.49 2.86-.96 4.31-1.27 1.27-2.8 1.82-5.11 1.84-2.56-.02-4.5-.84-5.76-2.44C5.14 16.96 4.53 14.87 4.5 12c.03-2.87.64-4.96 1.81-6.46C7.57 3.94 9.51 3.12 12.07 3.1c2.58.02 4.55.84 5.86 2.45.64.79 1.13 1.78 1.45 2.94l1.84-.49c-.39-1.42-1-2.65-1.84-3.67C17.71 2.27 15.24 1.19 12.08 1.17h-.01C8.91 1.19 6.47 2.28 4.82 4.41 3.35 6.3 2.59 8.93 2.56 12v.01c.03 3.06.79 5.69 2.26 7.58 1.65 2.13 4.09 3.22 7.25 3.24h.01c2.81-.02 4.79-.76 6.42-2.39 2.13-2.13 2.07-4.8 1.37-6.44-.5-1.18-1.46-2.13-2.77-2.6m-4.9 4.63c-1.17.07-2.39-.46-2.45-1.56-.04-.82.58-1.73 2.52-1.84q.33-.02.66-.02c.7 0 1.36.07 1.95.2-.22 2.76-1.52 3.16-2.68 3.22\"/></svg>",
+    threads: "<svg class=\"tt-logo\" viewBox=\"-1 -1 26 26\"><path fill=\"#161823\" d=\"M17.1 11.4q-.14-.07-.29-.13c-.17-3.12-1.87-4.9-4.73-4.92h-.04c-1.71 0-3.13.73-4.01 2.06l1.57 1.08c.65-.99 1.68-1.2 2.44-1.2h.03c.94.01 1.65.28 2.11.81.33.38.56.91.67 1.58a12 12 0 0 0-2.65-.13c-2.67.15-4.39 1.71-4.27 3.87.06 1.1.61 2.04 1.54 2.65.79.52 1.8.77 2.86.71 1.4-.08 2.49-.61 3.26-1.59.58-.74.95-1.7 1.11-2.91.67.4 1.16.93 1.44 1.57.47 1.08.49 2.86-.96 4.31-1.27 1.27-2.8 1.82-5.11 1.84-2.56-.02-4.5-.84-5.76-2.44C5.14 16.96 4.53 14.87 4.5 12c.03-2.87.64-4.96 1.81-6.46C7.57 3.94 9.51 3.12 12.07 3.1c2.58.02 4.55.84 5.86 2.45.64.79 1.13 1.78 1.45 2.94l1.84-.49c-.39-1.42-1-2.65-1.84-3.67C17.71 2.27 15.24 1.19 12.08 1.17h-.01C8.91 1.19 6.47 2.28 4.82 4.41 3.35 6.3 2.59 8.93 2.56 12v.01c.03 3.06.79 5.69 2.26 7.58 1.65 2.13 4.09 3.22 7.25 3.24h.01c2.81-.02 4.79-.76 6.42-2.39 2.13-2.13 2.07-4.8 1.37-6.44-.5-1.18-1.46-2.13-2.77-2.6m-4.9 4.63c-1.17.07-2.39-.46-2.45-1.56-.04-.82.58-1.73 2.52-1.84q.33-.02.66-.02c.7 0 1.36.07 1.95.2-.22 2.76-1.52 3.16-2.68 3.22\"/></svg>",
     google: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#4285F4\" d=\"M21.6 12.23c0-.68-.06-1.33-.18-1.96H12v3.71h5.38a4.6 4.6 0 0 1-1.99 3.02v2.5h3.22c1.89-1.73 2.99-4.29 2.99-7.27\"/><path fill=\"#4285F4\" d=\"M12 22c2.7 0 4.96-.9 6.61-2.43l-3.22-2.5c-.9.6-2.04.95-3.39.95-2.6 0-4.81-1.76-5.6-4.12H3.07v2.58A10 10 0 0 0 12 22\"/><path fill=\"#4285F4\" d=\"M6.4 13.9a6 6 0 0 1 0-3.8V7.52H3.07a10 10 0 0 0 0 8.96z\"/><path fill=\"#4285F4\" d=\"M12 5.98c1.47 0 2.79.51 3.83 1.5l2.86-2.86C16.95 2.99 14.7 2 12 2a10 10 0 0 0-8.93 5.52L6.4 10.1c.79-2.36 3-4.12 5.6-4.12\"/></svg>",
     email: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#C9CED6\" d=\"M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5v.37l-8 4.6-8-4.6zm0 2.68V16.5A1.5 1.5 0 0 0 5.5 18h13a1.5 1.5 0 0 0 1.5-1.5v-6.32l-7.5 4.31a1 1 0 0 1-1 0z\"/></svg>",
-    twitter: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#F2F2F2\" d=\"M13.9 10.6 20.4 3h-1.5l-5.6 6.6L8.8 3H3.6l6.8 9.9L3.6 21h1.5l5.9-6.9 4.7 6.9h5.2zM11.8 13l-.7-1-5.5-7.9h2.4l4.4 6.3.7 1 5.7 8.2h-2.4z\"/></svg>",
+    twitter: "<svg class=\"tt-logo\" viewBox=\"-1 -1 26 26\"><path fill=\"#161823\" d=\"M13.9 10.6 20.4 3h-1.5l-5.6 6.6L8.8 3H3.6l6.8 9.9L3.6 21h1.5l5.9-6.9 4.7 6.9h5.2zM11.8 13l-.7-1-5.5-7.9h2.4l4.4 6.3.7 1 5.7 8.2h-2.4z\"/></svg>",
     anthropic: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#D97757\" d=\"M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z\"/></svg>",
     instagram: "<svg viewBox=\"-1 -1 26 26\"><defs><radialGradient id=\"hl-ig\" cx=\"30%\" cy=\"107%\" r=\"150%\"><stop offset=\"0\" stop-color=\"#FDF497\"/><stop offset=\".05\" stop-color=\"#FDF497\"/><stop offset=\".45\" stop-color=\"#FD5949\"/><stop offset=\".6\" stop-color=\"#D6249F\"/><stop offset=\".9\" stop-color=\"#285AEB\"/></radialGradient></defs><path fill=\"url(#hl-ig)\" d=\"M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077\"/></svg>",
     facebook: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#1877F2\" d=\"M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z\"/></svg>",
-    tiktok: "<svg style=\"filter:drop-shadow(-1px -1px 0 #25F4EE) drop-shadow(1px 1px 0 #FE2C55)\" viewBox=\"-1 -1 26 26\"><path fill=\"#F2F2F2\" d=\"M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z\"/></svg>",
+    tiktok: "<svg class=\"tt-logo\" style=\"filter:drop-shadow(-1px -1px 0 #25F4EE) drop-shadow(1px 1px 0 #FE2C55)\" viewBox=\"-1 -1 26 26\"><path fill=\"#161823\" d=\"M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z\"/></svg>",
     linkedin: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#0A66C2\" d=\"M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z\"/></svg>",
     youtube: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#FF0000\" d=\"M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z\"/></svg>",
     gcal: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#4285F4\" d=\"M18.316 5.684H24v12.632h-5.684V5.684zM5.684 24h12.632v-5.684H5.684V24zM18.316 5.684V0H1.895A1.894 1.894 0 0 0 0 1.895v16.421h5.684V5.684h12.632zm-7.207 6.25v-.065c.272-.144.5-.349.687-.617s.279-.595.279-.982c0-.379-.099-.72-.3-1.025a2.05 2.05 0 0 0-.832-.714 2.703 2.703 0 0 0-1.197-.257c-.6 0-1.094.156-1.481.467-.386.311-.65.671-.793 1.078l1.085.452c.086-.249.224-.461.413-.633.189-.172.445-.257.767-.257.33 0 .602.088.816.264a.86.86 0 0 1 .322.703c0 .33-.12.589-.36.778-.24.19-.535.284-.886.284h-.567v1.085h.633c.407 0 .748.109 1.02.327.272.218.407.499.407.843 0 .336-.129.614-.387.832s-.565.327-.924.327c-.351 0-.651-.103-.897-.311-.248-.208-.422-.502-.521-.881l-1.096.452c.178.616.505 1.082.977 1.401.472.319.984.478 1.538.477a2.84 2.84 0 0 0 1.293-.291c.382-.193.684-.458.902-.794.218-.336.327-.72.327-1.149 0-.429-.115-.797-.344-1.105a2.067 2.067 0 0 0-.881-.689zm2.093-1.931l.602.913L15 10.045v5.744h1.187V8.446h-.827l-2.158 1.557zM22.105 0h-3.289v5.184H24V1.895A1.894 1.894 0 0 0 22.105 0zm-3.289 23.5l4.684-4.684h-4.684V23.5zM0 22.105C0 23.152.848 24 1.895 24h3.289v-5.184H0v3.289z\"/></svg>",
@@ -7615,9 +7608,93 @@
     whatsapp: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#25D366\" d=\"M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z\"/></svg>",
     shopify: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#95BF47\" d=\"M15.337 23.979l7.216-1.561s-2.604-17.613-2.625-17.73c-.018-.116-.114-.192-.211-.192s-1.929-.136-1.929-.136-1.275-1.274-1.439-1.411c-.045-.037-.075-.057-.121-.074l-.914 21.104h.023zM11.71 11.305s-.81-.424-1.774-.424c-1.447 0-1.504.906-1.504 1.141 0 1.232 3.24 1.715 3.24 4.629 0 2.295-1.44 3.76-3.406 3.76-2.354 0-3.54-1.465-3.54-1.465l.646-2.086s1.245 1.066 2.28 1.066c.675 0 .975-.545.975-.932 0-1.619-2.654-1.694-2.654-4.359-.034-2.237 1.571-4.416 4.827-4.416 1.257 0 1.875.361 1.875.361l-.945 2.715-.02.01zM11.17.83c.136 0 .271.038.405.135-.984.465-2.064 1.639-2.508 3.992-.656.213-1.293.405-1.889.578C7.697 3.75 8.951.84 11.17.84V.83zm1.235 2.949v.135c-.754.232-1.583.484-2.394.736.466-1.777 1.333-2.645 2.085-2.971.193.501.309 1.176.309 2.1zm.539-2.234c.694.074 1.141.867 1.429 1.755-.349.114-.735.231-1.158.366v-.252c0-.752-.096-1.371-.271-1.871v.002zm2.992 1.289c-.02 0-.06.021-.078.021s-.289.075-.714.21c-.423-1.233-1.176-2.37-2.508-2.37h-.115C12.135.209 11.669 0 11.265 0 8.159 0 6.675 3.877 6.21 5.846c-1.194.365-2.063.636-2.16.674-.675.213-.694.232-.772.87-.075.462-1.83 14.063-1.83 14.063L15.009 24l.927-21.166z\"/></svg>",
     wordpress: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#3B8FC2\" d=\"M21.469 6.825c.84 1.537 1.318 3.3 1.318 5.175 0 3.979-2.156 7.456-5.363 9.325l3.295-9.527c.615-1.54.82-2.771.82-3.864 0-.405-.026-.78-.07-1.11m-7.981.105c.647-.03 1.232-.105 1.232-.105.582-.075.514-.93-.067-.899 0 0-1.755.135-2.88.135-1.064 0-2.85-.15-2.85-.15-.585-.03-.661.855-.075.885 0 0 .54.061 1.125.09l1.68 4.605-2.37 7.08L5.354 6.9c.649-.03 1.234-.1 1.234-.1.585-.075.516-.93-.065-.896 0 0-1.746.138-2.874.138-.2 0-.438-.008-.69-.015C4.911 3.15 8.235 1.215 12 1.215c2.809 0 5.365 1.072 7.286 2.833-.046-.003-.091-.009-.141-.009-1.06 0-1.812.923-1.812 1.914 0 .89.513 1.643 1.06 2.531.411.72.89 1.643.89 2.977 0 .915-.354 1.994-.821 3.479l-1.075 3.585-3.9-11.61.001.014zM12 22.784c-1.059 0-2.081-.153-3.048-.437l3.237-9.406 3.315 9.087c.024.053.05.101.078.149-1.12.393-2.325.609-3.582.609M1.211 12c0-1.564.336-3.05.935-4.39L7.29 21.709C3.694 19.96 1.212 16.271 1.211 12M12 0C5.385 0 0 5.385 0 12s5.385 12 12 12 12-5.385 12-12S18.615 0 12 0\"/></svg>",
-    videoai: "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#F2F2F2\" d=\"M8 7.5l9 4.5-9 4.5v-9z\"/></svg>",
+    videoai: "<svg class=\"tt-logo\" viewBox=\"-1 -1 26 26\"><path fill=\"#161823\" d=\"M8 7.5l9 4.5-9 4.5v-9z\"/></svg>",
   };
 
   /* ===================== Customer Accounts (admin only) ===================== */
   // HQ -> Customer Accounts lives in hq-accounts.js (Dec 10 redesign).
+})();
+
+/* ---------- Phone: Harper, the AI receptionist, answering calls ---------- */
+(function () {
+  function panel(title, hint) {
+    var p = HL.el("div", "panel"), h = HL.el("div", "panel-head");
+    h.appendChild(HL.el("h2", null, title));
+    if (hint) h.appendChild(HL.el("span", "hint", hint));
+    p.appendChild(h);
+    var b = HL.el("div", "panel-body"); p.appendChild(b);
+    return { el: p, body: b };
+  }
+  function spoken(n) { return String(n || "").replace(/^\+61/, "0").replace(/^(\d{2})(\d{4})(\d{4})$/, "$1 $2 $3").replace(/^(\d{4})(\d{3})(\d{3})$/, "$1 $2 $3"); }
+  var OUT = { booked: "Booked", message: "Took a message", transferred: "Put through to you", answered: "Answered" };
+  function when(iso) {
+    var d = new Date(iso);
+    return d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }) + ", " + d.toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" });
+  }
+
+  HL.pages.phone = {
+    title: "Phone",
+    render: function () {
+      return HL.api("/api/phone").then(function (d) {
+        var root = HL.el("div", "ph");
+        var line = d && d.line, calls = (d && d.calls) || [];
+
+        var top = panel("Your AI receptionist", line ? (line.enabled ? "Answering calls" : "Paused") : "Not set up yet");
+        if (!line) {
+          top.body.appendChild(HL.el("p", "ph-lead", "Harper will answer your business calls 24/7: answering questions, booking appointments into your calendar, taking messages, and putting callers through to you when they need a person."));
+          top.body.appendChild(HL.el("p", "ph-note", "Your own phone number is being set up by the HarperLinks team. Once it's ready, it shows here, and you can forward your existing business line to it."));
+        } else {
+          var big = HL.el("div", "ph-num");
+          big.appendChild(HL.el("span", "ph-num-l", "Your HarperLinks number"));
+          big.appendChild(HL.el("b", null, spoken(line.number)));
+          top.body.appendChild(big);
+          top.body.appendChild(HL.el("p", "ph-note", "Give customers this number, or forward your existing business line to it. Harper picks up straight away. Callers can press 0 at any time to reach you."));
+
+          var fwd = HL.el("input", "input"); fwd.type = "tel"; fwd.value = line.forwardTo ? spoken(line.forwardTo) : ""; fwd.placeholder = "0400 000 000";
+          top.body.appendChild(HL.field("Put callers through to", fwd, "Your mobile. Harper transfers here when a caller asks for a person."));
+          var gr = HL.el("input", "input"); gr.value = line.greeting || ""; gr.placeholder = "Hi, thanks for calling. This is Harper, how can I help?";
+          top.body.appendChild(HL.field("Greeting", gr, "What Harper says when she answers. Leave blank for the standard one."));
+          var on = HL.el("label", "ph-on"); var cb = HL.el("input"); cb.type = "checkbox"; cb.checked = line.enabled !== false;
+          on.appendChild(cb); on.appendChild(HL.el("span", null, "Harper answers calls"));
+          top.body.appendChild(on);
+          var save = HL.el("button", "btn", "Save");
+          save.onclick = function () {
+            var raw = fwd.value.replace(/[^\d+]/g, "");
+            if (raw && raw.charAt(0) === "0") raw = "+61" + raw.slice(1);
+            save.disabled = true;
+            HL.api("/api/phone", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ forwardTo: raw, greeting: gr.value.trim(), enabled: cb.checked }) })
+              .then(function (r) { save.disabled = false; if (r && r.ok) HL.toast("Saved"); else HL.toast((r && r.error) || "Couldn't save", true); })
+              .catch(function () { save.disabled = false; HL.toast("Couldn't save", true); });
+          };
+          top.body.appendChild(save);
+        }
+        root.appendChild(top.el);
+
+        var log = panel("Calls", calls.length ? calls.length + " recent" : "");
+        if (!calls.length) {
+          log.body.appendChild(HL.el("p", "ph-empty", line ? "No calls yet. When someone rings, the call, what was said and what Harper did will show here." : "Calls will show here once your number is live."));
+        }
+        calls.forEach(function (c) {
+          var row = HL.el("details", "ph-call" + (c.urgent ? " urgent" : ""));
+          var sum = HL.el("summary");
+          sum.appendChild(HL.el("b", null, (c.name ? c.name + " · " : (c.message && c.message.name && c.message.name !== "Caller" ? c.message.name + " · " : "")) + spoken(c.from || "Unknown number")));
+          sum.appendChild(HL.el("span", "ph-out", (c.urgent ? "Urgent · " : "") + (OUT[c.outcome] || "Answered")));
+          sum.appendChild(HL.el("span", "ph-when", when(c.startedAt) + " · " + Math.max(1, Math.round((c.seconds || 0) / 60)) + " min"));
+          row.appendChild(sum);
+          if (c.message && c.message.text) row.appendChild(HL.el("p", "ph-msg", "Message: " + c.message.text));
+          var tr = HL.el("div", "ph-tr");
+          (c.transcript || []).forEach(function (t) {
+            var l = HL.el("p", "ph-t " + (t.who === "harper" ? "h" : "c"));
+            l.appendChild(HL.el("b", null, t.who === "harper" ? "Harper" : "Caller"));
+            l.appendChild(document.createTextNode(" " + t.text));
+            tr.appendChild(l);
+          });
+          row.appendChild(tr);
+          log.body.appendChild(row);
+        });
+        root.appendChild(log.el);
+        return root;
+      });
+    },
+  };
 })();

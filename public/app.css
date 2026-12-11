@@ -8430,3 +8430,27 @@ html .ibx-picks button,html .ibx-picks button:hover,html .ibx-picks button.on,ht
 .ibx-picks button:hover{transform:scale(1.08)}
 .ibx-picks button.on{transform:scale(1.14)}
 .ibx-picks button.on::after{content:"";position:absolute;left:50%;bottom:-3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#0071E3}
+
+/* TikTok, Threads and X logos: black on light, white on dark */
+html.dark .tt-logo path{fill:#F2F2F2}
+
+/* Phone page */
+.ph{display:grid;gap:16px;max-width:760px}
+.ph-lead{font-size:15px;line-height:1.5;margin:0 0 10px}
+.ph-note,.ph-empty{color:var(--dim);font-size:13px;line-height:1.5;margin:0 0 14px}
+.ph-num{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
+.ph-num-l{font-size:12px;color:var(--dim)}
+.ph-num b{font-size:28px;font-weight:600;letter-spacing:-.01em}
+.ph-on{display:flex;align-items:center;gap:8px;margin:4px 0 14px;font-size:14px}
+.ph-call{border-top:1px solid var(--border-soft);padding:10px 0}
+.ph-call:first-child{border-top:none}
+.ph-call summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;cursor:pointer;list-style:none}
+.ph-call summary::-webkit-details-marker{display:none}
+.ph-out{font-size:13px;color:var(--accent,#2F6BFF)}
+.ph-call.urgent .ph-out{color:#D93025}
+.ph-when{font-size:12px;color:var(--dim);margin-left:auto}
+.ph-msg{font-size:13px;margin:8px 0 0}
+.ph-tr{margin-top:8px;display:grid;gap:4px}
+.ph-t{font-size:13px;line-height:1.45;margin:0}
+.ph-t b{font-weight:600}
+.ph-t.h b{color:var(--accent,#2F6BFF)}

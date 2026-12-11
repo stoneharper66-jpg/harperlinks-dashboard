@@ -370,6 +370,9 @@ app.post("/api/auth/forgot", async (req, res) => {
 // from their own servers with no session cookie, so behind the gate they'd
 // only ever collect 401s. Each handler must verify the caller itself.
 
+// The AI phone receptionist (src/voice.js): Twilio webhooks, signature-checked.
+require("./src/voice").routes(app, express);
+
 app.post("/api/webhooks/twilio/sms", express.urlencoded({ extended: false }), async (req, res) => {
   try {
     await twilio.handleSmsWebhook(req.body);
@@ -1231,6 +1234,33 @@ app.post("/api/stripe/payment-link", adminOnly, async (req, res) => {
 });
 
 // ---- Twilio voice and SMS --------------------------------------------------
+// ---- the AI phone receptionist: the owner's side ----
+app.get("/api/phone", (req, res) => {
+  const voice = require("./src/voice");
+  const accountId = tenant.current();
+  const line = voice.lineOf(accountId);
+  res.json({ ok: true, line: line ? { number: line.number, forwardTo: line.forwardTo, greeting: line.greeting, enabled: line.enabled } : null, calls: voice.listCalls(50) });
+});
+app.put("/api/phone", express.json(), (req, res) => {
+  try {
+    const b = req.body || {};
+    const line = require("./src/voice").updateMine(tenant.current(), {
+      forwardTo: b.forwardTo !== undefined ? String(b.forwardTo) : undefined,
+      greeting: b.greeting !== undefined ? String(b.greeting) : undefined,
+      enabled: b.enabled !== undefined ? !!b.enabled : undefined,
+    });
+    res.json({ ok: true, line: { number: line.number, forwardTo: line.forwardTo, greeting: line.greeting, enabled: line.enabled } });
+  } catch (e) { res.status(e.status || 400).json({ ok: false, error: e.message }); }
+});
+// HarperLinks HQ gives an account its number (bought in our Twilio account).
+app.post("/api/hq/phone-line", adminOnly, express.json(), (req, res) => {
+  try {
+    const b = req.body || {};
+    if (!tenant.isValidId(String(b.accountId || ""))) throw Object.assign(new Error("Which account?"), { status: 400 });
+    res.json({ ok: true, line: require("./src/voice").setLine(b.accountId, { number: b.number, forwardTo: b.forwardTo, greeting: b.greeting }) });
+  } catch (e) { res.status(e.status || 400).json({ ok: false, error: e.message }); }
+});
+
 app.get("/api/twilio/health", adminOnly, async (req, res) => {
   try {
     const status = await twilio.health();
@@ -3565,7 +3595,7 @@ app.get("/api/stats", (req, res) => {
     const d = new Date(now.getTime() - i * 86400e3);
     const k = dayKey(d);
     idx[k] = series.length;
-    series.push({ day: k, published: 0, scheduled: 0, leads: 0, appointments: 0, automations: 0 });
+    series.push({ day: k, published: 0, scheduled: 0, leads: 0, appointments: 0, automations: 0, tasks: 0, media: 0 });
   }
   const posts = store.getPosts();
   posts.forEach((p) => {
@@ -3579,6 +3609,14 @@ app.get("/api/stats", (req, res) => {
   const appts = store.getCol("appointments");
   appts.forEach((a) => {
     if (idx[dayKey(new Date(a.createdAt))] !== undefined) series[idx[dayKey(new Date(a.createdAt))]].appointments++;
+  });
+  // pictures and videos the team made, on the day they were made
+  store.getCol("media", []).forEach((m) => {
+    if (m && m.createdAt && idx[dayKey(new Date(m.createdAt))] !== undefined) series[idx[dayKey(new Date(m.createdAt))]].media++;
+  });
+  // jobs the team finished (tasks marked done), counted on the day they were done
+  store.getCol("tasks").forEach((t) => {
+    if (t.status === "done" && t.completedAt && idx[dayKey(new Date(t.completedAt))] !== undefined) series[idx[dayKey(new Date(t.completedAt))]].tasks++;
   });
   store.getActivity().forEach((a) => {
     if (a.type === "automation" && idx[dayKey(new Date(a.at))] !== undefined) series[idx[dayKey(new Date(a.at))]].automations++;
@@ -3711,7 +3749,8 @@ function alertError(kind, err) {
 process.on("uncaughtException", (e) => alertError("uncaughtException", e));
 process.on("unhandledRejection", (e) => alertError("unhandledRejection", e));
 
-app.listen(PORT, () => {
+const httpServer = app.listen(PORT, () => {
   console.log(`HarperLinks Automation running at http://localhost:${PORT}`);
   console.log(`Mode: ${engine.mode() === "live" ? "LIVE (Claude)" : "DEMO (no API key — demo brain active)"}`);
 });
+require("./src/voice").attach(httpServer);

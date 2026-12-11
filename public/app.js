@@ -1056,7 +1056,7 @@
     // important, which is the same as none of them being important.
     { id: "overview", label: "Home", icon: IC.overview },
     { id: "employees", label: "AI Team", icon: IC.employees },
-    { id: "call", label: "Group call", icon: IC.call },
+    // Group call: removed for now (the phone receptionist comes first).
     // Bot shop: hidden for now; the six teammates and the HarperLinks robot
     // are the whole team. bots.js and #/bots still work, so it can come back.
     // Directly under AI Team because it answers the question you have right
@@ -1066,6 +1066,7 @@
     { id: "crm", label: "Customers", icon: IC.crm },
     { id: "appointments", label: "Appointments", icon: IC.appointments },
     { id: "inbox", label: "Chat bubble", icon: IC.inbox },
+    { id: "phone", label: "Phone", icon: IC.phone },
     // Collapsed by default. Real pages, just not daily ones — and the drawer
     // opens itself when you're on one, so nothing ever hides the page you're
     // looking at.

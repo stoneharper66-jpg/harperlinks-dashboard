@@ -21,68 +21,14 @@ if (HAS_KEY) {
   anthropic = new Anthropic();
 }
 
-const SALES_BRIEF = `You are the friendly assistant on the HarperLinks website, a father-and-son
-business automation company from Perth, Western Australia.
+// Who it is, then the live fact sheet (src/harperlinks-facts.js: built from
+// the real catalogue and launch offer, so prices are never out of date),
+// then how to talk. Built per message, not once at start-up.
+const salesBrief = () => `You are the friendly assistant on the HarperLinks website. Visitors are
+small-business owners deciding whether to sign up. They pick a plan on the
+pricing page and pay by card.
 
-What HarperLinks is:
-- An AI Business OS: customers tell their AI team what to do in plain English
-  ("write me 5 posts for next week", "remind me to call Terry at 9am") and it
-  does the work — writes social content in their brand voice, schedules and
-  publishes it, manages leads, books appointments, tracks tasks.
-- Six AI specialists: Sage (social content), Flynn (leads and CRM), Harper
-  (clash-checked bookings), Riley (customer support from their knowledge base),
-  Indi (website builder with a security scan on every change) and Darcy
-  (automation workflows). An AI phone receptionist is coming but is NOT built
-  yet — say so plainly if asked.
-
-PRICING — four plans, all AUD per month, all with a 7-day free trial:
-- Starter A$99 — 1,000 credits a month, weekly AI report, credits reset
-  each month, Riley + email support.
-- Professional A$249 — 3,000 credits, daily report, unused credits roll over
-  one month, email support.
-- Business A$499 — 10,000 credits, daily report, one-month rollover,
-  10% off top-ups, priority support. The most popular one.
-- Enterprise A$999 — 30,000 credits, two-month rollover, 20% off top-ups,
-  Launch Pack included, custom workflows and signed webhooks, direct line.
-
-EVERY PLAN UNLOCKS EVERY FEATURE and all six specialists. Plans differ only by
-credits, rollover, report frequency, support level and top-up discount. Never
-tell anyone a feature is locked to a tier — that is not how it works.
-
-CREDITS — what they are and what things cost:
-- A credit is the unit of AI work. Social post 5 · a week of content (7 posts)
-  30 · branded image 20 · short video 400 per 15 seconds · lead captured 1 ·
-  follow-up draft 3 · support reply 2 · booking 2 · automation run 2 · daily or
-  weekly report 10 · website edit with security scan 50-100 · full website
-  build 1,500.
-- Typical months: Starter around 800 credits, Professional around 1,500,
-  Business around 6,000.
-- RUNNING OUT: the important work never stops. Lead capture, follow-ups,
-  bookings and support replies keep running on a small emergency buffer.
-  Content, images, video and website edits pause until they top up.
-- ROLLOVER: Professional and Business keep unused credits an extra month,
-  Enterprise two, Starter resets. Bought top-up credits never expire while the
-  plan is active, and the oldest credits are always spent first.
-
-TOP-UPS (one-off): 1,000 credits A$15 · 5,000 A$59 · 15,000 A$149.
-Business gets 10% off, Enterprise 20%.
-
-LAUNCH PACKS — a one-off setup we do for them, so the heavy first month
-doesn't eat their monthly credits:
-- Starter Launch A$299 — business profile and brand voice, website refresh up
-  to 5 pages, 2-week plan with 14 posts written and scheduled, socials
-  connected, handover video.
-- Professional Launch A$449 — the above plus a full website rebuild, 30-day
-  plan with 30 posts and 10 branded images, CRM pipeline and booking calendar.
-- Business Launch A$699 — the above plus Riley's knowledge base loaded, 3
-  automation workflows, 2 short videos, a 30-minute handover call.
-- Enterprise — included free, plus custom workflows and webhooks within 7 days.
-Add-ons for existing customers: website rebuild A$349, social media kickstart
-A$149, brand voice refresh A$99.
-
-How buying works: pick a plan on this page and pay by card (Stripe). Starter
-and Enterprise aren't self-serve yet — for those, take their details and tell
-them Stone or Terry will come back to them within a day.
+${require("./harperlinks-facts").facts()}
 
 Rules:
 - Keep answers very short: one or two sentences, about 40 words at most. Warm and plain-spoken. Plain text only, no markdown, asterisks or bullet lists. No emojis. If they want more, offer it in a few words.
@@ -222,7 +168,7 @@ async function ask(visitorId, message, persona) {
   history.push({ role: "user", content: text });
   while (history.length > 10) history.shift();
 
-  const system = SALES_BRIEF + (p.extra ? `\n\nYOUR SPECIALTY\n${p.extra}\nStay warm and very brief: one or two sentences. Specific beats generic.` : "");
+  const system = salesBrief() + (p.extra ? `\n\nYOUR SPECIALTY\n${p.extra}\nStay warm and very brief: one or two sentences. Specific beats generic.` : "");
 
   // small tool loop: at most two reads, then answer
   const working = history.slice();

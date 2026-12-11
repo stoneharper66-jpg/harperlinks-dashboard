@@ -174,16 +174,17 @@
     var ch = C[id] || C.robot;
     var u = "hlc" + (++n), c = colour || "#3E7BEA";
     /* A clean outline round the whole silhouette, in a darker shade of the
-       bot's own colour, like the edge of a sticker. Grown from the shape
-       itself (dilate), so it follows ears, leaves and flames exactly and
-       never puts a box or tile behind the face. */
+       bot's own colour, like the edge of a sticker. It's vector, not a pixel
+       effect: the same drawing is laid underneath, stroked thick with round
+       joins, so the edge is smooth and sharp at any size (4K screens too)
+       and follows ears, leaves and flames exactly. No box behind the face. */
     var edge = mix(c, "#000000", 0.38);
-    var defs = '<defs><filter id="' + u + 'o" x="-10%" y="-10%" width="120%" height="120%">' +
-      '<feMorphology in="SourceAlpha" operator="dilate" radius="1.6" result="w"/>' +
-      '<feFlood flood-color="' + edge + '"/><feComposite in2="w" operator="in" result="o"/>' +
-      '<feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
-    return '<svg class="' + (cls || "hlr-ch") + '" viewBox="0 0 64 64" overflow="visible" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + defs +
-      '<g filter="url(#' + u + 'o)">' + ch.draw(c, c, mix(c, "#000000", 0.3)) + "</g></svg>";
+    var art = ch.draw(c, c, mix(c, "#000000", 0.3));
+    var under = art.replace(/\sid="[^"]*"/g, "");
+    return '<svg class="' + (cls || "hlr-ch") + '" viewBox="0 0 64 64" overflow="visible" shape-rendering="geometricPrecision" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+      '<g class="hlc-edge" fill="' + edge + '" stroke="' + edge + '" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' +
+      under.replace(/\s(fill|stroke)="(?!none")[^"]*"/g, "").replace(/\sopacity="[^"]*"/g, "").replace(/\sstyle="display:none"/g, ' style="display:none"') +
+      "</g>" + art + "</svg>";
   }
   /* Each character's own colour, the one it wears in the bot shop and the
      picker: a burger is orange, a coffee cup brown. Anything not listed
