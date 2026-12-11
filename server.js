@@ -2722,9 +2722,15 @@ app.get("/api/integrations", async (req, res) => {
   const engineCan = await ghl.capabilities();
   const linked = (engineStatus.connected ? engineStatus.accounts || [] : []);
   const byPlatform = {};
+  const faces = store.getCol("account-faces", {});
   linked.forEach((a) => {
     const k = String(a.platform || "").toLowerCase();
-    (byPlatform[k] = byPlatform[k] || []).push({ id: a.id, name: a.name });
+    const face = faces[a.id] || {};
+    (byPlatform[k] = byPlatform[k] || []).push({
+      id: a.id, name: a.name || face.name,
+      avatar: a.avatar || face.avatar || null,
+      username: a.username || null,
+    });
   });
 
   const platforms = ghl.oauthPlatforms();

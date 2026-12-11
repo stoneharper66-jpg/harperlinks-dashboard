@@ -6156,6 +6156,27 @@
           r.appendChild(mid);
 
           var act = HL.el("div", "conn-act");
+          // Which account it's connected to: their picture and @handle, at
+          // the end of the row, so nobody has to guess where posts go.
+          if (it.connected && it.accounts && it.accounts.length) {
+            var who = HL.el("div", "conn-who");
+            var a0 = it.accounts[0];
+            var av = HL.el("span", "conn-av");
+            var initial = String(a0.name || a0.username || "?").trim().charAt(0).toUpperCase();
+            if (a0.avatar) {
+              var img = document.createElement("img");
+              img.alt = ""; img.referrerPolicy = "no-referrer"; img.src = a0.avatar;
+              img.onerror = function () { av.textContent = initial; img.remove(); };
+              av.appendChild(img);
+            } else av.textContent = initial;
+            who.appendChild(av);
+            var wt = HL.el("div", "conn-who-t");
+            wt.appendChild(HL.el("b", null, a0.name || a0.username || "Connected account"));
+            if (a0.username && a0.username !== a0.name) wt.appendChild(HL.el("span", null, "@" + String(a0.username).replace(/^@/, "")));
+            else if (it.accounts.length > 1) wt.appendChild(HL.el("span", null, "+" + (it.accounts.length - 1) + " more"));
+            who.appendChild(wt);
+            act.appendChild(who);
+          }
           if (it.connected && it.accounts && it.accounts.length) {
             var dis = HL.el("button", "conn-btn ghost", "Disconnect");
             dis.addEventListener("click", function () {
@@ -6204,7 +6225,7 @@
               e.stopPropagation();
               HL.ConnectorSetup.showGuide("social-" + it.id, "Connecting " + it.name);
             });
-            act.insertBefore(q, act.firstChild);
+            act.appendChild(q);
           }
           r.appendChild(act);
           return r;

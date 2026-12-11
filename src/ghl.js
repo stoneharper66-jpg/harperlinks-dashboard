@@ -135,7 +135,15 @@ async function listAllAccounts() {
   const { locationId } = config();
   const out = await call(`/social-media-posting/${locationId}/accounts`);
   const accounts = (out && out.results && out.results.accounts) || [];
-  return accounts.map((a) => ({ id: a.id, name: a.name, platform: a.platform }));
+  const meta = (a) => a.meta || {};
+  return accounts.map((a) => ({
+    id: a.id,
+    name: a.name,
+    platform: a.platform,
+    // the face and handle, so Connections can show WHICH account it is
+    avatar: a.avatar || meta(a).avatar || meta(a).profilePicture || meta(a).picture || null,
+    username: meta(a).username || meta(a).userName || meta(a).handle || a.username || null,
+  }));
 }
 
 /** This account's social accounts — never anybody else's. */
@@ -370,6 +378,13 @@ async function oauthAttach(platform, accountId, page) {
   const seen = new Set(before);
   const fresh = (await listAllAccounts()).filter((a) => !seen.has(a.id));
   claim(fresh.map((a) => a.id));
+  // The page picked in step 2 carries its own picture and name. Keep them
+  // against the new account ids in case GHL's account list leaves them out.
+  if (fresh.length) {
+    const faces = store.getCol("account-faces", {});
+    fresh.forEach((a) => { faces[a.id] = { avatar: page.avatar || null, name: page.name || null }; });
+    store.saveCol("account-faces", faces);
+  }
 
   // Nothing new, and we don't already own a matching one: that page is
   // attached to HarperLinks under somebody else. Say so instead of quietly
