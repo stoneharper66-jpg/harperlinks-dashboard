@@ -666,7 +666,7 @@
             u.lastPaidAt ? payN + (payN === 1 ? " payment" : " payments") + " · last " + money(u.lastPaidAUD) + " " + ago(u.lastPaidAt) + (next ? " · next about " + next.toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : "") : "No payment on record");
           if (i) {
             var cr0 = i.credits, left0 = Math.max(0, cr0.balance), pct0 = cr0.allowance ? Math.min(1, left0 / cr0.allowance) : 1;
-            var tr0 = el("div", "hx-track"); var fl0 = el("i", pct0 < 0.1 ? "bad" : pct0 < 0.25 ? "warn" : "ok"); fl0.style.width = Math.round(pct0 * 100) + "%"; tr0.appendChild(fl0);
+            var tr0 = el("div", "hx-track"); var fl0 = el("i", "blue"); fl0.style.width = Math.round(pct0 * 100) + "%"; tr0.appendChild(fl0);
             tile("Credits left", num(left0), "of " + num(cr0.allowance) + (cr0.resetsAt ? " · resets " + HL.fmtWhen(cr0.resetsAt) : ""), tr0);
             // Profit, all time, with the working shown
             var sum = el("div", "hx-sum");
@@ -706,7 +706,7 @@
             rows.forEach(function (r) {
               var row = el("div", "hq-brow");
               row.appendChild(el("span", "hq-bl", r[0]));
-              var t = el("div", "hq-track"); var f = el("i", "ok"); f.style.width = Math.max(2, Math.round(r[1] / max * 100)) + "%"; if (r[2]) f.style.background = r[2]; t.appendChild(f);
+              var t = el("div", "hq-track"); var f = el("i", "blue"); f.style.width = Math.max(2, Math.round(r[1] / max * 100)) + "%"; t.appendChild(f);
               row.appendChild(t);
               row.appendChild(el("span", "hq-bv", fmt(r[1])));
               box.appendChild(row);
@@ -737,7 +737,7 @@
             var cr = i.credits, left = Math.max(0, cr.balance), pct = cr.allowance ? Math.min(1, left / cr.allowance) : 1;
             var cw = el("div", "hq-cred big");
             cw.appendChild(el("div", "hq-cred-l", num(left) + " left of " + num(cr.allowance) + " · " + num(cr.used) + " used this cycle"));
-            var tr = el("div", "hq-track"); var fl = el("i", pct < 0.1 ? "bad" : pct < 0.25 ? "warn" : "ok"); fl.style.width = Math.round(pct * 100) + "%"; tr.appendChild(fl); cw.appendChild(tr);
+            var tr = el("div", "hq-track"); var fl = el("i", "blue"); fl.style.width = Math.round(pct * 100) + "%"; tr.appendChild(fl); cw.appendChild(tr);
             cs.appendChild(cw);
             cs.appendChild(el("div", "hq-mini-h", "Who used them"));
             cs.appendChild(cr.byTeammate.length ? bars(cr.byTeammate.map(function (t) { return [t.name, t.credits, LOOK[t.id] ? LOOK[t.id][1] : null]; }), num) : el("div", "hq-empty", "Nothing used yet this cycle."));
@@ -748,21 +748,63 @@
             bRow.appendChild(bIn); bRow.appendChild(bBtn);
             cs.appendChild(bRow);
 
-            var g = section("Growth", "Last 30 days compared with the 30 before");
-            var gk = el("div", "hq-strip mini");
-            [["Enquiries", i.growth.leads30, i.growth.leadsPrev], ["Bookings", i.growth.appts30, i.growth.apptsPrev]].forEach(function (k) {
-              var d = el("div", "hq-kpi"); d.appendChild(el("div", "hq-kpi-l", k[0]));
-              var p = k[2] ? Math.round((k[1] - k[2]) / k[2] * 100) : (k[1] ? 100 : 0);
-              d.appendChild(el("div", "hq-kpi-v", num(k[1]) + " "));
-              d.lastChild.appendChild(el("small", p > 0 ? "pos" : p < 0 ? "neg" : "", signed(p)));
+            var g = section("Growth", "Last 30 days, compared with the 30 days before");
+            var gr = i.growth;
+            var gk = el("div", "hx-gstats");
+            function vs(now, before) {
+              if (!now && !before) return "None in either month";
+              if (now === before) return "Same as the month before";
+              var diff = now - before;
+              return (diff > 0 ? "+" : "−") + Math.abs(diff) + " on the month before (" + before + ")";
+            }
+            [["Enquiries", gr.leads30, gr.leadsPrev], ["Bookings", gr.appts30, gr.apptsPrev],
+             ["Posts published", gr.posts30, gr.postsPrev], ["Website chats", gr.chats30, gr.chatsPrev]].forEach(function (k) {
+              var d = el("div", "hx-gstat");
+              d.appendChild(el("span", "hx-fl", k[0]));
+              d.appendChild(el("b", null, num(k[1])));
+              d.appendChild(el("span", "hx-ks" + (k[1] > (k[2] || 0) ? " up" : k[1] < (k[2] || 0) ? " down" : ""), k[2] == null ? "" : vs(k[1], k[2])));
               gk.appendChild(d);
             });
-            [["Posts published", i.growth.posts30], ["Website chats", i.growth.chats30], ["Customers won", i.growth.won]].forEach(function (k) {
-              var d = el("div", "hq-kpi"); d.appendChild(el("div", "hq-kpi-l", k[0])); d.appendChild(el("div", "hq-kpi-v", num(k[1]))); gk.appendChild(d);
-            });
             g.appendChild(gk);
-            var big = el("div", "hq-bigspark"); big.innerHTML = spark(i.activity.series, TONE[st]); g.appendChild(big);
-            g.appendChild(el("div", "hq-empty", "Team activity, last 30 days · last active " + ago(i.activity.lastActive)));
+            g.appendChild(el("div", "hx-gline", num(gr.won) + (gr.won === 1 ? " enquiry" : " enquiries") + " turned into a customer, " + num(gr.totalLeads) + " enquiries in total."));
+
+            // Day by day: what really happened, one blue bar per day
+            var daily = (i.activity.daily || []);
+            var keys = [["enquiries", "Enquiries"], ["bookings", "Bookings"], ["posts", "Posts"], ["chats", "Chats"], ["team", "Team actions"]];
+            var pick = "team";
+            var chartBox = el("div", "hx-gchart");
+            var tabs = el("div", "hx-gtabs");
+            keys.forEach(function (k) {
+              var tot = daily.reduce(function (t, d) { return t + (d[k[0]] || 0); }, 0);
+              var tb = el("button", "hx-gtab" + (k[0] === pick ? " on" : ""), k[1] + " · " + tot); tb.type = "button";
+              tb.addEventListener("click", function () { pick = k[0]; [].forEach.call(tabs.children, function (c) { c.classList.remove("on"); }); tb.classList.add("on"); drawChart(); });
+              tabs.appendChild(tb);
+            });
+            g.appendChild(tabs);
+            g.appendChild(chartBox);
+            function drawChart() {
+              chartBox.innerHTML = "";
+              var vals = daily.map(function (d) { return d[pick] || 0; });
+              var max = Math.max.apply(null, vals.concat([1]));
+              var tot = vals.reduce(function (t, v) { return t + v; }, 0);
+              var bars = el("div", "hx-gbars");
+              daily.forEach(function (d, n) {
+                var col = el("div", "hx-gcol");
+                var bar = el("i"); bar.style.height = (vals[n] ? Math.max(4, Math.round(vals[n] / max * 100)) : 0) + "%";
+                col.appendChild(bar);
+                col.title = new Date(d.day + "T12:00:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }) + ": " + vals[n];
+                bars.appendChild(col);
+              });
+              chartBox.appendChild(bars);
+              var ax = el("div", "hx-gaxis");
+              ax.appendChild(el("span", null, daily.length ? new Date(daily[0].day + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""));
+              ax.appendChild(el("span", null, "Today"));
+              chartBox.appendChild(ax);
+              if (!tot) chartBox.appendChild(el("div", "hx-gempty", "Nothing in the last 30 days."));
+            }
+            drawChart();
+            g.appendChild(el("div", "hq-empty", "Hover a bar for that day. Last active " + ago(i.activity.lastActive) + "."));
+
 
             var t = section("Their AI team", "Switch teammates on or off for them");
             var tg = el("div", "hq-team");
@@ -880,17 +922,30 @@
           } else if (goOffline && !window.confirm("Take " + u.name + "'s website and AI buddy offline? Nothing is deleted, and you can bring it back any time.")) return;
           HL.post("/api/accounts/" + u.accountId + "/service", payload).then(function (x) {
             HL.toast(goOffline ? "Website and AI buddy are offline. Nothing deleted." : "Website and AI buddy are back online");
-            if (redraw) redraw(x); else HL.navigate();
+            if (redraw) redraw(x); else reopenAfter(u);
           }).catch(function (e) { HL.toast(e.message, true); });
         }
 
         function doManage(u, payload, ok) {
           return HL.post("/api/accounts/" + u.accountId + "/manage", payload)
-            .then(function () { HL.toast(ok); document.querySelectorAll(".hq-shade").forEach(function (s) { s.remove(); }); HL.navigate(); })
+            .then(function () { HL.toast(ok); reopenAfter(u); })
             .catch(function (e) { HL.toast(e.message, true); });
         }
 
         draw();
+        // A change made in a customer's window reloads the page; bring the same window back.
+        var back = sessionStorage.getItem("hx-reopen");
+        if (back) {
+          sessionStorage.removeItem("hx-reopen");
+          var bu = customers.find(function (c) { return c.id === back; });
+          if (bu) {
+            view = "customers"; paint(); openManage(bu);
+            var opened = []; try { opened = JSON.parse(sessionStorage.getItem("hx-reopen-open") || "[]"); } catch (e) {}
+            [].forEach.call(document.querySelectorAll(".hx-center .hx-fold"), function (d, n) { if (opened[n]) d.open = true; });
+            var st = Number(sessionStorage.getItem("hx-reopen-scroll") || 0);
+            requestAnimationFrame(function () { var mb = document.querySelector(".hx-center .hx-mbody"); if (mb) mb.scrollTop = st; });
+          }
+        }
         return root;
       });
     },
@@ -926,7 +981,7 @@
       return HL.post("/api/accounts/" + u.accountId + "/ghl", { token: tok.value, locationId: loc.value })
         .then(function (out) {
           HL.toast(out.connected ? "Connected · " + (out.detail || "working") : "Saved, but not working: " + out.detail, !out.connected);
-          HL.navigate();
+          reopenAfter(u);
         });
     }, "Save and test");
   }
@@ -970,6 +1025,14 @@
     }, "Save password");
     setTimeout(function () { pw.focus(); }, 50);
   }
+  function reopenAfter(u) {
+    var mb = document.querySelector(".hx-center .hx-mbody");
+    sessionStorage.setItem("hx-reopen", u.id);
+    sessionStorage.setItem("hx-reopen-scroll", mb ? String(mb.scrollTop) : "0");
+    sessionStorage.setItem("hx-reopen-open", JSON.stringify([].map.call(document.querySelectorAll(".hx-center .hx-fold"), function (d) { return d.open ? 1 : 0; })));
+    document.querySelectorAll(".hq-shade").forEach(function (s) { s.remove(); });
+    HL.navigate();
+  }
   function changePlan(u, catalog, PLAN_LABEL, DEFAULT_PLAN) {
     var body = HL.el("div");
     function sel(options, value, label) {
@@ -987,8 +1050,7 @@
     HL.modal("Subscription · " + u.name, body, function () {
       return HL.post("/api/accounts/" + u.id, { plan: plan.value, planStatus: status.value }, "PATCH").then(function (out) {
         HL.toast(out && out.granted ? "Subscription updated, and their first month's credits granted" : "Subscription updated");
-        document.querySelectorAll(".hq-shade").forEach(function (s) { s.remove(); });
-        HL.navigate();
+        reopenAfter(u);
       });
     }, "Save");
   }

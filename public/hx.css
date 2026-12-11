@@ -281,3 +281,131 @@ html.dark .hx-step-line.warn{color:#FDBA74}
 .hx-wfoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .hx-wfoot .hx-btn[disabled]{opacity:.4;cursor:default}
 a.hx-btn{text-decoration:none}
+
+/* ===== One blue for every chart in the customer window ===== */
+.hx-center{--hlblue:#4C6FE7}
+.hx-center .hq-track i,.hx-center .hx-track i,.hx-center .hq-track i.blue,.hx-center .hx-track i.blue{background:var(--hlblue)!important}
+.hx-gstats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.hx-gstat{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.hx-gstat b{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.hx-gstat .hx-ks.up{color:var(--hlblue);font-weight:600}
+.hx-gline{font-size:13.5px;color:var(--dim);margin:10px 0 14px}
+.hx-gtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.hx-gtab{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:999px;background:var(--soft);color:var(--dim)}
+.hx-gtab.on{background:var(--hlblue);color:#fff}
+.hx-gchart{position:relative}
+.hx-gbars{display:flex;align-items:flex-end;gap:3px;height:120px;padding:0 2px;border-bottom:1px solid var(--line)}
+.hx-gcol{flex:1;height:100%;display:flex;align-items:flex-end;cursor:default}
+.hx-gcol i{display:block;width:100%;border-radius:3px 3px 0 0;background:var(--hlblue)}
+.hx-gcol:hover i{background:#3655C9}
+.hx-gaxis{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint);margin-top:6px}
+.hx-gempty{position:absolute;inset:0 0 22px;display:grid;place-items:center;font-size:13px;color:var(--faint)}
+@media (max-width:640px){.hx-gstats{grid-template-columns:1fr 1fr}}
+
+/* =====================================================================
+   Customer Accounts: one palette. Dashboard blue, white, black (and the
+   greys between white and black for quiet text and lines). Nothing else.
+   This block is last on purpose: it wins over everything above.
+   ===================================================================== */
+.hx,.hx-center{--hlblue:#4C6FE7;--hlblue-soft:#EEF2FD;--hlblue-line:#CFD9FA}
+html.dark .hx,html.dark .hx-center{--hlblue-soft:#161D33;--hlblue-line:#2A3866}
+
+/* status dots: blue = fine, black = needs you, ring = quiet */
+.h-thriving,.h-good,.s-new,.s-contacted,.s-approved,.s-onboarded{--dot:var(--hlblue)}
+.h-needs-help{--dot:var(--ink)}
+.h-unused,.s-declined,.s-removed{--dot:transparent}
+.h-unused i,.s-declined i,.s-removed i,.hx-chealth.h-unused i{border:1.5px solid var(--faint)!important;background:transparent!important;box-sizing:border-box}
+.hx-chip.on.h-unused i{border-color:var(--c)!important}
+.hx-chealth small,html.dark .hx-chealth small{color:var(--ink)!important;font-weight:500}
+.hx-chealth small.plain{color:var(--dim)!important;font-weight:400}
+
+/* bars, tracks, chart: all blue */
+.hx .hx-track i,.hx .hx-track i.ok,.hx .hx-track i.warn,.hx .hx-track i.bad,
+.hx-center .hx-track i,.hx-center .hq-track i{background:var(--hlblue)!important}
+
+/* money is black, whether it's up or down */
+.hx-cnum.neg,.hx-profit>b,.hx-profit.neg>b,html.dark .hx-cnum.neg,html.dark .hx-profit>b,html.dark .hx-profit.neg>b,
+.hx-center .hq-kpi .hq-kpi-v,.hx-center .pos,.hx-center .neg,.hx .pos,.hx .neg{color:var(--ink)!important}
+
+/* the boxes that used to be orange / green */
+.hx-attn,.hx-attn.ok,html.dark .hx-attn,html.dark .hx-attn.ok,
+.hx-setup,.hx-setup.done,html.dark .hx-setup,html.dark .hx-setup.done{background:var(--hlblue-soft)!important;border-color:var(--hlblue-line)!important}
+.hx-attn-h,.hx-attn.ok .hx-attn-h{color:var(--hlblue)!important}
+.hx-attn:not(.ok) .hx-attn-i::before{color:var(--hlblue)}
+.hx-setup .hx-track i,.hx-setup.done .hx-track i{background:var(--hlblue)!important}
+.hx-setup-sub{color:var(--hlblue)!important}
+.hx-sdot.done{background:var(--hlblue)!important;color:#fff}
+.hx-sdot.on{border-color:var(--ink)!important}
+.hx-sdot.done.on{border-color:var(--ink)!important}
+.hx-scard.done,html.dark .hx-scard.done{border-color:var(--hlblue-line)!important}
+.hx-step-line.good,.hx-step-line.warn,html.dark .hx-step-line.good,html.dark .hx-step-line.warn{color:var(--ink)!important}
+.hx-step-line.good::before{content:"✓ ";color:var(--hlblue)}
+.hx-gcol:hover i{background:var(--ink)!important}
+.hx-gstat .hx-ks.up{color:var(--hlblue)}
+.hx-tl-i.done i{background:var(--hlblue);border-color:var(--hlblue)}
+.hx-tl-i.done::before{background:var(--hlblue)}
+
+/* links and buttons */
+.hx a,.hx-center a:not(.hx-btn),.hx-tv a{color:var(--hlblue)}
+.hx-btn.danger,.hx-link.danger,.hx-center .btn.danger,.hx-center .ghost.danger{color:var(--ink)!important;border-color:var(--line)!important;background:var(--c)!important}
+.hx-btn.danger:hover,.hx-link.danger:hover{border-color:var(--ink)!important}
+
+/* "paid but hasn't signed in" box */
+.hq-claims{background:var(--hlblue-soft);border:1px solid var(--hlblue-line);border-radius:16px}
+.hq-claims-h{color:var(--ink)}
+
+/* old dark-panel pieces inside the folds, made to match the window */
+.hx-center .hq-strip.mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.hx-center .hq-kpi{background:var(--c)!important;border:1px solid var(--line)!important;border-radius:12px;padding:12px 14px}
+.hx-center .hq-kpi-l{color:var(--dim);font-size:12.5px}
+.hx-center .hq-kpi-v{font-size:20px;font-weight:650}
+.hx-center .hq-kpi-v small{color:var(--dim)!important}
+.hx-center .hq-mate{background:var(--c)!important;border:1px solid var(--line)!important;color:var(--ink)!important;opacity:.55}
+.hx-center .hq-mate.on{opacity:1;border-color:var(--hlblue)!important}
+.hx-center .hq-mate .hq-mt span{color:var(--dim)!important}
+.hx-center .hq-mate.on .hq-mt span{color:var(--hlblue)!important}
+.hx-center .hq-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.hx-center .hq-mini-h{font-size:12px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 8px}
+.hx-center .hq-brow{display:grid;grid-template-columns:minmax(0,150px) 1fr auto;gap:12px;align-items:center;padding:4px 0}
+.hx-center .hq-bl,.hx-center .hq-bv{font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-center .hq-bv{font-variant-numeric:tabular-nums}
+.hx-center .hq-track{height:6px;border-radius:3px;background:var(--soft)}
+.hx-center .hq-track i{display:block;height:100%;border-radius:3px}
+.hx-center .hq-inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.hx-center .hq-inline input{flex:1;min-width:120px;max-width:220px}
+.hx-center .hq-empty{font-size:13px;color:var(--dim)}
+.hx-center .hq-act{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}
+.hx-center .hq-act time{color:var(--faint);white-space:nowrap;font-size:12.5px}
+.hx-center .hq-acts{display:flex;flex-wrap:wrap;gap:8px}
+.hx-center .hq-cred-l{font-size:13.5px;margin-bottom:8px}
+.hx-center .btn.sm{height:34px;padding:0 13px;border-radius:10px;font-size:13px}
+.hx-center .btn:not(.ghost){background:var(--ink)!important;color:var(--c)!important;border-color:var(--ink)!important}
+.hx-center .btn.ghost{background:var(--c)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
+.hx-center .btn.ghost:hover{border-color:var(--ink)!important}
+
+/* everything in frame */
+.hx-center,.hx-center *{min-width:0}
+.hx-mbody{overscroll-behavior:contain}
+.hx-who b,.hx-who span{max-width:100%}
+.hx-kpis{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.hx-kpi{min-width:0}
+@media (max-width:640px){
+  .hx-center-shade{padding:10px}
+  .hx-center{max-height:calc(100vh - 20px);border-radius:18px}
+  .hx-mhead{padding:16px 16px 14px;gap:10px}
+  .hx-mhead .hx-chealth{display:none}
+  .hx-mbody{padding:14px 16px 18px}
+  .hx-actline{grid-template-columns:repeat(2,1fr)}
+  .hx-center .hq-brow{grid-template-columns:minmax(0,110px) 1fr auto}
+  .hx-head{flex-direction:column;align-items:stretch}
+  .hx-tools{flex-wrap:wrap}
+  .hx-search{width:100%!important;flex:1}
+}
+
+/* phones: setup card stacks, stats boxes in an even grid */
+@media (max-width:640px){
+  .hx-setup-top{flex-direction:column;align-items:stretch;gap:12px}
+  .hx-setup-top .hx-btn{width:100%;justify-content:center}
+  .hx-kpis{grid-template-columns:1fr 1fr!important}
+  .hx-kpis .hx-kpi:last-child:nth-child(odd){grid-column:1/-1}
+}

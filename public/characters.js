@@ -170,19 +170,33 @@
       return '<path d="M32 4 L56 12 V30 Q56 50 32 60 Q8 50 8 30 V12Z" fill="' + g + '" stroke-linejoin="round"/><path d="M32 9 L51 15.5 V30 Q51 46 32 54.5Z" fill="#fff" opacity=".14"/>' + face(18, 24, 28, 11.5); } },
   };
 
+  /* Punchier colour: lift the saturation of anything already colourful.
+     Greys (the silver house robot) stay grey. */
+  function vivid(col) {
+    var x = hex(col).map(function (v) { return v / 255; });
+    var mx = Math.max.apply(null, x), mn = Math.min.apply(null, x), l = (mx + mn) / 2, d = mx - mn;
+    if (!d) return col;
+    var sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    if (sat < 0.25) return col;
+    var h = mx === x[0] ? ((x[1] - x[2]) / d + (x[1] < x[2] ? 6 : 0)) : mx === x[1] ? (x[2] - x[0]) / d + 2 : (x[0] - x[1]) / d + 4;
+    h /= 6; sat = Math.min(1, sat * 1.18 + 0.04); l = Math.min(0.6, Math.max(0.42, l));
+    function f(t) { var q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat, pp = 2 * l - q; t = (t + 1) % 1;
+      return t < 1 / 6 ? pp + (q - pp) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? pp + (q - pp) * (2 / 3 - t) * 6 : pp; }
+    return "#" + [f(h + 1 / 3), f(h), f(h - 1 / 3)].map(function (v) { return ("0" + Math.round(v * 255).toString(16)).slice(-2); }).join("");
+  }
   function svg(id, colour, cls) {
     var ch = C[id] || C.robot;
-    var u = "hlc" + (++n), c = colour || "#3E7BEA";
+    var u = "hlc" + (++n), c = vivid(colour || "#3E7BEA");
     /* A clean outline round the whole silhouette, in a darker shade of the
        bot's own colour, like the edge of a sticker. It's vector, not a pixel
        effect: the same drawing is laid underneath, stroked thick with round
        joins, so the edge is smooth and sharp at any size (4K screens too)
        and follows ears, leaves and flames exactly. No box behind the face. */
-    var edge = mix(c, "#000000", 0.38);
+    var edge = mix(c, "#000000", 0.62);
     var art = ch.draw(c, c, mix(c, "#000000", 0.3));
     var under = art.replace(/\sid="[^"]*"/g, "");
     return '<svg class="' + (cls || "hlr-ch") + '" viewBox="0 0 64 64" overflow="visible" shape-rendering="geometricPrecision" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-      '<g class="hlc-edge" fill="' + edge + '" stroke="' + edge + '" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' +
+      '<g class="hlc-edge" fill="' + edge + '" stroke="' + edge + '" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' +
       under.replace(/\s(fill|stroke)="(?!none")[^"]*"/g, "").replace(/\sopacity="[^"]*"/g, "").replace(/\sstyle="display:none"/g, ' style="display:none"') +
       "</g>" + art + "</svg>";
   }

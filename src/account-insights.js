@@ -63,12 +63,23 @@ function forAccount(u, ghlInfo) {
   const appts30 = count(appts, "createdAt", d30, now), apptsPrev = count(appts, "createdAt", d60, d30);
   const posts30 = posts.filter((p) => p.status === "published" && inRange(p.publishedAt, d30, now)).length;
   const chats30 = count(chats, "startedAt", d30, now);
+  const chatsPrev = count(chats, "startedAt", d60, d30);
+  const postsPrev = posts.filter((p) => p.status === "published" && inRange(p.publishedAt, d60, d30)).length;
   const won = leads.filter((l) => l.status === "won").length;
 
   // 30 daily buckets of "things the team did", for the sparkline
   const series = [];
+  const daily = [];   // what actually happened each day, for HQ's growth chart
   for (let i = 29; i >= 0; i--) {
     const from = now - (i + 1) * DAY, to = now - i * DAY;
+    daily.push({
+      day: new Date(to - 1).toISOString().slice(0, 10),
+      enquiries: count(leads, "createdAt", from, to),
+      bookings: count(appts, "createdAt", from, to),
+      posts: posts.filter((p) => p.status === "published" && inRange(p.publishedAt, from, to)).length,
+      chats: count(chats, "startedAt", from, to),
+      team: activity.filter((a) => inRange(a.at, from, to)).length,
+    });
     series.push(activity.filter((a) => inRange(a.at, from, to)).length
       + count(leads, "createdAt", from, to) + count(appts, "createdAt", from, to));
   }
@@ -142,8 +153,8 @@ function forAccount(u, ghlInfo) {
     status, score, problems, wins,
     money: { revenue, aiCost, profit, lifetime, planPrice: plan.priceAUD, costByKind, cap: bud.cap, capUsedPct: bud.percent },
     credits: { balance: cr.balance, allowance: cr.allowance, used: cr.used, percentUsed: cr.percentUsed, resetsAt: cr.resetsAt, byTeammate },
-    growth: { pct: growth, leads30, leadsPrev, appts30, apptsPrev, posts30, chats30, won, totalLeads: leads.length },
-    activity: { last7: act7, trendPct: activityTrend, lastActive, series },
+    growth: { pct: growth, leads30, leadsPrev, appts30, apptsPrev, posts30, postsPrev, chats30, chatsPrev, won, totalLeads: leads.length },
+    activity: { last7: act7, trendPct: activityTrend, lastActive, series, daily },
     team, teamOn,
     recent: activity.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 8).map((a) => ({ at: a.at, message: a.message, type: a.type })),
   };
