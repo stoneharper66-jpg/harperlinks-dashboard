@@ -187,10 +187,11 @@ async function handleMessageWebhook(body) {
 
     // Fire automation event
     const events = require("./events");
-    await events.fire("whatsapp.message", {
+    await events.emit("whatsapp.message", {
       from: msg.from,
       body: message.body,
       messageId: msg.id,
+      summary: `WhatsApp from ${msg.from}`,
     });
   }
 

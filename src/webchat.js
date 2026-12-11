@@ -159,22 +159,39 @@ async function visitorSays({ visitorId, chatId, message }) {
     chat = { id: store.newId("chat"), visitorId: vid, startedAt: now, updatedAt: now, messages: [], needsYou: false, unread: true, contact: null, leadId: null };
     list.push(chat);
   }
-  chat.messages.push({ from: "visitor", text, at: now });
+  const visitorMsg = { from: "visitor", text, at: now };
+  chat.messages.push(visitorMsg);
   const lead = captureLead(chat, text);
   const b = brief();
   const riley = employees.getState("support");
   let reply = null;
+  let fromAi = false;
   // Owner has taken over this chat → Riley stays quiet and lets them talk.
   if (chat.ownerTookOver) reply = null;
   // Paused, or outside the hours the owner set: take details, flag the owner.
   else if (!riley.enabled || !require("./guard").onDutyNow(riley)) reply = fallback(chat, b);
   else {
-    try { reply = await answer(chat, b); } catch (e) { console.error("webchat:", e.message); }
-    if (reply) {
-      // Riley's website replies cost the same as her dashboard replies.
-      try { await require("./credits/charge").run("support.reply", { refId: chat.id }, async () => true); } catch (e) { console.error("webchat charge:", e.message); }
-    }
+    try { reply = await answer(chat, b); fromAi = !!reply; } catch (e) { console.error("webchat:", e.message); }
     if (!reply) reply = fallback(chat, b);
+  }
+  // Re-read after the AI call. The owner may have replied (taken over)
+  // during the wait, and other messages may have landed: work on the fresh
+  // copy and add only this turn's messages to it, never the stale one.
+  const fresh = all();
+  const seen = fresh.find((c) => c.id === chat.id);
+  if (seen) {
+    seen.messages = Array.isArray(seen.messages) ? seen.messages : [];
+    seen.messages.push(visitorMsg);
+    if (chat.contact) seen.contact = Object.assign(seen.contact || {}, chat.contact);
+    if (chat.leadId && !seen.leadId) seen.leadId = chat.leadId;
+    chat = seen;
+  } else {
+    fresh.push(chat);
+  }
+  if (chat.ownerTookOver) reply = null;
+  // Riley's website replies cost the same as her dashboard replies.
+  if (reply && fromAi) {
+    try { await require("./credits/charge").run("support.reply", { refId: chat.id }, async () => true); } catch (e) { console.error("webchat charge:", e.message); }
   }
   if (reply) {
     const handoff = reply.includes(HANDOFF);
@@ -192,11 +209,6 @@ async function visitorSays({ visitorId, chatId, message }) {
   chat.unread = true;
   chat.updatedAt = new Date().toISOString();
   while (chat.messages.length > MAX_MSGS) chat.messages.shift();
-  // Re-read before saving: the AI reply took a moment, and another visitor's
-  // chat may have been saved meanwhile. Writing back the old list would drop it.
-  const fresh = all();
-  const at = fresh.findIndex((c) => c.id === chat.id);
-  if (at >= 0) fresh[at] = chat; else fresh.push(chat);
   save(fresh);
   return publicView(chat);
 }

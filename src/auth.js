@@ -89,6 +89,7 @@ function createUser({ email, name, password, role, accountId }) {
     role: role === "admin" ? "admin" : "customer",
     accountId,
     disabled: false,
+    tokenVersion: 0,
     createdAt: new Date().toISOString(),
   };
   users.push(user);
@@ -103,6 +104,17 @@ function setPassword(userId, newPassword) {
   if (!u) throw new Error("No such user.");
   const { salt, hash } = hashPassword(newPassword);
   u.salt = salt; u.hash = hash;
+  // Every session signed before this moment stops working (readToken checks it).
+  u.tokenVersion = (Number(u.tokenVersion) || 0) + 1;
+  saveUsers(users);
+}
+
+// Sign a user out everywhere without changing their password.
+function revokeSessions(userId) {
+  const users = getUsers();
+  const u = users.find((x) => x.id === userId);
+  if (!u) throw new Error("No such user.");
+  u.tokenVersion = (Number(u.tokenVersion) || 0) + 1;
   saveUsers(users);
 }
 
@@ -189,7 +201,11 @@ function completeReset(token, newPassword) {
   const u = users.find((x) => x.id === rec.userId);
   if (!u) throw new Error("That account no longer exists.");
   const { salt, hash } = hashPassword(newPassword);
-  u.salt = salt; u.hash = hash; u.disabled = false;
+  // A reset never re-enables a disabled account — that is an admin decision,
+  // and startReset already refuses disabled users. It does sign out every
+  // existing session, which is the point of resetting after a compromise.
+  u.salt = salt; u.hash = hash;
+  u.tokenVersion = (Number(u.tokenVersion) || 0) + 1;
   saveUsers(users);
   store.saveGlobal("password-resets", resets.filter((r) => r.userId !== rec.userId)); // single use
   return publicUser(u);
@@ -239,6 +255,10 @@ function sign(data) {
 function makeToken(userId, opts = {}) {
   const hours = opts.hours || SESSION_HOURS;
   const data = { uid: userId, exp: Date.now() + hours * 3600 * 1000 };
+  // "tv" = the user's tokenVersion when signed. Bumped on password change or
+  // reset, which revokes every older session at once.
+  const owner = getUsers().find((x) => x.id === userId);
+  data.tv = owner ? (Number(owner.tokenVersion) || 0) : 0;
   // "act" = an admin working inside a customer's account. The admin stays the
   // authenticated principal; the customer id rides along in the signed token.
   if (opts.actAs) data.act = opts.actAs;
@@ -255,6 +275,10 @@ function readToken(token) {
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
     if (!data.uid || Date.now() > data.exp) return null;
+    // A missing user is refused by contextFromRequest; here only a stale
+    // version matters.
+    const u = getUsers().find((x) => x.id === data.uid);
+    if (u && (Number(data.tv) || 0) !== (Number(u.tokenVersion) || 0)) return null;
     return data;
   } catch {
     return null;
@@ -315,7 +339,7 @@ function login(email, password) {
 module.exports = {
   secret,
   COOKIE,
-  hasAdmin, createUser, setPassword, setDisabled, setPlan, setStripeCustomer, recordPayment, publicUser,
+  hasAdmin, createUser, setPassword, revokeSessions, setDisabled, setPlan, setStripeCustomer, recordPayment, publicUser,
   startReset, completeReset,
   getUsers, findByEmail,
   login, makeToken, readToken, cookieFor, clearCookie, userFromRequest, contextFromRequest,

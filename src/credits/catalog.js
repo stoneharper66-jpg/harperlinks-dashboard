@@ -99,6 +99,12 @@ const ACTIONS = {
   "booking.create":         { credits: 2,    employee: "receptionist", label: "Clash-checked booking", essential: true },
 
   "workflow.run":           { credits: 2,    employee: "manager",      label: "Workflow run" },
+  // One message an automation actually sends, on top of the workflow run.
+  // An AU text via Twilio is ~US$0.05; at the cheapest credit we sell
+  // (~US$0.00155 per credit after the 3x floor) that needs 35 to keep 3x.
+  // An email through the platform mailer costs next to nothing.
+  "automation.sms":         { credits: 35,   employee: "manager",      label: "Automation text message" },
+  "automation.email":       { credits: 2,    employee: "manager",      label: "Automation email" },
 
   "report.generate":        { credits: 10,   employee: "system",       label: "Daily / weekly AI report" },
 

@@ -223,6 +223,9 @@ const CONNECTORS = {
       { name: "businessAccountId", label: "Business account ID", type: "text", env: "WHATSAPP_BUSINESS_ACCOUNT_ID" },
       { name: "phoneNumberId", label: "Phone number ID", type: "text", env: "WHATSAPP_PHONE_NUMBER_ID" },
       { name: "apiToken", label: "Permanent token", type: "password", env: "WHATSAPP_BUSINESS_API_TOKEN", secret: true },
+      // Meta signs every webhook with this (X-Hub-Signature-256). When set,
+      // unsigned or wrongly signed posts are refused.
+      { name: "appSecret", label: "App secret", type: "password", env: "WHATSAPP_APP_SECRET", secret: true, optional: true },
     ],
   },
 
@@ -390,6 +393,15 @@ const CONNECTORS = {
     ],
   },
 };
+
+// Every account-scoped connector is envMainOnly. Only the founding (MAIN)
+// account may fall back to .env; a customer account inheriting HQ's Twilio,
+// Square, Shopify, WhatsApp, WordPress or Video AI keys from .env would send
+// and read as HarperLinks. credentials.get also treats scope "account" as
+// envMainOnly, so a connector added later can't forget the flag.
+for (const id of Object.keys(CONNECTORS)) {
+  if (CONNECTORS[id].scope === "account") CONNECTORS[id].envMainOnly = true;
+}
 
 // A field counts as secret if it says so, or if its name gives it away. The
 // name check is the safety net: a new field called "apiToken" is encrypted

@@ -87,13 +87,22 @@ function remember(fact, opts = {}) {
 }
 
 /** Forget by id, or by a phrase that matches one fact. */
+// Only the exact memory (by id, or the whole fact word for word, ignoring
+// case and end punctuation) is removed. A phrase used to substring-match, so
+// "forget 'Tom'" wiped every fact that mentioned Tom. Near misses come back
+// as candidates so the caller can pick the right id.
+const sameFact = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").replace(/[\s.!?]+$/, "").trim();
 function forget(idOrText) {
   const needle = String(idOrText || "").trim();
-  if (!needle) return { removed: 0 };
+  if (!needle) return { removed: 0, candidates: [] };
   const list = all();
-  const low = needle.toLowerCase();
-  const keep = list.filter((m) => !(m.id === needle || m.text.toLowerCase().includes(low)));
+  const want = sameFact(needle);
+  const keep = list.filter((m) => !(m.id === needle || sameFact(m.text) === want));
   const removed = list.length - keep.length;
+  if (!removed) {
+    const low = needle.toLowerCase();
+    return { removed: 0, candidates: list.filter((m) => String(m.text || "").toLowerCase().includes(low)).slice(0, 5).map((m) => ({ id: m.id, text: m.text })) };
+  }
   if (removed) {
     save(keep);
     store.logActivity("memory", `Forgot ${removed} remembered item${removed > 1 ? "s" : ""}`);

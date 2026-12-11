@@ -197,34 +197,44 @@ async function health() {
   }
 }
 
+// Which account owns a Twilio number? Lines live in "phone-lines" on the MAIN
+// account (src/voice.js). Unknown numbers stay on MAIN so nothing is lost.
+function ownerOf(toNumber) {
+  try {
+    const line = require("./voice").lineFor(toNumber);
+    return (line && line.accountId) || null;
+  } catch { return null; }
+}
+
+// Run fn inside the account that owns `to`, or on MAIN if nobody does.
+function inOwner(to, fn) {
+  const acct = ownerOf(to);
+  return tenant.run(acct || tenant.MAIN, () => fn(acct));
+}
+
 // Handle incoming SMS webhook (called by Twilio)
 async function handleSmsWebhook(body) {
-  const { From, To, Body } = body;
+  const { From, To, Body } = body || {};
   if (!From || !Body) return { ok: false };
-
-  // Log the incoming message
-  store.logActivity("sms", `Incoming SMS from ${From}: ${Body.slice(0, 50)}`);
-
-  // Fire automation event for SMS received
   const events = require("./events");
-  await events.fire("sms.received", { from: From, to: To, body: Body });
-
-  return { ok: true };
+  return inOwner(To, async (acct) => {
+    store.logActivity("sms", `Incoming SMS from ${From}${acct ? "" : ` to unassigned number ${To || "?"}`}: ${String(Body).slice(0, 50)}`);
+    // Only a real account's workflows fire — MAIN just keeps the log line.
+    if (acct) await events.emit("sms.received", { from: From, to: To, body: String(Body), summary: `Text from ${From}` });
+    return { ok: true, accountId: acct };
+  });
 }
 
 // Handle incoming call webhook (called by Twilio)
 async function handleCallWebhook(body) {
-  const { From, To, CallSid } = body;
+  const { From, To, CallSid } = body || {};
   if (!From || !To) return { ok: false };
-
-  // Log the incoming call
-  store.logActivity("call", `Incoming call from ${From} to ${To}`);
-
-  // Fire automation event for call received
   const events = require("./events");
-  await events.fire("call.received", { from: From, to: To, callSid: CallSid });
-
-  return { ok: true };
+  return inOwner(To, async (acct) => {
+    store.logActivity("call", `Incoming call from ${From} to ${To}`);
+    if (acct) await events.emit("call.received", { from: From, to: To, callSid: CallSid, summary: `Call from ${From}` });
+    return { ok: true, accountId: acct };
+  });
 }
 
 module.exports = {

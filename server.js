@@ -1,6 +1,10 @@
 // HarperLinks Automation — Express server
 // Marketing site at /, business OS dashboard at /app, JSON API under /api/*.
 require("dotenv").config();
+// The businesses are in Perth and the date code works in server-local time;
+// Railway runs UTC, which put "tomorrow at 3pm" at 11pm. Set before anything
+// else reads the clock.
+process.env.TZ = process.env.TZ || "Australia/Perth";
 const path = require("path");
 const fs = require("fs");
 const express = require("express");
@@ -44,6 +48,8 @@ const baseUrl = require("./src/base-url");
 const inbox = require("./src/inbox");
 const { resolveWhen, formatWhen } = require("./src/tools");
 const appointments = require("./src/appointments");
+const ratelimit = require("./src/ratelimit");
+const { clientIp } = ratelimit;
 
 const app = express();
 // Behind Railway/Render/Fly the real client sits past one proxy hop — trust it
@@ -149,7 +155,13 @@ app.use((req, res, next) => {
   next();
 });
 
-const jsonBody = express.json({ limit: "1mb" });
+// Provider webhooks that sign the exact bytes (Meta's X-Hub-Signature-256)
+// need them kept: the global parser runs first, so a route-level parser
+// would never see the body.
+const jsonBody = express.json({
+  limit: "1mb",
+  verify: (req, _res, buf) => { if (String(req.originalUrl || "").startsWith("/api/webhooks/")) req.rawBody = Buffer.from(buf); },
+});
 // the setup voice recording brings its own bigger limit (see /api/onboarding/voice)
 app.use((req, res, next) => (req.path === "/api/onboarding/voice" ? next() : jsonBody(req, res, next)));
 
@@ -278,6 +290,12 @@ app.post("/api/auth/setup", (req, res) => {
 
 app.post("/api/auth/login", (req, res) => {
   const { email, password } = req.body || {};
+  // 10 tries / 15 min per address, 5 / 15 min per email — enough for typos,
+  // not for guessing. Both are counted before the password is checked.
+  const em = String(email || "").trim().toLowerCase().slice(0, 200);
+  const ipOver = ratelimit.hit("login-ip:" + clientIp(req), 10, 15 * 60_000);
+  const emOver = em ? ratelimit.hit("login-em:" + em, 5, 15 * 60_000) : false;
+  if (ipOver || emOver) return res.status(429).json({ error: "Too many sign-in attempts. Wait 15 minutes, or reset your password." });
   const u = auth.login(email, password);
   if (!u) return res.status(401).json({ error: "Wrong email or password." });
   res.setHeader("Set-Cookie", auth.cookieFor(auth.makeToken(u.id), req));
@@ -322,6 +340,13 @@ app.get("/api/auth/me", (req, res) => {
 app.post("/api/auth/forgot", async (req, res) => {
   const email = (req.body || {}).email;
   const same = { ok: true, message: "If that email has an account, a reset link is on its way." };
+  // 3 / hour per email and 10 / 15 min per address. Over the limit answers
+  // exactly like success, so the limit can't be used to probe for accounts.
+  const fem = String(email || "").trim().toLowerCase().slice(0, 200);
+  const fIpOver = ratelimit.hit("forgot-ip:" + clientIp(req), 10, 15 * 60_000);
+  const fEmOver = fem ? ratelimit.hit("forgot-em:" + fem, 3, 60 * 60_000) : false;
+  if (fIpOver) return res.status(429).json({ error: "Too many requests. Try again in a few minutes." });
+  if (fEmOver) return res.json(same);
   try {
     const started = auth.startReset(email);
     if (!started) return res.json(same); // no such account — identical answer
@@ -389,16 +414,43 @@ app.post("/api/webhooks/twilio/sms", express.urlencoded({ extended: false }), as
 });
 
 
+// Video AI: none of the providers sign their callbacks in a way we verify, so
+// the guard is (1) an optional shared token — VIDEOAI_WEBHOOK_TOKEN, sent as
+// ?token= on the callback URL — (2) the video id must be a job WE created,
+// and (3) the download URL must be https. A stranger can't invent jobs or
+// point one of ours at an http:// or javascript: address.
+const webhookGuards = require("./src/webhook-guards");
 app.post("/api/webhooks/videoai/status", express.json(), async (req, res) => {
+  const check = webhookGuards.checkVideoAi({
+    token: req.query.token,
+    expectedToken: process.env.VIDEOAI_WEBHOOK_TOKEN,
+    body: req.body,
+    jobs: tenant.run(tenant.MAIN, () => store.getCol("video-jobs", [])),
+  });
+  if (!check.ok) {
+    console.error("[videoai webhook] refused:", check.reason);
+    return res.status(check.status || 400).json({ error: check.reason });
+  }
   try {
-    await videoai.handleStatusWebhook(req.body);
+    await tenant.run(tenant.MAIN, () => videoai.handleStatusWebhook(req.body));
     res.json({ ok: true });
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
 });
 
+// WhatsApp: Meta signs every delivery with the app secret
+// (X-Hub-Signature-256: sha256=<hmac of the raw body>). With a secret saved
+// (Integrations → WhatsApp → App secret, or WHATSAPP_APP_SECRET), unsigned or
+// wrongly signed posts are refused. Without one, production refuses
+// everything — an unauthenticated inbound-message route is worse than none.
 app.post("/api/webhooks/whatsapp/messages", express.json(), async (req, res) => {
+  const appSecret = tenant.run(tenant.MAIN, () => credentials.get("whatsapp").appSecret);
+  const sig = webhookGuards.checkMetaSignature(req.rawBody, req.headers["x-hub-signature-256"], appSecret, { live: IS_LIVE });
+  if (!sig.ok) {
+    console.error("[whatsapp webhook] refused:", sig.reason);
+    return res.status(sig.status || 403).json({ error: "Bad signature" });
+  }
   try {
     await whatsapp.handleMessageWebhook(req.body);
     res.json({ ok: true });
@@ -455,14 +507,10 @@ app.post("/api/auth/reset", (req, res) => {
 // data — just the sales agent. CORS is wide open because nothing here is
 // credentialed; the dashboard APIs below are NOT CORS-enabled.
 
-const askBuckets = new Map(); // ip → timestamps this minute
-function rateLimited(ip) {
-  const now = Date.now();
-  const hits = (askBuckets.get(ip) || []).filter((t) => now - t < 60_000);
-  hits.push(now);
-  askBuckets.set(ip, hits);
-  if (askBuckets.size > 5000) askBuckets.clear();
-  return hits.length > 10;
+// 10 a minute per key. Keys are built from clientIp(req) (= req.ip, see
+// src/ratelimit.js), never from the raw X-Forwarded-For header.
+function rateLimited(key) {
+  return ratelimit.hit("pub:" + key, 10, 60_000);
 }
 
 app.options("/api/public/ask", (_req, res) => {
@@ -472,7 +520,7 @@ app.options("/api/public/ask", (_req, res) => {
 });
 app.post("/api/public/ask", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  const ip = clientIp(req);
   if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and ask again." });
   try {
     const out = await tenant.run(tenant.MAIN, () =>
@@ -503,7 +551,7 @@ app.post("/api/public/chat/:accountId", async (req, res) => {
   chatCors(res);
   const id = req.params.accountId;
   if (!chatAccount(id)) return res.status(404).json({ error: "This chat isn't set up." });
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  const ip = clientIp(req);
   if (rateLimited("chat:" + ip)) return res.status(429).json({ error: "One moment — give it a few seconds and send again." });
   try {
     const b = req.body || {};
@@ -538,7 +586,7 @@ app.options("/api/public/ping", (_req, res) => {
 });
 app.post("/api/public/ping", (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  const ip = clientIp(req);
   if (rateLimited(ip)) return res.status(204).end();
   const page = String((req.body || {}).page || "/").slice(0, 80);
   const day = new Date().toISOString().slice(0, 10);
@@ -571,7 +619,7 @@ app.post("/api/public/checkout", async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     return res.status(403).json({ error: "HarperLinks isn't on sale yet. Claim your launch spot on harperlinks.com." });
   }
-  const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?";
+  const ip = clientIp(req);
   if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
   const billing = require("./src/billing");
   const b = req.body || {};
@@ -627,7 +675,7 @@ app.get("/api/public/verify/options", (_req, res) => {
 });
 app.post("/api/public/verify/start", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  const ip = clientIp(req);
   if (rateLimited("verify:" + ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
   const V = require("./src/verify");
   const b = req.body || {};
@@ -638,6 +686,11 @@ app.post("/api/public/verify/start", async (req, res) => {
   const channel = b.channel === "sms" ? "sms" : "email";
   if (channel === "sms" && !ph.e164) return res.status(400).json({ error: "Add your mobile number to get a text.", field: "phone" });
   if (channel === "sms" && !ph.mobile) return res.status(400).json({ error: "That's a landline, so it can't get a text. Use a mobile, or verify by email.", field: "phone" });
+  // 3 texts an hour per number, whatever IP asks: stops SMS-pumping one
+  // number (or a premium range) from a pool of addresses.
+  if (channel === "sms" && ratelimit.hit("verify-phone:" + ph.e164, 3, 60 * 60_000)) {
+    return res.status(429).json({ error: "That number has had a few codes already. Try again in an hour, or verify by email.", field: "phone" });
+  }
   const gate = V.canSend(em.email);
   if (!gate.ok) return res.status(429).json({ error: "Give it " + Math.ceil(gate.wait / 1000) + " seconds before asking for another code.", wait: gate.wait });
   const code = V.issue(em.email, channel);
@@ -665,7 +718,7 @@ app.post("/api/public/verify/start", async (req, res) => {
 });
 app.post("/api/public/verify/check", (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  const ip = clientIp(req);
   if (rateLimited("verify:" + ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
   const V = require("./src/verify");
   const b = req.body || {};
@@ -676,7 +729,7 @@ app.post("/api/public/verify/check", (req, res) => {
 
 app.post("/api/public/reserve", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  const ip = clientIp(req);
   if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
   const b = req.body || {};
   const LO = require("./src/launch-offer");
@@ -742,7 +795,7 @@ app.options("/api/public/reserve/details", (_req, res) => {
 });
 app.post("/api/public/reserve/details", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  const ip = clientIp(req);
   if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
   const b = req.body || {};
   const details = { description: b.description, website: b.website, company: b.company, category: b.category, extra: b.extra };
@@ -770,7 +823,7 @@ app.post("/api/public/reserve/details", async (req, res) => {
 
 app.post("/api/public/signup", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  const ip = clientIp(req);
   if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
   const b = req.body || {};
   const name = String(b.name || "").trim().slice(0, 80);
@@ -957,6 +1010,10 @@ app.post("/api/auth/password", (req, res) => {
   if (!auth.login(req.user.email, current)) return res.status(400).json({ error: "Current password is wrong." });
   try {
     auth.setPassword(req.user.id, newPass);
+    // setPassword signed out every session, this one included. Hand the person
+    // who just proved the current password a fresh one (not when an admin is
+    // working inside the account — their own session is separate).
+    if (!req.impersonator) res.setHeader("Set-Cookie", auth.cookieFor(auth.makeToken(req.user.id), req));
     res.json({ ok: true });
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -3072,11 +3129,46 @@ app.post("/api/connectors/:id/test", async (req, res) => {
   catch (e) { res.status(400).json({ error: e.message }); }
 });
 
+/* A send_email / send_sms step with an explicit "to" may only name one of
+   this account's own leads, or (email) the account owner's login. Checked at
+   save and test time so a workflow can't be stored that turns HQ's mailer or
+   Twilio into a way to message strangers; src/events.js re-checks at run
+   time. Normalisation matches events.js (+61 4xx == 04xx). */
+function wfNormEmail(e) { return String(e || "").trim().toLowerCase(); }
+function wfNormPhone(n) {
+  let d = String(n || "").replace(/\D/g, "");
+  if (d.startsWith("61")) d = "0" + d.slice(2);
+  return d.length >= 8 ? d : "";
+}
+function badWorkflowRecipient(actions, accountId) {
+  const list = Array.isArray(actions) ? actions : [];
+  const sends = list.filter((a) => a && (a.type === "send_email" || a.type === "send_sms"));
+  if (!sends.length) return null;
+  const leads = store.getCol("leads") || [];
+  const owners = auth.getUsers().filter((u) => u.accountId === accountId && u.email).map((u) => wfNormEmail(u.email));
+  for (const a of sends) {
+    const to = String(a.to == null ? "" : a.to).trim();
+    if (!to) continue;                                  // empty = the lead the event is about
+    if (a.type === "send_sms") {
+      const want = wfNormPhone(to);
+      if (want && leads.some((l) => wfNormPhone(l.phone) === want)) continue;
+    } else {
+      const want = wfNormEmail(to);
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(want) &&
+          (leads.some((l) => wfNormEmail(l.email) === want) || owners.includes(want))) continue;
+    }
+    return `"${to}" isn't one of your leads${a.type === "send_email" ? " or your own login email" : ""}. Automations only message your own contacts — leave "to" empty to message the lead the event is about.`;
+  }
+  return null;
+}
+
 app.post("/api/workflows", (req, res) => {
   const b = req.body || {};
   if (!b.name || !b.trigger || !Array.isArray(b.actions) || !b.actions.length) {
     return res.status(400).json({ error: "A workflow needs a name, a trigger and at least one action." });
   }
+  const badTo = badWorkflowRecipient(b.actions, req.user.accountId);
+  if (badTo) return res.status(400).json({ error: badTo });
   const workflows = store.getCol("workflows");
   const record = {
     id: store.newId("wf"),
@@ -3098,6 +3190,10 @@ app.patch("/api/workflows/:id", (req, res) => {
   const wf = workflows.find((w) => w.id === req.params.id);
   if (!wf) return res.status(404).json({ error: "Workflow not found." });
   const b = req.body || {};
+  if (Array.isArray(b.actions) && b.actions.length) {
+    const badTo = badWorkflowRecipient(b.actions, req.user.accountId);
+    if (badTo) return res.status(400).json({ error: badTo });
+  }
   if (typeof b.enabled === "boolean") wf.enabled = b.enabled;
   if (b.name) wf.name = b.name;
   if (b.trigger) wf.trigger = b.trigger;
@@ -3120,6 +3216,8 @@ app.post("/api/workflows/:id/test", async (req, res) => {
   const workflows = store.getCol("workflows");
   const wf = workflows.find((w) => w.id === req.params.id);
   if (!wf) return res.status(404).json({ error: "Workflow not found." });
+  const badTo = badWorkflowRecipient(wf.actions, req.user.accountId);
+  if (badTo) return res.status(400).json({ error: badTo });
   const leads = store.getCol("leads");
   const payload = { leadId: leads.length ? leads[leads.length - 1].id : null, summary: "test run" };
   const wasEnabled = wf.enabled;
@@ -3517,9 +3615,9 @@ app.post("/api/website/questions", async (req, res) => {
   }
 });
 
-app.post("/api/website/link", (req, res) => {
+app.post("/api/website/link", async (req, res) => {
   try {
-    res.json(website.setExternal((req.body || {}).url));
+    res.json(await website.setExternal((req.body || {}).url));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
@@ -3536,8 +3634,11 @@ app.get("/api/website/embeddable", async (req, res) => {
     const site = website.get();
     const url = site && site.externalUrl;
     if (!url) return res.json({ ok: true, embeddable: false, reason: "no external site" });
-    const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(7000),
-      headers: { "User-Agent": "HarperLinks-preview-check" } });
+    // Every hop re-checked: a saved URL (or a redirect from it) must never
+    // reach this server's network or the cloud metadata address.
+    const r = await require("./src/connectors").safeFetch(url, { signal: AbortSignal.timeout(7000),
+      headers: { "User-Agent": "HarperLinks-preview-check" } }, { maxRedirects: 3 });
+    try { if (r.body) await r.body.cancel(); } catch { /* headers are all we need */ }
     const xfo = String(r.headers.get("x-frame-options") || "").toLowerCase();
     const csp = String(r.headers.get("content-security-policy") || "").toLowerCase();
     const blocked = xfo.includes("deny") || xfo.includes("sameorigin")
@@ -3836,15 +3937,41 @@ app.post("/api/ghl/publish/:id", async (req, res) => {
   const post = posts.find((p) => p.id === req.params.id);
   if (!post) return res.status(404).json({ error: "Post not found." });
   if (!ghl.isConfigured()) return res.status(400).json({ error: "GoHighLevel isn't connected." });
-  const out = await ghl.publishPost(post);
-  if (!out.ok) return res.status(502).json({ error: out.reason });
-  post.status = "published";
-  post.publishedAt = new Date().toISOString();
-  post.simulated = false;
-  post.ghlPostId = out.id || null;
+  // A double click (or the scheduler firing at the same moment) used to post
+  // twice. Claim the post first — saved before the network call — and refuse
+  // one that is already out or on its way.
+  // a claim older than 10 minutes means the server died mid-publish; let it go again
+  const stuck = post.status === "publishing" && (!post.publishingAt || Date.now() - new Date(post.publishingAt).getTime() > 10 * 60 * 1000);
+  if (post.status === "published" || (post.status === "publishing" && !stuck)) {
+    return res.status(409).json({ error: post.status === "published" ? "That post is already published." : "That post is being published right now." });
+  }
+  const prevStatus = post.status;
+  post.status = "publishing";
+  post.publishingAt = new Date().toISOString();
   store.savePosts(posts);
-  store.logActivity("published", `Published ${post.platform} post via GoHighLevel (manual) — ${(out.accounts||[]).join(", ")}`, post.id);
-  res.json(post);
+  let out;
+  try {
+    out = await ghl.publishPost({ ...post, status: prevStatus });
+  } catch (e) {
+    out = { ok: false, reason: e.message };
+  }
+  // Re-read: other posts may have changed while we waited. Touch only this one.
+  const fresh = store.getPosts();
+  const row = fresh.find((p) => p.id === req.params.id);
+  if (!row) return res.status(out.ok ? 200 : 502).json(out.ok ? { ok: true, deleted: true } : { error: out.reason });
+  delete row.publishingAt;
+  if (!out.ok) {
+    row.status = prevStatus;
+    store.savePosts(fresh);
+    return res.status(502).json({ error: out.reason });
+  }
+  row.status = "published";
+  row.publishedAt = new Date().toISOString();
+  row.simulated = false;
+  row.ghlPostId = out.id || null;
+  store.savePosts(fresh);
+  store.logActivity("published", `Published ${row.platform} post via GoHighLevel (manual) — ${(out.accounts||[]).join(", ")}`, row.id);
+  res.json(row);
 });
 
 app.get("/api/tasks", (_req, res) => res.json(store.getCol("tasks")));

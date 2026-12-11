@@ -59,7 +59,8 @@ function due(now) {
       const key = "leads:" + fresh.map((l) => l.id).sort().join(",");
       const who = names(fresh.slice(0, 3).map((l) => first(l.name)));
       const more = fresh.length > 3 ? ` and ${fresh.length - 3} more` : "";
-      const ctx = fresh.slice(0, 8).map((l) => `- ${l.name}${l.phone ? " " + l.phone : ""}${l.notes ? ": " + String(l.notes).slice(0, 120) : ""}`).join("\n");
+      const noteText = (n) => (Array.isArray(n) ? n.map((x) => (x && typeof x === "object" ? x.text : x)).filter(Boolean).join(" / ") : String(n || "")).trim();
+      const ctx = fresh.slice(0, 8).map((l) => { const nt = noteText(l.notes) || String(l.interest || ""); return `- ${l.name}${l.phone ? " " + l.phone : ""}${nt ? ": " + nt.slice(0, 120) : ""}`; }).join("\n");
       out.push({ key, employee: "sales", context: "New enquiries nobody has contacted yet:\n" + ctx, text: fresh.length === 1
         ? `Hey! ${who} came in and nobody's got back to them yet. Want me to draft a follow-up for you to check?`
         : `Hey! ${who}${more} came in and haven't heard back yet. Want me to draft a follow-up for each of them?` });
@@ -85,7 +86,7 @@ function due(now) {
   if (on.social) {
     const drafts = store.getPosts().filter((p) => p.status === "draft");
     if (drafts.length) {
-      const ctx = drafts.slice(0, 6).map((p) => `- ${(p.platform || "post")}: "${String(p.caption || p.text || "").slice(0, 100)}"`).join("\n");
+      const ctx = drafts.slice(0, 6).map((p) => `- ${(p.platform || "post")}: "${String(p.content || p.caption || p.text || "").slice(0, 100)}"`).join("\n");
       out.push({ key: `drafts:${today}:${drafts.length}`, employee: "social", context: "Drafted posts waiting for approval:\n" + ctx, text: drafts.length === 1
         ? "I've drafted a post and it's waiting for your OK. Want to have a look?"
         : `I've got ${drafts.length} posts drafted and waiting for your OK. Want to run through them?` });

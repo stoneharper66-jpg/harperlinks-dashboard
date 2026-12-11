@@ -1,8 +1,8 @@
 // Automation engine: business events flow through here and matching enabled
 // workflows execute. v1 actions are LOCAL and real (they create records,
-// drafts and log entries in this app). Actions that need external services
-// (SMS, email, live DMs) are marked needs_integration and are skipped with an
-// honest log line instead of pretending to send anything.
+// drafts and log entries in this app). SMS and email steps really send, but
+// only to the lead in the event or to the account's own contacts (see
+// recipientFor), and never to a customer during a test run.
 
 const store = require("./store");
 const charge = require("./credits/charge");
@@ -19,6 +19,9 @@ const TRIGGERS = [
   { id: "appointment.cancelled", label: "Appointment cancelled" },
   { id: "post.published", label: "Social post published" },
   { id: "website.ingested", label: "Website ingested / knowledge updated" },
+  { id: "sms.received", label: "Text message received" },
+  { id: "call.received", label: "Phone call received" },
+  { id: "whatsapp.message", label: "WhatsApp message received" },
 ];
 
 // Actions. `local: true` executes for real; others need an integration.
@@ -30,8 +33,8 @@ const ACTIONS = [
   { id: "generate_image", label: "AI-design a branded image for the post", local: true },
   { id: "publish_everywhere", label: "Publish the post to every connected social account", local: true },
   { id: "send_webhook", label: "Send the event to a connector (webhook)", local: true },
-  { id: "send_sms", label: "Send an SMS (needs Twilio)", local: false, needs: "Twilio" },
-  { id: "send_email", label: "Send an email (needs Gmail/SMTP)", local: false, needs: "Email" },
+  { id: "send_sms", label: "Send an SMS to the lead (needs Twilio)", local: false, needs: "Twilio" },
+  { id: "send_email", label: "Send an email to the lead", local: false, needs: "Email" },
 ];
 
 // Which employee does each step. AI-powered steps are staffed: Flynn handles
@@ -65,6 +68,95 @@ async function aiWrite(system, user, note) {
   } catch (e) { console.error("automation write:", e.message); return null; }
 }
 
+/* ---- who an automation may message ----------------------------------------
+   A workflow step can only reach (a) the lead the event is about, or (b) an
+   explicit "to" that is one of this account's own leads or the owner's login
+   email. Anything else is refused: a step the AI (or a prompt-injected lead
+   message) writes must never turn the business's Twilio/mailer into a way to
+   message strangers. */
+const normEmail = (e) => String(e || "").trim().toLowerCase();
+function normPhone(n) {
+  let d = String(n || "").replace(/\D/g, "");
+  if (d.startsWith("61")) d = "0" + d.slice(2);     // +61 4xx == 04xx
+  return d.length >= 8 ? d : "";
+}
+function ownerEmails() {
+  try {
+    const tenant = require("./tenant");
+    const id = tenant.current();
+    return require("./auth").getUsers()
+      .filter((u) => u.accountId === id && u.role !== "admin" && u.email)
+      .map((u) => normEmail(u.email));
+  } catch { return []; }
+}
+function recipientFor(action, payload) {
+  const sms = action.type === "send_sms";
+  const field = sms ? "phone" : "email";
+  const norm = sms ? normPhone : normEmail;
+  const leads = store.getCol("leads") || [];
+  const lead = payload && payload.leadId ? leads.find((l) => l.id === payload.leadId) : null;
+  if (!action.to) {
+    const to = lead && lead[field];
+    if (!to || !norm(to)) return { error: `no ${sms ? "phone number" : "email"} to send to` };
+    return { to: String(to).trim(), lead };
+  }
+  const want = norm(action.to);
+  if (!want) return { error: `"${action.to}" isn't a valid ${sms ? "phone number" : "email address"}` };
+  const match = leads.find((l) => norm(l[field]) === want);
+  if (match) return { to: String(action.to).trim(), lead: match };
+  if (!sms && ownerEmails().includes(want)) return { to: String(action.to).trim(), lead: null, owner: true };
+  return { error: `refused: ${action.to} isn't one of your leads or the account owner — automations only message your own contacts` };
+}
+function messageFor(action) {
+  return String(action.message || action.note || "").trim();
+}
+
+/* Can this step do anything at all? Checked BEFORE a credit is charged, so a
+   step with no lead / nothing to publish / no number refuses for free. */
+function precheck(action, actionType, payload) {
+  switch (actionType) {
+    case "create_followup":
+      if (payload && !payload.leadId && payload.appointmentId) return null;
+      if (!payload || !payload.leadId) return "no lead in this event";
+      if (!(store.getCol("leads") || []).some((l) => l.id === payload.leadId)) return "lead not found";
+      return null;
+    case "draft_reply":
+      if (!payload || !payload.leadId) return "no lead in this event";
+      if (!(store.getCol("leads") || []).some((l) => l.id === payload.leadId)) return "lead not found";
+      return null;
+    case "generate_image": {
+      const pid = (payload && (payload.lastPostId || payload.postId)) || null;
+      if (pid && store.getPosts().some((p) => p.id === pid)) return null;
+      return payload && payload.summary ? null : "nothing to design an image from";
+    }
+    case "publish_everywhere": {
+      const pid = (payload && (payload.lastPostId || payload.postId)) || null;
+      if (!pid || !store.getPosts().some((p) => p.id === pid)) return "no post in this event to publish";
+      if (!ghl.isConfigured()) return "publishing engine not connected";
+      return null;
+    }
+    case "send_webhook": {
+      const connId = action.connectorId || String(action.type).split(":")[1] || null;
+      if (!connId) return "no connector chosen for this step";
+      if (!connectors.get(connId)) return "that connector no longer exists";
+      return null;
+    }
+    case "send_sms":
+    case "send_email": {
+      if (!messageFor(action)) return "no message written for this step";
+      const r = recipientFor(action, payload);
+      if (r.error) return r.error;
+      if (actionType === "send_sms" && !(payload && payload.test)) {
+        let ok = false; try { ok = require("./twilio").isConfigured(); } catch { /* not connected */ }
+        if (!ok) return "Twilio isn't connected (Connections → Twilio)";
+      }
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+
 async function runAction(action, event, payload, workflow) {
   // Every workflow step that actually fires is a billable run. Flynn's
   // follow-up draft is priced separately on top, because the spec lists it
@@ -86,13 +178,23 @@ async function runAction(action, event, payload, workflow) {
       return { ok: false, error: `${emp.name} is outside their working hours` };
     }
   }
+  const actionType = String(action.type || "").startsWith("send_webhook") ? "send_webhook" : action.type;
+  // Validate first, charge second: a step that can't do anything is free.
+  const why = precheck(action, actionType, payload);
+  if (why) {
+    if (actionType === "publish_everywhere" && why === "publishing engine not connected") {
+      store.logActivity("automation", `Workflow "${workflow.name}" skipped publish-everywhere — the publishing engine isn't connected yet`);
+    } else if (why.startsWith("refused:")) {
+      store.logActivity("automation", `Workflow "${workflow.name}" ${why}`);
+    }
+    return { ok: false, error: why };
+  }
   const billed = await charge.run("workflow.run", { refId: workflow && workflow.id }, async () => true);
-  if (!billed.ok) return { ok: false, detail: billed.reason };
+  if (!billed.ok) return { ok: false, error: billed.reason || "not enough credits" };
   if (action.type === "draft_reply" || action.type === "create_followup") {
     const f = await charge.run("crm.follow_up", { refId: workflow && workflow.id }, async () => true);
-    if (!f.ok) return { ok: false, detail: f.reason };
+    if (!f.ok) return { ok: false, error: f.reason || "not enough credits" };
   }
-  const actionType = String(action.type || "").startsWith("send_webhook") ? "send_webhook" : action.type;
   switch (actionType) {
     case "log_note": {
       store.logActivity("automation", `Workflow "${workflow.name}": ${action.note || "step executed"} (${event})`);
@@ -251,19 +353,44 @@ async function runAction(action, event, payload, workflow) {
     }
     case "send_sms":
     case "send_email": {
-      const lead = payload && payload.leadId ? (store.getCol("leads") || []).find((l) => l.id === payload.leadId) : null;
-      const to = action.to || (lead && (action.type === "send_sms" ? lead.phone : lead.email));
-      const text = action.message || action.text || (payload && payload.summary) || "";
-      if (!to) return { ok: false, error: `no ${action.type === "send_sms" ? "phone number" : "email"} to send to` };
-      if (!text) return { ok: false, error: "no message written for this step" };
+      const sms = action.type === "send_sms";
+      const kind = sms ? "text" : "email";
+      const r = recipientFor(action, payload);
+      if (r.error) return { ok: false, error: r.error };
+      const text = messageFor(action);
+      const prof = store.getProfile() || {};
+      const subject = action.subject || (prof.name ? `A message from ${prof.name}` : "A message from us");
+      // A test run never reaches a real customer: the email goes to the
+      // owner's own inbox instead, and a text is only described.
+      if (payload && payload.test) {
+        const owner = ownerEmails()[0];
+        if (sms || !owner) {
+          return { ok: true, note: `test — not sent. Would ${kind} ${r.to}: "${text.slice(0, 160)}"` };
+        }
+        const t = await charge.run("automation.email", { refId: workflow && workflow.id }, async () => {
+          const out = await require("./notify").sendTo(owner, `[Test] ${subject}`, `(Test run of "${workflow.name}" — this would go to ${r.to})\n\n${text}`);
+          return out && out.sent === false ? { ok: false, reason: out.reason } : out;
+        }).catch((e) => ({ ok: false, reason: e.message }));
+        if (!t.ok) return { ok: false, error: (t.result && t.result.reason) || t.reason || "couldn't send the test email" };
+        return { ok: true, note: `test — sent to your own inbox (${owner}) instead of ${r.to}` };
+      }
+      let out;
       try {
-        if (action.type === "send_sms") await require("./twilio").sendSMS(to, text);
-        else await require("./notify").sendTo(to, action.subject || ((store.getProfile() || {}).name || "A message from us"), text);
+        out = await charge.run(sms ? "automation.sms" : "automation.email", { refId: workflow && workflow.id }, async () => {
+          if (sms) return require("./twilio").sendSMS(r.to, text);
+          const sent = await require("./notify").sendTo(r.to, subject, text);
+          return sent && sent.sent === false ? { ok: false, reason: sent.reason } : sent;
+        });
       } catch (e) {
-        store.logActivity("automation", `Workflow "${workflow.name}" couldn't send the ${action.type === "send_sms" ? "text" : "email"} — ${e.message}`);
+        store.logActivity("automation", `Workflow "${workflow.name}" couldn't send the ${kind} — ${e.message}`);
         return { ok: false, error: e.message };
       }
-      store.logActivity("automation", `Workflow "${workflow.name}" sent a ${action.type === "send_sms" ? "text" : "email"} to ${to}`, lead && lead.id);
+      if (!out.ok) {
+        const reason = (out.result && out.result.reason) || out.reason || `couldn't send the ${kind}`;
+        store.logActivity("automation", `Workflow "${workflow.name}" didn't send the ${kind} — ${reason}`);
+        return { ok: false, error: reason };
+      }
+      store.logActivity("automation", `Workflow "${workflow.name}" sent a${sms ? "" : "n"} ${kind} to ${r.to}`, r.lead && r.lead.id);
       return { ok: true };
     }
     default:
@@ -281,11 +408,12 @@ async function emit(event, payload) {
   }
   for (const wf of workflows) {
     if (!wf.enabled || wf.trigger !== event) continue;
-    const run = { at: new Date().toISOString(), event, results: [] };
+    const run = { id: store.newId("run"), at: new Date().toISOString(), event, results: [] };
+    if (payload && payload.testRunId) run.testRunId = payload.testRunId;
     for (const action of wf.actions || []) {
       try {
         const out = await runAction(action, event, payload, wf);
-        run.results.push({ action: action.type, ok: out.ok, error: out.error || null });
+        run.results.push(Object.assign({ action: action.type, ok: !!out.ok, error: out.error || out.detail || null }, out.note ? { note: out.note } : {}));
       } catch (e) {
         run.results.push({ action: action.type, ok: false, error: e.message });
       }

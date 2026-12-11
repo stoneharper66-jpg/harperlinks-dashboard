@@ -84,6 +84,37 @@ function formatWhen(iso) {
 }
 
 // ---- tool schemas handed to Claude -----------------------------------------
+// One automation step as the AI may write it. Every field the engine reads
+// (src/events.js runAction) is listed, so nothing the model sets is dropped
+// on save — a send_sms with its message stripped used to text nothing.
+const STEP_SCHEMA = {
+  type: "object",
+  properties: {
+    type: { type: "string", description: "Action id, e.g. create_followup" },
+    note: { type: "string", description: "Optional note for this step (log_note text, follow-up reminder text)" },
+    message: { type: "string", description: "send_sms / send_email: the exact text to send" },
+    subject: { type: "string", description: "send_email: the subject line" },
+    to: { type: "string", description: "send_sms / send_email: optional recipient — must be one of the business's own leads or the owner. Omit to send to the lead in the event." },
+    connectorId: { type: "string", description: "send_webhook: the connector id from list_automation_options" },
+    delayHours: { type: "number", description: "create_followup: hours until the follow-up is due (default 24)" },
+    platform: { type: "string", enum: PLATFORMS, description: "draft_social_post: which platform" },
+    style: { type: "string", description: "generate_image: visual style, e.g. bold" },
+  },
+  required: ["type"],
+};
+const STEP_STRINGS = ["note", "message", "subject", "to", "connectorId", "platform", "style"];
+function cleanStep(a) {
+  const out = { type: String(a.type) };
+  for (const k of STEP_STRINGS) {
+    if (a[k] != null && String(a[k]).trim()) out[k] = String(a[k]).trim().slice(0, k === "message" ? 1600 : 300);
+  }
+  if (out.platform && !PLATFORMS.includes(out.platform)) delete out.platform;
+  const d = Number(a.delayHours);
+  if (Number.isFinite(d) && d > 0) out.delayHours = Math.min(d, 24 * 365);
+  return out;
+}
+const isRealAction = (evs, type) => evs.ACTIONS.some((x) => x.id === type) || String(type).startsWith("send_webhook");
+
 const toolSchemas = [
   {
     name: "read_link",
@@ -235,14 +266,7 @@ const toolSchemas = [
         actions: {
           type: "array",
           description: "The steps to run, in order",
-          items: {
-            type: "object",
-            properties: {
-              type: { type: "string", description: "Action id, e.g. create_followup" },
-              note: { type: "string", description: "Optional note or message for this step" },
-            },
-            required: ["type"],
-          },
+          items: STEP_SCHEMA,
         },
       },
       required: ["name", "trigger", "actions"],
@@ -256,7 +280,7 @@ const toolSchemas = [
   {
     name: "test_automation",
     description:
-      "Fire a workflow once with sample data so the user can see what it does. Reports the real result of every step, including steps that were skipped because an integration isn't connected.",
+      "Fire a workflow once with sample data so the user can see what it does. Reports the real result of every step. SMS/email steps are NOT sent to customers in a test — they go to the owner's own email (or are shown as 'would send to X') instead.",
     input_schema: {
       type: "object",
       properties: { workflowId: { type: "string", description: "The workflow id" } },
@@ -277,7 +301,7 @@ const toolSchemas = [
         actions: {
           type: "array",
           description: "The full new list of steps, in order (replaces the old ones)",
-          items: { type: "object", properties: { type: { type: "string" }, note: { type: "string" } }, required: ["type"] },
+          items: STEP_SCHEMA,
         },
       },
       required: ["workflowId"],
@@ -517,10 +541,10 @@ const toolSchemas = [
   },
   {
     name: "forget",
-    description: "Delete a remembered fact, when the owner says it's wrong or no longer true. Pass the memory id from recall, or words from the fact.",
+    description: "Delete a remembered fact, when the owner says it's wrong or no longer true. Pass the memory id from recall (best), or the whole fact word for word. A partial phrase deletes nothing — it lists the matching facts and their ids so you can pick one.",
     input_schema: {
       type: "object",
-      properties: { fact: { type: "string", description: "The memory id, or a phrase from the fact to forget" } },
+      properties: { fact: { type: "string", description: "The memory id, or the full text of the fact to forget" } },
       required: ["fact"],
     },
   },
@@ -632,16 +656,16 @@ function makeHandlers(base = dt.now(), employeeId) {
         return { ok: false, content: `"${input.trigger}" isn't a real trigger. Call list_automation_options first.` };
       }
       const actions = (input.actions || []).filter((a) => a && a.type);
-      const bad = actions.find((a) => !events.ACTIONS.some((x) => x.id === a.type));
+      const bad = actions.find((a) => !isRealAction(events, a.type));
       if (!actions.length) return { ok: false, content: "A workflow needs at least one action." };
       if (bad) return { ok: false, content: `"${bad.type}" isn't a real action. Call list_automation_options first.` };
 
       const wfs = store.getCol("workflows");
       const record = {
         id: store.newId("wf"),
-        name: String(input.name).trim().slice(0, 80),
+        name: String(input.name || "").trim().slice(0, 80) || "New automation",
         trigger: input.trigger,
-        actions: actions.map((a) => ({ type: a.type, note: a.note || undefined })),
+        actions: actions.map(cleanStep),
         enabled: true,
         runs: [],
         createdAt: new Date().toISOString(),
@@ -649,14 +673,19 @@ function makeHandlers(base = dt.now(), employeeId) {
       wfs.push(record);
       store.saveCol("workflows", wfs);
       store.logActivity("automation", `Workflow created by your AI team: "${record.name}"`);
-      const needs = actions
-        .map((a) => events.ACTIONS.find((x) => x.id === a.type))
-        .filter((a) => a && !a.local)
-        .map((a) => a.needs);
+      // Say what's actually missing now, not a blanket "will skip": SMS needs
+      // Twilio saved; email goes out through the platform mailer.
+      const needs = [];
+      if (record.actions.some((a) => a.type === "send_sms")) {
+        let tw = false; try { tw = require("./twilio").isConfigured(); } catch { /* treat as not connected */ }
+        if (!tw) needs.push("Twilio (for the SMS step)");
+      }
+      const unwritten = record.actions.filter((a) => (a.type === "send_sms" || a.type === "send_email") && !a.message && !a.note);
       return {
         ok: true,
         content: `Created [${record.id}] "${record.name}" and switched it on.` +
-          (needs.length ? ` Heads up: ${[...new Set(needs)].join(" and ")} isn't connected, so those steps will skip with a logged reason until it is.` : ""),
+          (needs.length ? ` Heads up: ${needs.join(" and ")} isn't connected yet, so that step will fail with a logged reason until it is.` : "") +
+          (unwritten.length ? ` Warning: ${unwritten.length} send step(s) have no message — set "message" with update_automation or they'll refuse to send.` : ""),
         action: { type: "automation", record },
       };
     },
@@ -674,9 +703,9 @@ function makeHandlers(base = dt.now(), employeeId) {
       if (Array.isArray(input.actions)) {
         const acts = input.actions.filter((a) => a && a.type);
         if (!acts.length) return { ok: false, content: "A workflow needs at least one step." };
-        const bad = acts.find((a) => !ev.ACTIONS.some((x) => x.id === a.type) && !String(a.type).startsWith("send_webhook"));
+        const bad = acts.find((a) => !isRealAction(ev, a.type));
         if (bad) return { ok: false, content: `"${bad.type}" isn't a real action. Call list_automation_options first.` };
-        wf.actions = acts.map((a) => ({ type: a.type, note: a.note || undefined })); changed.push("steps");
+        wf.actions = acts.map(cleanStep); changed.push("steps");
       }
       if (input.name && String(input.name).trim()) { wf.name = String(input.name).trim().slice(0, 80); changed.push("name"); }
       if (typeof input.enabled === "boolean") { wf.enabled = input.enabled; changed.push(input.enabled ? "switched on" : "paused"); }
@@ -719,22 +748,25 @@ function makeHandlers(base = dt.now(), employeeId) {
       if (!lead) return { ok: false, content: "No lead with that id — call list_leads." };
       const did = [];
       let won = false;
-      ["phone", "email", "interest"].forEach((k) => { if (typeof input[k] === "string" && input[k].trim()) { lead[k] = input[k].trim(); did.push(k); } });
+      ["phone", "email", "interest"].forEach((k) => { const v = String(input[k] == null ? "" : input[k]).trim(); if (v) { lead[k] = v.slice(0, 300); did.push(k); } });
       if (input.status && STAGES.includes(input.status) && input.status !== lead.status) {
         lead.history = lead.history || [];
         lead.history.push({ at: new Date().toISOString(), from: lead.status, to: input.status, by: "ai" });
         lead.status = input.status; did.push("moved to " + input.status);
         won = input.status === "won";
       }
-      if (input.note && input.note.trim()) {
-        lead.notes = lead.notes || [];
-        lead.notes.push({ at: new Date().toISOString(), text: input.note.trim(), by: "ai" });
+      const noteText = String(input.note == null ? "" : input.note).trim();
+      if (noteText) {
+        lead.notes = Array.isArray(lead.notes) ? lead.notes : [];
+        lead.notes.push({ at: new Date().toISOString(), text: noteText, by: "ai" });
         did.push("note added");
       }
-      if (input.followUp && input.followUp.trim()) {
-        lead.followUps = lead.followUps || [];
-        lead.followUps.push({ id: store.newId("fu"), note: input.followUp.trim(),
-          due: new Date(Date.now() + (input.followUpInHours || 24) * 3600e3).toISOString(), done: false, createdBy: "ai" });
+      const fuText = String(input.followUp == null ? "" : input.followUp).trim();
+      if (fuText) {
+        const hrs = Number(input.followUpInHours);
+        lead.followUps = Array.isArray(lead.followUps) ? lead.followUps : [];
+        lead.followUps.push({ id: store.newId("fu"), note: fuText,
+          due: new Date(Date.now() + (Number.isFinite(hrs) && hrs > 0 ? hrs : 24) * 3600e3).toISOString(), done: false, createdBy: "ai" });
         did.push("follow-up set");
       }
       if (!did.length) return { ok: false, content: "Nothing to change." };
@@ -793,9 +825,12 @@ function makeHandlers(base = dt.now(), employeeId) {
       const wf = wfs.find((w) => w.id === input.workflowId);
       if (!wf) return { ok: false, content: "No workflow with that id — call list_automations." };
 
-      const before = (store.getCol("workflows").find((w) => w.id === wf.id) || {}).runs || [];
+      // The run is found by its own id, not by counting: runs are capped at
+      // 50, so past the cap "everything after the old length" was nothing.
+      // test:true keeps SMS/email steps away from real customers.
+      const testRunId = store.newId("test");
       const leads = store.getCol("leads");
-      const payload = { leadId: leads.length ? leads[leads.length - 1].id : null, summary: "test run from your AI team" };
+      const payload = { leadId: leads.length ? leads[leads.length - 1].id : null, summary: "test run from your AI team", test: true, testRunId };
 
       const wasEnabled = wf.enabled;
       wf.enabled = true;
@@ -807,12 +842,11 @@ function makeHandlers(base = dt.now(), employeeId) {
       updated.enabled = wasEnabled;
       store.saveCol("workflows", after);
 
-      const runs = updated.runs || [];
-      const fresh = runs.slice(before.length);
+      const fresh = (updated.runs || []).filter((r) => r.testRunId === testRunId);
       if (!fresh.length) return { ok: true, content: "Fired it, but nothing was recorded — the trigger may need real data (e.g. an actual lead) to do anything." };
       const last = fresh[fresh.length - 1];
       // events.js records each step as { action, ok, error }
-      const steps = (last.results || []).map((st) => `${st.action}: ${st.ok ? "ran" : "did not run"}${st.error ? ` — ${st.error}` : ""}`);
+      const steps = (last.results || []).map((st) => `${st.action}: ${st.ok ? "ran" : "did not run"}${st.error ? ` — ${st.error}` : ""}${st.note ? ` (${st.note})` : ""}`);
       return {
         ok: true,
         content: `Test fired "${updated.name}". ${steps.length ? steps.join(" | ") : "No steps recorded."}`,
@@ -902,7 +936,8 @@ function makeHandlers(base = dt.now(), employeeId) {
       if (!PLATFORMS.includes(input.platform)) {
         return { ok: false, content: `Unknown platform "${input.platform}". Use one of: ${PLATFORMS.join(", ")}.` };
       }
-      if (!input.content || !input.content.trim()) {
+      const postText = String(input.content == null ? "" : input.content).trim();
+      if (!postText) {
         return { ok: false, content: "Post content is empty." };
       }
       const posts = store.getPosts();
@@ -926,8 +961,8 @@ function makeHandlers(base = dt.now(), employeeId) {
       const record = {
         id: store.newPostId(),
         platform: input.platform,
-        content: input.content.trim(),
-        hashtags: Array.isArray(input.hashtags) ? input.hashtags.map((h) => h.replace(/^#/, "")) : [],
+        content: postText,
+        hashtags: Array.isArray(input.hashtags) ? input.hashtags.map((h) => String(h || "").trim().replace(/^#/, "")).filter(Boolean) : [],
         isVideo: !!input.isVideo,
         status: scheduledAt ? "scheduled" : "draft",
         scheduledAt,
@@ -936,8 +971,16 @@ function makeHandlers(base = dt.now(), employeeId) {
         simulated: true,
         createdBy: "chat",
       };
-      posts.push(record);
-      store.savePosts(posts);
+      // Charged first, saved inside: with no credits left, nothing is saved
+      // (same as build_website). Re-read inside so a post saved meanwhile
+      // isn't overwritten by the copy read above.
+      const billed = await charge.run("social.post", { refId: record.id }, async () => {
+        const fresh = store.getPosts();
+        fresh.push(record);
+        store.savePosts(fresh);
+        return record;
+      });
+      if (!billed.ok) return { ok: false, content: `Not enough credits to save that post (${billed.reason || "top up to continue"}). Nothing was saved.` };
       store.logActivity(
         scheduledAt ? "scheduled" : "created",
         scheduledAt ? `Scheduled ${record.platform} post for ${formatWhen(scheduledAt)}`
@@ -945,7 +988,6 @@ function makeHandlers(base = dt.now(), employeeId) {
           : `Drafted a ${record.platform} post`,
         record.id
       );
-      await charge.run("social.post", { refId: record.id }, async () => record);
       return {
         ok: true,
         content: heldForApproval
@@ -977,7 +1019,7 @@ function makeHandlers(base = dt.now(), employeeId) {
     },
 
     add_task(input) {
-      if (!input.what || !input.what.trim()) return { ok: false, content: "What's the task?" };
+      if (!String(input.what || "").trim()) return { ok: false, content: "What's the task?" };
       const tasks = store.getCol("tasks");
       let dueAt = null;
       if (input.when) {
@@ -986,7 +1028,7 @@ function makeHandlers(base = dt.now(), employeeId) {
       }
       const record = {
         id: store.newId("task"),
-        what: input.what.trim().replace(/[.?!]$/, ""),
+        what: String(input.what).trim().replace(/[.?!]$/, ""),
         dueAt,
         status: "open",
         createdAt: new Date().toISOString(),
@@ -1046,7 +1088,9 @@ function makeHandlers(base = dt.now(), employeeId) {
       const out = memory.forget(input.fact);
       return out.removed
         ? { ok: true, content: `Forgotten (${out.removed} item${out.removed > 1 ? "s" : ""} removed).`, action: { type: "memory", removed: out.removed } }
-        : { ok: false, content: "Couldn't find a remembered fact matching that." };
+        : out.candidates && out.candidates.length
+          ? { ok: false, content: "Nothing deleted — that matched part of these facts. Call forget again with the right id:\n" + out.candidates.map((m) => `[${m.id}] ${m.text}`).join("\n") }
+          : { ok: false, content: "Couldn't find a remembered fact matching that." };
     },
 
     async generate_image(input) {
@@ -1203,14 +1247,14 @@ function makeHandlers(base = dt.now(), employeeId) {
     },
 
     async create_lead(input) {
-      if (!input.name || !input.name.trim()) return { ok: false, content: "A lead needs at least a name." };
+      if (!String(input.name || "").trim()) return { ok: false, content: "A lead needs at least a name." };
       const leads = store.getCol("leads");
       const record = {
         id: store.newId("lead"),
-        name: input.name.trim(),
-        phone: input.phone || "",
-        email: input.email || "",
-        interest: input.interest || "",
+        name: String(input.name).trim(),
+        phone: String(input.phone || "").trim(),
+        email: String(input.email || "").trim(),
+        interest: String(input.interest || "").trim(),
         source: input.source || "chat",
         status: "new",
         score: 50,
@@ -1232,24 +1276,28 @@ function makeHandlers(base = dt.now(), employeeId) {
       if (!when) return { ok: false, content: `Couldn't understand the time "${input.when}".` };
       if (when <= base) return { ok: false, content: `"${input.when}" is in the past. Pick a future time.` };
       const duration = input.durationMinutes || 60;
-      const appts = store.getCol("appointments");
       const start = when.getTime(), end = start + duration * 60e3;
-      const clash = appts.find((a) => {
+      const clashIn = (list) => list.find((a) => {
         if (a.status === "cancelled") return false;
         const s = new Date(a.startsAt).getTime(), e = s + (a.durationMinutes || 60) * 60e3;
         return s < end && e > start;
       });
-      if (clash) {
-        return { ok: false, content: `That time clashes with an existing booking (${clash.customer_name}, ${formatWhen(clash.startsAt)}). Offer a different time — do NOT confirm this one.` };
-      }
+      const clashMsg = (c) => ({ ok: false, content: `That time clashes with an existing booking (${c.customer_name}, ${formatWhen(c.startsAt)}). Offer a different time — do NOT confirm this one.` });
+      const clash = clashIn(store.getCol("appointments"));
+      if (clash) return clashMsg(clash);
       if (await calendarSync.clash(when.toISOString(), duration)) {
         return { ok: false, content: `That time is busy in the owner's Google Calendar. Offer a different time — do NOT confirm this one, and don't guess what the busy event is.` };
       }
+      // Re-read after the Google check: a booking made during that wait must
+      // neither be erased by saving the old copy nor double-booked over.
+      const appts = store.getCol("appointments");
+      const late = clashIn(appts);
+      if (late) return clashMsg(late);
       const record = {
         id: store.newId("appt"),
-        customer_name: input.customer_name,
-        phone: input.phone || "",
-        service: input.service,
+        customer_name: String(input.customer_name || "").trim() || "Customer",
+        phone: String(input.phone || "").trim(),
+        service: String(input.service || "").trim() || "Appointment",
         startsAt: when.toISOString(),
         durationMinutes: duration,
         status: "booked",

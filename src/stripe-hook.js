@@ -56,7 +56,12 @@ const PLANS = catalog.PLAN_IDS;
 // arrives charges $0 — the amount can't tell us which plan they picked. Ask
 // Stripe what the subscription is actually for.
 async function planFromStripe(session) {
-  const key = process.env.STRIPE_SECRET_KEY;
+  // The key saved on the dashboard (Integrations → Stripe) wins; .env is the
+  // fallback inside credentials.get. Reading only process.env meant a key
+  // pasted into the dashboard never classified a trial checkout.
+  let key = "";
+  try { key = tenant.run(tenant.MAIN, () => require("./credentials").get("stripe").secretKey); } catch { /* fall through */ }
+  key = key || process.env.STRIPE_SECRET_KEY;
   if (!key || !session.subscription) return null;
   const id = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
   try {
@@ -352,6 +357,17 @@ async function handle(rawBody, signature, secret) {
       try { require("./launch-offer").claim(session); } catch { /* never fail the signup over it */ }
     }
     return { status: 200, body: { received: true, result: out } };
+  }
+  // A delayed payment method (BECS, bank transfer) settling. The one-off
+  // handler refused the "completed" event while unpaid; this is the event
+  // that says the money arrived. Idempotent: the ledger keys on session id.
+  if (event.type === "checkout.session.async_payment_succeeded") {
+    const session = event.data.object;
+    if (session.metadata && session.metadata.credit_kind) {
+      const out = await handleOneOffPurchase(session);
+      return { status: 200, body: { received: true, result: out } };
+    }
+    return { status: 200, body: { received: true, ignored: event.type } };
   }
   // Everything else is acknowledged so Stripe stops retrying it.
   if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {

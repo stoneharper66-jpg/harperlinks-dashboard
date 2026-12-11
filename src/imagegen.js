@@ -94,7 +94,9 @@ async function generate(prompt, profile, opts = {}) {
     if (opts.throwOnError) throw new Error(`The picture service didn't make it (${e.message}).`);
     return null;
   }
-  const name = `${store.newId("img")}.png`;
+  // Served publicly by name, so a random tail makes it unguessable (store.newId
+  // alone is a timestamp + counter).
+  const name = `${store.newId("img")}${require("crypto").randomBytes(6).toString("hex")}.png`;
   fs.writeFileSync(path.join(mediaDir(), name), buf);
   budget.record("image.generate", 1, "AI photo for a post");
   return name;

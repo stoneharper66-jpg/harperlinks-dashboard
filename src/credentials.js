@@ -181,7 +181,9 @@ function get(id) {
         v = plain === null ? "" : plain;
       }
     }
-    if (!v && f.env && !(d.envMainOnly && tenant.current() !== tenant.MAIN)) v = process.env[f.env];
+    // Account-scoped connectors never fall back to HQ's .env outside MAIN.
+    const mainOnly = d.envMainOnly || d.scope === "account";
+    if (!v && f.env && !(mainOnly && tenant.current() !== tenant.MAIN)) v = process.env[f.env];
     if (!v && f.default) v = f.default;
     out[f.name] = String(v == null ? "" : v).trim();
   }

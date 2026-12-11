@@ -67,7 +67,13 @@ test("env fills a field nothing was saved for, and saved values win over env", (
   process.env.WORDPRESS_SITE_URL = "https://from-env.com";
   process.env.WORDPRESS_USERNAME = "envuser";
   process.env.WORDPRESS_API_TOKEN = "envtoken";
+  // .env is HQ's own: only the founding account falls back to it. A customer
+  // account used to inherit it silently and publish as HarperLinks.
   as("acme", () => {
+    assert.equal(credentials.get("wordpress").siteUrl, "", "a customer must never read HQ's .env");
+    assert.equal(credentials.isConfigured("wordpress"), false);
+  });
+  as(tenant.MAIN, () => {
     assert.equal(credentials.get("wordpress").siteUrl, "https://from-env.com");
     assert.equal(credentials.source("wordpress"), "env");
 

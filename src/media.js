@@ -13,6 +13,10 @@ const sharp = require("sharp");
 const ffmpegPath = require("ffmpeg-static");
 const store = require("./store");
 const tenant = require("./tenant");
+// Media is served publicly by name at /media/<account>/<name>, so names must
+// not be guessable: store.newId is a timestamp + counter. 12 random hex chars
+// ride on the end (still matching filePath's pattern).
+const mediaId = (prefix) => store.newId(prefix) + require("crypto").randomBytes(6).toString("hex");
 
 const FORMATS = {
   square: { w: 1080, h: 1080 }, // Instagram/Facebook feed
@@ -124,7 +128,7 @@ async function generateImage({ headline, sub, style, format }) {
     business: profile.configured ? profile.name : "",
     style, format: fmt,
   });
-  const name = `${store.newId("img")}.png`;
+  const name = `${mediaId("img")}.png`;
   await sharp(Buffer.from(svg)).png().toFile(path.join(mediaDir(), name));
   const { w, h } = FORMATS[fmt];
   const entry = record({
@@ -155,7 +159,7 @@ async function generateVideo({ slides, style, format }) {
   const { w, h } = FORMATS[fmt];
   const profile = store.getProfile();
   const dir = mediaDir();
-  const stamp = store.newId("vid");
+  const stamp = mediaId("vid");
   const frames = [];
   for (let i = 0; i < list_.length; i++) {
     const svg = frameSVG({
@@ -234,13 +238,20 @@ async function brandLogo(url) {
     let buf;
     if (fs.existsSync(file)) buf = fs.readFileSync(file);
     else {
-      await require("./connectors").assertSafeUrl(url);
+      // Redirects followed by hand with every hop re-checked (max 3), and the
+      // body streamed with a 3MB cap — "follow" used to walk straight past
+      // the safety check, and the whole body was buffered before the size test.
+      const { safeFetch, readCapped } = require("./connectors");
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 8000);
-      const res = await fetch(url, { signal: ctl.signal, redirect: "follow" }).finally(() => clearTimeout(timer));
-      if (!res.ok) return null;
-      const raw = Buffer.from(await res.arrayBuffer());
-      if (raw.length > 3 * 1024 * 1024) return null;
+      let raw;
+      try {
+        const res = await safeFetch(url, { signal: ctl.signal }, { maxRedirects: 3 });
+        if (!res.ok) { try { if (res.body) await res.body.cancel(); } catch { /* ignore */ } return null; }
+        raw = await readCapped(res, 3 * 1024 * 1024);
+      } finally {
+        clearTimeout(timer);
+      }
       buf = await sharp(raw, { density: 300 }).resize({ width: 512, height: 512, fit: "inside", withoutEnlargement: false }).png().toBuffer();
       fs.writeFileSync(file, buf);
     }
@@ -270,7 +281,7 @@ async function generateMotion({ scenes, format, theme }) {
   if (list_.length > 10) throw new Error("Keep it to 10 scenes or fewer.");
   const fmt = FORMATS[format] ? format : "story";
   const profile = store.getProfile();
-  const stamp = store.newId("vid");
+  const stamp = mediaId("vid");
   const name = `${stamp}.mp4`;
   const notes = [];
   async function resolveImage(sc) {

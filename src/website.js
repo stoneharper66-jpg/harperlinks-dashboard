@@ -39,9 +39,13 @@ function raw() {
   return store.getCol("website", {});
 }
 
-function setExternal(url) {
+// Async: the address is fetched server-side later (/api/website/embeddable),
+// so it gets the same public-address check as a webhook before it's stored.
+async function setExternal(url) {
   const u = String(url || "").trim();
   if (!/^https?:\/\//i.test(u)) throw new Error("Give a full address starting with http:// or https://");
+  try { await require("./connectors").assertSafeUrl(u); }
+  catch (e) { throw new Error("That address can't be linked: " + e.message); }
   const w = raw();
   w.mode = "external";
   w.externalUrl = u;

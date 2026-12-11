@@ -267,12 +267,20 @@ async function respondTurn(session, userMessage, employeeId, onStep, modelId, ef
       model.id, effort && effort.id);
 
     if (process.env.DEBUG_USAGE) console.log("usage", model.id, "served-by:", resp.model, JSON.stringify(resp.usage));
-    session.history.push({ role: "assistant", content: resp.content });
 
     // Ran out of output room: say so instead of passing off a half-finished
     // thought as a completed job.
     if (resp.stop_reason === "max_tokens") {
       const partial = resp.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
+      // A tool call cut off part-way would sit in history with no
+      // tool_result, and every later turn on this thread would 400. Keep only
+      // what was actually said — nothing ran, so there is nothing to report.
+      const kept = resp.content.filter((b) => b.type !== "tool_use" && b.type !== "server_tool_use" &&
+        !(b.type === "text" && !String(b.text || "").trim()));
+      session.history.push({
+        role: "assistant",
+        content: kept.concat(partial ? [] : [{ type: "text", text: "(I ran out of room before finishing that.)" }]),
+      });
       // already billed at the top of this round
       return {
         reply: (partial ? partial + "\n\n" : "") +
@@ -281,6 +289,8 @@ async function respondTurn(session, userMessage, employeeId, onStep, modelId, ef
         steps,
       };
     }
+
+    session.history.push({ role: "assistant", content: resp.content });
 
     if (resp.stop_reason === "tool_use") {
       const results = [];
@@ -293,9 +303,21 @@ async function respondTurn(session, userMessage, employeeId, onStep, modelId, ef
         // Autonomy and the on/off switch are decided here, before anything
         // runs — the model only ever sees that it wasn't allowed, and why.
         const verdict = guard.check(employeeId, block.name);
-        const out = !verdict.ok
-          ? { ok: false, content: verdict.content }
-          : handler ? await handler(block.input) : { ok: false, content: "Tool not found." };
+        // The tool_use is already in history, so it must get a tool_result
+        // back whatever happens — a throw here used to leave it orphaned and
+        // the thread 400'd on every turn after.
+        let out;
+        try {
+          out = !verdict.ok
+            ? { ok: false, content: verdict.content }
+            : handler ? await handler(block.input || {}) : { ok: false, content: "Tool not found." };
+        } catch (e) {
+          console.error(`tool ${block.name} threw:`, e && e.message);
+          out = { ok: false, content: `That didn't work: ${(e && e.message) || "unexpected error"}` };
+        }
+        if (!out || typeof out !== "object") out = { ok: false, content: "That didn't work: the tool returned nothing." };
+        if (out.content == null) out.content = "";
+        else if (typeof out.content !== "string" && !Array.isArray(out.content)) out.content = String(out.content);
         steps.push({ tool: block.name, ok: out.ok !== false });
         emit({ phase: "step", tool: block.name, ok: out.ok !== false });
         if (out.action) actions.push(out.action);
