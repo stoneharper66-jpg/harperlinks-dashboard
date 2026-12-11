@@ -6438,7 +6438,9 @@
               mk.type = "button";
               try { if (!localStorage.getItem("mk-seen-" + mkId)) { mk.classList.add("fresh"); localStorage.setItem("mk-seen-" + mkId, "1"); } } catch (e) {}
               mk.addEventListener("click", function () { HL.openMakeover(mkId); });
-              foot.appendChild(mk);
+              var mkRow = HL.el("div", "cx-mk-row");
+              mkRow.appendChild(mk);
+              t.appendChild(mkRow);
             }
             var dis = HL.el("button", "cx-btn ghost", "Disconnect");
             dis.type = "button";

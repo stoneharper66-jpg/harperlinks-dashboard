@@ -40,14 +40,41 @@
     } else w.textContent = ini;
     return w;
   }
+  // Thin line icons, the way the apps draw their profile tabs.
+  var ICON = {
+    grid: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/></svg>',
+    reels: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M3.5 8.5h17M9 3.5l3 5M15 3.5l3 5"/><path d="M10.5 12v5l4-2.5z" class="f"/></svg>',
+    tagged: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M6.5 20c1-3 3-4.3 5.5-4.3s4.5 1.3 5.5 4.3"/></svg>',
+    lock: '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>',
+    heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10C19.5 15.4 12 20 12 20z"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z" class="f"/></svg>',
+  };
+  function tabs(names) {
+    var t = el("div", "mk-tabs");
+    names.forEach(function (k, i) { var s = el("span", i === 0 ? "on" : ""); s.innerHTML = ICON[k]; t.appendChild(s); });
+    return t;
+  }
+  function linkRow(p, extra) {
+    var d = el("div", "mk-link" + (extra ? " " + extra : ""));
+    var ic = el("i"); ic.innerHTML = ICON.link; d.appendChild(ic);
+    d.appendChild(document.createTextNode(String(p.link).replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")));
+    return d;
+  }
   function tile(g, pinned, ratio) {
-    var t = el("div", "mk-tile" + (ratio ? " " + ratio : ""));
-    if (g) {
+    var t = el(g && g.link ? "a" : "div", "mk-tile" + (ratio ? " " + ratio : ""));
+    if (g && g.link) { t.href = g.link; t.target = "_blank"; t.rel = "noopener"; t.title = g.caption || ""; }
+    if (g && g.cover) {
+      var ci = document.createElement("img"); ci.alt = ""; ci.loading = "lazy";
+      ci.src = "/api/makeover/img?u=" + encodeURIComponent(g.cover);
+      t.appendChild(ci);
+      if (g.views != null) { var vw = el("i", "mk-views"); vw.innerHTML = ICON.play; vw.appendChild(document.createTextNode(n(g.views))); t.appendChild(vw); }
+    } else if (g) {
       var src = g.file ? "/media/" + (HL.user && HL.user.accountId || "main") + "/" + encodeURIComponent(g.file) : g.url;
       if (src && g.video) {
         var v = document.createElement("video"); v.src = src; v.muted = true; v.preload = "metadata"; v.playsInline = true; t.appendChild(v);
       } else if (src) { var im = document.createElement("img"); im.alt = ""; im.src = src; im.loading = "lazy"; t.appendChild(im); }
-      if (g.video) t.appendChild(el("i", "mk-play", "▶"));
+      if (g.video) { var pl = el("i", "mk-play"); pl.innerHTML = ICON.play; t.appendChild(pl); }
     }
     if (pinned) t.appendChild(el("b", "mk-pin", "Pinned"));
     return t;
@@ -58,7 +85,7 @@
     var pins = after && after.pinned ? after.pinned : [];
     var order = pins.map(function (i) { return items[i]; }).filter(Boolean);
     items.forEach(function (g, i) { if (pins.indexOf(i) === -1) order.push(g); });
-    var count = Math.max(order.length, p.posts || 0, 3);
+    var count = Math.max(order.length, p.gridSource === "platform" ? 0 : (p.posts || 0), 3);
     for (var i = 0; i < Math.min(count, 9); i++) grid.appendChild(tile(order[i], after && i < pins.length, ratio));
     return grid;
   }
@@ -86,14 +113,14 @@
       sc.appendChild(row);
       sc.appendChild(el("div", "mk-name", name || ""));
       if (bio) sc.appendChild(el("div", "mk-bio", bio));
-      if (p.link) sc.appendChild(el("div", "mk-link", "🔗 " + String(p.link).replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")));
+      if (p.link) sc.appendChild(linkRow(p));
       var bt = el("div", "mk-btns"); bt.appendChild(el("span", null, "Edit profile")); bt.appendChild(el("span", null, "Share profile")); sc.appendChild(bt);
       var hl = el("div", "mk-hl");
       var hs = after && after.highlights && after.highlights.length ? after.highlights : null;
       if (hs) hs.forEach(function (h) { var c = el("div"); c.appendChild(el("i", null, h.emoji || "✦")); c.appendChild(el("span", null, h.label)); hl.appendChild(c); });
       else { var c0 = el("div", "new"); c0.appendChild(el("i", null, "+")); c0.appendChild(el("span", null, "New")); hl.appendChild(c0); }
       sc.appendChild(hl);
-      sc.appendChild(el("div", "mk-tabs", "▦      ▷      ⧉"));
+      sc.appendChild(tabs(["grid", "reels", "tagged"]));
       sc.appendChild(gridTiles(p, after, "sq", 3));
     } else if (platform === "tiktok") {
       sc.appendChild(el("div", "mk-tt-top", name || handle));
@@ -107,9 +134,9 @@
       c1.appendChild(st2);
       var bt2 = el("div", "mk-btns mk-ttb"); bt2.appendChild(el("span", null, "Edit profile")); bt2.appendChild(el("span", null, "Share profile")); c1.appendChild(bt2);
       if (bio) c1.appendChild(el("div", "mk-bio c", bio));
-      if (p.link) c1.appendChild(el("div", "mk-link c", "🔗 " + String(p.link).replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")));
+      if (p.link) c1.appendChild(linkRow(p, "c"));
       sc.appendChild(c1);
-      sc.appendChild(el("div", "mk-tabs", "▦      ♡      🔒"));
+      sc.appendChild(tabs(["grid", "lock", "heart"]));
       sc.appendChild(gridTiles(p, after, "tall", 3));
     } else if (platform === "youtube") {
       sc.appendChild(el("div", "mk-yt-banner"));
@@ -208,23 +235,27 @@
       body.appendChild(stage);
       if (st.profile.readError) body.appendChild(el("p", "mk-note", "Couldn't read everything from " + NAMES[platform] + " just now, so some numbers may be missing."));
 
-      // goal
-      var goal = el("form", "mk-goal");
-      var gi = document.createElement("input");
-      gi.placeholder = "What do you want? e.g. get more bookings from my profile";
-      gi.value = st.report && st.report.goal && st.report.goal.indexOf("Make this profile look professional") !== 0 ? st.report.goal : "";
-      var gs = el("button", "mk-btn", st.report ? "Rescan" : "Go");
-      gs.type = "submit"; gs.disabled = st.busy;
-      goal.appendChild(gi); goal.appendChild(gs);
-      goal.addEventListener("submit", function (e) { e.preventDefault(); run(gi.value.trim()); });
-      body.appendChild(goal);
-
       if (st.report) {
+        var secHead = el("div", "mk-sec");
+        var doneN = st.report.changes.filter(function (c) { return c.status === "done"; }).length;
+        secHead.appendChild(el("b", null, "What to change"));
+        secHead.appendChild(el("span", null, doneN + " of " + st.report.changes.length + " done"));
+        body.appendChild(secHead);
         if (st.report.summary) body.appendChild(el("p", "mk-summary", st.report.summary));
         var list = el("div", "mk-changes");
         st.report.changes.forEach(function (c) { list.appendChild(changeCard(c)); });
         body.appendChild(list);
       }
+
+      // ask for something specific
+      var goal = el("form", "mk-goal");
+      var gi = document.createElement("input");
+      gi.placeholder = st.report ? "Ask for something else, e.g. more bookings" : "What do you want? e.g. more bookings";
+      var gs = el("button", "mk-btn" + (st.report ? " ghost" : ""), st.busy ? "Looking…" : st.report ? "Ask Sage" : "Go");
+      gs.type = "submit"; gs.disabled = st.busy;
+      goal.appendChild(gi); goal.appendChild(gs);
+      goal.addEventListener("submit", function (e) { e.preventDefault(); run(gi.value.trim()); });
+      body.appendChild(goal);
 
       body.appendChild(dropZone());
       body.appendChild(planBox());
@@ -254,54 +285,51 @@
       return f;
     }
 
+    /* One row per change: a tick to mark it done, what to do, the exact
+       text, and one button. Copy for what only the owner can change on the
+       app, Do it for what Sage can post herself. */
     function changeCard(c) {
-      var card = el("div", "mk-change" + (c.status === "done" ? " done" : ""));
-      var top = el("div", "mk-ch-top");
-      top.appendChild(el("span", "mk-kind" + (c.auto ? " auto" : ""), KIND_WORD[c.kind] || c.kind));
-      top.appendChild(el("b", null, c.title));
-      card.appendChild(top);
-      if (c.why) card.appendChild(el("p", null, c.why));
-      if (c.value) {
-        var v = el("div", "mk-val");
-        v.appendChild(el("span", null, c.value));
-        card.appendChild(v);
-      }
-      var acts = el("div", "mk-ch-acts");
-      if (c.status === "done") acts.appendChild(el("span", "mk-done", c.auto ? "Done ✓" : "Marked done ✓"));
-      else if (c.auto) {
-        var go = el("button", "mk-btn", "Do it");
-        go.type = "button";
-        go.addEventListener("click", function () {
-          go.disabled = true; go.textContent = "Sage is on it…";
-          HL.post("/api/makeover/" + platform + "/apply", { changeId: c.id })
-            .then(function (r) { Object.assign(c, r.change); HL.toast(r.said ? String(r.said).slice(0, 120) : "Done"); draw(); })
-            .catch(function (e) { HL.toast(e.message, true); go.disabled = false; go.textContent = "Do it"; });
-        });
-        acts.appendChild(go);
-      } else {
-        if (c.value) {
-          var cp = el("button", "mk-btn ghost", "Copy");
-          cp.type = "button";
-          cp.addEventListener("click", function () {
-            (navigator.clipboard ? navigator.clipboard.writeText(c.value) : Promise.reject())
-              .then(function () { HL.toast("Copied"); }, function () { HL.toast("Select the text and copy it", true); });
+      var done = c.status === "done";
+      var row = el("div", "mk-change" + (done ? " done" : ""));
+      var tick = el("button", "mk-tick" + (done ? " on" : ""));
+      tick.type = "button";
+      tick.setAttribute("aria-label", done ? "Done" : "Mark as done");
+      tick.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg>';
+      if (!c.auto && !done) tick.addEventListener("click", function () {
+        HL.post("/api/makeover/" + platform + "/apply", { changeId: c.id })
+          .then(function (r) { Object.assign(c, r.change); draw(); })
+          .catch(function (e) { HL.toast(e.message, true); });
+      });
+      else tick.disabled = true;
+      row.appendChild(tick);
+
+      var mid = el("div", "mk-ch-mid");
+      mid.appendChild(el("b", null, c.title));
+      if (c.value) mid.appendChild(el("span", null, c.value));
+      if (c.why) mid.title = c.why;
+      row.appendChild(mid);
+
+      if (!done) {
+        var btn;
+        if (c.auto) {
+          btn = el("button", "mk-btn", "Do it");
+          btn.addEventListener("click", function () {
+            btn.disabled = true; btn.textContent = "Working…";
+            HL.post("/api/makeover/" + platform + "/apply", { changeId: c.id })
+              .then(function (r) { Object.assign(c, r.change); HL.toast(r.said ? String(r.said).slice(0, 120) : "Done"); draw(); })
+              .catch(function (e) { HL.toast(e.message, true); btn.disabled = false; btn.textContent = "Do it"; });
           });
-          acts.appendChild(cp);
+        } else if (c.value) {
+          btn = el("button", "mk-btn ghost", "Copy");
+          btn.addEventListener("click", function () {
+            (navigator.clipboard ? navigator.clipboard.writeText(c.value) : Promise.reject())
+              .then(function () { HL.toast("Copied. Paste it in " + NAMES[platform] + ", then tick it off."); window.open(EDIT_URL[platform], "_blank", "noopener"); },
+                    function () { HL.toast("Select the text and copy it", true); });
+          });
         }
-        var op = el("a", "mk-btn ghost", "Open " + NAMES[platform]);
-        op.href = EDIT_URL[platform]; op.target = "_blank"; op.rel = "noopener";
-        acts.appendChild(op);
-        var dn = el("button", "mk-link", "I've done it");
-        dn.type = "button";
-        dn.addEventListener("click", function () {
-          HL.post("/api/makeover/" + platform + "/apply", { changeId: c.id })
-            .then(function (r) { Object.assign(c, r.change); draw(); })
-            .catch(function (e) { HL.toast(e.message, true); });
-        });
-        acts.appendChild(dn);
+        if (btn) { btn.type = "button"; row.appendChild(btn); }
       }
-      card.appendChild(acts);
-      return card;
+      return row;
     }
 
     function dropZone() {

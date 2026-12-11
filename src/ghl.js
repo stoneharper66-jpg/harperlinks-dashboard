@@ -380,6 +380,9 @@ async function oauthAccounts(platform, accountId) {
     avatar: p.avatar || p.picture || null,
     alreadyConnected: !!p.isConnected,
     type: p.type || p._kind || null,
+    // LinkedIn identifies a profile or company page by its urn, and the
+    // attach call refuses without it ("urn should not be empty").
+    urn: typeof p.urn === "string" ? p.urn : null,
   }));
 }
 
@@ -392,6 +395,7 @@ async function oauthAttach(platform, accountId, page) {
     name: page.name,
   };
   if (page.avatar) body.avatar = page.avatar;
+  if (typeof page.urn === "string" && page.urn) body.urn = page.urn.slice(0, 200);
 
   // Snapshot first. On a shared location the only reliable way to know which
   // account is this customer's is to see which one wasn't there before.

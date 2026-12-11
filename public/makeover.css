@@ -170,3 +170,47 @@ html.dark .mk-bar{background:#22263A}
 .mk-btn:disabled{opacity:.6;cursor:default}
 .mk-btn.ghost{background:transparent;color:#111;border-color:#DADADA}
 html.dark .mk-btn.ghost{color:#EDEDED;border-color:#333}
+
+/* ---- v2: tidier list, real tabs, centred stats ---- */
+.mk-tabs{display:grid;grid-template-columns:repeat(3,1fr);padding:0;margin-top:10px;border-bottom:1px solid #262626}
+.mk-tabs span{display:flex;justify-content:center;padding:7px 0;color:#8A8A8A;border-bottom:1.5px solid transparent;margin-bottom:-1px}
+.mk-tabs span.on{color:#fff;border-bottom-color:#fff}
+.mk-tabs svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mk-tabs svg .f,.mk-views svg .f,.mk-play svg .f{fill:currentColor;stroke:none}
+.mk-tt-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0;width:86%}
+.mk-tt-stats div{align-items:center}
+.mk-link{display:flex;align-items:center;gap:4px}
+.mk-link.c{justify-content:center}
+.mk-link i{display:inline-flex;font-style:normal}
+.mk-link svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mk-tile{display:block;color:inherit}
+.mk-views{position:absolute;left:5px;bottom:4px;display:flex;align-items:center;gap:2px;font-style:normal;font-size:9.5px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.mk-views svg,.mk-play svg{width:9px;height:9px}
+.mk-play{display:flex}
+
+.mk-sec{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:4px}
+.mk-sec b{font-size:16px;font-weight:650}
+.mk-sec span{font-size:12.5px;color:#8A8A8A}
+.mk-summary{font-size:13.5px;font-weight:400;color:#6B6B6B;margin-top:-10px}
+.mk-changes{gap:0;border:1px solid #EAEAEA;border-radius:16px;overflow:hidden}
+.mk-change{flex-direction:row;align-items:center;gap:12px;border:0;border-radius:0;padding:12px 14px;border-bottom:1px solid #F0F0F0}
+.mk-change:last-child{border-bottom:0}
+.mk-change.done{opacity:1}
+.mk-change.done .mk-ch-mid{opacity:.45}
+.mk-change.done .mk-ch-mid b{text-decoration:line-through}
+.mk-tick{appearance:none;flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid #CFCFCF;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.mk-tick svg{width:14px;height:14px;fill:none;stroke:transparent;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.mk-tick:not(:disabled):hover svg{stroke:#CFCFCF}
+.mk-tick.on{background:var(--mkblue);border-color:var(--mkblue)}
+.mk-tick.on svg{stroke:#fff}
+.mk-tick:disabled{cursor:default}
+.mk-ch-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mk-ch-mid b{font-size:14px;font-weight:600}
+.mk-ch-mid span{font-size:13px;color:#6B6B6B;line-height:1.45}
+.mk-change .mk-btn{flex:none;padding:7px 14px;font-size:13px}
+.mk-goal input{background:#fff}
+html.dark .mk-changes{border-color:#2A2A2A}
+html.dark .mk-change{border-color:#222}
+html.dark .mk-ch-mid span,html.dark .mk-summary{color:#9A9A9A}
+html.dark .mk-goal input{background:#1A1A1A}
+@media (max-width:720px){ .mk-change{flex-wrap:wrap} .mk-change .mk-btn{margin-left:36px} }

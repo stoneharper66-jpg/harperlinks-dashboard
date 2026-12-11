@@ -3396,7 +3396,6 @@ app.get("/api/integrations", async (req, res) => {
         ? "Set up in Settings → Email."
         : "Ours to run, and it's down right now — we're on it. Nothing for you to set up.",
     },
-    soon("twitter", "X (Twitter)", "Posts to X.", "Not available at all — our publishing engine dropped X support in December 2024. We won't pretend otherwise."),
     {
       id: "gcal", name: "Google Calendar", desc: "Bookings go into your calendar; busy times can't be booked.",
       group: "calendar", connectable: gcal.isConfigured(), connected: !!gcal.getToken(),

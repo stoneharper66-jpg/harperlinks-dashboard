@@ -107,6 +107,56 @@ function parsePreview(platform, og, handle) {
   return out;
 }
 
+const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+const okImg = (u) => { try { const x = new URL(u); return x.protocol === "https:" && IMG_HOSTS.test(x.hostname) ? u : null; } catch { return null; } };
+
+/* TikTok's creator embed (what websites use to show someone's latest
+   videos) carries the profile and the newest videos with their covers and
+   view counts. Null when TikTok doesn't serve it. */
+async function readTikTokEmbed(handle) {
+  const r = await fetch(`https://www.tiktok.com/embed/@${encodeURIComponent(handle)}`, {
+    headers: { "User-Agent": BROWSER_UA, "Accept-Language": "en" }, signal: AbortSignal.timeout(9000) });
+  if (!r.ok) return null;
+  const html = (await r.text()).slice(0, 3_000_000);
+  const m = html.match(/<script id="__FRONTITY_CONNECT_STATE__"[^>]*>([\s\S]*?)<\/script>/);
+  if (!m) return null;
+  let j; try { j = JSON.parse(m[1]); } catch { return null; }
+  const d = Object.values((j.source && j.source.data) || {}).find((x) => x && x.userInfo) || null;
+  if (!d) return null;
+  const u = d.userInfo || {};
+  return {
+    name: u.nickname || null, handle: u.uniqueId || null, bio: u.signature || null,
+    avatar: okImg(u.avatarThumbUrl),
+    followers: num(u.followerCount), following: num(u.followingCount), likes: num(u.heartCount),
+    videos: (Array.isArray(d.videoList) ? d.videoList : []).filter((v) => v && !v.privateItem).slice(0, 9).map((v) => ({
+      id: String(v.id), video: true, cover: okImg(v.coverUrl || v.originCoverUrl), views: num(v.playCount),
+      caption: String(v.desc || "").slice(0, 80),
+      link: `https://www.tiktok.com/@${encodeURIComponent(handle)}/video/${encodeURIComponent(v.id)}`,
+    })),
+  };
+}
+
+/* A YouTube channel's public feed: its latest uploads with thumbnails. */
+async function readYouTubeFeed(channelHtmlUrl) {
+  const page = await fetch(channelHtmlUrl, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(9000) });
+  const html = (await page.text()).slice(0, 2_000_000);
+  const id = (html.match(/youtube\.com\/channel\/(UC[A-Za-z0-9_-]{22})/) || [])[1];
+  if (!id) return [];
+  const r = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, { signal: AbortSignal.timeout(9000) });
+  if (!r.ok) return [];
+  const xml = (await r.text()).slice(0, 1_000_000);
+  return xml.split("<entry>").slice(1, 10).map((e) => {
+    const vid = (e.match(/<yt:videoId>([^<]+)/) || [])[1];
+    return vid && {
+      id: vid, video: true,
+      cover: okImg((e.match(/<media:thumbnail url="([^"]+)"/) || [])[1]),
+      views: num((e.match(/views="(\d+)"/) || [])[1]),
+      caption: decode((e.match(/<media:title>([^<]*)/) || [])[1] || "").slice(0, 80),
+      link: `https://www.youtube.com/watch?v=${encodeURIComponent(vid)}`,
+    };
+  }).filter(Boolean);
+}
+
 function gridFor(platform) {
   const want = platform === "tiktok" ? ["tiktok", "tiktok-business"] : [platform];
   return store.getPosts()
@@ -142,6 +192,26 @@ async function capture(platform, { fresh, handle: typed } = {}) {
     try { og = await readPreview(url); } catch (e) { readErr = e.message; }
   }
   const parsed = parsePreview(platform, og, handle);
+  // Real videos (and for TikTok the real bio and counts) where the platform
+  // shows them publicly; our own published posts otherwise.
+  let real = null;
+  try {
+    if (platform === "tiktok" && handle) {
+      const t = await readTikTokEmbed(handle);
+      if (t) {
+        real = t.videos;
+        parsed.name = t.name || parsed.name; parsed.bio = t.bio || parsed.bio;
+        ["followers", "following", "likes"].forEach((k) => { if (t[k] != null) parsed[k] = t[k]; });
+        if (!og.image && t.avatar) og.image = t.avatar;
+        if (!og.title && t.name) og.title = t.name + " (@" + (t.handle || handle) + ")";
+      }
+    } else if (platform === "youtube" && url) {
+      real = await readYouTubeFeed(url);
+    }
+  } catch { /* the preview tags still stand */ }
+  // A bio that's only a web address is the profile's link, shown as one.
+  let link = null;
+  if (parsed.bio && /^(https?:\/\/)?[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(parsed.bio.trim())) { link = parsed.bio.trim(); parsed.bio = null; }
   const bp = store.getProfile ? store.getProfile() : {};
   // It's theirs if the page we read names the handle the connection gave us.
   const h = String(handle || "").toLowerCase();
@@ -162,9 +232,10 @@ async function capture(platform, { fresh, handle: typed } = {}) {
     name: parsed.name || acct.name || (bp && bp.name) || handle,
     avatar: og.image && IMG_HOSTS.test(new URL(og.image).hostname) ? og.image : null,
     bio: parsed.bio || null,
-    link: (bp && bp.sourceUrl) || null,
+    link: link || (bp && bp.sourceUrl) || null,
     followers: parsed.followers, following: parsed.following, posts: parsed.posts, likes: parsed.likes,
-    grid: gridFor(platform),
+    grid: real && real.length ? real : gridFor(platform),
+    gridSource: real && real.length ? "platform" : "ours",
     verified: fromConn ? verified : byName,
     readError: readErr,
     capturedAt: new Date().toISOString(),
