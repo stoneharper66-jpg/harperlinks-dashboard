@@ -117,6 +117,11 @@ function start() {
         try {
           const fired = await tenant.run(id, () => runDue(note));
           if (fired) console.log(`Scheduler [${id}]: handled ${fired} item(s)`);
+          // Sage's daily posting plan: once a day, not awaited, so a slow AI
+          // turn never holds up anyone's due posts. It marks the day before
+          // starting, so the next tick can't start it twice.
+          tenant.run(id, () => require("./makeover").runPlan())
+            .catch((e) => console.error(`Posting plan [${id}] failed:`, e.message));
         } catch (e) {
           console.error(`Scheduler [${id}] failed:`, e.message);
         }

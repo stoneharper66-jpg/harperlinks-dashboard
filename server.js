@@ -3023,6 +3023,52 @@ app.patch("/api/appointments/:id", async (req, res) => {
 // ---- AI employees --------------------------------------------------------------------
 
 app.get("/api/employees", (_req, res) => res.json(employees.getEmployees()));
+
+// ---- social makeover, posting plan, learning scores (src/makeover.js) ----
+const makeover = require("./src/makeover");
+const mkPlatform = (req, res) => {
+  const p = String(req.params.platform || "").toLowerCase();
+  if (!makeover.SOCIAL.includes(p)) { res.status(404).json({ error: "Makeovers work for Instagram, TikTok, YouTube and Facebook." }); return null; }
+  return p;
+};
+app.get("/api/makeover/img", async (req, res) => {
+  try {
+    const { type, buf } = await makeover.proxyImage(req.query.u);
+    res.set("Content-Type", type).set("Cache-Control", "private, max-age=3600").send(buf);
+  } catch (e) { res.status(404).end(); }
+});
+app.get("/api/makeover/:platform", (req, res) => {
+  const p = mkPlatform(req, res); if (!p) return;
+  res.json(Object.assign({ ok: true, learning: makeover.learning().social }, makeover.state(p)));
+});
+app.post("/api/makeover/:platform/capture", async (req, res) => {
+  const p = mkPlatform(req, res); if (!p) return;
+  const typed = (req.body || {}).handle ? String(req.body.handle) : undefined;
+  try { res.json({ ok: true, profile: await makeover.capture(p, { fresh: true, handle: typed }) }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post("/api/makeover/:platform/analyze", async (req, res) => {
+  const p = mkPlatform(req, res); if (!p) return;
+  try { res.json({ ok: true, report: await makeover.analyze(p, (req.body || {}).goal) }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post("/api/makeover/:platform/apply", async (req, res) => {
+  const p = mkPlatform(req, res); if (!p) return;
+  const b = req.body || {};
+  try { res.json(await makeover.apply(p, String(b.changeId || ""), { uploadId: b.uploadId ? String(b.uploadId) : null })); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post("/api/makeover/:platform/story", async (req, res) => {
+  const p = mkPlatform(req, res); if (!p) return;
+  try { res.json(await makeover.story(p, String((req.body || {}).uploadId || ""))); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.get("/api/posting-plan", (_req, res) => res.json({ ok: true, plan: makeover.getPlan() }));
+app.put("/api/posting-plan", (req, res) => {
+  try { res.json({ ok: true, plan: makeover.savePlan(req.body || {}) }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.get("/api/learning", (_req, res) => res.json({ ok: true, team: makeover.learning() }));
 app.patch("/api/employees/:id", (req, res) => {
   let out;
   try {

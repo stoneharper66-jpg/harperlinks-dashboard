@@ -255,7 +255,7 @@ async function publishPost(post, { scheduleAt } = {}) {
     accountIds: targets.map((t) => t.id),
     summary: caption,
     // a video script with no rendered file is still just text
-    type: post.isVideo && post.mediaUrl ? "reel" : "post",
+    type: post.isStory && post.mediaUrl ? "story" : post.isVideo && post.mediaUrl ? "reel" : "post",
     status: scheduleAt ? "scheduled" : "published",
   };
   if (scheduleAt) body.scheduleDate = new Date(scheduleAt).toISOString();

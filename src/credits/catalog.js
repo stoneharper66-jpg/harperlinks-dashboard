@@ -88,6 +88,7 @@ const ACTIONS = {
   // we sell kept just under 3x. Video and the website build were lowered on
   // 2026-12-11 so a Starter month (1,000) can actually do them; both still
   // clear 3x easily because every Claude task runs on Haiku.
+  "makeover.analyze":       { credits: 30,   employee: "social",       label: "Profile makeover" },
   "social.photo":           { credits: 45,   employee: "social",       label: "AI picture" },
   "social.video":           { credits: 120,  employee: "social",       label: "Short video", unit: "per 15 seconds", unitSeconds: 15 },
 

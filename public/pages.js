@@ -6430,6 +6430,16 @@
             who.appendChild(av);
             who.appendChild(HL.el("span", null, a0.username ? "@" + String(a0.username).replace(/^@/, "") : (a0.name || "Connected")));
             foot.appendChild(who);
+            // Makeover: appears once a social account is connected; it pops
+            // in with a shine the first time so the owner notices it.
+            var mkId = it.id === "tiktok-business" ? "tiktok" : it.id;
+            if (["instagram", "tiktok", "youtube", "facebook"].indexOf(mkId) !== -1 && HL.openMakeover) {
+              var mk = HL.el("button", "cx-mk", "Makeover");
+              mk.type = "button";
+              try { if (!localStorage.getItem("mk-seen-" + mkId)) { mk.classList.add("fresh"); localStorage.setItem("mk-seen-" + mkId, "1"); } } catch (e) {}
+              mk.addEventListener("click", function () { HL.openMakeover(mkId); });
+              foot.appendChild(mk);
+            }
             var dis = HL.el("button", "cx-btn ghost", "Disconnect");
             dis.type = "button";
             dis.addEventListener("click", function () {

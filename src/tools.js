@@ -158,6 +158,8 @@ const toolSchemas = [
         scheduledFor: { type: "string", description: "Natural-language time, e.g. 'tomorrow 10am', 'next week'. Omit for a draft." },
         batchIndex: { type: "integer", description: "When creating several posts in one go, the 0-based index of this post — used to spread 'next week' across different days." },
         isVideo: { type: "boolean", description: "True when this post is a video. Pair it with generate_video (attach_to this post) to actually render the MP4." },
+        isStory: { type: "boolean", description: "True for a story (Instagram/Facebook stories; TikTok and YouTube post it as a short). A story needs a picture: pass uploadId, or call generate_photo attach_to this post." },
+        uploadId: { type: "string", description: "Use a picture the owner attached in this chat (the upload id shown with the attachment) as this post's image." },
       },
       required: ["platform", "content"],
     },
@@ -964,6 +966,7 @@ function makeHandlers(base = dt.now(), employeeId) {
         content: postText,
         hashtags: Array.isArray(input.hashtags) ? input.hashtags.map((h) => String(h || "").trim().replace(/^#/, "")).filter(Boolean) : [],
         isVideo: !!input.isVideo,
+        isStory: !!input.isStory,
         status: scheduledAt ? "scheduled" : "draft",
         scheduledAt,
         createdAt: new Date().toISOString(),
@@ -974,6 +977,23 @@ function makeHandlers(base = dt.now(), employeeId) {
       // Charged first, saved inside: with no credits left, nothing is saved
       // (same as build_website). Re-read inside so a post saved meanwhile
       // isn't overwritten by the copy read above.
+      // A picture the owner dropped into the chat becomes this post's image.
+      if (input.uploadId) {
+        const up = require("./uploads").read(String(input.uploadId));
+        if (!up || !/^image\//.test(up.row.mime || "")) return { ok: false, content: "That upload isn't a picture I can post. Ask the owner for a JPG or PNG." };
+        const path = require("path");
+        const ext = /png/.test(up.row.mime) ? "png" : "jpg";
+        const file = "up_" + Date.now().toString(36) + require("crypto").randomBytes(6).toString("hex") + "." + ext;
+        const dirM = path.join(store.accountDir(), "media");
+        require("fs").mkdirSync(dirM, { recursive: true });
+        require("fs").writeFileSync(path.join(dirM, file), up.buf);
+        const lib = store.getCol("media", []);
+        lib.push({ id: file.replace(/\.\w+$/, ""), type: "image", file, kind: "upload", headline: up.row.name || "Your picture", createdAt: new Date().toISOString() });
+        while (lib.length > 200) lib.shift();
+        store.saveCol("media", lib);
+        record.mediaId = file.replace(/\.\w+$/, ""); record.mediaFile = file; record.mediaSource = "Your picture";
+        record.mediaUrl = require("./media").publicUrl(file);
+      }
       const billed = await charge.run("social.post", { refId: record.id }, async () => {
         const fresh = store.getPosts();
         fresh.push(record);
