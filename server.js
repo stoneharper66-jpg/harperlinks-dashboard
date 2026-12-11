@@ -3367,7 +3367,8 @@ app.get("/api/integrations", async (req, res) => {
     social("instagram", "Posts, reels and carousels to your feed.", "instagram"),
     social("facebook", "Page posts and updates.", "facebook"),
     social("tiktok", "Short-form video.", "tiktok", "tiktok-business"),
-    social("linkedin", "Profile and company page posts.", "linkedin"),
+    // LinkedIn is hidden: GoHighLevel's LinkedIn get-accounts call fails with
+    // a 500 on their side every time (Dec 2026). Put it back once they fix it.
     social("youtube", "Video uploads to your channel.", "youtube"),
     social("pinterest", "Pins to your boards.", "pinterest"),
     social("threads", "Posts to Threads.", "threads"),
