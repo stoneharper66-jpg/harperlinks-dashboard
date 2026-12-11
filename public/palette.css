@@ -1,0 +1,27 @@
+/* Dashboard palette: soft grey page, white cards, one calm blue for data,
+   green for "up", orange/blue/green status dots. Light mode only. */
+html:not(.dark){
+  --bg:#F5F5F7!important; --panel:#FFFFFF!important; --card:#FFFFFF!important; --surface:#FFFFFF!important;
+  --field-bg:#FFFFFF!important; --modal-bg:#FFFFFF!important;
+  --text:#1D1D1F!important; --muted:#86868B!important; --dim:#86868B!important;
+  --border:#E8E8ED!important; --border-soft:#EFEFF2!important; --line:#E8E8ED!important;
+  --surface-line:#EFEFF2!important; --surface-line-strong:#E8E8ED!important;
+  --hl-blue:#4C6FE7; --hl-green:#2FA36B; --hl-orange:#F2A93B;
+  --spark:#4C6FE7!important;
+}
+html:not(.dark) body,html:not(.dark) .os-main{background:#F5F5F7!important}
+html:not(.dark) .h3-panel{background:#FFFFFF!important;border:1px solid rgba(0,0,0,.04)!important;border-radius:14px!important;box-shadow:0 1px 2px rgba(0,0,0,.03),0 4px 14px -6px rgba(0,0,0,.06)!important}
+html:not(.dark) .h3-sec{border-bottom-color:#E8E8ED!important}
+html:not(.dark) .h3-row{border-top-color:#F0F0F3!important}
+html:not(.dark) .h3-chart .base{stroke:#EDEDF0!important}
+html:not(.dark) .h3-chart .ln{stroke:#4C6FE7!important;stroke-width:2!important}
+html:not(.dark) .h3-chart .g0{stop-color:#4C6FE7;stop-opacity:.22}
+html:not(.dark) .h3-chart .g1{stop-color:#4C6FE7;stop-opacity:0}
+.h3-chart{position:relative}
+.h3-end{position:absolute;right:0;width:9px;height:9px;margin:-4.5px -4.5px 0 0;border-radius:50%;background:#4C6FE7;box-shadow:0 0 0 3px rgba(76,111,231,.18);pointer-events:none}
+html.dark .h3-chart .g0{stop-color:#5B8DEF;stop-opacity:.2}
+html.dark .h3-chart .g1{stop-color:#5B8DEF;stop-opacity:0}
+html.dark .h3-end{background:#5B8DEF}
+html:not(.dark) .h3-dot{background:#4C6FE7!important}
+/* "up" deltas read green, like +38% vs last month */
+html:not(.dark) .h3-up,html:not(.dark) .h3-num .up,html:not(.dark) .delta.up,html:not(.dark) .trend-up{color:#2FA36B!important}

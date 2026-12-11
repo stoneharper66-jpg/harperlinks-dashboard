@@ -475,11 +475,14 @@
     var line = pts.map(function (v, i) {
       return (i ? "L" : "M") + ((i / n) * w).toFixed(1) + " " + yOf(v).toFixed(1);
     }).join("");
-    var wrap = HL.el("div", "h3-chart");
+    var wrap = HL.el("div", "h3-chart"), gid = "h3g" + (strChart.n = (strChart.n || 0) + 1);
     wrap.style.height = h + "px";
     wrap.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
       '<line x1="0" x2="' + w + '" y1="' + bot + '" y2="' + bot + '" class="base" vector-effect="non-scaling-stroke"/>' +
-      (pts.length ? '<path d="' + line + '" class="ln" vector-effect="non-scaling-stroke"/>' : "") + "</svg>";
+      (pts.length ? '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient></defs>' +
+        '<path d="' + line + "L" + w + " " + bot + "L0 " + bot + 'Z" class="ar" fill="url(#' + gid + ')"/>' +
+        '<path d="' + line + '" class="ln" vector-effect="non-scaling-stroke"/>' : "") + "</svg>";
+    if (pts.length) { var endDot = HL.el("i", "h3-end"); endDot.style.top = (yOf(pts[pts.length - 1]) / h) * 100 + "%"; wrap.appendChild(endDot); }
     if (!pts.length) return wrap;
     var guide = HL.el("i", "h3-guide"), dot = HL.el("i", "h3-dot"), tip = HL.el("div", "h3-tip");
     wrap.appendChild(guide); wrap.appendChild(dot); wrap.appendChild(tip);
