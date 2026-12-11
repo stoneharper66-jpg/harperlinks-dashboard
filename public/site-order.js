@@ -48,19 +48,32 @@
   }
 
   /* ---------- customer page ---------- */
+  // Add-on glyphs: plain coloured line icons, never on a tile.
+  var ICON = {
+    booking: ["#0A84FF", '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 14.5l2 2 4-4"/>'],
+    shop: ["#FF9F0A", '<path d="M5 8h14l-1.2 11a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'],
+    copy: ["#AF52DE", '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'],
+    seo: ["#34C759", '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>'],
+    gbp: ["#FF3B30", '<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'],
+    logo: ["#FF2D55", '<path d="M12 3l2.6 5.8L21 9.6l-4.7 4.3 1.3 6.3L12 17l-5.6 3.2 1.3-6.3L3 9.6l6.4-.8z"/>'],
+    blog: ["#5856D6", '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 12.5h8M8 16h5"/>'],
+    gallery: ["#30B0C7", '<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8"/>'],
+    reviews: ["#FFCC00", '<path d="M12 4l2.3 4.8 5.2.7-3.8 3.6.9 5.2L12 15.8 7.4 18.3l.9-5.2-3.8-3.6 5.2-.7z"/>'],
+    domain: ["#64D2FF", '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.3 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.3-3.5-8.5s1-6 3.5-8.5z"/>'],
+  };
+  function icon(id) {
+    var c = ICON[id] || ICON.copy;
+    return '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + c[1] + "</svg>";
+  }
+
   HL.pages.website = {
     title: "Website",
     render: function () {
-      var root = el("div", "so");
+      var root = el("div", "so so-c");
       return Promise.all([HL.api("/api/site-offer"), HL.api("/api/site-request")]).then(function (x) {
         var offer = x[0], req = x[1] && x[1].request;
-        var head = el("div", "so-head");
-        head.appendChild(el("h1", "h3-date", "Website"));
-        root.appendChild(head);
-        var paidBack = /paid=1/.test(location.hash);
         if (req && req.status !== "awaiting_payment") { tracker(root, req); return root; }
-        head.appendChild(el("p", "so-sub", "HarperLinks builds your website for you. Tell us what you want, pick your add-ons and your chat bot, and we do the rest."));
-        if (paidBack) HL.toast("Payment received. We're on it.");
+        if (/paid=1/.test(location.hash)) HL.toast("Payment received. We're on it.");
         wizard(root, offer, req);
         return root;
       });
@@ -70,105 +83,107 @@
   /* Order sent: where it's up to, or the live site once delivered. */
   function tracker(root, r) {
     var f = r.form || {}, b = f.business || {};
+    var hero = el("div", "so-hero");
     if (r.status === "delivered") {
-      root.appendChild(sec("Your website", "Built by HarperLinks"));
-      var live = el("section", "h3-panel so-live");
-      var t = el("div", "so-live-t");
-      t.appendChild(el("b", null, b.name || "Your website"));
+      hero.appendChild(el("p", "so-eyebrow", "Your website is live"));
+      hero.appendChild(el("h1", null, b.name || "Your website"));
       var a = el("a", "so-live-a", (r.liveUrl || "").replace(/^https?:\/\//, "").replace(/\/$/, "") + " ↗");
       a.href = r.liveUrl; a.target = "_blank"; a.rel = "noopener";
-      t.appendChild(a);
-      live.appendChild(t);
-      live.appendChild(el("p", "so-muted", "Live since " + new Date(r.deliveredAt || r.updatedAt).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" }) + ". Your chat bot " + ((r.bot && r.bot.name) || "") + " is on every page and its chats land in Chat bubble."));
-      var row = el("div", "so-row");
+      hero.appendChild(a);
+      var row = el("div", "so-row c");
       var open = el("a", "cr-btn primary", "Open your website"); open.href = r.liveUrl; open.target = "_blank"; open.rel = "noopener";
       row.appendChild(open);
-      var chats = el("a", "so-ghost", "See chats"); chats.href = "#/inbox";
+      var chats = el("a", "so-ghost", "See messages"); chats.href = "#/crm";
       row.appendChild(chats);
-      live.appendChild(row);
-      root.appendChild(live);
+      hero.appendChild(row);
+      root.appendChild(hero);
       root.appendChild(summary(r, "What we built"));
       return;
     }
-    root.appendChild(sec("Your website order", "Sent " + new Date(r.createdAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })));
-    var card = el("section", "h3-panel so-track");
-    var steps = [["Order sent", true], ["Paid", true], ["Being built", r.status === "building"], ["Live", false]];
+    hero.appendChild(el("p", "so-eyebrow", "Order received"));
+    hero.appendChild(el("h1", null, r.status === "building" ? "We're building your site" : "Thanks, we've got everything"));
+    hero.appendChild(el("p", "so-lead", r.status === "building"
+      ? "It'll show up right here when it's live. We'll email you too."
+      : "We'll start shortly and email you when it's live."));
     var bar = el("ol", "so-steps");
-    steps.forEach(function (s, i) {
+    [["Sent", true], ["Paid", true], ["Building", r.status === "building"], ["Live", false]].forEach(function (s, i) {
       var li = el("li", s[1] ? "done" : (i === 2 ? "now" : ""));
-      li.appendChild(el("i", null, s[1] ? "✓" : String(i + 1)));
+      li.appendChild(el("i"));
       li.appendChild(el("span", null, s[0]));
       bar.appendChild(li);
     });
-    card.appendChild(bar);
-    card.appendChild(el("p", "so-muted", r.status === "building"
-      ? "Your site is being built now. We'll email you and it'll show up right here when it's live."
-      : "Thanks, we've got everything. We'll start building shortly and email you when it's live."));
-    root.appendChild(card);
-    root.appendChild(summary(r, "What you ordered"));
+    hero.appendChild(bar);
+    root.appendChild(hero);
+    root.appendChild(summary(r, "Your order"));
   }
 
   function summary(r, title) {
     var f = r.form || {}, b = f.business || {};
-    var box = el("section", "h3-panel so-sum");
+    var box = el("section", "so-sum");
     box.appendChild(el("h3", null, title));
-    var rows = [["Business", b.name], ["Pages", (f.pages || []).join(", ")], ["Look", [f.style && f.style.vibe, f.style && f.style.colours].filter(Boolean).join(" · ")],
-      ["Chat bot", r.bot && r.bot.name], ["Extra requests", f.requests]];
-    rows.forEach(function (x) {
+    [["Business", b.name], ["Pages", (f.pages || []).join(", ")], ["Look", [f.style && f.style.vibe, f.style && f.style.colours].filter(Boolean).join(" · ")],
+      ["Chat bot", r.bot && r.bot.name], ["Your requests", f.requests]].forEach(function (x) {
       if (!x[1]) return;
       var d = el("div", "so-kv"); d.appendChild(el("span", null, x[0])); d.appendChild(el("p", null, x[1])); box.appendChild(d);
     });
-    var lines = el("div", "so-lines");
     (r.quote && r.quote.lines || []).forEach(function (l) {
-      var d = el("div", "so-line"); d.appendChild(el("span", null, l.name)); d.appendChild(el("b", null, money(l.priceAUD))); lines.appendChild(d);
+      var d = el("div", "so-line"); d.appendChild(el("span", null, l.name)); d.appendChild(el("b", null, money(l.priceAUD))); box.appendChild(d);
     });
-    var tot = el("div", "so-line tot"); tot.appendChild(el("span", null, r.paidAt ? "Paid" : "Total")); tot.appendChild(el("b", null, money(r.quote && r.quote.totalAUD))); lines.appendChild(tot);
-    box.appendChild(lines);
+    var tot = el("div", "so-line tot"); tot.appendChild(el("span", null, r.paidAt ? "Paid" : "Total")); tot.appendChild(el("b", null, money(r.quote && r.quote.totalAUD))); box.appendChild(tot);
     return box;
   }
 
-  /* The five-step order form. */
+  /* The order flow: one centred column, one question per step, a floating
+     bar with the running total and Continue. */
+  var TITLES = [
+    ["Tell us about your business", "Just the basics. We'll take care of the rest."],
+    ["Pick your pages and style", ""],
+    ["Add anything extra", "Tap Demo to see how each one works."],
+    ["Choose your chat bot", "It sits on every page, answers visitors and sends you the leads."],
+    ["Check and pay", "One-off price. GST included."],
+  ];
   function wizard(root, offer, unpaid) {
     var d = loadDraft() || (unpaid && unpaid.form) || {};
     d.business = d.business || {}; d.style = d.style || {};
     d.pages = d.pages || ["Home", "About", "Services", "Contact"];
     d.addons = d.addons || [];
     var step = Math.min(d.step || 0, 4);
-    var p = HL.user && HL.user.profile;
-    if (!d.business.name && HL.profileName) d.business.name = HL.profileName;
 
-    var stepper = el("ol", "cr-steps so-stepper");
-    STEPS.forEach(function (s, i) {
-      var li = el("li"); li.appendChild(el("span", "cr-dot", String(i + 1))); li.appendChild(document.createTextNode(s));
-      li.addEventListener("click", function () { if (i < step || valid(step)) go(i); });
-      stepper.appendChild(li);
-    });
-    var h = sec("Get your website built");
-    h.appendChild(stepper);
-    root.appendChild(h);
-    var grid = el("div", "so-grid");
-    var card = el("section", "h3-panel so-card");
-    var side = el("aside", "h3-panel so-side");
-    grid.appendChild(card); grid.appendChild(side);
-    root.appendChild(grid);
+    var prog = el("div", "so-prog");
+    var segs = STEPS.map(function () { var s = el("i"); prog.appendChild(s); return s; });
+    var kicker = el("p", "so-eyebrow");
+    var h1 = el("h1");
+    var lead = el("p", "so-lead");
+    var body = el("div", "so-body");
+    root.appendChild(prog);
+    root.appendChild(kicker); root.appendChild(h1); root.appendChild(lead);
+    root.appendChild(body);
+
+    var dock = el("div", "so-dock");
+    var back = el("button", "so-back", "Back"); back.type = "button";
+    var tot = el("div", "so-tot");
+    var next = el("button", "cr-btn primary so-next"); next.type = "button";
+    dock.appendChild(back); dock.appendChild(tot); dock.appendChild(next);
+    root.appendChild(dock);
 
     function quote() {
-      var lines = [{ name: offer.base.name, priceAUD: offer.base.priceAUD }];
+      var lines = [{ name: "Your website", priceAUD: offer.base.priceAUD }];
       var extra = Math.max(0, d.pages.length - offer.includedPages);
       if (extra) lines.push({ name: extra + " extra page" + (extra === 1 ? "" : "s"), priceAUD: extra * offer.extraPageAUD });
-      d.addons.forEach(function (id) { var a = offer.addons.filter(function (x) { return x.id === id; })[0]; if (a) lines.push({ name: a.name, priceAUD: a.priceAUD }); });
+      d.addons.forEach(function (id) { var a = addonById(id); if (a) lines.push({ name: a.name, priceAUD: a.priceAUD }); });
       return { lines: lines, total: lines.reduce(function (n, l) { return n + l.priceAUD; }, 0) };
     }
-    function paintSide() {
-      side.innerHTML = "";
-      side.appendChild(el("h3", null, "Your order"));
+    function addonById(id) { return offer.addons.filter(function (x) { return x.id === id; })[0]; }
+    function paintDock() {
       var q = quote();
-      q.lines.forEach(function (l) { var r = el("div", "so-line"); r.appendChild(el("span", null, l.name)); r.appendChild(el("b", null, money(l.priceAUD))); side.appendChild(r); });
-      var t = el("div", "so-line tot"); t.appendChild(el("span", null, "Total")); t.appendChild(el("b", null, money(q.total))); side.appendChild(t);
-      side.appendChild(el("small", "so-muted", "One-off price, GST included. " + offer.base.includes.join(" · ") + "."));
+      var was = tot.dataset.v;
+      tot.innerHTML = "<b>" + money(q.total) + "</b><span>" + (d.addons.length ? d.addons.length + " add-on" + (d.addons.length === 1 ? "" : "s") : "total") + "</span>";
+      if (was && was !== String(q.total)) tot.firstChild.animate([{ transform: "translateY(6px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "ease-out" });
+      tot.dataset.v = q.total;
+      back.style.visibility = step ? "visible" : "hidden";
+      next.textContent = step === 4 ? "Pay " + money(q.total) : "Continue";
     }
-    function save() { d.step = step; saveDraft(d); paintSide(); }
-    function go(i) { step = i; save(); paint(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    function save() { d.step = step; saveDraft(d); paintDock(); }
     function valid(i) {
       if (i === 0) {
         var miss = [];
@@ -179,123 +194,131 @@
       }
       return true;
     }
-    function nav(nextLabel, onNext) {
-      var row = el("div", "so-nav");
-      var n = el("button", "cr-btn primary", nextLabel);
-      n.type = "button";
-      n.addEventListener("click", onNext || function () { if (valid(step)) go(step + 1); });
-      row.appendChild(n);
-      return row;
+    function go(i, dir) {
+      step = i; save(); paint(dir || 1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    back.addEventListener("click", function () { if (step) go(step - 1, -1); });
+    next.addEventListener("click", function () {
+      if (step === 3) {
+        // the picker saves through the unsaved-changes bar; save it for them
+        next.disabled = true;
+        return (HL.unsaved && HL.unsaved.save ? HL.unsaved.save("look") : Promise.resolve())
+          .then(function () { next.disabled = false; go(4); }, function () { next.disabled = false; HL.toast("Couldn’t save your chat bot. Try again.", true); });
+      }
+      if (step === 4) return pay();
+      if (valid(step)) go(step + 1);
+    });
+
+    function pay() {
+      var q = quote();
+      next.disabled = true; next.textContent = "Opening payment…";
+      HL.post("/api/site-request", { business: d.business, pages: d.pages, style: d.style, addons: d.addons, requests: d.requests })
+        .then(function (out) { try { localStorage.removeItem(DRAFT); } catch (e) {} location.href = out.url; })
+        .catch(function (e) { HL.toast(e.message, true); next.disabled = false; next.textContent = "Pay " + money(q.total); });
     }
 
-    function paint() {
-      [].forEach.call(stepper.children, function (li, i) { li.classList.toggle("on", i === step); li.classList.toggle("done", i < step); });
-      card.innerHTML = "";
-      if (step > 0) card.appendChild(backBtn(function () { go(step - 1); }));
+    function pills(list, isOn, onTap) {
+      var w = el("div", "so-pills");
+      list.forEach(function (v) {
+        var b = el("button", "so-pill" + (isOn(v) ? " on" : ""), v);
+        b.type = "button";
+        b.addEventListener("click", function () { onTap(v); [].forEach.call(w.children, function (c) { c.classList.toggle("on", isOn(c.textContent)); }); save(); });
+        w.appendChild(b);
+      });
+      return w;
+    }
+
+    function paint(dir) {
+      segs.forEach(function (s, i) { s.className = i < step ? "done" : i === step ? "on" : ""; });
+      kicker.textContent = "Step " + (step + 1) + " of " + STEPS.length;
+      h1.textContent = TITLES[step][0];
+      lead.textContent = TITLES[step][1];
+      lead.hidden = !TITLES[step][1];
+      body.innerHTML = "";
+      body.className = "so-body s" + step;
       var B = d.business;
       if (step === 0) {
-        card.appendChild(el("h3", "so-q", "Tell us about your business"));
+        body.appendChild(field("Business name", inp(B.name, "e.g. Perth Mobile Mechanics", function (v) { B.name = v; save(); })));
+        body.appendChild(field("What you do", inp(B.what, "What you offer and what makes you different", function (v) { B.what = v; save(); }, true)));
         var g = el("div", "so-two");
-        g.appendChild(field("Business name", inp(B.name, "e.g. Perth Mobile Mechanics", function (v) { B.name = v; save(); })));
-        g.appendChild(field("Where you work", inp(B.location, "e.g. Perth, WA", function (v) { B.location = v; save(); })));
-        card.appendChild(g);
-        card.appendChild(field("What you do", inp(B.what, "What you sell or offer, and what makes you different.", function (v) { B.what = v; save(); }, true)));
-        card.appendChild(field("Who your customers are", inp(B.audience, "e.g. busy families and tradies who need their car fixed at home", function (v) { B.audience = v; save(); })));
+        g.appendChild(field("Phone", inp(B.phone, "04xx xxx xxx", function (v) { B.phone = v; save(); })));
+        g.appendChild(field("Email", inp(B.email, "hello@yourbusiness.com.au", function (v) { B.email = v; save(); })));
+        body.appendChild(g);
+        var more = el("details", "so-more");
+        if (B.location || B.audience || B.currentSite || B.domain || B.address || B.hours) more.open = true;
+        more.appendChild(el("summary", null, "More details (optional)"));
         var g2 = el("div", "so-two");
-        g2.appendChild(field("Phone", inp(B.phone, "04xx xxx xxx", function (v) { B.phone = v; save(); })));
-        g2.appendChild(field("Email", inp(B.email, "hello@yourbusiness.com.au", function (v) { B.email = v; save(); })));
-        g2.appendChild(field("Address (optional)", inp(B.address, "Shown on the contact page", function (v) { B.address = v; save(); })));
-        g2.appendChild(field("Opening hours (optional)", inp(B.hours, "e.g. Mon–Fri 8–5", function (v) { B.hours = v; save(); })));
-        g2.appendChild(field("Your current website (optional)", inp(B.currentSite, "We'll take your words and photos from it", function (v) { B.currentSite = v; save(); })));
-        g2.appendChild(field("Web address you want (optional)", inp(B.domain, "e.g. perthmobilemechanics.com.au", function (v) { B.domain = v; save(); })));
-        card.appendChild(g2);
-        card.appendChild(nav("Next"));
+        g2.appendChild(field("Where you work", inp(B.location, "e.g. Perth, WA", function (v) { B.location = v; save(); })));
+        g2.appendChild(field("Who your customers are", inp(B.audience, "e.g. busy families", function (v) { B.audience = v; save(); })));
+        g2.appendChild(field("Your current website", inp(B.currentSite, "We'll reuse your words and photos", function (v) { B.currentSite = v; save(); })));
+        g2.appendChild(field("Web address you want", inp(B.domain, "e.g. yourbusiness.com.au", function (v) { B.domain = v; save(); })));
+        g2.appendChild(field("Address", inp(B.address, "Shown on the contact page", function (v) { B.address = v; save(); })));
+        g2.appendChild(field("Opening hours", inp(B.hours, "e.g. Mon–Fri 8–5", function (v) { B.hours = v; save(); })));
+        more.appendChild(g2);
+        body.appendChild(more);
       } else if (step === 1) {
-        card.appendChild(el("h3", "so-q", "Pages and look"));
-        card.appendChild(el("p", "so-muted", offer.includedPages + " pages included, then " + money(offer.extraPageAUD) + " each."));
-        var pills = el("div", "so-pills");
-        offer.pages.forEach(function (pg) {
-          var b = el("button", "so-pill" + (d.pages.indexOf(pg) >= 0 ? " on" : ""), pg);
-          b.type = "button";
-          b.addEventListener("click", function () {
-            var i = d.pages.indexOf(pg);
-            if (i >= 0) d.pages.splice(i, 1); else d.pages.push(pg);
-            b.classList.toggle("on", i < 0); save();
-          });
-          pills.appendChild(b);
-        });
-        card.appendChild(field("Pages", pills));
-        var vibes = el("div", "so-pills");
-        VIBES.forEach(function (v) {
-          var b = el("button", "so-pill" + (d.style.vibe === v ? " on" : ""), v);
-          b.type = "button";
-          b.addEventListener("click", function () { d.style.vibe = d.style.vibe === v ? "" : v; save(); paint(); });
-          vibes.appendChild(b);
-        });
-        card.appendChild(field("Style", vibes));
-        card.appendChild(field("Colours (optional)", inp(d.style.colours, "e.g. navy and orange, or match my logo", function (v) { d.style.colours = v; save(); })));
-        card.appendChild(field("Websites you like (optional)", inp(d.style.examples, "Paste a link or two and say what you like about them", function (v) { d.style.examples = v; save(); }, true)));
-        card.appendChild(nav("Next"));
+        body.appendChild(field("Pages", pills(offer.pages, function (p) { return d.pages.indexOf(p) >= 0; }, function (p) {
+          var i = d.pages.indexOf(p); if (i >= 0) d.pages.splice(i, 1); else d.pages.push(p);
+        }), offer.includedPages + " pages included, then " + money(offer.extraPageAUD) + " each"));
+        body.appendChild(field("Style", pills(VIBES, function (v) { return d.style.vibe === v; }, function (v) { d.style.vibe = d.style.vibe === v ? "" : v; })));
+        var more2 = el("details", "so-more");
+        if (d.style.colours || d.style.examples) more2.open = true;
+        more2.appendChild(el("summary", null, "Colours and sites you like (optional)"));
+        more2.appendChild(field("Colours", inp(d.style.colours, "e.g. navy and orange, or match my logo", function (v) { d.style.colours = v; save(); })));
+        more2.appendChild(field("Websites you like", inp(d.style.examples, "Paste a link or two and say what you like", function (v) { d.style.examples = v; save(); }, true)));
+        body.appendChild(more2);
       } else if (step === 2) {
-        card.appendChild(el("h3", "so-q", "Add anything extra"));
-        var list = el("div", "so-addons");
+        var store = el("div", "so-store");
         offer.addons.forEach(function (a) {
-          var on = d.addons.indexOf(a.id) >= 0;
-          var b = el("button", "so-addon" + (on ? " on" : ""));
-          b.type = "button";
-          var t = el("div"); t.appendChild(el("b", null, a.name)); t.appendChild(el("span", null, a.blurb));
-          b.appendChild(el("i", "so-check"));
-          b.appendChild(t);
-          b.appendChild(el("em", null, "+" + money(a.priceAUD)));
-          b.addEventListener("click", function () {
-            var i = d.addons.indexOf(a.id);
-            if (i >= 0) d.addons.splice(i, 1); else d.addons.push(a.id);
-            b.classList.toggle("on", i < 0); save();
+          var card = el("div", "so-app");
+          var ic = el("span", "so-app-ic"); ic.innerHTML = icon(a.id); ic.style.color = (ICON[a.id] || ICON.copy)[0];
+          var t = el("div", "so-app-t"); t.appendChild(el("b", null, a.name)); t.appendChild(el("span", null, a.blurb));
+          var demo = el("button", "so-demo"); demo.type = "button";
+          demo.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>Demo';
+          t.appendChild(demo);
+          var get = el("button", "so-get"); get.type = "button";
+          var price = el("small", "so-app-p", money(a.priceAUD));
+          var side = el("div", "so-app-s"); side.appendChild(get); side.appendChild(price);
+          function on() { return d.addons.indexOf(a.id) >= 0; }
+          function toggle() { var i = d.addons.indexOf(a.id); if (i >= 0) d.addons.splice(i, 1); else d.addons.push(a.id); save(); paintGet(); }
+          function paintGet() {
+            get.textContent = on() ? "Added" : "Add";
+            get.classList.toggle("on", on());
+            card.classList.toggle("on", on());
+          }
+          paintGet();
+          get.addEventListener("click", function () {
+            toggle();
+            get.animate([{ transform: "scale(.9)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 320, easing: "cubic-bezier(.2,.9,.25,1)" });
           });
-          list.appendChild(b);
+          demo.addEventListener("click", function () {
+            HL.siteDemo.open(a, card, { biz: d.business.name, icon: icon(a.id), color: (ICON[a.id] || ICON.copy)[0], isOn: on, toggle: toggle });
+          });
+          card.appendChild(ic); card.appendChild(t); card.appendChild(side);
+          store.appendChild(card);
         });
-        card.appendChild(list);
-        card.appendChild(field("Anything else you want?", inp(d.requests, "Tell us in your own words, e.g. a page for each suburb we cover, a quote form with photo upload, our Instagram feed on the home page…", function (v) { d.requests = v; save(); }, true), "We read every word. Anything here is included in your build."));
-        card.appendChild(nav("Next"));
+        body.appendChild(store);
+        body.appendChild(field("Anything else?", inp(d.requests, "In your own words, e.g. a page for each suburb we cover, or a quote form with photo upload", function (v) { d.requests = v; save(); }, true), "We read every word, and it's all included in your build."));
       } else if (step === 3) {
-        card.appendChild(el("h3", "so-q", "Choose your chat bot"));
-        card.appendChild(el("p", "so-muted", "It sits on every page of your new site, answers visitors and sends you the leads. Pick a character, name it and say hello your way."));
-        if (HL.lookCard && HL.user) card.appendChild(HL.lookCard(HL.user.accountId));
-        // the picker saves through the unsaved-changes bar; save it for them on Next
-        card.appendChild(nav("Next", function () {
-          (HL.unsaved && HL.unsaved.save ? HL.unsaved.save("look") : Promise.resolve())
-            .then(function () { go(4); }, function () { HL.toast("Couldn\u2019t save your chat bot. Try again.", true); });
-        }));
+        if (HL.lookCard && HL.user) body.appendChild(HL.lookCard(HL.user.accountId));
       } else {
-        card.appendChild(el("h3", "so-q", "Check and pay"));
         var q = quote();
-        var rows = [["Business", B.name], ["What you do", B.what], ["Contact", [B.phone, B.email].filter(Boolean).join(" · ")], ["Pages", d.pages.join(", ")],
-          ["Look", [d.style.vibe, d.style.colours].filter(Boolean).join(" · ")],
-          ["Add-ons", d.addons.map(function (id) { var a = offer.addons.filter(function (x) { return x.id === id; })[0]; return a ? a.name : id; }).join(", ") || "None"],
-          ["Extra requests", d.requests || "None"]];
-        rows.forEach(function (x) {
+        var sum = el("section", "so-sum");
+        [["Business", B.name], ["Contact", [B.phone, B.email].filter(Boolean).join(" · ")], ["Pages", d.pages.join(", ")],
+          ["Style", [d.style.vibe, d.style.colours].filter(Boolean).join(" · ")], ["Your requests", d.requests]].forEach(function (x) {
           if (!x[1]) return;
-          var r = el("div", "so-kv"); r.appendChild(el("span", null, x[0])); r.appendChild(el("p", null, x[1])); card.appendChild(r);
+          var r = el("div", "so-kv"); r.appendChild(el("span", null, x[0])); r.appendChild(el("p", null, x[1])); sum.appendChild(r);
         });
-        var payRow = el("div", "so-nav");
-        var pay = el("button", "cr-btn primary", "Pay " + money(q.total) + " and send");
-        pay.type = "button";
-        pay.addEventListener("click", function () {
-          pay.disabled = true; pay.textContent = "Opening payment…";
-          HL.post("/api/site-request", { business: d.business, pages: d.pages, style: d.style, addons: d.addons, requests: d.requests })
-            .then(function (out) {
-              try { localStorage.removeItem(DRAFT); } catch (e) {}
-              location.href = out.url;
-            })
-            .catch(function (e) { HL.toast(e.message, true); pay.disabled = false; pay.textContent = "Pay " + money(q.total) + " and send"; });
-        });
-        payRow.appendChild(pay);
-        card.appendChild(payRow);
-        card.appendChild(el("small", "so-muted so-fine", "You'll pay securely on Stripe. Once paid, your order goes straight to the HarperLinks team."));
+        q.lines.forEach(function (l) { var r = el("div", "so-line"); r.appendChild(el("span", null, l.name)); r.appendChild(el("b", null, money(l.priceAUD))); sum.appendChild(r); });
+        var t2 = el("div", "so-line tot"); t2.appendChild(el("span", null, "Total")); t2.appendChild(el("b", null, money(q.total))); sum.appendChild(t2);
+        body.appendChild(sum);
+        body.appendChild(el("p", "so-fine", "You'll pay securely on Stripe. Includes " + offer.base.includes.join(", ").toLowerCase() + "."));
       }
+      if (dir) body.animate([{ opacity: 0, transform: "translateX(" + 18 * dir + "px)" }, { opacity: 1, transform: "none" }], { duration: 360, easing: "cubic-bezier(.2,.9,.25,1)" });
     }
-    paintSide();
-    paint();
+    paintDock();
+    paint(0);
   }
 
   /* ---------- HQ: Website orders ---------- */
@@ -380,5 +403,30 @@
     if (r.liveUrl) { var lv = el("a", "comp3-link", r.liveUrl.replace(/^https?:\/\//, "") + " ↗"); lv.href = r.liveUrl; lv.target = "_blank"; lv.rel = "noopener"; save.appendChild(lv); }
     card.appendChild(save);
     return card;
+  }
+
+  /* ---------- Chat bubble page removed (Dec 12) ----------
+     Its message list now sits at the bottom of Customers, and old links to
+     #/inbox land there. The bot itself is chosen in the Website order. */
+  var inbox = HL.pages.inbox;
+  if (inbox && !inbox._moved) {
+    HL.pages.inbox = { _moved: true, title: "Customers", render: function () { location.replace("#/crm"); return Promise.resolve(el("div")); } };
+    var crm = HL.pages.crm;
+    if (crm) {
+      var crmRender = crm.render;
+      crm.render = function () {
+        return Promise.resolve(crmRender.apply(this, arguments)).then(function (root) {
+          var wrap = el("div", "so-msgs");
+          var h = el("div", "h3-sec"); h.appendChild(el("h2", null, "Messages")); h.appendChild(el("span", null, "Website chats and your inbox"));
+          wrap.appendChild(h);
+          root.appendChild(wrap);
+          inbox.render().then(function (box) {
+            [].slice.call(box.querySelectorAll(".ibx-head, .ibx-moved")).forEach(function (n) { n.remove(); });
+            wrap.appendChild(box);
+          }).catch(function () { wrap.remove(); });
+          return root;
+        });
+      };
+    }
   }
 })();

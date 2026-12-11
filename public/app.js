@@ -1100,7 +1100,6 @@
     { id: "social", label: "Social", icon: IC.social },
     { id: "crm", label: "Customers", icon: IC.crm },
     { id: "appointments", label: "Appointments", icon: IC.appointments },
-    { id: "inbox", label: "Chat bubble", icon: IC.inbox },
     { id: "phone", label: "Phone", icon: IC.phone },
     // Collapsed by default. Real pages, just not daily ones — and the drawer
     // opens itself when you're on one, so nothing ever hides the page you're

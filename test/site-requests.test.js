@@ -24,7 +24,7 @@ const body = {
 
 test("the price is worked out on the server from what was picked", () => {
   const q = offer.quote(body.pages, ["booking", "seo", "bogus"]);
-  assert.strictEqual(q.totalAUD, offer.BASE.priceAUD + 2 * offer.EXTRA_PAGE_AUD + 149 + 129);
+  assert.strictEqual(q.totalAUD, offer.BASE.priceAUD + 2 * offer.EXTRA_PAGE_AUD + offer.addon("booking").priceAUD + offer.addon("seo").priceAUD);
   assert.ok(!q.lines.some((l) => l.id === "bogus"));
 });
 

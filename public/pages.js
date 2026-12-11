@@ -765,7 +765,7 @@
     won: { name: "Customers won", total: function (t) { return t.won || 0; }, note: "All time", go: "#/crm" },
     conversion: { name: "Conversion rate", total: function (t) { return t.conversion != null ? t.conversion + "%" : null; }, note: "Customers won out of all", go: "#/crm" },
     drafts: { name: "Posts waiting for you", total: function (t) { return t.drafts || 0; }, note: "Right now", go: "#/social" },
-    calls: { name: "Calls handled", total: function (t) { return t.callsHandled || 0; }, note: "All time", go: "#/inbox" },
+    calls: { name: "Calls handled", total: function (t) { return t.callsHandled || 0; }, note: "All time", go: "#/crm" },
     team: { name: "Active teammates", total: function (t) { return t.activeEmployees || 0; }, note: "Switched on now", go: "#/team" },
   };
   // Six charts by default, every one counted from real records (/api/stats).
@@ -7467,7 +7467,7 @@
         if (!items.length) {
           var es = HL.el("div", "ibx-empty");
           es.innerHTML = '<div class="ibx-empty-b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div>' +
-            "<b>No chats yet</b><span>When a visitor messages your website, Riley replies straight away and the conversation lands here.</span>";
+            "<b>No chats yet</b><span>When a visitor messages your website, your chat bot replies straight away and the conversation lands here.</span>";
           root.appendChild(es);
         } else {
           var TOP = { booking: "Booking", quote: "Quote", complaint: "Complaint", question: "Question" };

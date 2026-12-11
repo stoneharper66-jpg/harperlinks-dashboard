@@ -48,7 +48,7 @@
     if (e.id === "support" && chats && chats.needs) out.push({
       title: chats.needs + " website chat" + (chats.needs > 1 ? "s need" : " needs") + " you",
       note: "I answered what I could and kept the rest for you.",
-      go: { label: "Open inbox", href: "#/inbox" }, alt: null,
+      go: { label: "Open messages", href: "#/crm" }, alt: null,
     });
     return out;
   }

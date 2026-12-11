@@ -9,7 +9,7 @@
 const tenant = require("./tenant");
 
 // teammate → the sidebar page their work belongs to
-const PAGE = { social: "social", sales: "crm", receptionist: "appointments", support: "inbox", web: "website", manager: "analytics" };
+const PAGE = { social: "social", sales: "crm", receptionist: "appointments", support: "crm", web: "website", manager: "analytics" };
 const live = new Map(); // id → { account, employee, page, label, at }
 let seq = 0;
 
