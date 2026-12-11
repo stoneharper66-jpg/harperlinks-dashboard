@@ -204,7 +204,7 @@ async function capture(platform, { fresh, handle: typed } = {}) {
   // matches the connected account's name.
   let fromConn = handleOf(acct);
   // A Facebook Page is reachable by its number even with no vanity name.
-  if (!fromConn && platform === "facebook" && /^\d{5,20}$/.test(String(acct.profileId || ""))) fromConn = String(acct.profileId);
+  if (!fromConn && platform === "facebook" && /^\d{5,25}$/.test(String(acct.platformId || ""))) fromConn = String(acct.platformId);
   const saved = (col().handles || {})[platform] || null;
   if (!fromConn && !typed && !saved) {
     const g = await guessHandle(platform, acct);

@@ -147,9 +147,10 @@ async function listAllAccounts() {
     // the face and handle, so Connections can show WHICH account it is
     avatar: findPicture(a),
     username: meta(a).username || meta(a).userName || meta(a).handle || a.username || findHandle(a),
-    // The platform's own id for it (a Facebook Page's number). GHL's account
-    // id ends with it too: <location>_<oauthId>_<profileId>.
-    profileId: a.profileId || String(a.id || "").split("_").pop() || null,
+    // The platform's own number for it (a Facebook Page's id). GHL's
+    // profileId is its own internal id, but the account id carries the real
+    // one: <oauthId>_<platform id>_<page|profile|business>.
+    platformId: String(a.id || "").split("_").filter((s) => /^\d{5,25}$/.test(s)).pop() || null,
   }));
 }
 
