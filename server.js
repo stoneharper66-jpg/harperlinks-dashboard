@@ -641,7 +641,7 @@ app.post("/api/public/reserve", async (req, res) => {
         `${name} claimed a ${out.percent}% off for life launch spot.\n\nEmail: ${email}\nSpots left in this tier: ${out.spotsLeft}\n\nTheir business details follow in a second email if they finish the questions.`)).catch(() => {});
     });
   }
-  res.json({ ok: true, percent: out.percent, tier: out.tier, spotsLeft: out.spotsLeft, already: !!out.already, token: out.token || null });
+  res.json({ ok: true, percent: out.percent, tier: out.tier, spotsLeft: out.spotsLeft, already: !!out.already, detailsDone: !!out.detailsDone, token: out.token || null });
 });
 
 // The questions after claiming: what the business does, its name, website,

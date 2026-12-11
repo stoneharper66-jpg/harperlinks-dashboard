@@ -173,7 +173,13 @@ function reserve({ name, email, business }) {
     const had = d.reservations.find((r) => r.email === key && !r.released);
     if (had) {
       const t = TIERS.find((x) => x.id === had.tier);
-      return { ok: true, already: true, tier: had.tier, percent: t ? t.percent : null, spotsLeft: t ? t.slots - used(d, t.id) : 0 };
+      const base = { ok: true, already: true, tier: had.tier, percent: t ? t.percent : null, spotsLeft: t ? t.slots - used(d, t.id) : 0 };
+      // Came back before telling us about their business: hand the token
+      // back so they can finish. Once the business is described, the token
+      // stays with the browser that did it and repeat claims can't rewrite it.
+      if (had.details && had.details.description) return { ...base, detailsDone: true };
+      if (!had.token) { had.token = require("crypto").randomBytes(18).toString("base64url"); save(d); }
+      return { ...base, token: had.token };
     }
     const c = current();
     if (!c) return { ok: false, full: true };
