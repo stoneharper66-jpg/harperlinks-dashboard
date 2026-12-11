@@ -165,16 +165,29 @@
     head.appendChild(settings);
     var thread = HL.el("div", "tw-thread");
     var form = HL.el("form", "tw-compose");
+    var twStrip = HL.el("div", "pbar-strip tw-strip");
+    twStrip.hidden = true;
     var input = HL.el("input");
     input.type = "text";
+    input.placeholder = "Message, or drop something in…";
     var send = HL.el("button", "tw-send");
     send.type = "submit";
     send.setAttribute("aria-label", "Send");
     send.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    // drag anything into the conversation — the whole right side takes it
+    var kit = HL.attachKit({
+      strip: twStrip,
+      focus: function () { input.focus(); },
+      onText: function (t) { input.value = (input.value ? input.value + " " : "") + t; },
+    });
+    form.appendChild(HL.attachButton(kit, "ai-clip tw-clip"));
     form.appendChild(input);
     form.appendChild(send);
+    kit.drop(right);
+    right.classList.add("tw-dropzone");
     right.appendChild(head);
     right.appendChild(thread);
+    right.appendChild(twStrip);
     right.appendChild(form);
 
     settings.addEventListener("click", function () {
@@ -185,6 +198,11 @@
     function bubble(role, text, at) {
       if (at) thread.appendChild(HL.el("div", "tw-when", ago(at)));
       var m = HL.el("div", "tw-msg " + (role === "user" ? "me" : "them"));
+      if (role === "user" && HL.fillSent) {
+        HL.fillSent(m, text);
+        thread.appendChild(m);
+        return m;
+      }
       // light markdown: escape first, then **bold** and "- " bullets
       var safe = String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       m.innerHTML = safe.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/^[-*] /gm, "• ");
@@ -255,12 +273,17 @@
     function talk(text) {
       if (!picked) return;
       var e = picked;
-      bubble("user", text);
+      var shown = kit.snapshot();
+      var files = kit.ids();
+      var said = text || kit.fallback();
+      text = kit.wrap(said);
+      kit.clear();
+      HL.attachPreview(bubble("user", said), shown);
       var wait = HL.el("div", "tw-msg them tw-typing");
       wait.innerHTML = "<i></i><i></i><i></i>";
       thread.appendChild(wait);
       thread.scrollTop = thread.scrollHeight;
-      HL.post("/api/chat", { employee: e.id, message: text }).then(function (r) {
+      HL.post("/api/chat", { employee: e.id, message: text, attachments: files }).then(function (r) {
         wait.remove();
         if (picked === e) bubble("bot", (r && r.reply) || "Done.");
         thread.scrollTop = thread.scrollHeight;
@@ -273,7 +296,8 @@
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
       var v = input.value.trim();
-      if (!v) return;
+      if (kit.busy()) { if (HL.toast) HL.toast("One sec, still reading your file.", true); return; }
+      if (!v && !kit.count()) return;
       input.value = "";
       talk(v);
     });

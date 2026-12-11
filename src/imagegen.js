@@ -43,7 +43,8 @@ async function callOpenAI(prompt, size) {
   const res = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST",
     headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "gpt-image-1", prompt, size, n: 1 }),
+    // medium quality: about 6c a picture, which is what the budget assumes
+    body: JSON.stringify({ model: "gpt-image-1", prompt, size, n: 1, quality: "medium" }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`image provider said ${res.status}`);
@@ -79,7 +80,7 @@ async function generate(prompt, profile, opts = {}) {
     store.logActivity("system", "Skipped generating a photo — monthly AI budget reached");
     return null;
   }
-  const size = opts.format === "wide" ? "1536x1024" : "1024x1024";
+  const size = opts.format === "wide" ? "1536x1024" : opts.format === "story" ? "1024x1536" : "1024x1024";
   let buf;
   try {
     buf = PROVIDER === "openai"
@@ -87,6 +88,7 @@ async function generate(prompt, profile, opts = {}) {
       : await callStability(brief(prompt, profile), size);
   } catch (e) {
     store.logActivity("system", `Couldn't generate a photo — ${e.message}`);
+    if (opts.throwOnError) throw new Error(`The picture service didn't make it (${e.message}).`);
     return null;
   }
   const name = `${store.newId("img")}.png`;
@@ -95,4 +97,81 @@ async function generate(prompt, profile, opts = {}) {
   return name;
 }
 
-module.exports = { configured, generate, PROVIDER };
+/* ---- "both": an AI picture with Apple-style type laid over it ----------
+   The words are drawn as shapes from the bundled Inter font (src/motion.js),
+   never by the picture service — AI-written text in images comes out
+   garbled. A soft dark fade at the bottom keeps them readable on any photo. */
+async function overlay(file, { headline, sub }) {
+  const sharp = require("sharp");
+  const motion = require("./motion");
+  const p = path.join(mediaDir(), file);
+  const meta = await sharp(p).metadata();
+  const W = meta.width, H = meta.height, m = Math.min(W, H);
+  const maxW = W * 0.84;
+  function lines(text, weight, size, maxLines) {
+    let s = size;
+    for (let k = 0; k < 10; k++) {
+      const words = String(text).trim().split(/\s+/);
+      const space = motion.shape(" ", weight, s, -0.02).w;
+      const out = []; let cur = [], cw = 0;
+      words.forEach((w) => {
+        const sh = motion.shape(w, weight, s, -0.02);
+        const add = (cur.length ? space : 0) + sh.w;
+        if (cur.length && cw + add > maxW) { out.push({ cur, cw }); cur = [sh]; cw = sh.w; } else { cur.push(sh); cw += add; }
+      });
+      if (cur.length) out.push({ cur, cw });
+      if (out.length <= maxLines) return { rows: out, size: s, space };
+      s *= 0.9;
+    }
+    return null;
+  }
+  const head = headline ? lines(headline, 700, m * 0.085, 3) : null;
+  const subL = sub ? lines(sub, 500, m * 0.04, 2) : null;
+  if (!head && !subL) return;
+  let paths = "";
+  let y = H - m * 0.07;
+  const draw = (blk, fill, lh) => {
+    for (let i = blk.rows.length - 1; i >= 0; i--) {
+      let x = (W - blk.rows[i].cw) / 2;
+      blk.rows[i].cur.forEach((sh) => { paths += `<path transform="translate(${x.toFixed(1)},${y.toFixed(1)})" d="${sh.d}" fill="${fill}"/>`; x += sh.w + blk.space; });
+      y -= blk.size * lh;
+    }
+  };
+  if (subL) { draw(subL, "rgba(255,255,255,.82)", 1.3); y -= m * 0.02; }
+  if (head) draw(head, "#FFFFFF", 1.06);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
+    <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".45" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity=".82"/></linearGradient></defs>
+    <rect x="0" y="${Math.max(0, y - m * 0.22)}" width="${W}" height="${H}" fill="url(#s)"/>${paths}</svg>`;
+  const out = await sharp(p).composite([{ input: Buffer.from(svg) }]).png().toBuffer();
+  fs.writeFileSync(p, out);
+}
+
+/**
+ * An AI picture for the Social page, optionally with a headline laid over
+ * it, recorded in the media library like every other image. Throws with a
+ * plain reason when it can't (switched off, over budget, provider failed).
+ */
+async function photo({ prompt, format, headline, sub }) {
+  if (!String(prompt || "").trim()) throw new Error("Describe the picture you want.");
+  if (!configured()) throw new Error("AI pictures aren't switched on yet. Ask HarperLinks to turn them on.");
+  if (!budget.canSpend("image.generate", 1).ok) throw new Error("This month's AI budget is used up, so no new pictures until it resets.");
+  const fmt = ["square", "story", "wide"].includes(format) ? format : "square";
+  const file = await generate(String(prompt).slice(0, 900), store.getProfile(), { format: fmt, throwOnError: true });
+  if (!file) throw new Error("The picture service didn't return a picture.");
+  if (headline || sub) await overlay(file, { headline: String(headline || "").slice(0, 120), sub: String(sub || "").slice(0, 160) });
+  const meta = await require("sharp")(path.join(mediaDir(), file)).metadata();
+  const entry = {
+    id: file.replace(/\.png$/, ""), type: "image", file, kind: "ai-photo",
+    headline: String(headline || prompt).trim().slice(0, 120), prompt: String(prompt).slice(0, 300),
+    format: fmt, w: meta.width, h: meta.height, createdAt: new Date().toISOString(),
+  };
+  const lib = store.getCol("media", []);
+  lib.push(entry);
+  while (lib.length > 200) lib.shift();
+  store.saveCol("media", lib);
+  store.logActivity("media", `Made an AI picture — "${entry.headline}"`, entry.id);
+  return entry;
+}
+
+module.exports = { configured, generate, photo, overlay, PROVIDER };

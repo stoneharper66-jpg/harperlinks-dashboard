@@ -152,6 +152,7 @@ function catalogFor(planId) {
       rolloverMonths: p.rolloverMonths, topupDiscount: p.topupDiscount,
       report: p.report, support: p.support, popular: !!p.popular,
       launchPackIncluded: !!p.launchPackIncluded, blurb: p.blurb,
+      service: p.service || "", serviceIncludes: p.serviceIncludes || [],
     };
   });
   return { plan: plan && plan.id, discount: (plan && plan.topupDiscount) || 0, plans, topups, packs, addons };
@@ -233,12 +234,18 @@ async function checkoutPlan({ planId, origin, email }) {
   // from the person actually holding the card instead.
 
   try {
-    const session = await stripe.call("/checkout/sessions", { method: "POST", body });
+    // The launch offer (src/launch-offer.js): while founding or early spots
+    // are left, the session carries that tier's forever-coupon and holds the
+    // spot. Subscriptions only — top-ups never get it.
+    const { session, offer } = await require("./launch-offer").withOffer(stripe, body,
+      (b) => stripe.call("/checkout/sessions", { method: "POST", body: b }), { planId, priceAUD: plan.priceAUD });
     if (!session || !session.url) return { ok: false, error: "Stripe did not return a checkout link." };
     // No sessionId in the response: /api/claim treats one as proof of both
     // purchase and identity, so handing it to an anonymous caller hands
     // them an account.
-    return { ok: true, url: session.url, plan: planId, amountAUD: plan.priceAUD };
+    return { ok: true, url: session.url, plan: planId, amountAUD: plan.priceAUD,
+      offer: offer ? { tier: offer.tier, percent: offer.percent,
+        priceAUD: require("./launch-offer").offerPrice(plan.priceAUD, offer.percent) } : null };
   } catch (err) {
     return { ok: false, error: String(err.message || err) };
   }

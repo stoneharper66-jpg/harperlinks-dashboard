@@ -196,7 +196,21 @@
             c.appendChild(why);
           }
 
+          var sv = u.service;
+          if (sv && (sv.doneForYou || sv.cancel || sv.offline)) {
+            var line = el("div", "hq-svc" + (sv.offline ? " off" : sv.cancel ? " warn" : ""));
+            if (sv.offline) line.textContent = "Website + AI buddy offline";
+            else if (sv.cancel) line.textContent = "Cancelled · site goes offline " + HL.fmtWhen(sv.cancel.offlineFrom);
+            else line.textContent = "Setup " + sv.progress + "% done" + (sv.setupDue ? " · due " + HL.fmtWhen(sv.setupDue) : "");
+            c.appendChild(line);
+          }
+
           var act = el("div", "hq-actions");
+          if (sv && (sv.cancel || sv.offline)) {
+            var siteBtn = el("button", "btn sm " + (sv.offline ? "ghost" : "ghost danger"), sv.offline ? "Bring site online" : "Take site offline");
+            siteBtn.addEventListener("click", function (ev) { ev.stopPropagation(); siteSwitch(u, !sv.offline); });
+            act.appendChild(siteBtn);
+          }
           var manageBtn = el("button", "btn sm", "Manage");
           manageBtn.addEventListener("click", function (ev) { ev.stopPropagation(); openManage(u); });
           act.appendChild(manageBtn);
@@ -342,6 +356,8 @@
             });
           }
 
+          serviceSection(u, section, body);
+
           var acts = section("Account");
           var ab = el("div", "hq-acts");
           function btn(label, fn, cls) { var b = el("button", "btn " + (cls || "ghost") + " sm", label); b.addEventListener("click", function () { fn(b); }); ab.appendChild(b); }
@@ -360,6 +376,94 @@
           shade.appendChild(panel);
           document.body.appendChild(shade);
           requestAnimationFrame(function () { shade.classList.add("in"); });
+        }
+
+        /* ---- done-for-you: checklist, GitHub site, online/offline (HQ only) ---- */
+        function serviceSection(u, section, body) {
+          var holder = el("div");
+          body.appendChild(holder);
+          function svc(payload) { return HL.post("/api/accounts/" + u.accountId + "/service", payload); }
+          function draw(s) {
+            holder.innerHTML = "";
+            var wrap = section.call(null, s.doneForYou ? "Done-for-you setup" : "Website",
+              s.doneForYou ? (s.progress + "% done" + (s.setupDue ? " · due " + HL.fmtWhen(s.setupDue) : "")) : "Starter: self-serve, no hands-on setup");
+            holder.appendChild(wrap);   // section() appended to body; keep it in our slot
+            if (s.doneForYou) {
+              var list = el("div", "hq-check");
+              s.checklist.forEach(function (it) {
+                var row = el("label", "hq-ck" + (it.done ? " done" : ""));
+                var box = document.createElement("input"); box.type = "checkbox"; box.checked = it.done;
+                if (it.auto && it.done) box.disabled = true;
+                box.addEventListener("change", function () {
+                  svc({ action: "tick", item: it.id, done: box.checked }).then(draw).catch(function (e) { HL.toast(e.message, true); box.checked = !box.checked; });
+                });
+                row.appendChild(box);
+                row.appendChild(el("span", null, it.label + (it.auto ? " (checks itself)" : "")));
+                list.appendChild(row);
+              });
+              wrap.appendChild(list);
+            }
+
+            wrap.appendChild(el("div", "hq-mini-h", "Website from GitHub"));
+            var g = s.github || {};
+            var gr = el("div", "hq-inline");
+            var repo = HL.input("owner/repo"); repo.value = g.repo || "";
+            var br = HL.input("branch"); br.value = g.branch || "main"; br.style.maxWidth = "110px";
+            var dir = HL.input("folder (optional)"); dir.value = g.dir || ""; dir.style.maxWidth = "150px";
+            var save = el("button", "btn ghost sm", g.repo ? "Save" : "Connect");
+            save.addEventListener("click", function () {
+              save.disabled = true;
+              svc({ action: "repo", repo: repo.value, branch: br.value, dir: dir.value })
+                .then(function (x) { HL.toast("Repo connected. Press Sync to put the site live."); draw(x); })
+                .catch(function (e) { save.disabled = false; HL.toast(e.message, true); });
+            });
+            [repo, br, dir, save].forEach(function (n) { gr.appendChild(n); });
+            wrap.appendChild(gr);
+            if (g.repo) {
+              var sr = el("div", "hq-inline");
+              var sync = el("button", "btn sm", "Sync from GitHub");
+              sync.addEventListener("click", function () {
+                sync.disabled = true; sync.textContent = "Syncing…";
+                svc({ action: "sync" }).then(function (x) { HL.toast("Site updated from GitHub"); draw(x); })
+                  .catch(function (e) { HL.toast(e.message, true); sync.disabled = false; sync.textContent = "Sync from GitHub"; });
+              });
+              sr.appendChild(sync);
+              var ls = g.lastSync;
+              sr.appendChild(el("span", "hq-empty", ls ? (ls.ok ? "Live: " + ls.commit + " · " + ls.files + " files · " + HL.fmtWhen(ls.at) : "Last sync failed: " + ls.error) : "Not synced yet"));
+              var view = el("a", "btn ghost sm", "View site"); view.href = "/site/" + u.accountId + "/"; view.target = "_blank"; view.rel = "noopener";
+              sr.appendChild(view);
+              wrap.appendChild(sr);
+            }
+
+            wrap.appendChild(el("div", "hq-mini-h", "Online"));
+            var on = el("div", "hq-inline");
+            on.appendChild(el("span", "hq-empty", s.site.offline
+              ? "Offline since " + HL.fmtWhen(s.site.offlineAt) + (s.site.reason ? " · " + s.site.reason : "")
+              : s.cancel ? "Cancelled. Their site and AI buddy stay up until " + HL.fmtWhen(s.cancel.offlineFrom) + " (14 days' notice)."
+              : "Live. Their site and AI buddy are running."));
+            var sw = el("button", "btn sm " + (s.site.offline ? "" : "ghost danger"), s.site.offline ? "Bring back online" : "Take site offline");
+            sw.addEventListener("click", function () { siteSwitch(u, !s.site.offline, s, draw); });
+            on.appendChild(sw);
+            wrap.appendChild(on);
+          }
+          HL.api("/api/accounts/" + u.accountId + "/service").then(draw).catch(function () {});
+        }
+
+        function siteSwitch(u, goOffline, s, redraw) {
+          var payload = { action: goOffline ? "offline" : "online" };
+          var cancel = (s && s.cancel) || (u.service && u.service.cancel);
+          var noticeOver = cancel && Date.now() >= new Date(cancel.offlineFrom).getTime();
+          if (goOffline && !noticeOver) {
+            var why = window.prompt(cancel
+              ? "Their 14 days' notice runs until " + new Date(cancel.offlineFrom).toDateString() + ". Our terms only allow taking it down sooner for an unpaid invoice or misuse. What's the reason?"
+              : "They haven't cancelled. Our terms only allow this for an unpaid invoice or misuse. What's the reason?");
+            if (!why) return;
+            payload.reason = why;
+          } else if (goOffline && !window.confirm("Take " + u.name + "'s website and AI buddy offline? Nothing is deleted, and you can bring it back any time.")) return;
+          HL.post("/api/accounts/" + u.accountId + "/service", payload).then(function (x) {
+            HL.toast(goOffline ? "Website and AI buddy are offline. Nothing deleted." : "Website and AI buddy are back online");
+            if (redraw) redraw(x); else HL.navigate();
+          }).catch(function (e) { HL.toast(e.message, true); });
         }
 
         function doManage(u, payload, ok) {

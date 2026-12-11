@@ -1,0 +1,42 @@
+/* Hand fixes on top of the generated light.css. Light mode only. */
+/* Same typeface as dark mode (San Francisco): light mode changes colours, nothing else. */
+html:not(.dark){--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;--serif:var(--ui);--head:var(--ui);--body:var(--ui);--display:var(--ui)}
+html:not(.dark) *:not(pre):not(code):not(kbd):not(samp){font-family:var(--serif)!important}
+/* Apple's light: a soft grey page with white cards on it, a clear step between them. */
+html:not(.dark){--bg:#F5F5F7!important;--panel:#FFFFFF!important;--card:#FFFFFF!important;--surface:#FFFFFF!important;
+  --modal-bg:#FFFFFF!important;--glass:#F5F5F7!important;--glass-top:#F5F5F7!important;--field-bg:#FFFFFF!important;
+  --accent2:#3A3A3C!important;--warn:#8E8E93!important;--bad:#D70015!important;--bad-ink:#D70015!important;
+  --surface-line:#E5E5EA!important;--surface-line-strong:#D2D2D7!important}
+html:not(.dark) body{background:#F5F5F7!important}
+/* selected segment is an ink pill in light, so its label is white */
+html:not(.dark) body[data-page] .seg .on{color:#FFFFFF!important}
+
+/* Social creator (create.css): tinted fills the generator can't guess */
+html:not(.dark) .cr-mode.on{background:#EEF4FF;border-color:#3E7BEA;color:#1D1D1F}
+html:not(.dark) .cr-mode.on span{color:#515154}
+html:not(.dark) .cr-note,html:not(.dark) .cr-badge.scheduled{background:#EEF4FF;color:#1D4ED8}
+html:not(.dark) .cr-badge.posted,html:not(.dark) .cr-done-ring{background:#E8F7EC;color:#1E8E3E}
+html:not(.dark) .cr-err,html:not(.dark) .cr-badge.failed{background:#FDECEA;color:#C5221F}
+html:not(.dark) .cr-stage{background:#F5F5F7}
+html:not(.dark) .cr-btn,html:not(.dark) .cr-tick,html:not(.dark) .cr-steps li.on .cr-dot{background:#3E7BEA;color:#FFFFFF}
+html:not(.dark) .cr-pv-m,html:not(.dark) .cr-pv-none{background:#F5F5F7}
+html:not(.dark) .cr-bar span::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent)!important}
+html:not(.dark) .cr-m-face circle{fill:#FFFFFF!important}
+html:not(.dark) .cr-m-smile{stroke:#FFFFFF!important}
+html:not(.dark) .cr-btn{background:#0071E3!important;color:#FFFFFF!important}
+html:not(.dark) .cr-btn:hover:not(:disabled){background:#0077ED!important}
+html:not(.dark) .cr-btn.ghost{background:#E8E8ED!important;color:#1D1D1F!important}
+html:not(.dark) .cr-btn.ghost:hover{background:#DCDCE1!important}
+html:not(.dark) .cr-seg{background:#E8E8ED!important}
+html:not(.dark) .cr-seg-thumb{background:#FFFFFF!important}
+html:not(.dark) .cr-seg button{color:#6E6E73!important}
+html:not(.dark) .cr-seg button.on{color:#1D1D1F!important}
+html:not(.dark) .cr-inv-k,html:not(.dark) .cr-pl-time{color:#6E6E73!important}
+html:not(.dark) .cr-pl-btn{color:#1D1D1F!important}
+html:not(.dark) .cr-pl-btn:hover{background:#E8E8ED!important}
+html:not(.dark) .cr-pl-range{--track:#D2D2D7}
+html:not(.dark) .cr-pl-range{background:linear-gradient(90deg,#0071E3 var(--p,0%),#D2D2D7 var(--p,0%))!important}
+html:not(.dark) .cr-mpic.v i{background:#1D1D1F!important}
+html:not(.dark) .cr-mpic.v i:nth-child(2){box-shadow:0 0 0 2px #0071E3!important}
+html:not(.dark) .cr-mpic em,html:not(.dark) .cr-mpic u,html:not(.dark) .cr-cnt-k{color:#6E6E73!important}
+html:not(.dark) .cr-mode.on{background:#F2F7FF!important;border-color:#0071E3!important}

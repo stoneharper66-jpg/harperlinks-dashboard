@@ -8,6 +8,7 @@ const events = require("./events");
 const employees = require("./employees");
 const budget = require("./budget");
 const { ingestWebsite } = require("./ingest");
+const { readLink } = require("./readlink");
 const media = require("./media");
 const memory = require("./memory");
 const charge = require("./credits/charge");
@@ -84,6 +85,18 @@ function formatWhen(iso) {
 
 // ---- tool schemas handed to Claude -----------------------------------------
 const toolSchemas = [
+  {
+    name: "read_link",
+    description:
+      "Open one web link and read what's on the page (title, description, main text). Use it whenever the user shares, pastes or drops a link and wants you to look at it — an article, a competitor's page, a product, a post. Saves nothing. For learning the user's OWN business website, use ingest_website instead.",
+    input_schema: {
+      type: "object",
+      properties: {
+        url: { type: "string", description: "The full link, e.g. https://example.com/page" },
+      },
+      required: ["url"],
+    },
+  },
   {
     name: "ingest_website",
     description:
@@ -410,29 +423,38 @@ const toolSchemas = [
     },
   },
   {
-    name: "generate_video",
+    name: "generate_photo",
     description:
-      "REALLY produce an MP4 slideshow video (30fps, zoom + crossfades) from 2-8 branded slides you write. Use for 'make me a video/reel/TikTok'. Each slide: a headline + optional sub-line. Optionally attach to a post with attach_to.",
+      "REALLY make an AI picture (a real-looking photo: products, places, people, scenes) for a post. Optionally lay a short headline over it in clean type — never ask the picture itself to contain words. Use for 'make me a picture/photo/image of ...'. Use generate_image instead for a text-only branded graphic.",
     input_schema: {
       type: "object",
       properties: {
-        slides: {
+        prompt: { type: "string", description: "What the picture shows, concretely: subject, setting, light, mood. No text or logos." },
+        headline: { type: "string", description: "Optional short headline laid over the bottom of the picture (under 10 words)" },
+        sub: { type: "string", description: "Optional smaller line under the headline" },
+        format: { type: "string", enum: ["square", "story", "wide"], description: "square = feed, story = Stories/Reels/TikTok, wide = YouTube" },
+        attach_to: { type: "string", description: "Optional post id — attaches the picture to that post" },
+      },
+      required: ["prompt"],
+    },
+  },
+  {
+    name: "generate_video",
+    description:
+      "REALLY produce an MP4 video with music and sound effects, in the business's own brand colour with its logo and website. Use for 'make me a video/reel/TikTok/ad'. Default theme 'premium': dark stage, product cards that build themselves (inbox, chat, calendar, feed), characters and icons that shape-morph, a logo hit, a brand-colour end card. Build it from the business's real details. End with an 'end' scene. Optionally attach to a post with attach_to.",
+    input_schema: {
+      type: "object",
+      properties: {
+        scenes: {
           type: "array",
-          description: "2-8 slides in order",
-          items: {
-            type: "object",
-            properties: {
-              headline: { type: "string", description: "Big text for this slide" },
-              sub: { type: "string", description: "Smaller line (optional)" },
-            },
-            required: ["headline"],
-          },
+          description: require("./motion-premium").SCENE_GUIDE + "\nFor theme light/dark (plain words only): title {text, sub}; words {text}; stat; list {items}; image; end.",
+          items: { type: "object", properties: { type: { type: "string" } }, required: ["type"], additionalProperties: true },
         },
-        style: { type: "string", enum: ["bold", "clean", "dark"] },
+        theme: { type: "string", enum: ["premium", "studio", "editorial", "playful", "light", "dark"], description: "premium (default) = dark cinematic branded style with music; studio = clean Apple white; editorial = white, huge bold type, brand-colour wipes; playful = warm white, bouncy, confetti; light/dark = plain words-only" },
         format: { type: "string", enum: ["story", "square", "wide"], description: "story (9:16) is right for Reels/TikTok" },
         attach_to: { type: "string", description: "Optional post id — attaches the video to that post" },
       },
-      required: ["slides"],
+      required: ["scenes"],
     },
   },
   {
@@ -540,6 +562,16 @@ const toolSchemas = [
 // ---- handlers ---------------------------------------------------------------
 function makeHandlers(base = dt.now(), employeeId) {
   return {
+    async read_link(input) {
+      try {
+        const p = await readLink(input.url);
+        const head = [p.title && `Title: ${p.title}`, p.description && `Description: ${p.description}`, `Address: ${p.url}`].filter(Boolean).join("\n");
+        return { ok: true, content: `${head}\n\n${p.text || "(no readable text on the page)"}${p.truncated ? "\n\n[page continues — this is the first part]" : ""}` };
+      } catch (e) {
+        return { ok: false, content: `Couldn't read that link: ${e.message}` };
+      }
+    },
+
     async ingest_website(input) {
       // Billed through the ledger: nothing is charged unless the work
       // succeeds, and anything expensive is held first.
@@ -1032,12 +1064,39 @@ function makeHandlers(base = dt.now(), employeeId) {
       return billed.result;
     },
 
-    async generate_video(input) {
-      // Billed through the ledger: nothing is charged unless the work
-      // succeeds, and anything expensive is held first.
-      const billed = await charge.run("social.video", { refId: input && input.attach_to, units: Number(input.seconds) || 15 }, async () => {
+    async generate_photo(input) {
+      const billed = await charge.run("social.photo", { refId: input && input.attach_to }, async () => {
         try {
-          const vid = await media.generateVideo(input);
+          const img = await require("./imagegen").photo(input || {});
+          let attached = "";
+          if (input.attach_to) {
+            const posts = store.getPosts();
+            const post = findPost(posts, input.attach_to);
+            if (post) {
+              post.mediaId = img.id; post.mediaFile = img.file; post.mediaSource = "AI picture";
+              post.mediaUrl = require("./media").publicUrl(img.file);
+              store.savePosts(posts);
+              attached = ` Attached to post ${post.id}.`;
+            } else attached = ` (couldn't find post "${input.attach_to}" to attach it to)`;
+          }
+          return { ok: true, content: `Picture made: ${img.w}x${img.h}${input.headline ? `, with "${input.headline}" over it` : ""}.${attached} It's shown in the chat and saved on the Social page.`, action: { type: "media", media: img } };
+        } catch (e) {
+          return { ok: false, content: `Couldn't make the picture: ${e.message}` };
+        }
+      });
+      if (!billed.ok && billed.needsTopup) return { ok: false, content: billed.reason, action: { type: "needs_credits", cost: billed.cost } };
+      return billed.result;
+    },
+
+    async generate_video(input) {
+      input = input || {};
+      // Older callers sent slides {headline, sub}; they become title scenes.
+      let scenes = Array.isArray(input.scenes) ? input.scenes : null;
+      if (!scenes && Array.isArray(input.slides)) scenes = input.slides.map((s) => ({ type: "title", text: s.headline, sub: s.sub }));
+      const guess = (scenes || []).reduce((a, s) => a + (Number(s && s.seconds) || 2.8), 0) || 15;
+      const billed = await charge.run("social.video", { refId: input.attach_to, units: Math.ceil(guess) }, async () => {
+        try {
+          const vid = await media.generateMotion({ scenes, format: input.format, theme: input.theme || input.style || "premium" });
           let attached = "";
           if (input.attach_to) {
             const posts = store.getPosts();
@@ -1049,7 +1108,8 @@ function makeHandlers(base = dt.now(), employeeId) {
               attached = ` Attached to post ${post.id}.`;
             } else attached = ` (couldn't find post "${input.attach_to}" to attach it to)`;
           }
-          return { ok: true, content: `Video produced: ${vid.seconds}s, ${vid.slides} slides, ${vid.format} ${vid.w}x${vid.h}.${attached} The owner can watch it on the Social page.`, action: { type: "media", media: vid } };
+          const notes = vid.notes && vid.notes.length ? ` Note: ${vid.notes.join("; ")}.` : "";
+          return { ok: true, content: `Motion video produced: ${vid.seconds}s, ${vid.slides} scenes, ${vid.format} ${vid.w}x${vid.h}.${attached}${notes} It plays in the chat and is saved on the Social page.`, action: { type: "media", media: vid } };
         } catch (e) {
           return { ok: false, content: `Video generation failed: ${e.message}` };
         }

@@ -6,6 +6,7 @@
   /* friendly labels for the bot's tool steps */
   HL.STEP_LABELS = {
     ingest_website: "Reading the website",
+    read_link: "Opening the link",
     get_business_profile: "Checking what I know about the business",
     get_knowledge: "Checking the knowledge base",
     create_post: "Writing content",
@@ -32,7 +33,8 @@
     publish_website: "Running the security scan & publishing",
     get_website_html: "Reading the site's code",
     generate_image: "Designing the image",
-    generate_video: "Producing the video",
+    generate_photo: "Making the picture",
+    generate_video: "Animating the video",
     manage_employee: "Updating your AI team",
     get_usage: "Checking your usage",
     get_insights: "Reading your performance numbers",
@@ -79,7 +81,9 @@
         el = HL.el("div", "msg bot md");
         el.innerHTML = HL.md(text);
       } else {
-        el = HL.el("div", "msg " + kind, text);
+        el = HL.el("div", "msg " + kind);
+        // dropped files and links travel inside the message; show them as chips
+        if (kind === "user" && HL.fillSent) HL.fillSent(el, text); else el.textContent = text;
       }
       scroll.appendChild(el);
       scroll.scrollTop = scroll.scrollHeight;
@@ -369,7 +373,7 @@
         meta.appendChild(HL.el("span", "pill-st " + rec.status, rec.status));
         if (action.heldForApproval) meta.appendChild(HL.el("span", "pill-st amber", "awaiting your approval"));
         if (rec.scheduledAt) meta.appendChild(HL.el("span", "q-when", HL.fmtWhen(rec.scheduledAt)));
-        if (rec.isVideo) meta.appendChild(HL.el("span", "q-when", "script ready · footage needs Video AI"));
+        if (rec.isVideo && !rec.mediaFile) meta.appendChild(HL.el("span", "q-when", "video script"));
       }
       if (action.type === "lead" && rec) {
         el = HL.el("div", "action-card");
@@ -390,6 +394,32 @@
         el = HL.el("div", "action-card");
         el.innerHTML = '<div class="ac-top"><span class="ac-title">Business learned</span></div><div class="ac-body"></div>';
         el.querySelector(".ac-body").textContent = action.profile.name + " — " + (action.profile.tagline || action.profile.businessType);
+      }
+      // A picture or video the AI just made: show the thing itself, not a
+      // sentence about it.
+      if (action.type === "media" && action.media && action.media.file) {
+        var md = action.media;
+        var src = "/api/media/file/" + encodeURIComponent(md.file);
+        el = HL.el("div", "action-card media-card");
+        var vis;
+        if (md.type === "video") {
+          vis = document.createElement("video");
+          vis.src = src; vis.controls = true; vis.playsInline = true; vis.muted = true; vis.loop = true;
+          vis.autoplay = true;
+        } else {
+          vis = document.createElement("img");
+          vis.src = src; vis.alt = md.headline || "Picture";
+        }
+        vis.className = "mc-vis" + (md.format === "story" ? " tall" : md.format === "wide" ? " wide" : "");
+        el.appendChild(vis);
+        var mt = HL.el("div", "mc-meta");
+        mt.appendChild(HL.el("span", "mc-kind", md.type === "video"
+          ? "Video · " + (md.seconds || "") + "s"
+          : md.kind === "ai-photo" ? "AI picture" : "Graphic"));
+        var dl = HL.el("a", "mc-dl", "Download");
+        dl.href = src; dl.download = md.file;
+        mt.appendChild(dl);
+        el.appendChild(mt);
       }
       if (el) {
         scroll.appendChild(el);
@@ -1141,6 +1171,75 @@
   function buildStudio(profile, refresh) {
     var root = HL.el("div", "soc-pane studio");
     var left = HL.el("div", "studio-form");
+
+    // Make a picture or a video: a short form, then Sage does it in the chat
+    // below, where it shows up when it's ready.
+    var mk = HL.el("div", "studio-make");
+    [["picture", "Create a picture", "Real-looking AI picture, with words on it if you like"],
+     ["video", "Create a video", "Motion-graphics video, Apple style"]].forEach(function (k) {
+      var b = HL.el("button", "studio-make-b");
+      b.type = "button";
+      b.innerHTML = '<span class="smb-ic">' + (k[0] === "video"
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>') +
+        '</span><span class="smb-t"><b></b><i></i></span>';
+      b.querySelector("b").textContent = k[1];
+      b.querySelector("i").textContent = k[2];
+      b.addEventListener("click", function () { makeDialog(k[0]); });
+      mk.appendChild(b);
+    });
+    left.appendChild(mk);
+
+    function makeDialog(kind) {
+      var body = HL.el("div", "conn-body make-body");
+      body.appendChild(HL.el("label", "fld-l", kind === "video" ? "What's the video about?" : "What should the picture show?"));
+      var what = document.createElement("textarea");
+      what.className = "input"; what.rows = 4;
+      what.placeholder = kind === "video"
+        ? "e.g. Our weekend service special: free safety check, same-day turnaround, book online"
+        : "e.g. A freshly serviced motorbike in a clean workshop, morning light";
+      body.appendChild(what);
+      var words = null;
+      if (kind === "picture") {
+        body.appendChild(HL.el("label", "fld-l", "Words on the picture (optional)"));
+        words = HL.el("input", "input");
+        words.placeholder = "e.g. Weekend service, sorted.";
+        body.appendChild(words);
+      }
+      body.appendChild(HL.el("label", "fld-l", "Shape"));
+      var shapeSel = document.createElement("select");
+      shapeSel.className = "input";
+      [["story", "Tall: Reels, TikTok, Stories"], ["square", "Square: feed post"], ["wide", "Wide: YouTube"]].forEach(function (o) {
+        var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; shapeSel.appendChild(op);
+      });
+      if (kind === "picture") shapeSel.value = "square";
+      body.appendChild(shapeSel);
+      var themeSel = null;
+      if (kind === "video") {
+        body.appendChild(HL.el("label", "fld-l", "Look"));
+        themeSel = document.createElement("select");
+        themeSel.className = "input";
+        [["light", "Light"], ["dark", "Dark"]].forEach(function (o) {
+          var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; themeSel.appendChild(op);
+        });
+        body.appendChild(themeSel);
+      }
+      setTimeout(function () { what.focus(); }, 50);
+      HL.modal(kind === "video" ? "Create a video" : "Create a picture", body, function () {
+        var w = what.value.trim();
+        if (!w) return Promise.reject(new Error("Describe what you want first."));
+        var msg = kind === "video"
+          ? "Make a " + (themeSel.value) + " motion-graphics video (" + shapeSel.value + " shape) about: " + w
+          : "Make an AI picture (" + shapeSel.value + " shape) of: " + w +
+            (words.value.trim() ? '. Put these words on it: "' + words.value.trim() + '"' : "");
+        var chat = HL._sageChat;
+        if (!chat || !chat._send) return Promise.reject(new Error("Sage's chat isn't loaded yet."));
+        chat._send(msg);
+        setTimeout(function () { chat.scrollIntoView({ behavior: "smooth", block: "end" }); }, 120);
+        return Promise.resolve();
+      }, "Create");
+    }
+
     left.appendChild(HL.el("h3", "soc-h", "Create a post"));
 
     left.appendChild(HL.el("label", "fld-l", "Platform"));
@@ -1356,9 +1455,12 @@
     return root;
   }
 
-  HL.pages.social = {
+  // Replaced by the step-by-step creator in create.js (Dec 11). Kept for its
+  // Brand Profile view (#/social?tab=brand) and as #/socialClassic.
+  HL.pages.socialClassic = {
     title: "Social",
     render: function () {
+      var only = HL._socialOnly; HL._socialOnly = null;
       return Promise.all([
         HL.api("/api/posts"),
         HL.api("/api/profile"),
@@ -1368,6 +1470,16 @@
         postsCache = res[0];
         var profile = res[1], conn = res[2], knowledge = res[3];
         var root = HL.el("div", "soc");
+        if (only === "brand") {
+          var back = HL.el("a", "cr-link", "← Back to Social");
+          back.href = "#/social";
+          root.appendChild(back);
+          var bh = HL.el("div", "soc-head");
+          bh.appendChild(HL.el("h2", null, "Brand profile"));
+          root.appendChild(bh);
+          root.appendChild(buildBrand(profile, knowledge));
+          return root;
+        }
 
         var head = HL.el("div", "soc-head");
         var ht = HL.el("div");
@@ -1460,7 +1572,7 @@
         // panel you have to go back to the Overview for.
         var sage = HL.el("section", "soc-sec soc-sage");
         sage.appendChild(HL.el("h3", "soc-h", "Sage — your social media manager"));
-        sage.appendChild(HL.buildChat({
+        sage.appendChild(HL._sageChat = HL.buildChat({
           employee: "social",
           greet: "G'day! I write posts and video scripts in your brand voice, plan the week and run the calendar.",
           chips: [

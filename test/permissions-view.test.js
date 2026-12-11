@@ -111,5 +111,6 @@ test("the shared floor is offered as granted and never as editable", () => {
     assert.ok(!skills.editableTools().includes(name),
       `${name} must not appear among the tickable skills`);
   }
-  assert.equal(skills.SHARED.length, 10);
+  // 11: read_link joined the floor — every teammate can open a link you share
+  assert.equal(skills.SHARED.length, 11);
 });

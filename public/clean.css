@@ -31,3 +31,9 @@ html.dark .topbar-right>*{box-shadow:none!important}
 /* 5. the home composer: no box behind the placeholder */
 html.dark #view .pbar-field input,html.dark #view .pbar-field textarea{background:transparent!important;border:0!important}
 html.dark #view .pbar-field input:focus,html.dark #view .pbar-field textarea:focus{box-shadow:none!important}
+
+/* Wordmark: the H mark, then "arperlinks" set so the mark reads as its first
+   letter (Dec 11). Text sits on the mark's baseline, cap-height ≈ mark height. */
+.brand,.sidebar .brand{flex-direction:row!important;justify-content:flex-start!important;align-items:baseline!important;gap:1px!important;text-decoration:none}
+.brand .logo-rest{font:600 21px/1 var(--ui);letter-spacing:-.02em;color:var(--text);white-space:nowrap;position:relative;top:9px;margin-left:2px}
+html.dark .brand .logo-rest{color:#F5F5F7}

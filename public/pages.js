@@ -321,7 +321,8 @@
               "<span class='cc-step'><b>" + HL.esc(st.title) + "</b><i>" + HL.esc(st.how) + "</i></span>" +
               (st.done ? "" : '<span class="ct-go">→</span>');
             if (!st.done) row.addEventListener("click", function () {
-              if (st.chat) chat._send(st.chat);
+              if (st.open && HL.onboard) HL.onboard.open(st.open);
+              else if (st.chat) chat._send(st.chat);
               else if (st.go) location.hash = st.go;
             });
             card.appendChild(row);
@@ -1382,6 +1383,7 @@
       ],
     };
     function guide(st) {
+      if (st.open && HL.onboard) { HL.onboard.open(st.open); return; }
       HL.setupFolded = true;   // stays folded when the page change rebuilds it
       card.classList.add("shut");
       var steps = TOURS[st.id];
@@ -6486,6 +6488,12 @@
            scraped wrong was stuck. */
         var pp = HL.panel("Business Profile", "The details every part of HarperLinks works from");
         pp.dataset.sec = "profile";
+        // the first-run setup, again: website, voice, details (public/onboard.js)
+        var again = HL.el("button", "btn-link set-again", "Run setup again");
+        again.type = "button";
+        again.addEventListener("click", function () { location.hash = "#/setup"; });
+        var pph = pp.querySelector(".panel-h, .panel-head, header, h3");
+        (pph || pp).appendChild(again);
         var ppb = HL.el("div", "panel-body");
         var pfGrid = HL.el("div", "set-grid");
         var PF = [];
@@ -6618,6 +6626,52 @@
         tb.appendChild(tgo);
         tp.appendChild(tb);
         root.appendChild(tp);
+
+        /* ---- appearance: dark or light, this device only ----
+           Colours only. Nothing else in Settings reads or changes this. */
+        var ap = HL.panel("Appearance", "How the dashboard looks on this device");
+        ap.dataset.sec = "appearance";
+        var apb = HL.el("div", "panel-body");
+        var seg = HL.el("div", "seg");
+        seg.setAttribute("role", "radiogroup");
+        seg.setAttribute("aria-label", "Theme");
+        [["dark", "Dark"], ["light", "Light"]].forEach(function (o) {
+          var b = HL.el("button", "seg-btn" + (HL.themeMode() === o[0] ? " on" : ""), o[1]);
+          b.type = "button";
+          b.setAttribute("role", "radio");
+          b.setAttribute("aria-checked", HL.themeMode() === o[0] ? "true" : "false");
+          b.addEventListener("click", function () {
+            HL.setTheme(o[0]);
+            [].forEach.call(seg.children, function (x) {
+              var on = x === b;
+              x.classList.toggle("on", on);
+              x.setAttribute("aria-checked", on ? "true" : "false");
+            });
+          });
+          seg.appendChild(b);
+        });
+        // built like every other settings field, so Settings lays it out the same way
+        var apf = HL.el("div", "field");
+        apf.appendChild(HL.el("label", null, "Theme"));
+        apf.appendChild(seg);
+        apf.appendChild(HL.el("div", "fine", "Saved on this browser. It only changes colours, never where anything is."));
+        apb.appendChild(apf);
+        ap.appendChild(apb);
+        root.appendChild(ap);
+
+        /* ---- brand profile: the voice Sage writes in (moved off the Social page) ---- */
+        var bp = HL.panel("Brand Profile", "The voice, audience and words Sage uses for your posts");
+        bp.dataset.sec = "brand";
+        var bpb = HL.el("div", "panel-body");
+        var bpf = HL.el("div", "field");
+        bpf.appendChild(HL.el("label", null, "Brand profile"));
+        var bpa = HL.el("a", "btn", "Open brand profile");
+        bpa.href = "#/social?tab=brand";
+        bpf.appendChild(bpa);
+        bpf.appendChild(HL.el("div", "fine", "Tone, audience, services and hashtags. Every post Sage makes follows it."));
+        bpb.appendChild(bpf);
+        bp.appendChild(bpb);
+        root.appendChild(bp);
 
         /* ---- what this business calls things ----
            One choice that renames the board, the sidebar and the prompts, so
@@ -6920,13 +6974,14 @@
            nodes, it doesn't rebuild them, so nothing that worked stops
            working.
 
-           Appearance is deliberately absent: there's no theme any more, and
-           an empty section is furniture. */
+           Appearance holds the dark / light switch. */
         var GROUPS = [
           { label: "General", items: [
             { sec: "profile", label: "Business Profile" },
             { sec: "knowledge", label: "Business Knowledge" },
             { sec: "trade", label: "Business Type" },
+            { sec: "appearance", label: "Appearance" },
+            { sec: "brand", label: "Brand Profile" },
           ] },
           { label: "AI", items: [
             { sec: "memory", label: "AI Memory" },

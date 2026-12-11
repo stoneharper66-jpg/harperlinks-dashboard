@@ -221,4 +221,99 @@ function publicUrl(file) {
   return `${base.replace(/\/$/, "")}/media/${require("./tenant").current()}/${file}`;
 }
 
-module.exports = { generateImage, generateVideo, list, filePath, publicUrl, FORMATS, STYLES };
+/**
+ * The business's logo, ready for a video: fetched once from their website
+ * (safely), turned into a PNG, plus an all-white copy for coloured
+ * backgrounds. Cached in their media folder. null if there isn't one.
+ */
+async function brandLogo(url) {
+  if (!url) return null;
+  const key = require("crypto").createHash("sha1").update(String(url)).digest("hex").slice(0, 12);
+  const file = path.join(mediaDir(), `brand-logo-${key}.png`);
+  try {
+    let buf;
+    if (fs.existsSync(file)) buf = fs.readFileSync(file);
+    else {
+      await require("./connectors").assertSafeUrl(url);
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 8000);
+      const res = await fetch(url, { signal: ctl.signal, redirect: "follow" }).finally(() => clearTimeout(timer));
+      if (!res.ok) return null;
+      const raw = Buffer.from(await res.arrayBuffer());
+      if (raw.length > 3 * 1024 * 1024) return null;
+      buf = await sharp(raw, { density: 300 }).resize({ width: 512, height: 512, fit: "inside", withoutEnlargement: false }).png().toBuffer();
+      fs.writeFileSync(file, buf);
+    }
+    const meta = await sharp(buf).metadata();
+    // white silhouette: keep the logo's shape (its alpha), paint it white
+    let white = null;
+    if (meta.hasAlpha) {
+      const alpha = await sharp(buf).ensureAlpha().extractChannel("alpha").toBuffer();
+      const w = await sharp({ create: { width: meta.width, height: meta.height, channels: 3, background: "#ffffff" } }).joinChannel(alpha).png().toBuffer();
+      white = `data:image/png;base64,${w.toString("base64")}`;
+    }
+    return { href: `data:image/png;base64,${buf.toString("base64")}`, white, w: meta.width, h: meta.height };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A motion-graphics video (src/motion.js) from scenes the AI wrote.
+ * Image scenes take a picture from: `file` (one already in the media
+ * library), `upload` (a photo the owner dropped into the chat) or `photo`
+ * (a description — an AI picture is made for it, if AI pictures are on).
+ */
+async function generateMotion({ scenes, format, theme }) {
+  const list_ = Array.isArray(scenes) ? scenes.filter((s) => s && typeof s === "object") : [];
+  if (!list_.length) throw new Error("The video needs at least one scene.");
+  if (list_.length > 10) throw new Error("Keep it to 10 scenes or fewer.");
+  const fmt = FORMATS[format] ? format : "story";
+  const profile = store.getProfile();
+  const stamp = store.newId("vid");
+  const name = `${stamp}.mp4`;
+  const notes = [];
+  async function resolveImage(sc) {
+    if (sc.file) {
+      const p = filePath(String(sc.file));
+      if (p) return fs.readFileSync(p);
+      notes.push(`no library picture called ${sc.file}`);
+    }
+    if (sc.upload) {
+      const got = require("./uploads").read(String(sc.upload));
+      if (got) return got.buf;
+      notes.push("that chat photo couldn't be found");
+    }
+    if (sc.photo) {
+      const gen = require("./imagegen");
+      if (gen.configured()) {
+        const f = await gen.generate(String(sc.photo), profile, { format: fmt === "story" ? "story" : fmt });
+        const p = f && filePath(f);
+        if (p) return fs.readFileSync(p);
+      }
+      notes.push("AI pictures are off, so a photo scene was left as a plain card");
+    }
+    return null;
+  }
+  const brand = profile.brand || {};
+  const look = ["premium", "studio", "editorial", "playful", "dark", "light"].includes(theme) ? theme : "light";
+  const out = await require("./motion").render(list_, {
+    format: fmt === "wide" ? "wide" : fmt, theme: look,
+    business: profile.configured ? profile.name : "",
+    website: profile.sourceUrl || "",
+    brandColor: brand.color || "",
+    logo: ["premium", "studio", "editorial", "playful"].includes(look) ? await brandLogo(brand.logo) : null,
+    resolveImage, outPath: path.join(mediaDir(), name),
+  });
+  const first = list_.find((s) => s.text || s.value) || {};
+  const entry = record({
+    id: stamp, type: "video", file: name, kind: "motion",
+    headline: String(first.text || first.value || "Motion video").trim().slice(0, 120),
+    slides: list_.length, seconds: out.seconds, style: look,
+    format: fmt, w: out.w, h: out.h, createdAt: new Date().toISOString(),
+  });
+  store.logActivity("media", `Produced a ${out.seconds}s motion video — ${list_.length} scene(s), "${entry.headline}"`, entry.id);
+  return { ...entry, notes };
+}
+
+module.exports = { brandLogo, generateImage, generateVideo, generateMotion, list, filePath, publicUrl, FORMATS, STYLES };

@@ -9,6 +9,7 @@
 const ledger = require("./ledger");
 const catalog = require("./catalog");
 const store = require("./../store");
+const meter = require("./meter");
 
 /** Which plan is this account on? Falls back to the cheapest. */
 function planFor(accountId) {
@@ -45,11 +46,20 @@ function isFirstIngest() {
  * own failure, and the customer is not billed for it.
  */
 async function run(actionKey, opts = {}, work) {
+  // One job per action: its Claude calls are metered, and if they cost more
+  // than the list price allows (3x margin), the difference is billed too.
+  const a = catalog.action(actionKey);
+  return meter.job(a ? a.label : actionKey, (j) => runJob(actionKey, opts, work, j),
+    { employee: a && a.employee });
+}
+
+async function runJob(actionKey, opts, work, j) {
   const planId = opts.planId || planFor(opts.accountId);
 
   // Website learning is free the first time — that's onboarding, not usage.
   if (actionKey === "website.learn" && catalog.action(actionKey).freeAtOnboarding && isFirstIngest()) {
     const result = await work();
+    meter.paid(Infinity, j);        // free means free: nothing to top up
     return { ok: true, result, cost: 0, free: true };
   }
 
@@ -82,7 +92,9 @@ async function run(actionKey, opts = {}, work) {
   }
 
   await held.commit();
-  return { ok: true, result, cost: held.cost };
+  meter.paid(held.cost, j);
+  const extra = await meter.settle(j);
+  return { ok: true, result, cost: held.cost + extra };
 }
 
 /**

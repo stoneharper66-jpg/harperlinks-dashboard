@@ -1,7 +1,7 @@
 {
   "name": "harperlinks-automation",
   "version": "0.1.0",
-  "description": "HarperLinks \u2014 business automation platform: AI content bot, website ingestion, smart calendar, auto-posting.",
+  "description": "HarperLinks — business automation platform: AI content bot, website ingestion, smart calendar, auto-posting.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -11,10 +11,12 @@
   "private": true,
   "dependencies": {
     "@anthropic-ai/sdk": "^0.69.0",
+    "@fontsource/inter": "^5.3.1",
     "dotenv": "^17.0.0",
     "express": "^4.21.0",
     "ffmpeg-static": "^5.3.0",
     "nodemailer": "^10.6.1",
+    "opentype.js": "^2.0.1",
     "sharp": "^0.35.5"
   },
   "allowScripts": {

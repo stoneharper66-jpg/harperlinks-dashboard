@@ -101,3 +101,12 @@
 
 @media (max-width:900px){.hq-strip{grid-template-columns:repeat(2,1fr)}.hq-stats{grid-template-columns:1fr 1fr}.hq-team{grid-template-columns:1fr 1fr}}
 @media (prefers-reduced-motion:reduce){.hq-panel,.hq-shade,.hq-card{transition:none}}
+
+/* done-for-you service (HQ only) */
+.hq-svc{font-size:12.5px;color:#9a9a9a;margin-top:8px}
+.hq-svc.warn{color:#F59E0B}
+.hq-svc.off{color:#EF4444}
+.hq-check{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.hq-ck{display:flex;align-items:flex-start;gap:10px;font-size:13.5px;cursor:pointer;line-height:1.35}
+.hq-ck input{margin-top:2px;accent-color:#3E7BEA}
+.hq-ck.done span{color:#8a8a8a;text-decoration:line-through;text-decoration-color:rgba(138,138,138,.5)}

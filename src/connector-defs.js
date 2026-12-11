@@ -196,6 +196,22 @@ const CONNECTORS = {
     ],
   },
 
+  github: {
+    name: "GitHub (HQ)",
+    category: "websites",
+    group: "hq",
+    scope: "global",
+    description: "Websites HarperLinks builds for done-for-you customers. The dashboard pulls each site from its repo and hosts it with their AI buddy.",
+    setupMethod: "api-key",
+    instructions:
+      "GitHub → Settings → Developer settings → Fine-grained tokens → Generate. " +
+      "Give it access to the customer-site repos with Repository permissions → Contents: Read-only. " +
+      "Then connect each customer's repo from HQ → Customer Accounts → Manage → Website.",
+    fields: [
+      { name: "token", label: "Access token", type: "password", env: "GITHUB_TOKEN", secret: true, placeholder: "github_pat_…" },
+    ],
+  },
+
   resend: {
     name: "Email (Resend)",
     category: "communication",

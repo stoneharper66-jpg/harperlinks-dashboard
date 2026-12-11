@@ -25,6 +25,7 @@ const CLIENTS = {
   smtp: () => require("./notify"),
   resend: () => require("./notify"),
   ghl: () => require("./ghl"),
+  github: () => require("./github"),
 };
 
 function getConnector(id) {

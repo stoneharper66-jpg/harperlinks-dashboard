@@ -1,0 +1,160 @@
+// The launch offer: the first 10 customers get 50% off for life, the next 30
+// get 30% off for life, and everyone after that pays the normal price.
+//
+// It moves on by itself. Each plan checkout asks which tier still has room,
+// puts that tier's forever-coupon on the Stripe session, and holds the spot
+// while the checkout page is open (one hour). The spot becomes a claim when
+// Stripe confirms the checkout, and is given back if the subscription ends
+// before a single paid invoice (a trial that never converted). A spot that
+// has been paid for is kept, even if they cancel later.
+//
+// The discount is on the subscription only. Top-ups always cost full price.
+//
+// State lives in the HQ account (tenant MAIN), collection "launch-offer".
+
+const store = require("./store");
+const tenant = require("./tenant");
+
+const TIERS = [
+  { id: "founding", percent: 50, slots: 10, coupon: "HL_FOUNDING_50_FOREVER", name: "Founding member — 50% off for life" },
+  { id: "waitlist", percent: 30, slots: 30, coupon: "HL_WAITLIST_30_FOREVER", name: "Early member — 30% off for life" },
+];
+const HOLD_MS = 60 * 60 * 1000;
+
+// Offer prices end in .99: A$99 at 50% off is A$49.99, not A$49.50. Rounded
+// down to the dollar first, so the price never goes over the advertised percent
+// by more than 99 cents.
+function offerPrice(full, percent) {
+  return Math.floor(Number(full) * (100 - percent) / 100) + 0.99;
+}
+// One forever-coupon per tier per plan, worth exactly the gap to the .99 price,
+// so what Stripe charges is what the website shows, to the cent.
+function couponFor(t, planId) { return `${t.coupon}_${String(planId).toUpperCase()}`; }
+
+const COL = "launch-offer";
+function read() {
+  return tenant.run(tenant.MAIN, () => {
+    const d = store.getCol(COL, null);
+    return d && Array.isArray(d.claims) ? d : { claims: [], pending: [] };
+  });
+}
+function save(d) { tenant.run(tenant.MAIN, () => store.saveCol(COL, d)); }
+
+function live(d, at = Date.now()) {
+  d.pending = (d.pending || []).filter((p) => new Date(p.expiresAt).getTime() > at);
+  return d;
+}
+
+function used(d, tierId) {
+  return d.claims.filter((c) => c.tier === tierId && !c.released).length +
+    d.pending.filter((p) => p.tier === tierId).length;
+}
+
+/** The tier a new customer gets right now, or null once all 40 are gone. */
+function current(at = Date.now()) {
+  const d = live(read(), at);
+  for (const t of TIERS) {
+    const left = t.slots - used(d, t.id);
+    if (left > 0) return { tier: t.id, percent: t.percent, spotsLeft: left, slots: t.slots, coupon: t.coupon, name: t.name };
+  }
+  return null;
+}
+
+/** What the website shows: the live offer and how many spots are left. */
+function publicStatus() {
+  const c = current();
+  const d = live(read());
+  const catalog = require("./credits/catalog");
+  const prices = {};
+  if (c) catalog.PLAN_IDS.forEach((id) => { prices[id] = offerPrice(catalog.PLANS[id].priceAUD, c.percent); });
+  return {
+    offer: c ? { tier: c.tier, percent: c.percent, spotsLeft: c.spotsLeft, slots: c.slots, forLife: true, prices } : null,
+    claimed: TIERS.reduce((n, t) => n + d.claims.filter((x) => x.tier === t.id && !x.released).length, 0),
+  };
+}
+
+// One checkout at a time picks its tier, so two people can't both take the
+// tenth founding spot.
+let chain = Promise.resolve();
+function exclusive(fn) {
+  const next = chain.then(fn, fn);
+  chain = next.catch(() => {});
+  return next;
+}
+
+/** Make sure the tier's forever-coupon for this plan exists in Stripe. */
+async function ensureCoupon(stripe, t, planId, fullAUD) {
+  const id = couponFor(t, planId);
+  try {
+    await stripe.call(`/coupons/${encodeURIComponent(id)}`, { method: "GET" });
+    return id;
+  } catch (e) {
+    if (!/404|No such coupon/i.test(String(e.message))) throw e;
+  }
+  const offCents = Math.round((Number(fullAUD) - offerPrice(fullAUD, t.percent)) * 100);
+  await stripe.call("/coupons", { method: "POST", body: {
+    id, amount_off: String(offCents), currency: "aud", duration: "forever", name: t.name,
+    "metadata[launch_offer]": t.id, "metadata[plan]": planId,
+  } });
+  return id;
+}
+
+/**
+ * Pick the tier, put its coupon on the checkout body, create the session and
+ * hold the spot — all inside one lock. createSession(body) returns the session.
+ */
+function withOffer(stripe, body, createSession, { planId, priceAUD } = {}) {
+  return exclusive(async () => {
+    const c = current();
+    if (c) {
+      const t = TIERS.find((x) => x.id === c.tier);
+      body["discounts[0][coupon]"] = await ensureCoupon(stripe, t, planId, priceAUD);
+      body["metadata[launch_offer]"] = t.id;
+      body["subscription_data[metadata][launch_offer]"] = t.id;
+      body.expires_at = String(Math.floor((Date.now() + HOLD_MS) / 1000));
+    }
+    const session = await createSession(body);
+    if (c && session && session.id) {
+      const d = live(read());
+      d.pending.push({ sessionId: session.id, tier: c.tier, expiresAt: new Date(Date.now() + HOLD_MS).toISOString() });
+      save(d);
+    }
+    return { session, offer: c };
+  });
+}
+
+/** Stripe confirmed the checkout: the held spot becomes theirs. */
+function claim(session) {
+  const tier = session && session.metadata && session.metadata.launch_offer;
+  if (!TIERS.some((t) => t.id === tier)) return null;
+  const d = read();
+  d.pending = (d.pending || []).filter((p) => p.sessionId !== session.id);
+  if (d.claims.some((c) => c.sessionId === session.id)) { save(d); return { duplicate: true }; }
+  const customerId = typeof session.customer === "string" ? session.customer : (session.customer && session.customer.id) || null;
+  const email = (session.customer_details && session.customer_details.email) || session.customer_email || null;
+  const entry = { tier, sessionId: session.id, customerId, email, at: new Date().toISOString(), paidAt: null, released: false };
+  d.claims.push(entry);
+  save(d);
+  return entry;
+}
+
+/** A real payment landed: this spot is kept for good. */
+function markPaid(customerId) {
+  if (!customerId) return;
+  const d = read();
+  let changed = false;
+  d.claims.forEach((c) => { if (c.customerId === customerId && !c.paidAt && !c.released) { c.paidAt = new Date().toISOString(); changed = true; } });
+  if (changed) save(d);
+}
+
+/** The subscription ended before they ever paid: give the spot back. */
+function releaseIfUnpaid(customerId) {
+  if (!customerId) return false;
+  const d = read();
+  let changed = false;
+  d.claims.forEach((c) => { if (c.customerId === customerId && !c.paidAt && !c.released) { c.released = new Date().toISOString(); changed = true; } });
+  if (changed) save(d);
+  return changed;
+}
+
+module.exports = { TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };

@@ -35,11 +35,11 @@ const LEVELS = {
     "get_business_profile", "get_knowledge", "get_usage", "get_website",
     "get_website_html", "get_insights", "list_scheduled_posts", "list_tasks",
     "list_automations", "list_automation_options", "recall", "open_page",
-    "list_leads", "list_appointments",
+    "list_leads", "list_appointments", "read_link",
   ],
   prepare: [
     "ingest_website", "create_post", "update_post", "add_task", "complete_task",
-    "create_lead", "build_website", "edit_website", "generate_image",
+    "create_lead", "build_website", "edit_website", "generate_image", "generate_photo",
     "generate_video", "research_competitor", "create_automation",
     "remember", "forget", "update_lead", "update_business_profile",
   ],

@@ -20,6 +20,8 @@ const PLANS = {
     report: "weekly",
     support: "Riley + email",
     blurb: "For a one-person business getting started.",
+    service: "Do it yourself: your AI team builds and runs it all, no hands-on setup from us.",
+    serviceIncludes: [],
   },
   professional: {
     id: "professional",
@@ -31,6 +33,8 @@ const PLANS = {
     report: "daily",
     support: "Email",
     blurb: "For solo operators who want content and leads handled.",
+    service: "Done for you: we build your website and set up your dashboard within 7 days.",
+    serviceIncludes: ["Website built for you", "Dashboard set up for you", "Ready in 7 days"],
   },
   business: {
     id: "business",
@@ -43,6 +47,8 @@ const PLANS = {
     support: "Priority",
     popular: true,
     blurb: "For teams that want the whole front office automated.",
+    service: "Everything in Professional, plus 3 automations set up and your AI buddy trained on your FAQs.",
+    serviceIncludes: ["Website + dashboard done in 7 days", "3 automations set up", "AI buddy trained on your FAQs"],
   },
   enterprise: {
     id: "enterprise",
@@ -56,6 +62,8 @@ const PLANS = {
     launchPackIncluded: true,
     extras: ["Custom workflows", "Signed webhooks", "Launch Pack included"],
     blurb: "For established businesses that want the lot, set up hands-on.",
+    service: "Everything in Business, plus we make your website changes for you every month.",
+    serviceIncludes: ["Everything in Business", "Monthly website changes done for you"],
   },
 };
 
@@ -76,7 +84,12 @@ const ACTIONS = {
   "social.post":            { credits: 5,    employee: "social",       label: "Social post + hashtags" },
   "social.week_plan":       { credits: 30,   employee: "social",       label: "Weekly content plan (7 posts)" },
   "social.image":           { credits: 20,   employee: "social",       label: "Branded image" },
-  "social.video":           { credits: 400,  employee: "social",       label: "Short video", unit: "per 15 seconds", unitSeconds: 15 },
+  // 45, not 40: an OpenAI picture is ~US$0.06, and at 40 the cheapest credit
+  // we sell kept just under 3x. Video and the website build were lowered on
+  // 2026-12-11 so a Starter month (1,000) can actually do them; both still
+  // clear 3x easily because every Claude task runs on Haiku.
+  "social.photo":           { credits: 45,   employee: "social",       label: "AI picture" },
+  "social.video":           { credits: 120,  employee: "social",       label: "Short video", unit: "per 15 seconds", unitSeconds: 15 },
 
   "crm.lead_capture":       { credits: 1,    employee: "sales",        label: "Lead capture + score",  essential: true },
   "crm.follow_up":          { credits: 3,    employee: "sales",        label: "Follow-up draft",       essential: true },
@@ -91,7 +104,7 @@ const ACTIONS = {
 
   "website.learn":          { credits: 50,   employee: "system",       label: "Website learning",
                               freeAtOnboarding: true },
-  "website.build":          { credits: 1500, employee: "web",          label: "Full website build" },
+  "website.build":          { credits: 800, employee: "web",          label: "Full website build" },
   "website.edit_small":     { credits: 50,   employee: "web",          label: "Website edit + security scan (small)" },
   "website.edit_large":     { credits: 100,  employee: "web",          label: "Website edit + security scan (large)" },
 
@@ -263,6 +276,7 @@ function publicCatalog() {
         rolloverMonths: p.rolloverMonths, topupDiscount: p.topupDiscount,
         report: p.report, support: p.support, popular: !!p.popular, blurb: p.blurb,
         launchPackIncluded: !!p.launchPackIncluded,
+        service: p.service || "", serviceIncludes: p.serviceIncludes || [],
       };
     }),
     actions: Object.entries(ACTIONS)

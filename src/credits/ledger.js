@@ -207,6 +207,8 @@ function makeEntry(fields, at) {
     idempotency_key: fields.idempotency_key || null,
     essential: !!fields.essential,
     note: fields.note ? String(fields.note).slice(0, 160) : null,
+    // what an AI-usage line cost us (model, tokens, US$), so margin is auditable
+    meta: fields.meta && typeof fields.meta === "object" ? fields.meta : undefined,
     created_at: (at || new Date()).toISOString(),
   };
 }

@@ -5,6 +5,7 @@ const path = require("path");
 const fs = require("fs");
 const express = require("express");
 
+require("./src/credits/meter").install();   // meter every Claude call for the 3x margin floor
 const engine = require("./src/engine");
 const aiModels = require("./src/models");
 const router = require("./src/router");
@@ -111,7 +112,14 @@ app.use((req, res, next) => {
   ].filter(Boolean).map((h) => h.toLowerCase());
   const acct = domains.resolveHost(req.hostname, dashHosts);
   if (!acct) return next();
+  // The AI buddy on the customer's own address: its script and chat API are
+  // the dashboard's, so they pass straight through to it.
+  if (req.path === "/widget.js" || req.path.startsWith("/api/public/chat/")) return next();
   if (req.method !== "GET" && req.method !== "HEAD") return res.status(404).end();
+  const managed = require("./src/managed");
+  if (managed.isOffline(acct)) return res.status(503).type("html").send(managed.OFFLINE_PAGE);
+  // A site HarperLinks built in GitHub has pages, styles and pictures: serve any path.
+  if (managed.hasSite(acct)) return serveManagedFile(acct, req.path, res, false);
   if (req.path !== "/" && req.path !== "/index.html") return res.status(404).send("Not found");
   serveBuiltSite(acct, res);
 });
@@ -140,7 +148,9 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: "1mb" }));
+const jsonBody = express.json({ limit: "1mb" });
+// the setup voice recording brings its own bigger limit (see /api/onboarding/voice)
+app.use((req, res, next) => (req.path === "/api/onboarding/voice" ? next() : jsonBody(req, res, next)));
 
 /* ---- compressed static assets -------------------------------------------
    The front end ships ~785KB of CSS and JS, and express.static sends it
@@ -271,6 +281,19 @@ app.post("/api/auth/login", (req, res) => {
   if (!u) return res.status(401).json({ error: "Wrong email or password." });
   res.setHeader("Set-Cookie", auth.cookieFor(auth.makeToken(u.id), req));
   res.json({ ok: true, user: auth.publicUser(u) });
+});
+
+/* Local-only one-click sign-in, so testing on localhost needs no password.
+   Off unless HL_DEV_LOGIN=1 (set only in the local launch config, never on
+   Railway), and even then it only answers requests from this Mac. */
+app.get("/dev-login", (req, res) => {
+  const ip = req.socket.remoteAddress || "";
+  const local = ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+  if (process.env.HL_DEV_LOGIN !== "1" || !local) return res.status(404).send("Not found");
+  const u = auth.findByEmail(String(req.query.as || "admin@test.local"));
+  if (!u) return res.status(404).send("No such local account");
+  res.setHeader("Set-Cookie", auth.cookieFor(auth.makeToken(u.id), req));
+  res.redirect("/#/home");
 });
 
 app.post("/api/auth/logout", (req, res) => {
@@ -467,7 +490,8 @@ const webchat = require("./src/webchat");
 const nudges = require("./src/nudges");
 const insights = require("./src/account-insights");
 function chatAccount(id) {
-  return tenant.isValidId(id) && auth.getUsers().some((u) => u.accountId === id && !u.disabled);
+  return tenant.isValidId(id) && auth.getUsers().some((u) => u.accountId === id && !u.disabled) &&
+    !require("./src/managed").isOffline(id);   // taken offline after cancelling: the AI buddy stops too
 }
 function chatCors(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -557,6 +581,20 @@ app.post("/api/public/checkout", async (req, res) => {
   res.status(out.ok ? 200 : 400).json(out);
 });
 
+// The live launch offer, for the website's pricing section.
+// Bot shop catalogue, public: the website's Bots page reads it.
+app.get("/api/public/bots", (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.json(require("./src/bots").catalog());
+});
+
+app.get("/api/public/launch-offer", (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Cache-Control", "no-store");
+  res.json(require("./src/launch-offer").publicStatus());
+});
+
 app.post("/api/public/signup", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
@@ -607,7 +645,10 @@ app.post("/api/public/signup", async (req, res) => {
 // A site the AI built for an account is a real public page, reachable three
 // ways that all land here: /site/<accountId>, <accountId>.harperlinks.com,
 // and the customer's own domain once they've pointed it at us.
-function serveBuiltSite(accountId, res) {
+function serveBuiltSite(accountId, res, onDashboardOrigin) {
+  const managed = require("./src/managed");
+  if (managed.isOffline(accountId)) return res.status(503).type("html").send(managed.OFFLINE_PAGE);
+  if (managed.hasSite(accountId)) return serveManagedFile(accountId, "/", res, !!onDashboardOrigin);
   tenant.run(accountId, () => {
     const w = website.get();
     if (w.mode !== "built" || !w.html) return res.status(404).send("No site here yet.");
@@ -633,8 +674,44 @@ app.get("/chat-preview/:accountId", (req, res) => {
 app.get("/site/:accountId", (req, res) => {
   const id = req.params.accountId;
   if (!tenant.isValidId(id)) return res.status(404).send("Not found");
-  serveBuiltSite(id, res);
+  // GitHub sites link to their files relatively, so they need the trailing slash.
+  if (require("./src/managed").hasSite(id) && !req.originalUrl.split("?")[0].endsWith("/")) return res.redirect(301, `/site/${id}/`);
+  serveBuiltSite(id, res, true);
 });
+app.get("/site/:accountId/*", (req, res) => {
+  const id = req.params.accountId;
+  if (!tenant.isValidId(id)) return res.status(404).send("Not found");
+  const managed = require("./src/managed");
+  if (managed.isOffline(id)) return res.status(503).type("html").send(managed.OFFLINE_PAGE);
+  if (!managed.hasSite(id)) return res.status(404).send("Not found");
+  serveManagedFile(id, "/" + (req.params[0] || ""), res, true);
+});
+
+// A file from a site HarperLinks built in GitHub. HTML pages get the
+// customer's AI buddy added. On the dashboard's own address (/site/<id>/) the
+// page is sandboxed, so its scripts can never reach a signed-in dashboard
+// session; on the customer's own address it runs normally.
+function serveManagedFile(accountId, reqPath, res, onDashboardOrigin) {
+  const managed = require("./src/managed");
+  const hit = managed.fileFor(accountId, reqPath);
+  if (!hit) {
+    const nf = managed.fileFor(accountId, "/404.html");
+    if (!nf) return res.status(404).send("Not found");
+    return sendManaged(accountId, nf, res.status(404), onDashboardOrigin);
+  }
+  return sendManaged(accountId, hit, res, onDashboardOrigin);
+}
+function sendManaged(accountId, hit, res, onDashboardOrigin) {
+  res.setHeader("Content-Type", hit.type);
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  if (onDashboardOrigin) res.setHeader("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox; frame-ancestors 'self'");
+  else res.removeHeader("Content-Security-Policy");
+  if (!/^text\/html/.test(hit.type)) return res.sendFile(hit.file, { maxAge: "5m" });
+  const html = require("fs").readFileSync(hit.file, "utf8");
+  const tag = `<script src="/widget.js" data-account="${accountId}" defer></script>`;
+  res.setHeader("Cache-Control", "no-cache");
+  res.send(/<\/body>/i.test(html) ? html.replace(/<\/body>/i, tag + "</body>") : html + tag);
+}
 
 // Generated media, served publicly — these files exist to be uploaded to
 // social platforms, and GHL fetches them by URL when the dashboard is hosted.
@@ -782,6 +859,11 @@ app.get("/api/accounts", adminOnly, (_req, res) => {
       }));
       u.ghlConfigured = s.configured;
       u.ghlConnected = !!(s.configured && s.status && s.status.connected);
+      try {
+        const sv = require("./src/managed").status(u.accountId, u);
+        u.service = { doneForYou: sv.doneForYou, progress: sv.progress, setupDue: sv.setupDue,
+          offline: sv.site.offline, cancel: sv.cancel, github: !!sv.github };
+      } catch { u.service = null; }
       u.credits = {
         balance: s.credits.balance,
         allowance: s.credits.allowance,
@@ -805,6 +887,47 @@ app.post("/api/accounts/:accountId/manage", adminOnly, (req, res) => {
     const out = tenant.run(id, () => insights.manage(String((req.body || {}).action || ""), req.body || {}));
     res.json(out);
   } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
+// ---- Done-for-you service (HQ only): checklist, GitHub site, online/offline ----
+function svcUser(id) { return auth.getUsers().find((u) => u.accountId === id && u.role !== "admin"); }
+app.get("/api/accounts/:accountId/service", adminOnly, (req, res) => {
+  const id = req.params.accountId;
+  if (!tenant.isValidId(id) || !svcUser(id)) return res.status(404).json({ error: "No such customer." });
+  res.json(require("./src/managed").status(id, svcUser(id)));
+});
+app.post("/api/accounts/:accountId/service", adminOnly, async (req, res) => {
+  const id = req.params.accountId;
+  const user = svcUser(id);
+  if (!tenant.isValidId(id) || !user) return res.status(404).json({ error: "No such customer." });
+  const m = require("./src/managed");
+  const b = req.body || {};
+  try {
+    switch (String(b.action || "")) {
+      case "tick": m.tick(id, String(b.item || ""), !!b.done); break;
+      case "repo": m.connectRepo(id, { repo: String(b.repo || "").trim(), branch: String(b.branch || "main").trim(), dir: String(b.dir || "").trim() }); break;
+      case "sync": await m.sync(id); break;
+      case "offline": m.takeOffline(id, { reason: b.reason, user }); break;
+      case "online": m.bringOnline(id, { user }); break;
+      default: return res.status(400).json({ error: "Unknown action." });
+    }
+    res.json(m.status(id, user));
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.get("/api/github/repos", adminOnly, async (_req, res) => {
+  try { res.json(await require("./src/github").listRepos()); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+// ---- Bot shop -------------------------------------------------------------------
+app.get("/api/bots", (_req, res) => res.json(require("./src/bots").forAccount()));
+app.post("/api/bots/:id", (req, res) => {
+  try { require("./src/bots").add(String(req.params.id)); res.json(require("./src/bots").forAccount()); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+app.delete("/api/bots/:id", (req, res) => {
+  require("./src/bots").remove(String(req.params.id));
+  res.json(require("./src/bots").forAccount());
 });
 
 // Where to link this customer's socials (their engine's Social Planner).
@@ -2283,6 +2406,27 @@ app.delete("/api/posts/:id", (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- social creator (src/studio.js) ------------------------------------------
+const studio = require("./src/studio");
+function studioRoute(fn) {
+  return async (req, res) => {
+    try { res.json(await fn(req)); }
+    catch (e) {
+      if (e.needsCredits) return res.status(402).json({ error: e.message, needsCredits: true });
+      res.status(e.status || 500).json({ error: e.status ? e.message : `Something went wrong making that: ${e.message}` });
+    }
+  };
+}
+app.get("/api/studio/settings", (_req, res) => res.json(studio.settings()));
+app.patch("/api/studio/settings", (req, res) => res.json(studio.saveSettings(req.body || {})));
+app.post("/api/studio/create", studioRoute((req) => studio.create(req.body || {})));
+app.post("/api/studio/:id/revise", studioRoute((req) => studio.revise(req.params.id, (req.body || {}).instruction)));
+app.post("/api/studio/:id/edit", studioRoute((req) => studio.edit(req.params.id, req.body || {})));
+app.post("/api/studio/:id/undo", studioRoute((req) => studio.undo(req.params.id)));
+app.post("/api/studio/:id/more", studioRoute((req) => studio.more(req.params.id, req.body || {})));
+app.post("/api/studio/:id/discard", studioRoute((req) => studio.discard(req.params.id)));
+app.post("/api/studio/publish", studioRoute((req) => studio.publish(req.body || {})));
+
 // ---- CRM / leads ----------------------------------------------------------------
 
 const LEAD_STATUSES = ["new", "contacted", "qualified", "proposal", "negotiation", "won", "lost"];
@@ -3151,6 +3295,37 @@ app.get("/api/website/domain/check", async (req, res) => {
 /* ---- first-login checklist --------------------------------------------
    Four steps, each computed from what is actually true in the account —
    never from a flag the UI set. Ticks appear because the thing happened. */
+// ---- first-run setup (src/onboarding.js, public/onboard.js) ------------------
+const onboarding = require("./src/onboarding");
+app.get("/api/onboarding", (_req, res) => res.json(onboarding.state()));
+app.post("/api/onboarding/step", (req, res) => { onboarding.setStep((req.body || {}).step); res.json({ ok: true }); });
+app.post("/api/onboarding/done", (req, res) => res.json(onboarding.finish(!!(req.body || {}).skipped)));
+app.post("/api/onboarding/reopen", (_req, res) => res.json(onboarding.reopen()));
+// a 30-60 second recording, base64, so it needs more room than the usual 1mb
+app.post("/api/onboarding/voice", express.json({ limit: "6mb" }), async (req, res) => {
+  try { res.json(await onboarding.saveVoice(req.body || {})); }
+  catch (e) { res.status(e.status || 500).json({ ok: false, error: e.status ? e.message : "Couldn't save your voice. Try again." }); }
+});
+// their logo, fetched once (safely) and served from here, because the
+// dashboard's own rules won't load pictures from other websites
+app.get("/api/onboarding/logo", async (_req, res) => {
+  const p = store.getProfile() || {};
+  const logo = p.brand && p.brand.logo ? await require("./src/media").brandLogo(p.brand.logo) : null;
+  if (!logo) return res.status(404).end();
+  res.setHeader("Content-Type", "image/png");
+  res.setHeader("Cache-Control", "private, max-age=3600");
+  res.end(Buffer.from(logo.href.split(",")[1], "base64"));
+});
+// their brand colour, confirmed or changed during setup
+app.post("/api/onboarding/brand", (req, res) => {
+  const c = String((req.body || {}).color || "").trim();
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return res.status(400).json({ ok: false, error: "That isn't a colour." });
+  const p = store.getProfile() || {};
+  p.brand = Object.assign({}, p.brand || {}, { color: c.toLowerCase() });
+  store.saveProfile(p);
+  res.json({ ok: true, brand: p.brand });
+});
+
 app.get("/api/checklist", (req, res) => {
   const w = website.get();
   const profile = store.getProfile();
@@ -3162,6 +3337,9 @@ app.get("/api/checklist", (req, res) => {
       how: "Fill in your Business Profile and press Save changes — they answer customers from it.",
       guide: "This page is Settings → Business Profile. Fill in Business name, Industry, Business email, Business phone, Area you serve and Products and services (separate them with commas), pick the right Timezone, then write a line each for Who you sell to and How you sound. Press Save changes at the bottom. Shortcut if they already have a website: the Website page has a box under 'Already have a website?' — paste the address there and press Link & learn, and the team reads it and fills most of this in.",
       done: !!profile.configured, go: "#/settings" },
+    { id: "voice", title: "Teach the team your voice",
+      how: "Talk for 30 seconds about your business. They learn how you sound.",
+      done: !!(ob.voice && ob.voice.transcript), open: "voice" },
     { id: "website", title: "Your website",
       how: "Link the one you have, or ask your team to build you one.",
       guide: "This page is Website. Already have a site: paste its address into the box under 'Already have a website?' and press Link & learn. No site yet: press Build it now (or type what they want in the 'Describe the site you want' box and press Build it) — the team writes all four sections in about a minute. Nothing goes live until they press publish.",
@@ -3282,7 +3460,7 @@ app.post("/api/media/video", async (req, res) => {
    inside save() would mean reading 200MB into memory first and refusing it
    afterwards. */
 app.post("/api/uploads",
-  express.raw({ type: ["image/*", "application/octet-stream"], limit: uploads.MAX_BYTES }),
+  express.raw({ type: ["image/*", "application/pdf", "application/octet-stream"], limit: uploads.MAX_BYTES }),
   (req, res) => {
     try {
       const out = uploads.save(req.body, req.get("X-Filename"));

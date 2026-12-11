@@ -191,6 +191,7 @@ async function crawl(startUrl, onStep) {
   const visited = new Set();
   const pages = [];
   const images = [];
+  let brand = null;
   let total = 0;
 
   let words = 0;   // real words of page text read, shown counting up while it scans
@@ -215,6 +216,7 @@ async function crawl(startUrl, onStep) {
       total += page.text.length;
     }
     harvestImages(html, url).forEach((i) => { if (!images.includes(i)) images.push(i); });
+    if (!brand) brand = harvestBrand(html, url);   // the home page speaks for the brand
 
     words += (page.text.match(/\S+/g) || []).length;
     if (onStep) onStep({ url, pagesRead: pages.length, imagesFound: images.length, wordsRead: words, title: page.title });
@@ -229,9 +231,72 @@ async function crawl(startUrl, onStep) {
 
   return {
     pages,
+    brand: brand || {},
     images: images.slice(0, MAX_IMAGES),
     text: pages.map((p) => `--- ${p.url}\n${p.text}`).join("\n\n").slice(0, MAX_TOTAL_CHARS),
   };
+}
+
+// The brand: their main colour and their logo, so the videos Sage makes
+// look like theirs. Colour comes from the page's declared theme colour, or
+// else the most-used strong colour in its own styles; the logo is an image
+// the page labels as its logo, or else its app icon.
+function harvestBrand(html, base) {
+  const brand = {};
+  const abs = (raw) => { try { const u = new URL(String(raw).trim(), base); return /^https?:$/.test(u.protocol) ? u.toString() : null; } catch { return null; } };
+  const strong = (h) => {
+    const n = parseInt(h, 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    return mx - mn > 60 && mx > 70 && !(mn > 215);   // saturated, not near white/black/grey
+  };
+  const six = (h) => (h.length === 3 ? h.split("").map((x) => x + x).join("") : h).toLowerCase();
+  const tc = html.match(/<meta[^>]+name=["']theme-color["'][^>]+content=["']#([0-9a-f]{3}|[0-9a-f]{6})["']/i) ||
+    html.match(/<meta[^>]+content=["']#([0-9a-f]{3}|[0-9a-f]{6})["'][^>]+name=["']theme-color["']/i);
+  if (tc && strong(six(tc[1]))) brand.color = "#" + six(tc[1]);
+  const styles = (html.match(/<style[\s\S]*?<\/style>/gi) || []).join(" ") + " " + (html.match(/style=["'][^"']*["']/gi) || []).join(" ");
+  // a colour the site names as its brand: --brand, --primary, --accent...
+  if (!brand.color) {
+    const named = styles.match(/--[\w-]*(?:brand|primary|accent|main|theme)[\w-]*\s*:\s*#([0-9a-f]{6}|[0-9a-f]{3})\b/gi) || [];
+    for (const n of named) { const h = six(n.split("#").pop()); if (strong(h)) { brand.color = "#" + h; break; } }
+    // its main accent is black or grey: the brand is monochrome, so don't
+    // pick some highlight colour off the page; the owner chooses at setup
+    if (!brand.color && named.some((n) => /--(?:brand|primary|accent|main)\s*:/i.test(n))) brand.mono = true;
+  }
+  // else the strong colour it paints buttons and backgrounds with most
+  if (!brand.color && !brand.mono) {
+    const counts = {};
+    const re2 = /(background(?:-color)?|border-color|fill|stroke|(?<![-\w])color)\s*:\s*[^;}"']*?#([0-9a-f]{6}|[0-9a-f]{3})\b/gi;
+    let mm;
+    while ((mm = re2.exec(styles))) {
+      const h = six(mm[2]);
+      if (strong(h)) counts[h] = (counts[h] || 0) + (/^background/i.test(mm[1]) ? 3 : 1);
+    }
+    // and the same through its CSS variables: --blue:#3e7bea used as var(--blue)
+    const vars = {};
+    (styles.match(/--[\w-]+\s*:\s*#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi) || []).forEach((d) => { const [k, v] = d.split(/\s*:\s*#/); vars[k.trim()] = six(v); });
+    const re3 = /(background(?:-color)?|border-color|fill|stroke|(?<![-\w])color)\s*:\s*[^;}"']*?var\(\s*(--[\w-]+)\s*[,)]/gi;
+    while ((mm = re3.exec(styles))) {
+      const h = vars[mm[2]];
+      if (h && strong(h)) counts[h] = (counts[h] || 0) + (/^background/i.test(mm[1]) ? 3 : 1);
+    }
+    const top = Object.entries(counts).sort((x, y) => y[1] - x[1])[0];
+    if (top) brand.color = "#" + top[0];
+  }
+  let m;
+  const re = /<img\b[^>]*>/gi;
+  while ((m = re.exec(html))) {
+    const tag = m[0];
+    if (!/logo/i.test(tag)) continue;
+    const src = (tag.match(/\bsrc=["']([^"']+)["']/i) || [])[1];
+    const u = src && abs(src);
+    if (u && /\.(png|svg|webp|jpe?g)(\?|$)/i.test(new URL(u).pathname)) { brand.logo = u; break; }
+  }
+  if (!brand.logo) {
+    const ic = html.match(/<link[^>]+rel=["'](?:apple-touch-icon|icon)["'][^>]+href=["']([^"']+\.(?:png|svg)(?:\?[^"']*)?)["']/i) ||
+      html.match(/<link[^>]+href=["']([^"']+\.(?:png|svg)(?:\?[^"']*)?)["'][^>]+rel=["'](?:apple-touch-icon|icon)["']/i);
+    if (ic) brand.logo = abs(ic[1]);
+  }
+  return brand;
 }
 
 // LIVE: ask Claude to pull structured business facts out of the page text.
@@ -347,6 +412,8 @@ async function ingestWebsite(rawUrl) {
     keywords: Array.isArray(fields.keywords) ? fields.keywords.slice(0, 8) : [],
     // Their own photographs, for their own posts.
     photos: site.images,
+    // Their colour and logo, for their videos. Kept if a re-scan finds none.
+    brand: Object.assign({}, (store.getProfile() || {}).brand || {}, site.brand || {}),
     pagesRead: site.pages.map((p) => ({ url: p.url, title: p.title })),
   };
   store.saveProfile(profile);
@@ -394,4 +461,4 @@ function getScan() {
   return store.getCol("scan", {});
 }
 
-module.exports = { ingestWebsite, normalizeUrl, crawl, getScan };
+module.exports = { ingestWebsite, normalizeUrl, crawl, getScan, harvestBrand };

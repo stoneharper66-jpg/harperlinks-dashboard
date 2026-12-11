@@ -38,6 +38,7 @@ const KINDS = [
   { mime: "image/jpeg", ext: "jpg",  is: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   { mime: "image/png",  ext: "png",  is: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 },
   { mime: "image/gif",  ext: "gif",  is: (b) => b.slice(0, 6).toString("latin1").match(/^GIF8[79]a$/) },
+  { mime: "application/pdf", ext: "pdf", is: (b) => b.slice(0, 5).toString("latin1") === "%PDF-" },
   {
     mime: "image/webp", ext: "webp",
     is: (b) => b.slice(0, 4).toString("latin1") === "RIFF" && b.slice(8, 12).toString("latin1") === "WEBP",
@@ -79,7 +80,7 @@ function save(buf, name) {
     throw new Error("Images need to be under " + Math.round(MAX_BYTES / 1024 / 1024) + "MB.");
   }
   const kind = sniff(buf);
-  if (!kind) throw new Error("That doesn't look like a JPEG, PNG, GIF or WebP.");
+  if (!kind) throw new Error("That doesn't look like a JPEG, PNG, GIF or WebP photo, or a PDF.");
 
   const id = store.newId("up");
   const file = id + "." + kind.ext;
@@ -121,8 +122,9 @@ function blocksFor(ids) {
   return ids.slice(0, MAX_PER_MESSAGE).map((id) => {
     const got = read(id);
     if (!got) return null;
+    // PDFs go as a document block: the model reads the pages themselves
     return {
-      type: "image",
+      type: got.row.mime === "application/pdf" ? "document" : "image",
       source: { type: "base64", media_type: got.row.mime, data: got.buf.toString("base64") },
     };
   }).filter(Boolean);

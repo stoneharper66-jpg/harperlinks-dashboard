@@ -40,6 +40,7 @@ const CATALOGUE = {
   remember:             { label: "Remember something", group: "Knowledge" },
   forget:               { label: "Forget something", group: "Knowledge" },
   ingest_website:       { label: "Learn from your website", group: "Knowledge" },
+  read_link:            { label: "Read links you share", group: "Knowledge" },
   research_competitor:  { label: "Research competitors", group: "Knowledge" },
 
   // --- content ---
@@ -48,6 +49,7 @@ const CATALOGUE = {
   schedule_post:        { label: "Put a post on the schedule", group: "Content" },
   list_scheduled_posts: { label: "See scheduled posts", group: "Content" },
   generate_image:       { label: "Generate images", group: "Content" },
+  generate_photo:       { label: "Make AI pictures", group: "Content" },
   generate_video:       { label: "Generate video", group: "Content" },
 
   // --- customers ---
@@ -87,13 +89,14 @@ const CATALOGUE = {
 const SHARED = [
   "get_business_profile", "get_knowledge", "add_task", "list_tasks",
   "complete_task", "get_usage", "open_page", "remember", "recall", "forget",
+  "read_link",
 ];
 
 /* The presets. Verbatim the old EMPLOYEE_TOOLS from src/engine.js, so the
    default behaviour of every existing account is untouched by this file
    existing. "Reset" means exactly: forget the override, fall back to this. */
 const PRESETS = {
-  social:       ["ingest_website", "create_post", "schedule_post", "list_scheduled_posts", "update_post", "generate_image", "generate_video", "get_insights"],
+  social:       ["ingest_website", "create_post", "schedule_post", "list_scheduled_posts", "update_post", "generate_image", "generate_photo", "generate_video", "get_insights"],
   support:      ["create_lead", "list_leads", "update_lead", "list_appointments"],
   receptionist: ["book_appointment", "create_lead", "list_leads", "update_lead", "list_appointments", "cancel_appointment"],
   sales:        ["create_lead", "book_appointment", "list_leads", "update_lead", "list_appointments"],

@@ -63,7 +63,8 @@ test("an unaffordable non-essential action never runs the work at all", async ()
   await as(freshAccount(), async () => {
     await ledger.grantPlanCredits({ planId: "starter", invoiceId: "i4" });
     let ran = false;
-    const out = await charge.run("website.build", { planId: "starter" }, async () => { ran = true; return true; });
+    // a 2.5-minute video: 1,200 credits against a Starter month's 1,000
+    const out = await charge.run("social.video", { planId: "starter", units: 150 }, async () => { ran = true; return true; });
     assert.equal(out.ok, false);
     assert.equal(out.needsTopup, true);
     assert.equal(ran, false, "we must not spend the model call we can't pay for");
@@ -110,10 +111,10 @@ test("the cost preview only appears for actions worth confirming", async () => {
       "5 credits needs no confirm dialog");
 
     const p = charge.preview("social.video", { planId: "professional", units: 15 });
-    assert.equal(p.cost, 400);
+    assert.equal(p.cost, 120);
     assert.equal(p.balance, 3000);
     assert.equal(p.affordable, true);
-    assert.match(p.message, /400 credits/);
+    assert.match(p.message, /120 credits/);
     assert.match(p.message, /you have 3000/);
   });
 });
@@ -121,8 +122,8 @@ test("the cost preview only appears for actions worth confirming", async () => {
 test("the preview says so when they can't afford it", async () => {
   await as(freshAccount(), async () => {
     await ledger.grantPlanCredits({ planId: "starter", invoiceId: "i8" });
-    const p = charge.preview("website.build", { planId: "starter" });
-    assert.equal(p.affordable, false, "1500 against 1000");
+    const p = charge.preview("social.video", { planId: "starter", units: 150 });
+    assert.equal(p.affordable, false, "1,200 against 1,000");
   });
 });
 
@@ -162,12 +163,12 @@ test("with enforcement off, nothing is ever refused — but usage is still recor
     // and the spend is on the books, so the numbers are real when we switch on.
     // A big action lands as a `reserve` entry plus a commit marker, so look
     // for the money rather than the most recent row.
-    const spend = ledger.history({ limit: 10 }).find((e) => e.delta === -1500);
-    assert.ok(spend, "the 1500 must be recorded somewhere");
+    const spend = ledger.history({ limit: 10 }).find((e) => e.delta === -800);
+    assert.ok(spend, "the 800 must be recorded somewhere");
     assert.equal(spend.action_key, "website.build");
     assert.equal(spend.employee, "web");
     // and it must show in the breakdown, not just the raw ledger
-    assert.equal(ledger.summary("starter").byEmployee.web, 1500);
+    assert.equal(ledger.summary("starter").byEmployee.web, 800);
   });
   } finally { catalog.FLAGS.enforceCredits = original; }
 });

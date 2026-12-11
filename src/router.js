@@ -32,7 +32,8 @@ const skills = require("./skills");
 const SAYS = {
   create_post: ["post", "posts", "content", "caption", "reel", "tiktok", "instagram", "facebook", "linkedin"],
   schedule_post: ["schedule", "publish", "calendar", "queue"],
-  generate_image: ["image", "picture", "photo", "graphic"],
+  generate_image: ["image", "graphic", "design"],
+  generate_photo: ["picture", "photo", "pic", "image"],
   generate_video: ["video", "clip", "reel"],
   book_appointment: ["book", "booking", "appointment", "reschedule", "slot", "diary"],
   create_lead: ["lead", "leads", "customer", "enquiry", "inquiry", "quote", "follow up", "follow-up"],
@@ -41,6 +42,7 @@ const SAYS = {
   publish_website: ["publish", "go live", "website"],
   research_competitor: ["competitor", "rival"],
   ingest_website: ["ingest", "learn", "read my site", "scrape"],
+  read_link: ["link", "url", "http", "article", "this page"],
   get_insights: ["insights", "performance", "engagement", "reach"],
   list_scheduled_posts: ["scheduled", "going out", "this week"],
 };

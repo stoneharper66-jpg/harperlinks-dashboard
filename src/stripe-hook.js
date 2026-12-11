@@ -346,11 +346,20 @@ async function handle(rawBody, signature, secret) {
       return { status: 200, body: { received: true, result: out } };
     }
     const out = await handleCheckout(session);
+    // A launch-offer spot held for this checkout is now theirs.
+    if (session.mode === "subscription" || session.subscription) {
+      try { require("./launch-offer").claim(session); } catch { /* never fail the signup over it */ }
+    }
     return { status: 200, body: { received: true, result: out } };
   }
   // Everything else is acknowledged so Stripe stops retrying it.
   if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
-    const out = await handleInvoicePaid(event.data.object);
+    const inv = event.data.object;
+    // Money arrived, so their launch-offer spot is kept for good.
+    if ((inv.amount_paid || 0) > 0) {
+      try { require("./launch-offer").markPaid(typeof inv.customer === "string" ? inv.customer : inv.customer && inv.customer.id); } catch { /* ignore */ }
+    }
+    const out = await handleInvoicePaid(inv);
     return { status: 200, body: { received: true, result: out } };
   }
 
@@ -359,9 +368,17 @@ async function handle(rawBody, signature, secret) {
   // invisible to the app.
   if (event.type === "customer.subscription.deleted") {
     const sub = event.data.object;
+    // A trial that ended without ever paying gives its launch-offer spot back.
+    try { require("./launch-offer").releaseIfUnpaid(typeof sub.customer === "string" ? sub.customer : null); } catch { /* ignore */ }
     const user = accountForCustomer(typeof sub.customer === "string" ? sub.customer : null);
     if (user) {
       auth.setPlan(user.id, { planStatus: "cancelled" });
+      // Their site and AI buddy stay up for 14 days after the paid period,
+      // as the terms promise; HQ sees the date and the take-offline button.
+      try {
+        const ended = sub.ended_at || sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end);
+        require("./managed").cancelled(user.accountId, ended ? new Date(ended * 1000) : new Date());
+      } catch { /* never fail the webhook over it */ }
       tenant.run(tenant.MAIN, () => store.logActivity("auth", `Subscription cancelled: ${user.email}`));
     }
     return { status: 200, body: { received: true, cancelled: !!user } };

@@ -110,14 +110,34 @@
         '<button type="button">What\'s my day look like?</button>' +
         '<button type="button">Build me an automation</button>' +
       "</div>" +
-      '<form class="ap-form"><input type="text" placeholder="Ask, or tell me to do something…" maxlength="500" autocomplete="off" /><button type="submit" aria-label="Send">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>' +
-      "</button></form>";
+      // one rounded box: what you've dropped in sits above the words
+      '<form class="ap-form"><div class="ap-box"><div class="pbar-strip ap-strip" hidden></div><div class="ap-line">' +
+      '<input type="text" placeholder="Ask, or drop something in…" maxlength="2000" autocomplete="off" />' +
+      '<button type="submit" aria-label="Send">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>' +
+      "</button></div></div>" +
+      "</form>";
     document.body.appendChild(panel);
 
     var msgs = panel.querySelector(".ap-msgs");
     var form = panel.querySelector(".ap-form");
     var input = panel.querySelector(".ap-form input");
+
+    /* Drag anything in — onto the open panel, or straight onto the
+       character, which opens the panel to take it. */
+    var kit = HL.attachKit({
+      strip: panel.querySelector(".ap-strip"),
+      focus: function () { input.focus(); },
+      onText: function (t) { input.value = (input.value ? input.value + " " : "") + t; },
+      onChange: function () { form.classList.toggle("has-att", kit.count() > 0); replace_(); },
+    });
+    var line = panel.querySelector(".ap-line");
+    line.insertBefore(HL.attachButton(kit, "ai-clip ap-clip"), line.firstChild);
+    kit.drop(panel);
+    kit.drop(fab, { hint: false });
+    fab.addEventListener("drop", function () {
+      if (!panel.classList.contains("open")) toggle();
+    });
     var chips = panel.querySelector(".ap-chips");
     chips.querySelectorAll("button").forEach(function (c) {
       c.addEventListener("click", function () {
@@ -515,7 +535,7 @@
     // landing before the page even changes.
     var TOOL_HOME = {
       create_post: "social", schedule_post: "social", list_scheduled_posts: "social",
-      update_post: "social", generate_image: "social", generate_video: "social",
+      update_post: "social", generate_image: "social", generate_photo: "social", generate_video: "social",
       get_insights: "analytics", research_competitor: "analytics",
       create_lead: "crm",
       book_appointment: "appointments",
@@ -1239,7 +1259,8 @@
       } else {
         el = HL.el("div", "ap-m " + kind);
         // a setup walkthrough carries the page guide for the AI — not for the bubble
-        el.textContent = String(text).replace(/\n\n\(I'm on that page now[\s\S]*\)$/, "");
+        var said = String(text).replace(/\n\n\(I'm on that page now[\s\S]*\)$/, "");
+        if (HL.fillSent) HL.fillSent(el, said); else el.textContent = said;
         msgs.appendChild(el);
       }
       if (msgs.children.length > 1) chips.classList.add("off");
@@ -1292,6 +1313,30 @@
     /* Other parts of the app (the setup checklist) hand the assistant a
        question as if the owner had typed it: open the panel, send it. */
     var askExtra = null;
+    /* Talking to one bot from the Bot shop: every message goes to it until
+       the owner clears the chip. */
+    var talkTo = null, talkChip = null;
+    function setTalkTo(bot) {
+      talkTo = bot || null;
+      if (talkChip) { talkChip.remove(); talkChip = null; }
+      if (!talkTo) return;
+      talkChip = HL.el("div", "ap-talkto");
+      var face = HL.el("span", "ap-talkto-face");
+      if (window.HLChars && bot.shape) face.innerHTML = HLChars.svg(bot.shape, bot.color);
+      talkChip.appendChild(face);
+      talkChip.appendChild(HL.el("span", null, "Talking to " + bot.name));
+      var x = HL.el("button", "ap-talkto-x", "\u00d7");
+      x.type = "button"; x.setAttribute("aria-label", "Stop talking to " + bot.name);
+      x.addEventListener("click", function () { setTalkTo(null); input.focus(); });
+      talkChip.appendChild(x);
+      form.parentNode.insertBefore(talkChip, form);
+    }
+    HL.chatWithBot = function (bot, prefill) {
+      if (!panel.classList.contains("open")) toggle();
+      setTalkTo(bot);
+      if (prefill != null) input.value = prefill;
+      setTimeout(function () { input.focus(); }, 60);
+    };
     HL.openAssistant = function (prefill) {
       if (!panel.classList.contains("open")) toggle();
       if (prefill != null) input.value = prefill;
@@ -1308,19 +1353,28 @@
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var text = input.value.trim();
-      if (!text || busy) return;
+      if (busy) return;
+      if (kit.busy()) { if (HL.toast) HL.toast("One sec, still reading your file.", true); return; }
+      if (!text && !kit.count()) return;
+      var shown = kit.snapshot();
+      var files = kit.ids();
+      var said = text || kit.fallback();
+      text = kit.wrap(said);
       busy = true;
       form.classList.add("sending");
       if (typingNow) typingNow.finish();
-      add("user", text);
+      var ub = add("user", said);
+      if (shown.length && ub) HL.attachPreview(ub, shown);
       input.value = "";
+      kit.clear();
       setTimeout(function () { form.classList.remove("sending"); }, 400);
 
       var think = thinkBlock();
       setMood("think");
       var settled = false;
       hasTurns = true;
-      var payload = { thread: thread, message: askExtra ? text + "\n\n(" + askExtra + ")" : text };
+      var payload = { thread: thread, message: askExtra ? text + "\n\n(" + askExtra + ")" : text, attachments: files };
+      if (talkTo) payload.employee = "bot:" + talkTo.id;
       askExtra = null;
       var startPage = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
       var job = HL.jobStart ? HL.jobStart(startPage, text.slice(0, 42)) : null;

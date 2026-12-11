@@ -77,7 +77,7 @@ test("every action in the catalog debits exactly what the table says", async () 
     "social.post": 5, "social.week_plan": 30, "social.image": 20,
     "crm.lead_capture": 1, "crm.follow_up": 3, "support.reply": 2,
     "booking.create": 2, "workflow.run": 2, "report.generate": 10,
-    "website.learn": 50, "website.build": 1500,
+    "website.learn": 50, "website.build": 800,
     "website.edit_small": 50, "website.edit_large": 100,
   };
   for (const [key, credits] of Object.entries(expected)) {
@@ -92,10 +92,10 @@ test("every action in the catalog debits exactly what the table says", async () 
 });
 
 test("video rounds up to whole 15-second blocks", async () => {
-  assert.equal(catalog.cost("social.video", 1), 400);
-  assert.equal(catalog.cost("social.video", 15), 400);
-  assert.equal(catalog.cost("social.video", 16), 800);
-  assert.equal(catalog.cost("social.video", 45), 1200);
+  assert.equal(catalog.cost("social.video", 1), 120);
+  assert.equal(catalog.cost("social.video", 15), 120);
+  assert.equal(catalog.cost("social.video", 16), 240);
+  assert.equal(catalog.cost("social.video", 45), 360);
 });
 
 test("the phone receptionist cannot be charged while its flag is off", async () => {
@@ -119,10 +119,10 @@ test("a big action reserves up front and commits on success", async () => {
     await ledger.grantPlanCredits({ planId: "business", invoiceId: "in_3" });
     const r = await ledger.reserve("website.build", { planId: "business" });
     assert.equal(r.ok, true);
-    assert.equal(r.held, true, "1500 is over the threshold so it must hold");
-    assert.equal(ledger.balance(), 8500, "held while the work runs");
+    assert.equal(r.held, true, "800 is over the threshold so it must hold");
+    assert.equal(ledger.balance(), 9200, "held while the work runs");
     await r.commit();
-    assert.equal(ledger.balance(), 8500, "commit keeps the charge");
+    assert.equal(ledger.balance(), 9200, "commit keeps the charge");
   });
 });
 
@@ -131,7 +131,7 @@ test("a failed call is never charged — the reservation is released in full", a
   await as(acc, async () => {
     await ledger.grantPlanCredits({ planId: "business", invoiceId: "in_4" });
     const r = await ledger.reserve("website.build", { planId: "business" });
-    assert.equal(ledger.balance(), 8500);
+    assert.equal(ledger.balance(), 9200);
     await r.release("model timed out");
     assert.equal(ledger.balance(), 10000, "every credit back");
   });
@@ -156,12 +156,12 @@ test("committing or releasing twice does nothing the second time", async () => {
     const r = await ledger.reserve("website.build", { planId: "business" });
     await r.commit();
     await r.commit();
-    assert.equal(ledger.balance(), 8500);
+    assert.equal(ledger.balance(), 9200);
 
     const r2 = await ledger.reserve("website.build", { planId: "business" });
     await r2.release();
     await r2.release();
-    assert.equal(ledger.balance(), 8500, "released once, not twice");
+    assert.equal(ledger.balance(), 9200, "released once, not twice");
   });
 });
 
@@ -171,7 +171,7 @@ test("at zero, non-essential work is blocked with a top-up message", async () =>
   const acc = freshAccount();
   await as(acc, async () => {
     await ledger.grantPlanCredits({ planId: "starter", invoiceId: "in_7" });
-    await ledger.charge("website.build");            // 1500 against 1000
+    await ledger.charge("social.video", { units: 150 }); // 1,200 against 1,000
     const v = ledger.check("social.post", { planId: "starter" });
     assert.equal(v.ok, false);
     assert.match(v.reason, /top up/i);

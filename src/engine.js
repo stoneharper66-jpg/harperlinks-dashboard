@@ -135,7 +135,39 @@ function cachedHistory(history) {
 
 // ---- LIVE ------------------------------------------------------------------
 
+// Every chat turn is one metered job: its Claude calls are priced from their
+// real usage, and whatever the tools inside it didn't already pay for is
+// billed when the turn finishes (src/credits/meter.js).
 async function respondLive(session, userMessage, employeeId, onStep, modelId, effortId, attachments) {
+  const meter = require("./credits/meter");
+  const gate = turnGate(employeeId);
+  if (gate) return { reply: gate, actions: [], steps: [], blockedByCredits: true };
+  const botNow = require("./bots").current();
+  return meter.job("Chat with " + (botNow ? botNow.name : (employeeId || "your team")), async (j) => {
+    const out = await respondTurn(session, userMessage, employeeId, onStep, modelId, effortId, attachments);
+    await meter.settle(j);
+    return out;
+  }, { employee: employeeId });
+}
+
+// Out of credits: stop before calling Claude, except Riley answering a
+// customer, which is essential and runs on the overdraft buffer.
+function turnGate(employeeId) {
+  try {
+    const catalog = require("./credits/catalog");
+    const ledger = require("./credits/ledger");
+    if (!catalog.FLAGS.enforceCredits || !ledger.hasEverBeenGranted()) return null;
+    const bal = ledger.balance();
+    if (bal > 0) return null;
+    if (employeeId === "support") {
+      const plan = require("./credits/charge").planFor();
+      if (bal > -catalog.overdraftFor(plan)) return null;
+    }
+    return "You're out of credits, so I've stopped before doing any work. Top up in Billing and I'll pick this straight back up.";
+  } catch { return null; }
+}
+
+async function respondTurn(session, userMessage, employeeId, onStep, modelId, effortId, attachments) {
   const emit = typeof onStep === "function" ? onStep : () => {};
   const model = models.resolve(modelId);
   // A model that rejects output_config has no effort to speak of, so the
@@ -169,7 +201,11 @@ async function respondLive(session, userMessage, employeeId, onStep, modelId, ef
   const imgs = uploads.blocksFor(attachments);
   session.history.push({
     role: "user",
-    content: imgs.length ? imgs.concat([{ type: "text", text: userMessage }]) : userMessage,
+    // The ids go along with the pictures so a video scene can use them
+    // (generate_video image scene: { upload: id }).
+    content: imgs.length
+      ? imgs.concat([{ type: "text", text: `[Attached ${imgs.length === 1 ? "file" : "files"} (${imgs.map((b) => (b.type === "document" ? "PDF" : "photo")).join(", ")}), in order — upload ids: ${(attachments || []).filter((id) => uploads.read(id)).join(", ")}]\n\n${userMessage}` }])
+      : userMessage,
   });
   trimHistory(session.history);
   const actions = [];
@@ -483,6 +519,11 @@ function whenPhrase(message) {
 // onStep (optional) is called as the work happens, for the streaming route.
 // Callers that just want the finished answer can ignore it entirely.
 async function respond(session, userMessage, employeeId, onStep, modelId, effortId, attachments) {
+  // "bot:<id>" from the Bot shop: runs as its base teammate (tools, switches,
+  // guard) with the bot's own instructions in the prompt.
+  const bots = require("./bots");
+  const bot = bots.resolve(employeeId);
+  if (bot) return bots.run(bot, () => respond(session, userMessage, bot.base, onStep, modelId, effortId, attachments));
   if (HAS_KEY) return respondLive(session, userMessage, employeeId, onStep, modelId, effortId, attachments);
   // The demo brain runs the same tools without an API call, so there is no
   // model to pick and nothing to bill — modelId is simply not used here.
