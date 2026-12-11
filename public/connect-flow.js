@@ -82,7 +82,6 @@
             pinterest: "It needs to be a Pinterest Business account.",
             youtube: "That Google account needs a YouTube channel.",
             google: "That Google account needs to own or manage a verified Business Profile.",
-            linkedin: "Sign in with the LinkedIn account you want to post as.",
             threads: "Set up your Threads profile in the Threads app first.",
           };
           HL.toast("That " + it.name + " login came back with nothing we can post to. " + (WHY[it.id] || ""), true);

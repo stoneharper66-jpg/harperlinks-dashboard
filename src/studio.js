@@ -20,7 +20,7 @@ const employees = require("./employees");
 
 const MODEL = require("./models").DEFAULT_ID;
 const LEVELS = ["auto", "check", "edit"];
-const PLATFORMS = ["instagram", "facebook", "tiktok", "linkedin", "youtube"];
+const PLATFORMS = ["instagram", "facebook", "tiktok", "youtube"];
 const SCENE_TYPES = ["title", "words", "stat", "list", "end", "headline", "inbox", "chat", "calendar", "feed", "team", "icons", "logo", "image"];
 const MAX_MORE = 6;
 

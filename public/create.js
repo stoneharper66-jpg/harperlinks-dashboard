@@ -18,7 +18,6 @@
     { id: "tiktok", label: "TikTok" },
     { id: "facebook", label: "Facebook" },
     { id: "youtube", label: "YouTube" },
-    { id: "linkedin", label: "LinkedIn" },
   ];
   var LEVELS = [
     { id: "auto", label: "Auto", hint: "Sage posts it for you." },

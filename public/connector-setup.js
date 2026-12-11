@@ -142,13 +142,6 @@
         { say: "Back here, press Connect on Facebook and log in. When it asks which Pages, leave your business Page ticked and keep every permission switched on. Unticking one is the usual reason nothing shows up.", path: ["Connections", "Facebook", "Connect"] },
       ],
     },
-    "social-linkedin": {
-      need: "Your personal LinkedIn profile works as it is. To post as a company, you need to be an admin of its Company Page.",
-      steps: [
-        { say: "Posting as a company? On the Company Page, check you're listed as an admin (Admin tools → Manage admins).", phone: { title: "Company Page", rows: ["Page posts", "Analytics", "Admin tools"], hot: 2 } },
-        { say: "Press Connect on LinkedIn, sign in on LinkedIn's screen and tap Allow, then pick your profile or the Company Page.", path: ["Connections", "LinkedIn", "Connect"] },
-      ],
-    },
     "social-youtube": {
       need: "You need a YouTube channel on the Google account you sign in with.",
       steps: [

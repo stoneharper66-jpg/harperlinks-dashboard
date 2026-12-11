@@ -799,7 +799,7 @@
       body.appendChild(mw);
     }
 
-    var platform = HL.select(["instagram", "facebook", "tiktok", "linkedin"], post ? post.platform : "instagram");
+    var platform = HL.select(["instagram", "facebook", "tiktok"], post ? post.platform : "instagram");
     var content = document.createElement("textarea");
     content.className = "textarea";
     content.rows = 4;
@@ -1021,7 +1021,6 @@
     { id: "instagram", label: "Instagram", glyph: "IG" },
     { id: "facebook", label: "Facebook", glyph: "FB" },
     { id: "tiktok", label: "TikTok", glyph: "TT" },
-    { id: "linkedin", label: "LinkedIn", glyph: "IN" },
     { id: "youtube", label: "YouTube", glyph: "YT" },
   ];
 

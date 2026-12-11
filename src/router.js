@@ -30,7 +30,7 @@ const skills = require("./skills");
 // tools whose name is a poor search term on its own — the tool names
 // themselves carry most of the signal.
 const SAYS = {
-  create_post: ["post", "posts", "content", "caption", "reel", "tiktok", "instagram", "facebook", "linkedin"],
+  create_post: ["post", "posts", "content", "caption", "reel", "tiktok", "instagram", "facebook"],
   schedule_post: ["schedule", "publish", "calendar", "queue"],
   generate_image: ["image", "graphic", "design"],
   generate_photo: ["picture", "photo", "pic", "image"],

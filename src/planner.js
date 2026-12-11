@@ -26,7 +26,7 @@ const MODEL = require("./models").DEFAULT_ID; // spend tier, see src/models.js
 const PER_DAY = 3;
 const DAYS = 30;
 const SLOT_HOURS = [8, 12, 17, 20];           // morning, lunch, knock-off, evening
-const PLATFORMS = ["instagram", "facebook", "linkedin"];
+const PLATFORMS = ["instagram", "facebook"];
 const MAX_POSTS = PER_DAY * DAYS;
 
 /** Every scheduled moment for the next `days`, in order, no collisions. */
@@ -69,7 +69,7 @@ Return ONLY a JSON array — no prose, no markdown fences. Each item:
 {
   "content": "the caption, written in the business's own voice, 1-3 short sentences",
   "hashtags": ["max 5, lowercase, no spaces"],
-  "platform": "instagram" | "facebook" | "linkedin",
+  "platform": "instagram" | "facebook",
   "headline": "4-7 words for the picture",
   "subline": "a short supporting line for the picture",
   "imagePrompt": "a photographic description of a scene for this post, no text in the image",
@@ -78,7 +78,7 @@ Return ONLY a JSON array — no prose, no markdown fences. Each item:
 
 Rules:
 - Vary "kind" — a month of identical posts is what makes people unfollow.
-- LinkedIn posts are a little more formal, Instagram a little warmer.
+- Facebook posts can be a little more detailed, Instagram a little warmer.
 - Australian spelling and tone. No corporate waffle, no emoji soup, no "unlock" or "elevate".
 - Do not promise anything the business hasn't said it does.`;
 
