@@ -91,26 +91,45 @@ async function resendSend(to, subject, text, html) {
 // One simple branded shell for every email. Table layout and inline styles,
 // because email clients still live in 2003. Nothing clever: logo wordmark,
 // one card, one button.
-function wrapHtml({ title, bodyHtml, buttonText, buttonUrl }) {
+/* The HarperLinks email: soft grey page, the six teammates standing on top
+   of a white card, one blue button. Pictures are hosted on harperlinks.com
+   because email apps won't draw the characters themselves. Pass `code` for
+   a one-time code shown big in its own boxes. */
+const SITE = "https://harperlinks.com";
+function wrapHtml({ title, bodyHtml, buttonText, buttonUrl, code, preheader }) {
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   const button = buttonText && buttonUrl
-    ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:26px auto 6px"><tr><td style="border-radius:12px;background:#1A1A1A;background-color:#1A1A1A">
-         <a href="${buttonUrl}" style="display:inline-block;padding:13px 30px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:12px">${buttonText}</a>
+    ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:26px auto 4px"><tr><td style="border-radius:14px;background:#2F6BFF">
+         <a href="${buttonUrl}" style="display:inline-block;padding:14px 32px;font-family:${F};font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:14px">${buttonText}</a>
        </td></tr></table>`
     : "";
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#F7F6F2">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F7F6F2;padding:36px 16px">
+  const digits = code
+    ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:22px auto 6px"><tr>` +
+      String(code).split("").map((d) => `<td style="padding:0 3px"><div style="width:44px;height:56px;line-height:56px;border-radius:12px;background:#F5F5F7;border:1px solid #E8E8ED;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:700;color:#1D1D1F">${d}</div></td>`).join("") +
+      `</tr></table>`
+    : "";
+  const pre = preheader || (code ? "Your HarperLinks code is " + code : "");
+  return `<!doctype html><html><head><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
+<body style="margin:0;padding:0;background:#F5F5F7">
+  ${pre ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${pre}</div>` : ""}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F5F5F7;padding:40px 16px 32px">
     <tr><td align="center">
-      <table role="presentation" width="440" cellspacing="0" cellpadding="0" style="max-width:440px;width:100%">
-        <tr><td align="center" style="padding-bottom:18px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:20px;letter-spacing:-0.01em;color:#0E1116">
-          <span style="font-weight:400">Harper</span><span style="font-weight:800">Links</span>
+      <table role="presentation" width="460" cellspacing="0" cellpadding="0" style="max-width:460px;width:100%">
+        <tr><td align="center" style="padding-bottom:22px">
+          <img src="${SITE}/assets/logo-mark.png" width="30" height="30" alt="HarperLinks" style="display:block;border:0;width:30px;height:auto">
         </td></tr>
-        <tr><td style="background:#FFFFFF;border:1px solid #E4E8EF;border-radius:18px;padding:30px 28px">
-          <div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#0E1116;margin-bottom:12px">${title}</div>
-          <div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14.5px;line-height:1.65;color:#55606E">${bodyHtml}</div>
+        <tr><td align="center" style="line-height:0">
+          <img src="${SITE}/assets/email-bots.png" width="300" alt="The HarperLinks team" style="display:block;border:0;width:300px;max-width:80%;height:auto;margin:0 auto -2px">
+        </td></tr>
+        <tr><td style="background:#FFFFFF;border:1px solid #ECECF0;border-radius:24px;padding:34px 30px 30px;text-align:center;box-shadow:0 10px 30px -12px rgba(0,0,0,.12)">
+          <div style="font-family:${F};font-size:22px;font-weight:700;letter-spacing:-0.02em;color:#1D1D1F;line-height:1.25">${title}</div>
+          <div style="font-family:${F};font-size:15px;line-height:1.6;color:#6E6E73;margin-top:10px">${bodyHtml}</div>
+          ${digits}
           ${button}
         </td></tr>
-        <tr><td align="center" style="padding-top:16px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#7A8494">
-          HarperLinks — your business, on autopilot · harperlinks.com
+        <tr><td align="center" style="padding-top:22px;font-family:${F};font-size:12.5px;line-height:1.6;color:#A1A1A6">
+          Your business, run by an AI team.<br>
+          <a href="${SITE}" style="color:#A1A1A6;text-decoration:underline">harperlinks.com</a>
         </td></tr>
       </table>
     </td></tr>
