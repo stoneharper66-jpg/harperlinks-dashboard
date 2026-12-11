@@ -864,6 +864,29 @@
       }));
       return panel;
     }
+    // Scheduled posts only go out while Sage is switched on. If she's off,
+    // say so plainly and offer the switch, instead of a list of "scheduled"
+    // posts whose time quietly passes.
+    var waiting = visible.filter(function (p) { return p.status === "scheduled"; });
+    if (waiting.length) {
+      HL.api("/api/employees").then(function (emps) {
+        var sage = (emps || []).filter(function (e) { return e.id === "social"; })[0];
+        if (!sage || sage.enabled) return;
+        var warn = HL.el("div", "q-warn");
+        warn.appendChild(HL.el("span", null, "Sage is switched off, so " + waiting.length +
+          (waiting.length === 1 ? " scheduled post won't" : " scheduled posts won't") + " go out until you turn her on."));
+        var on = HL.el("button", "btn sm", "Turn on Sage");
+        on.addEventListener("click", function () {
+          on.disabled = true; on.textContent = "Turning on…";
+          HL.post("/api/employees/social", { enabled: true }, "PATCH").then(function () {
+            HL.toast("Sage is on. Due posts go out within 30 seconds.");
+            warn.remove();
+          }).catch(function (e) { on.disabled = false; on.textContent = "Turn on Sage"; HL.toast(e.message, true); });
+        });
+        warn.appendChild(on);
+        body.insertBefore(warn, body.firstChild);
+      }).catch(function () {});
+    }
     var PAGE = 25, shown = 0;
     function renderSlice() {
       visible.slice(shown, shown + PAGE).forEach(renderItem);
@@ -872,6 +895,7 @@
         var left = visible.length - shown;
         moreBtn.textContent = "Show " + Math.min(PAGE, left) + " more · " + left + " still to come";
         moreBtn.hidden = left <= 0;
+        moreBtn.style.display = left > 0 ? "" : "none";
         body.appendChild(moreBtn);          // keep it last
       }
     }
@@ -891,7 +915,8 @@
         if (th.tagName === "VIDEO") { th.muted = true; th.loop = true; th.playsInline = true; th.autoplay = true; }
         item.insertBefore(th, item.querySelector(".q-main"));
       }
-      var st = HL.el("span", "pill-st " + p.status, p.status);
+      var overdue = p.status === "scheduled" && p.scheduledAt && new Date(p.scheduledAt) < Date.now() - 60000;
+      var st = HL.el("span", "pill-st " + (overdue ? "amber" : p.status), overdue ? "waiting" : p.status);
       item.appendChild(st);
       // the whole card opens the editor; buttons still do their own thing
       item.style.cursor = "pointer";
@@ -1166,8 +1191,10 @@
         return HL.post("/api/posts", body);
       });
       Promise.all(jobs).then(function () {
-        HL.toast(picked.length + (picked.length > 1 ? " posts " : " post ") +
-          (status === "scheduled" ? "scheduled" : "saved as drafts"));
+        var many = picked.length > 1;
+        HL.toast(status === "scheduled"
+          ? picked.length + (many ? " posts scheduled" : " post scheduled")
+          : many ? picked.length + " posts saved as drafts" : "Post saved as a draft");
         cap.value = ""; tags.value = ""; when.value = "";
         picked.length = 0;
         Array.prototype.forEach.call(plats.children, function (c) { c.classList.remove("on"); });
@@ -1358,6 +1385,28 @@
         function refresh() {
           return HL.api("/api/posts").then(function (posts) { postsCache = posts; paint(current); });
         }
+        // When a scheduled post's time comes, the publisher sends it within
+        // 30s; re-read then so the page shows it went out without a reload.
+        // Stops by itself once the page is left. Editing is never interrupted.
+        var tick = setInterval(function () {
+          if (!root.isConnected) return clearInterval(tick);
+          if (document.hidden || current === "studio" || current === "brand") return;
+          var open = Array.prototype.some.call(document.querySelectorAll(".modal-backdrop, .mc-scrim, .mx-ov, .pe"), function (el) {
+            var cs = getComputedStyle(el);
+            return el.getClientRects().length && cs.visibility !== "hidden" && cs.display !== "none" && cs.opacity !== "0";
+          });
+          if (open) return;
+          var due = postsCache.some(function (p) {
+            return p.status === "scheduled" && p.scheduledAt && new Date(p.scheduledAt) <= Date.now();
+          });
+          if (!due) return;
+          HL.api("/api/posts").then(function (posts) {
+            var changed = JSON.stringify(posts.map(function (p) { return p.id + p.status; })) !==
+              JSON.stringify(postsCache.map(function (p) { return p.id + p.status; }));
+            postsCache = posts;
+            if (changed) paint(current);
+          }).catch(function () {});
+        }, 15000);
 
         function paint(id) {
           current = id;
