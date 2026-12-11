@@ -636,11 +636,48 @@ app.post("/api/public/reserve", async (req, res) => {
       store.saveCol("leads", leads);
       store.logActivity("lead", `${name}${business ? ` (${business})` : ""} claimed a ${out.percent}% launch spot`, record.id);
       events.emit("lead.created", { leadId: record.id, summary: record.interest });
+      require("./src/launch-offer").addDetails(out.token, { leadId: record.id });
       Promise.resolve().then(() => notify.sendToTeam(`Launch spot claimed: ${name}${business ? ` — ${business}` : ""}`,
-        `${name} claimed a ${out.percent}% off for life launch spot.\n\nEmail: ${email}\nBusiness: ${business || "—"}\nSpots left in this tier: ${out.spotsLeft}`)).catch(() => {});
+        `${name} claimed a ${out.percent}% off for life launch spot.\n\nEmail: ${email}\nSpots left in this tier: ${out.spotsLeft}\n\nTheir business details follow in a second email if they finish the questions.`)).catch(() => {});
     });
   }
-  res.json({ ok: true, percent: out.percent, tier: out.tier, spotsLeft: out.spotsLeft, already: !!out.already });
+  res.json({ ok: true, percent: out.percent, tier: out.tier, spotsLeft: out.spotsLeft, already: !!out.already, token: out.token || null });
+});
+
+// The questions after claiming: what the business does, its name, website,
+// category and anything else. Needs the token from the claim, so only the
+// browser that claimed the spot can fill these in.
+app.options("/api/public/reserve/details", (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.status(204).end();
+});
+app.post("/api/public/reserve/details", async (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
+  const b = req.body || {};
+  const details = { description: b.description, website: b.website, company: b.company, category: b.category, extra: b.extra };
+  const r = require("./src/launch-offer").addDetails(b.token, details);
+  if (!r) return res.status(404).json({ error: "We couldn't find your spot. Try claiming again." });
+  const dd = r.details || {};
+  await tenant.run(tenant.MAIN, async () => {
+    const leads = store.getCol("leads");
+    const lead = leads.find((l) => l.id === dd.leadId) || leads.find((l) => String(l.email).toLowerCase() === r.email);
+    if (lead) {
+      if (dd.company) lead.interest = `${dd.company} — claimed a launch spot`;
+      lead.business = dd.company || lead.business;
+      lead.website = dd.website || lead.website;
+      lead.category = dd.category || lead.category;
+      lead.notes = (lead.notes || []).concat([{ at: new Date().toISOString(), text:
+        [dd.description && `About: ${dd.description}`, dd.category && `Category: ${dd.category}`, dd.website && `Website: ${dd.website}`, dd.extra && `Also: ${dd.extra}`].filter(Boolean).join("\n") }]);
+      store.saveCol("leads", leads);
+    }
+    store.logActivity("lead", `${r.name}${dd.company ? ` (${dd.company})` : ""} told us about their business`, lead ? lead.id : null);
+  });
+  Promise.resolve().then(() => notify.sendToTeam(`Launch spot details: ${r.name}${dd.company ? ` — ${dd.company}` : ""}`,
+    `Name: ${r.name}\nEmail: ${r.email}\nBusiness: ${dd.company || "—"}\nCategory: ${dd.category || "—"}\nWebsite: ${dd.website || "—"}\n\nWhat they do:\n${dd.description || "—"}\n\nAnything else:\n${dd.extra || "—"}`)).catch(() => {});
+  res.json({ ok: true });
 });
 
 app.post("/api/public/signup", async (req, res) => {

@@ -76,3 +76,11 @@ test("no booking under a made-up name", async () => {
     assert.ok(!store.getCol("appointments", []).some((a) => a.customer_name === "Unknown"));
   });
 });
+
+test("every call starts by saying it's an AI and the call is recorded", () => {
+  const v = require("../src/voice");
+  assert.match(v.withNotice("", "Ace Plumbing"), /Ace Plumbing.*AI assistant.*recorded/);
+  assert.match(v.withNotice("G'day, Ace Plumbing here.", "Ace"), /^Just so you know, I'm an AI assistant.*recorded.*G'day/);
+  const own = "Hi, you're through to Bob's AI assistant. This call is recorded.";
+  assert.strictEqual(v.withNotice(own, "Bob"), own);
+});

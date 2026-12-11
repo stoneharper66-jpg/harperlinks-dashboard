@@ -122,17 +122,30 @@ function businessName(accountId) {
   });
 }
 
+/* Every caller is told, before anything else, that they're talking to an AI
+   and that the call is recorded. Recording a private conversation without
+   telling the other party is an offence in WA (Surveillance Devices Act 1998)
+   and most other states, so this is added even to an owner's own greeting,
+   and the caller can't talk over it. */
+const NOTICE = "I'm an AI assistant, and this call is recorded so we can help you.";
+function withNotice(custom, name) {
+  const own = String(custom || "").trim();
+  if (!own) return `Hi, thanks for calling ${name}, this is Harper. ${NOTICE} How can I help?`;
+  if (/\brecord/i.test(own) && /\b(AI|artificial|virtual|automated)\b/i.test(own)) return own;
+  return `${NOTICE.replace(/^I'm/, "Just so you know, I'm")} ${own}`;
+}
+
 function incomingTwiml({ base, to, callSid }) {
   const line = lineFor(to);
   if (!line) {
     return `<?xml version="1.0" encoding="UTF-8"?><Response><Say language="en-AU">Sorry, this number isn't set up yet. Please try again later.</Say><Hangup/></Response>`;
   }
   const name = businessName(line.accountId);
-  const greeting = line.greeting || `Hi, thanks for calling ${name}, this is Harper. How can I help?`;
+  const greeting = withNotice(line.greeting, name);
   const wss = base.replace(/^http/, "ws") + `/api/voice/relay?a=${encodeURIComponent(line.accountId)}&c=${encodeURIComponent(callSid)}&k=${relayKey(line.accountId, callSid)}`;
   const voice = process.env.VOICE_TTS_VOICE || "en-AU-Neural2-C";
   const provider = process.env.VOICE_TTS_PROVIDER || "Google";
-  return `<?xml version="1.0" encoding="UTF-8"?><Response><Connect action="${xml(base + "/api/voice/after")}"><ConversationRelay url="${xml(wss)}" welcomeGreeting="${xml(greeting)}" welcomeGreetingInterruptible="any" language="en-AU" ttsProvider="${xml(provider)}" voice="${xml(voice)}" interruptible="any" dtmfDetection="true"/></Connect></Response>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Connect action="${xml(base + "/api/voice/after")}"><ConversationRelay url="${xml(wss)}" welcomeGreeting="${xml(greeting)}" welcomeGreetingInterruptible="none" language="en-AU" ttsProvider="${xml(provider)}" voice="${xml(voice)}" interruptible="any" dtmfDetection="true"/></Connect></Response>`;
 }
 
 /** After the relay ends: transfer to the owner if Harper asked to, else hang up. */
@@ -447,4 +460,4 @@ function attach(server) {
   });
 }
 
-module.exports = { routes, attach, setLine, updateMine, lineOf, lineFor, listCalls, incomingTwiml, afterTwiml, relayKey, validSignature, TOOLS, runTool, finish };
+module.exports = { withNotice, NOTICE, routes, attach, setLine, updateMine, lineOf, lineFor, listCalls, incomingTwiml, afterTwiml, relayKey, validSignature, TOOLS, runTool, finish };

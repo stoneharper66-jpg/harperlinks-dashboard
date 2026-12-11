@@ -41,6 +41,14 @@ function packs() {
 }
 
 function offer() {
+  // Before launch: nothing can be bought. The website is a coming-soon page
+  // where people claim a launch spot for free.
+  if (process.env.SALES_OPEN !== "1") {
+    return "STATUS: HarperLinks is NOT on sale yet. It is launching soon, and the website (harperlinks.com) is a coming-soon page. Nobody can buy a plan or start a trial today. " +
+      "What people CAN do now: claim a launch spot on harperlinks.com by entering their name and email, then telling Harper about their business. It's free, nothing is charged. " +
+      "The first 10 people to claim get 50% off for life, the next 30 get 30% off for life. We email them before launch to lock in their price. " +
+      "If anyone asks to buy, sign up, pay or start a trial, tell them it isn't open yet and point them to the claim form on the page. The plans and prices below are what launch pricing will be based on.";
+  }
   try {
     const st = require("./launch-offer").publicStatus();
     if (!st.offer) return "There is no launch discount running right now. Plans are full price.";

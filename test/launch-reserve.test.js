@@ -40,3 +40,19 @@ test("ten people at once still only get ten founding spots", async () => {
   assert.strictEqual(res.filter((r) => r.tier === "founding").length, 10);
   assert.strictEqual(res.filter((r) => r.tier === "waitlist").length, 4);
 });
+
+test("only the claim's token can add business details", async () => {
+  process.env.HARPERLINKS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "hl-reserve3-"));
+  delete require.cache[require.resolve("../src/launch-offer")];
+  Object.keys(require.cache).filter((k) => /src[\\/](store|tenant)/.test(k)).forEach((k) => delete require.cache[k]);
+  const o = require("../src/launch-offer");
+  const r = await o.reserve({ name: "Kim", email: "kim@x.test" });
+  assert.ok(r.token && r.token.length >= 20);
+  assert.strictEqual(o.addDetails("not-the-token-at-all-xx", { company: "Nope" }), null);
+  const saved = o.addDetails(r.token, { company: "Kim's Cafe", category: "Hospitality", description: "x".repeat(5000) });
+  assert.strictEqual(saved.details.company, "Kim's Cafe");
+  assert.strictEqual(saved.details.description.length, 600);
+  const again = await o.reserve({ name: "Kim", email: "kim@x.test" });
+  assert.ok(again.already);
+  assert.ok(!again.token, "a repeat claim never hands out the token");
+});

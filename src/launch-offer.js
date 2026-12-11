@@ -177,10 +177,29 @@ function reserve({ name, email, business }) {
     }
     const c = current();
     if (!c) return { ok: false, full: true };
-    d.reservations.push({ tier: c.tier, email: key, name: String(name || "").slice(0, 80), business: String(business || "").slice(0, 80), at: new Date().toISOString(), released: false });
+    const token = require("crypto").randomBytes(18).toString("base64url");
+    d.reservations.push({ tier: c.tier, email: key, name: String(name || "").slice(0, 80), business: String(business || "").slice(0, 80), token, at: new Date().toISOString(), released: false });
     save(d);
-    return { ok: true, tier: c.tier, percent: c.percent, spotsLeft: c.spotsLeft - 1 };
+    return { ok: true, tier: c.tier, percent: c.percent, spotsLeft: c.spotsLeft - 1, token };
   });
 }
 
-module.exports = { reserve, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };
+/* After claiming, the page asks about their business. Only the browser that
+   made the claim holds the token, so nobody can rewrite someone else's. */
+const DETAIL_FIELDS = { description: 600, website: 200, company: 120, category: 60, extra: 800, leadId: 60 };
+function addDetails(token, details) {
+  const t = String(token || "");
+  if (t.length < 20) return null;
+  const d = read();
+  const r = d.reservations.find((x) => x.token && x.token === t && !x.released);
+  if (!r) return null;
+  r.details = r.details || {};
+  for (const k of Object.keys(DETAIL_FIELDS)) {
+    if (details && details[k] != null) r.details[k] = String(details[k]).trim().slice(0, DETAIL_FIELDS[k]);
+  }
+  r.detailsAt = new Date().toISOString();
+  save(d);
+  return r;
+}
+
+module.exports = { reserve, addDetails, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };
