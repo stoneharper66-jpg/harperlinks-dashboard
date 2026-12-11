@@ -417,7 +417,18 @@
   /* Signature videos render in the background: the server answers with the
      post straight away (studio.rendering), and we wait here until the video
      is on it. Resolves with the finished post, rejects with the render error. */
+  /* The server knows how long its renders really take: follow its estimate. With
+     several videos in flight (Make more) the wait is the slowest one. */
+  var curBusy = null;
+  function followEta(p) {
+    if (!curBusy || !curBusy.isConnected || !p || !p.render || !(p.render.eta >= 0)) return;
+    curBusy.etas[p.id] = p.render.eta;
+    var max = 0;
+    for (var k in curBusy.etas) max = Math.max(max, curBusy.etas[k]);
+    curBusy.setLeft(max);
+  }
   function ready(p) {
+    followEta(p);
     if (!p || !p.studio || !p.studio.rendering) {
       if (p && p.studio && p.studio.renderError) return Promise.reject(Object.assign(new Error(p.studio.renderError), { needsCredits: !!p.studio.needsCredits }));
       return Promise.resolve(p);
@@ -427,7 +438,8 @@
       (function tick() {
         setTimeout(function () {
           HL.api("/api/studio/" + p.id).then(function (np) {
-            if (np.studio && np.studio.rendering && ++tries < 240) return tick();
+            if (np.studio && np.studio.rendering && ++tries < 240) { followEta(np); return tick(); }
+            if (curBusy) delete curBusy.etas[np.id];
             if (np.studio && np.studio.renderError) return reject(Object.assign(new Error(np.studio.renderError), { needsCredits: !!np.studio.needsCredits }));
             resolve(np);
           }).catch(function (e) { if (++tries < 240) tick(); else reject(e); });
@@ -459,8 +471,9 @@
     return "About " + m + " min" + (r ? " " + r + " sec" : "") + " left";
   }
 
-  function busy(msg, steps, shapes, est) {
+  function busy(msg, steps, shapes, est, onBack) {
     var box = el("div", "cr-busy");
+    if (onBack) box.appendChild(backBtn(onBack));
     var m = morpher();
     box.appendChild(m.el);
     var t = el("p", "cr-busy-t", msg);
@@ -469,11 +482,18 @@
     var fill = el("span");
     bar.appendChild(fill);
     box.appendChild(bar);
+    var started = Date.now();
     var eta = el("p", "cr-eta");
     if (est) box.appendChild(eta);
+    box.etas = {};
+    // the server's "this many seconds to go": re-aim the bar and the label at it
+    box.setLeft = function (left) {
+      est = Math.max(4, (Date.now() - started) / 1000 + left);
+      if (!eta.isConnected) box.appendChild(eta);
+    };
+    curBusy = box;
 
     var order = shapes || ["think", "pen", "play", "spark", "sage"];
-    var started = Date.now();
     var tick = setInterval(function () {
       if (!box.isConnected) return clearInterval(tick);
       var sec = (Date.now() - started) / 1000;
@@ -505,10 +525,25 @@
     return box;
   }
 
+  /* Owners never see a technical message: out of credits says so (with the way
+     to fix it); anything else is one plain line and Try again. The detail is in
+     the server log. */
+  function backBtn(fn) {
+    var b = el("button", "cr-back", "Back");
+    b.type = "button";
+    b.insertAdjacentHTML("afterbegin", '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>');
+    b.addEventListener("click", fn);
+    return b;
+  }
+
   function errorBox(e, retry) {
     var box = el("div", "cr-err");
-    box.appendChild(el("p", null, e.message || String(e)));
-    if (/credit/i.test(e.message || "")) {
+    var credits = e && (e.needsCredits || /credit/i.test(e.message || ""));
+    var msg = credits ? "You're out of credits for videos."
+      : e && e.status && e.status < 500 && e.message && e.message.length < 120 && !/ffmpeg|render|SIGKILL|code null/i.test(e.message) ? e.message
+      : "Sage couldn't finish that one. Try again.";
+    box.appendChild(el("p", null, msg));
+    if (credits) {
       var b = el("a", "cr-link", "Top up credits");
       b.href = "#/billing";
       box.appendChild(b);
@@ -625,14 +660,14 @@
   };
 
   function build(settings, posts) {
-    var st = { step: 0, post: null, extra: [], picked: [], moreMode: "series", busy: false,
+    var st = { gen: 0, step: 0, post: null, extra: [], picked: [], moreMode: "series", busy: false,
       platforms: settings.platforms.slice(), whenMode: "now", whenAt: "", format: settings.format, idea: "" };
     var root = el("div", "cr");
 
     // ---- header: title + involvement switch -------------------------------
     var head = el("div", "cr-head");
     var ht = el("div");
-    ht.appendChild(el("h2", null, "Social"));
+    ht.appendChild(el("h1", "h3-date cr-title", "Social"));
     ht.appendChild(el("p", "cr-sub", "Describe it. Sage makes the video. You post it."));
     head.appendChild(ht);
     var inv = el("div", "cr-inv");
@@ -672,6 +707,8 @@
     inv.appendChild(invHint);
     head.appendChild(inv);
     root.appendChild(head);
+    // totals strip (followers, views, likes, posts) → full results on Analytics
+    if (HL.socialStats) root.appendChild(HL.socialStats.summary(el("div")));
     paintInv();
 
     // ---- stepper ----------------------------------------------------------
@@ -686,7 +723,10 @@
       });
       stepper.appendChild(li);
     });
-    root.appendChild(stepper);
+    var makeSec = el("div", "h3-sec cr-sec");
+    makeSec.appendChild(el("h2", null, "Make a video"));
+    makeSec.appendChild(stepper);
+    root.appendChild(makeSec);
 
     var card = el("section", "cr-card");
     root.appendChild(card);
@@ -705,8 +745,13 @@
         li.classList.toggle("can", !st.busy && i <= maxStep() && i !== st.step);
       });
       card.innerHTML = "";
-      card.className = "cr-card step-" + st.step;
+      card.className = "cr-card h3-panel step-" + st.step;
       [step1, step2, step3, step4, done][st.step]();
+      // every step after Describe can go back one
+      if (st.step >= 1 && st.step <= 3 && !st.busy) {
+        var to = st.step - 1;
+        card.insertBefore(backBtn(function () { go(to); }), card.firstChild);
+      }
     }
 
     // ---- step 1: describe -------------------------------------------------
@@ -764,16 +809,21 @@
         if (idea.length < 3) return;
         st.busy = true; paint();
         card.innerHTML = "";
-        card.appendChild(busy("", ["Sage is reading your idea…", "Writing the words…", "Animating the scenes…", "Rendering the video…", "Nearly there…"], null, waitEst("create")));
+        var g = ++st.gen;
+        // Back: stop waiting here. Sage keeps going; the video lands in Coming up as a draft.
+        card.appendChild(busy("", ["Sage is reading your idea…", "Writing the words…", "Animating the scenes…", "Rendering the video…", "Nearly there…"], null, waitEst("create"),
+          function () { st.gen++; st.busy = false; st.idea = idea; paint(); HL.toast("Sage will keep making it. It'll show up in Coming up."); }));
         var t0 = Date.now();
         HL.post("/api/studio/create", { idea: idea, format: st.format }).then(ready).then(function (p) {
+          if (g !== st.gen) return refreshList();
           waitLearn("create", t0);
           st.busy = false; st.post = p; st.extra = []; st.picked = []; st.idea = "";
           refreshList();
           go(1);
         }).catch(function (e) {
+          if (g !== st.gen) return;
           st.busy = false; paint();
-          card.appendChild(errorBox(e));
+          card.appendChild(errorBox(e, function () { var b = card.querySelector(".cr-row > .cr-btn"); if (b && !b.disabled) b.click(); }));
         });
       });
       row.appendChild(mk);
@@ -887,13 +937,16 @@
       function run(promise, msg) {
         st.busy = true;
         left.innerHTML = "";
-        left.appendChild(busy(msg, null, null, waitEst("change")));
+        var g = ++st.gen;
+        left.appendChild(busy(msg, null, null, waitEst("change"), function () { st.gen++; st.busy = false; paint(); }));
         right.classList.add("cr-dim");
         var t0 = Date.now();
         promise.then(ready).then(function (np) {
+          if (g !== st.gen) { st.post = np; return refreshList(); }
           waitLearn("change", t0);
           st.busy = false; st.post = np; refreshList(); paint();
         }).catch(function (e) {
+          if (g !== st.gen) return;
           st.busy = false; paint();
           card.insertBefore(errorBox(e), card.firstChild);
         });
@@ -1003,9 +1056,12 @@
       mk.addEventListener("click", function () {
         st.busy = true; paint();
         card.innerHTML = "";
-        card.appendChild(busy("", ["Sage is writing " + n + " more…", "Animating them…", "Rendering the videos…", "This one takes a minute…", "Nearly there…"], null, waitEst("more", n)));
+        var g = ++st.gen;
+        card.appendChild(busy("", ["Sage is writing " + n + " more…", "Animating them…", "Rendering the videos…", "This one takes a minute…", "Nearly there…"], null, waitEst("more", n),
+          function () { st.gen++; st.busy = false; paint(); HL.toast("Sage will keep making them. They'll show up in Coming up."); }));
         var t0 = Date.now();
         HL.post("/api/studio/" + p.id + "/more", { count: n, mode: st.moreMode }).then(readyAll).then(function (res) {
+          if (g !== st.gen) return refreshList();
           waitLearn("more", t0, n);
           var made = res.posts || [];
           st.busy = false;
@@ -1014,7 +1070,7 @@
           // Versions: nothing picked until you choose. Series: all in.
           if (st.moreMode === "series") st.picked = st.picked.concat(made.map(function (x) { return x.id; }));
           refreshList(); paint();
-        }).catch(function (e) { st.busy = false; paint(); card.insertBefore(errorBox(e), card.firstChild); });
+        }).catch(function (e) { if (g !== st.gen) return; st.busy = false; paint(); card.insertBefore(errorBox(e), card.firstChild); });
       });
       acts.appendChild(skip); acts.appendChild(mk);
       row.appendChild(acts);
@@ -1161,8 +1217,8 @@
     }
     function paintList() {
       list.innerHTML = "";
-      var hd = el("div", "cr-list-h");
-      hd.appendChild(el("h3", null, "Coming up"));
+      var hd = el("div", "h3-sec cr-sec");
+      hd.appendChild(el("h2", null, "Coming up"));
       var brand = el("a", "cr-link", "Brand profile");
       brand.href = "#/social?tab=brand";
       hd.appendChild(brand);

@@ -4034,6 +4034,12 @@ app.patch("/api/tasks/:id", (req, res) => {
   res.json(t);
 });
 
+// Social results (followers, views, likes, comments, posts) from GoHighLevel.
+app.get("/api/social/stats", async (req, res) => {
+  try { res.json(await require("./src/social-stats").get(req.query.days)); }
+  catch (e) { console.warn(`[social-stats] ${e.message}`); res.json({ days: 30, connected: false, needsScope: [], posts: [], drafts: [], platforms: [] }); }
+});
+
 app.get("/api/stats", (req, res) => {
   const days = Math.max(7, Math.min(90, parseInt(req.query.days, 10) || 30));
   const now = new Date();

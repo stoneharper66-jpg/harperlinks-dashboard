@@ -253,6 +253,36 @@ engine.onDone("studio", async (job, entry, err) => {
   const posts = store.getPosts();
   const post = posts.find((p) => p.id === job.ref);
   if (!post || !post.studio) return;
+  if (err && !err.needsCredits) {
+    // The Signature render failed (out of memory on a small server, or anything
+    // else): make the same post with the classic engine, so the owner gets a
+    // video, never an error. Only running out of credits stops it.
+    console.warn(`[studio] signature render failed for ${post.id} (${err.message.slice(0, 160)}); making it with the classic engine`);
+    store.logActivity("media", err.starved ? "Signature videos need more server memory; made this one in the classic style instead." : "The Signature render didn't finish; made this one in the classic style instead.", post.id);
+    try {
+      const [piece] = await write(`Make a video post about: ${post.studio.idea || post.studio.title}`, 1, post.studio.idea || post.content);
+      const vid = await render(piece, post.studio.format);
+      const fresh = store.getPosts();
+      const p2 = fresh.find((p) => p.id === post.id);
+      if (!p2) return;
+      delete p2.studio.engine; delete p2.studio.spec; delete p2.studio.cover;
+      Object.assign(p2.studio, { title: piece.title || p2.studio.title, scenes: piece.scenes, theme: piece.theme, rendering: false, renderError: null });
+      p2.content = piece.caption || p2.content;
+      p2.hashtags = piece.hashtags && piece.hashtags.length ? piece.hashtags : p2.hashtags;
+      applyVideo(p2, vid);
+      const auto = p2.studio.autoPost;
+      delete p2.studio.autoPost;
+      store.savePosts(fresh);
+      store.logActivity("created", `Sage made a video post: "${p2.studio.title}"`, p2.id);
+      if (auto && p2.status === "draft" && settings().involvement === "auto") {
+        try { await publish({ ids: [p2.id], platforms: settings().platforms, when: nextSlot(auto.startDay || 0).toISOString() }); }
+        catch (e) { console.warn(`[studio] auto-post failed: ${e.message}`); }
+      }
+      return;
+    } catch (e) {
+      err = e;
+    }
+  }
   post.studio.rendering = false;
   if (err) {
     post.studio.renderError = err.message;
@@ -277,7 +307,7 @@ engine.onDone("studio", async (job, entry, err) => {
 /** One piece, as the page polls it while it renders. */
 function get(id) {
   const post = find(store.getPosts(), id);
-  return Object.assign({}, post, { render: post.studio.rendering ? engine.status(post.id) || { state: "queued" } : null });
+  return Object.assign({}, post, { render: post.studio.rendering ? engine.status(post.id) || { state: "finishing", eta: 25 } : null });
 }
 
 // A deploy restart drops the in-memory queue: put every half-made video back on it.

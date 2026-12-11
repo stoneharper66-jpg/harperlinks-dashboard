@@ -5819,6 +5819,9 @@
       function load() {
         return HL.api("/api/stats?days=" + days).then(function (stats) {
           root.innerHTML = "";
+          // social results first: followers, views, likes, posts, drafts
+          if (HL.socialStats) root.appendChild(HL.socialStats.full(HL.el("div"), { days: days }));
+          var bh = HL.el("div", "h3-sec ss-sec"); bh.appendChild(HL.el("h2", null, "Business")); root.appendChild(bh);
           var bar = HL.el("div");
           bar.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-bottom:14px";
           [7, 30, 90].forEach(function (d) {

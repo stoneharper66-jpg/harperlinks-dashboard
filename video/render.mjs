@@ -86,6 +86,19 @@ export async function qa(file, want) {
   return { ok: Object.values(checks).every(Boolean), checks, size, fps, videoSeconds: vDur, audioSeconds: aDur, lufs: I, peakDb: peak, blankFrames: blank };
 }
 
+/* Small servers (Railway trial: 1 GB): x264 sizes its threads and lookahead from the
+   host's CPU count, which in a container is the whole machine, and gets OOM-killed.
+   Cap it. Same crf, so quality is unchanged; only encode speed differs. */
+const LOW_MEM = !!(process.env.VIDEO_LOW_MEM || process.env.RAILWAY_ENVIRONMENT);
+const LOW_MEM_OPTS = LOW_MEM ? {
+  x264Preset: 'veryfast',
+  chromiumOptions: { disableWebSecurity: false, gl: 'swangle' },
+  ffmpegOverride: ({ args }) => {
+    const out = args[args.length - 1];
+    return [...args.slice(0, -1), '-threads', '2', '-x264-params', 'rc-lookahead=10:threads=2', out];
+  },
+} : {};
+
 async function main() {
   const t0 = Date.now();
   const job = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
@@ -97,7 +110,7 @@ async function main() {
     const url = await serveUrl();
     const composition = await selectComposition({ serveUrl: url, id, inputProps, logLevel: 'error' });
     const common = { composition, serveUrl: url, inputProps, logLevel: 'error', timeoutInMilliseconds: 240000 };
-    await renderMedia({ ...common, codec: 'h264', crf: 16, muted: true, concurrency: CONCURRENCY, outputLocation: path.join(tmp, 'v.mp4'), imageFormat: 'jpeg', jpegQuality: 92 });
+    await renderMedia({ ...common, codec: 'h264', crf: 16, muted: true, concurrency: CONCURRENCY, outputLocation: path.join(tmp, 'v.mp4'), imageFormat: 'jpeg', jpegQuality: 92, ...LOW_MEM_OPTS });
     await renderMedia({ ...common, codec: 'wav', outputLocation: path.join(tmp, 'a.wav') });
 
     const tgt = typeof job.lufs === 'number' ? job.lufs : -15.5;

@@ -273,3 +273,61 @@ html.dark .cr-chips .cr-chip.on{background:rgba(94,140,255,.18)!important;color:
 html.dark .cr-need{color:#8FB0FF}
 /* estimated wait under the progress bar */
 .cr-eta{margin:-8px 0 0;font-size:12.5px;color:#8E8E93;font-variant-numeric:tabular-nums}
+
+/* ---- Home look (Dec 12): same title, section headings, white panels and
+   spacing as Home, so Social feels like the same app. ---- */
+.view:has(> .cr),.view:has(.cr){max-width:1180px!important;padding:22px 32px 40px!important}
+.cr{max-width:none;padding:0 0 40px}
+.cr-head{align-items:flex-start;margin-bottom:clamp(12px,2vh,20px);gap:16px}
+.cr-title{margin:0}
+.cr-head .cr-sub{font-size:13.5px;margin-top:4px}
+/* posting switch: same place, quieter */
+.cr-inv{column-gap:8px;row-gap:3px}
+.cr-inv-k{font-size:12px}
+.cr-seg{padding:2px}
+.cr-seg-thumb{top:2px;bottom:2px;left:2px}
+.cr-seg button{font-size:12.5px;padding:5px 12px}
+.cr-inv-hint{font-size:11.5px;margin-left:4px}
+/* "Make a video" / "Coming up" headings with a hairline, like Home */
+.cr-sec{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cr-sec .cr-steps{margin:0;gap:2px}
+.cr-sec .cr-steps li{font-size:12.5px;padding:3px 10px 3px 3px;gap:6px}
+.cr-sec .cr-dot{width:19px;height:19px;font-size:11px}
+.cr-sec .cr-link{font-size:12.5px;margin-left:auto}
+/* the card is a Home panel */
+.cr-card.h3-panel{border-radius:12px;padding:22px 24px;margin-top:12px;min-height:220px}
+.cr-q{font-size:18px;font-weight:650;letter-spacing:-.015em;margin:0 0 12px}
+.cr-q-sub{margin:-4px 0 16px}
+.cr-ta{border-radius:10px;font-size:15px;padding:13px 15px;min-height:84px}
+.cr-ta.sm,.cr-in{border-radius:9px}
+.cr-pill{border-radius:9px;padding:7px 12px;font-size:13px}
+.cr-chip{padding:6px 12px;font-size:12.5px}
+.cr-btn{min-height:38px;padding:9px 20px;font-size:14px}
+.cr-row{margin-top:18px}
+.cr-mode,.cr-tile{border-radius:12px}
+.cr-change{border-radius:10px}
+.cr-err{border-radius:10px;font-size:13.5px}
+/* Back: top-left of the card, and of the waiting screen */
+.cr-back{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:3px;font:500 13px var(--ui);padding:4px 10px 4px 4px;margin:-6px 0 12px -6px;border-radius:8px;cursor:pointer;transition:background .15s,color .15s}
+.cr-back svg{display:block!important}
+.cr-busy{position:relative}
+.cr-busy>.cr-back{position:absolute;top:-6px;left:-6px;margin:0}
+.cr-stage .cr-busy{min-width:260px}
+/* Coming up */
+.cr-list{margin-top:clamp(18px,3vh,28px)}
+.cr-list .cr-sec{margin-bottom:12px}
+.cr-rows{border-radius:12px}
+.cr-empty{font-size:13px;margin:4px 0 0}
+html:not(.dark) .cr-back{color:#6E6E73}
+html:not(.dark) .cr-back:hover{background:#F2F2F4;color:#1D1D1F}
+html.dark .cr-back{color:#8E8E93}
+html.dark .cr-back:hover{background:#1F1F1F;color:#F2F2F2}
+html:not(.dark) .cr-head .cr-sub,html:not(.dark) .cr-empty{color:#8E8E93!important}
+html:not(.dark) .cr-ta{background:#F5F5F7!important;border:1px solid #E5E5EA!important}
+html:not(.dark) .cr-ta:focus{border-color:#8E8E93!important;background:#FFFFFF!important}
+html:not(.dark) .cr-rows{border:1px solid #D2D2D7!important;background:#FFFFFF!important}
+html:not(.dark) .cr-err{background:#F5F5F7!important;color:#1D1D1F!important}
+html.dark .cr-err{background:#1C1C1E!important;color:#F2F2F2!important}
+@media (max-width:760px){.view:has(> .cr),.view:has(.cr){padding:16px 14px 40px!important}.cr-sec .cr-steps{width:100%}}
+html:not(.dark) .cr-steps li.on{color:#1D1D1F!important}
+html:not(.dark) .cr-steps li.on .cr-dot{background:#0A84FF!important;color:#FFFFFF!important}

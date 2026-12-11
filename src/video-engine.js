@@ -25,11 +25,20 @@ const TIMEOUT_MS = 8 * 60 * 1000;
 const handlers = {};
 const queue = [];
 let running = null;
+/* Set when a render is killed for lack of memory (a small server can't fit the
+   browser). Until the next restart Studio goes straight to the classic engine
+   instead of making people wait minutes for the same failure. */
+let starved = false;
+/* How long a render really takes here, learned from the last few (seconds,
+   render only). Seeded for a small shared-CPU server vs a laptop. */
+const LOW_MEM = !!(process.env.VIDEO_LOW_MEM || process.env.RAILWAY_ENVIRONMENT);
+let avgSeconds = LOW_MEM ? 150 : 45;
 
 /* Installed, and (on a server) prepared by the deploy: railpack.json installs the
    video deps, downloads the browser and pre-builds the bundle, which leaves a READY
    marker. Without it Studio quietly uses the classic engine instead. */
 function available() {
+  if (starved) return false;
   if (!fs.existsSync(path.join(VIDEO_DIR, "render.mjs")) || !fs.existsSync(path.join(VIDEO_DIR, "node_modules", "@remotion", "renderer"))) return false;
   if (process.env.RAILWAY_ENVIRONMENT && !fs.existsSync(path.join(VIDEO_DIR, ".bundle-cache", "READY"))) return false;
   return true;
@@ -56,9 +65,11 @@ function enqueue(job) {
 
 function status(ref) {
   const id = tenant.current();
-  if (running && running.accountId === id && running.ref === ref) return { state: "rendering", startedAt: running.startedAt };
+  const left = running ? Math.max(5, avgSeconds - (Date.now() - running.startedAt) / 1000) : 0;
+  if (running && running.accountId === id && running.ref === ref) return { state: "rendering", startedAt: running.startedAt, eta: Math.round(left) };
   const i = queue.findIndex((q) => q.accountId === id && q.ref === ref);
-  return i >= 0 ? { state: "queued", ahead: i + (running ? 1 : 0) } : null;
+  // eta: seconds until this one's video is ready (what's running, what's ahead, then itself)
+  return i >= 0 ? { state: "queued", ahead: i + (running ? 1 : 0), eta: Math.round(left + (i + 1) * avgSeconds) } : null;
 }
 
 function worker(jobFile) {
@@ -89,8 +100,14 @@ async function renderOne(j) {
   fs.writeFileSync(jobFile, JSON.stringify({ spec: j.spec, format: j.format, out: path.join(tmp, stamp), lufs: -15.5 }));
   try {
     const billed = await charge.run("social.video", { units: Math.ceil(SECONDS), refId: j.ref }, async () => {
-      const r = await worker(jobFile);
-      if (!r.ok) throw new Error(`The video didn't render: ${r.error}`);
+      // VIDEO_TEST_STARVE=1 pretends the server ran out of memory (tests the classic fallback)
+      const r = process.env.VIDEO_TEST_STARVE ? { ok: false, error: "FFmpeg quit with code null (SIGKILL)" } : await worker(jobFile);
+      if (!r.ok) {
+        const e = new Error(`The video didn't render: ${r.error}`);
+        // The OS killed the browser or encoder: this server hasn't the memory for it.
+        if (/SIGKILL|out of memory|code null|Target closed|crashed/i.test(r.error || "")) { e.starved = true; starved = true; }
+        throw e;
+      }
       if (!r.qa || !r.qa.ok) {
         const failed = Object.entries((r.qa && r.qa.checks) || {}).filter(([, v]) => !v).map(([k]) => k).join(", ");
         throw new Error(`The video failed its quality check (${failed || "unknown"}), so it wasn't kept.`);
@@ -103,6 +120,7 @@ async function renderOne(j) {
       throw e;
     }
     const r = billed.result;
+    if (r.seconds > 0) avgSeconds = Math.round(avgSeconds * 0.5 + r.seconds * 0.5);
     const dir = path.join(store.ACCOUNTS_DIR, j.accountId, "media");
     fs.mkdirSync(dir, { recursive: true });
     // media.filePath only serves names shaped vid_<letters/digits>.(mp4|png)
