@@ -120,7 +120,11 @@ async function call(path, { method = "GET", body, version = "v3" } = {}) {
     try { json = text ? JSON.parse(text) : null; } catch { /* keep raw text */ }
     if (!res.ok) {
       const msg = (json && (json.message || json.error)) || text.slice(0, 200) || `HTTP ${res.status}`;
-      throw new Error(`GHL ${res.status}: ${msg}`);
+      const err = new Error(`GHL ${res.status}: ${msg}`);
+      err.status = res.status;
+      // the raw answer, for logs only (tokens never come back in errors)
+      err.body = text.slice(0, 600);
+      throw err;
     }
     return json;
   } finally {
@@ -352,7 +356,19 @@ async function oauthStart(platform, userId) {
 /** Step 2. Which pages / channels that login can actually post to. */
 async function oauthAccounts(platform, accountId) {
   const { locationId } = config();
-  const out = await call(`/social-media-posting/oauth/${locationId}/${platform}/accounts/${encodeURIComponent(accountId)}`);
+  // GHL's LinkedIn lookup sometimes fails with a bare 500 straight after the
+  // sign-in and works a moment later, so a server error gets two more tries.
+  let out;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      out = await call(`/social-media-posting/oauth/${locationId}/${platform}/accounts/${encodeURIComponent(accountId)}`);
+      break;
+    } catch (e) {
+      if (e.body) console.warn(`[connect] ${platform} accounts try ${attempt + 1}: ${e.status} ${e.body.replace(/\s+/g, " ")}`);
+      if (!(e.status >= 500) || attempt >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+  }
   const r = (out && out.results) || {};
   if (r.error && r.error.code) throw new Error(`${platform} refused the connection (${r.error.code}).`);
   // GHL names these lists differently per platform, and some send more than
@@ -523,6 +539,9 @@ async function capabilities(opts = {}) {
 
 /** Say it the way a customer should hear it, not the way an API said it. */
 function friendlyError(message) {
+  if (/during get accounts/i.test(String(message || ""))) {
+    return "LinkedIn signed you in, but our publishing engine couldn't read your profile back. Give it a minute and press Connect again.";
+  }
   if (SCOPE_REFUSED.test(String(message || ""))) {
     return "We can't finish connecting that yet — it's a permission on our publishing engine, not anything you've done. We're on it.";
   }
