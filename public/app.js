@@ -1057,14 +1057,15 @@
     { id: "overview", label: "Home", icon: IC.overview },
     { id: "employees", label: "AI Team", icon: IC.employees },
     { id: "call", label: "Group call", icon: IC.call },
-    { id: "bots", label: "Bot shop", icon: IC.bots },
+    // Bot shop: hidden for now; the six teammates and the HarperLinks robot
+    // are the whole team. bots.js and #/bots still work, so it can come back.
     // Directly under AI Team because it answers the question you have right
     // after looking at the team: is any of it actually working.
     { sep: "Your business" },
     { id: "social", label: "Social", icon: IC.social },
     { id: "crm", label: "Customers", icon: IC.crm },
     { id: "appointments", label: "Appointments", icon: IC.appointments },
-    { id: "inbox", label: "Inbox", icon: IC.inbox },
+    { id: "inbox", label: "Chat bubble", icon: IC.inbox },
     // Collapsed by default. Real pages, just not daily ones — and the drawer
     // opens itself when you're on one, so nothing ever hides the page you're
     // looking at.

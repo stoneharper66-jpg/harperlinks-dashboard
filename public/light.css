@@ -290,11 +290,6 @@ html:not(.dark) .ibx-lr>span{color:#6E6E73!important}
 html:not(.dark) .ibx-lc input:not([type=color]){border:1px solid #D2D2D7!important}
 html:not(.dark) .ibx-lc input:focus{border-color:#D2D2D7!important}
 html:not(.dark) .ibx-lc input[type=color]{background:#F2F2F4!important;border:1px solid #D2D2D7!important}
-html:not(.dark) .ibx-picks button{background:#F2F2F4!important;border:1px solid #D2D2D7!important}
-html:not(.dark) .ibx-picks button:hover{background:#F2F2F4!important}
-html:not(.dark) .ibx-picks button{background:#F2F2F4!important;border:1px solid #D2D2D7!important}
-html:not(.dark) .ibx-picks button.on{background:#F2F2F4!important}
-html:not(.dark) .ibx-picks button.mine{border-color:#D2D2D7!important}
 html:not(.dark) .ibx-gen{background:#F2F2F4!important;border:1px solid #D2D2D7!important}
 html:not(.dark) .ibx-gen>span{color:#6E6E73!important}
 html:not(.dark) .ibx-gen textarea{background:#F2F2F4!important;border:1px solid #D2D2D7!important}

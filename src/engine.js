@@ -8,6 +8,13 @@ const { toolSchemas, makeHandlers, PLATFORMS } = require("./tools");
 const { buildSystemPrompt } = require("./prompt");
 
 // A group video call: the reply is read aloud, so it has to sound like speech.
+const SITE_NOTE = `
+YOU ARE IN THE SMALL CHAT BOX ON THE HARPERLINKS WEBSITE. Your reply is typed out word by word in a tiny window.
+- Answer in one or two short sentences, about 40 words at most. Never more.
+- Plain text only: no markdown, no asterisks, no bullet lists, no headings.
+- If they want more detail, offer it in a few words instead of writing it all out.
+- You can still use your tools. If you do something, say what you did in one sentence.`;
+
 const VOICE_NOTE = `
 YOU ARE ON A LIVE GROUP VIDEO CALL with the owner and some of your teammates. Your reply is read aloud.
 - Answer in one to three short spoken sentences. No markdown, no lists, no headings, no emoji, no links.
@@ -187,7 +194,7 @@ async function respondTurn(session, userMessage, employeeId, onStep, modelId, ef
   }
   const base = dt.now();
   const handlers = makeHandlers(base, employeeId);
-  const system = buildSystemPrompt(store.getProfile(), base, employeeId) + (session.voice ? VOICE_NOTE : "");
+  const system = buildSystemPrompt(store.getProfile(), base, employeeId) + (session.voice ? VOICE_NOTE : "") + (session.site && !session.voice ? SITE_NOTE : "");
   const empTools = toolsFor(employeeId);
 
   /* Attachments ride with the text as vision blocks. The image goes FIRST:

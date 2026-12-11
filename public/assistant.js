@@ -1167,9 +1167,12 @@
     }
     function showStep() {
       var st = tour.steps[tour.i], tries = 0;
-      tour.tip.querySelector(".tour-n").textContent = tour.steps.length > 1 ? "Step " + (tour.i + 1) + " of " + tour.steps.length : "";
-      tour.tip.querySelector(".tour-say").textContent = st.say;
-      tour.tip.querySelector(".tour-next").textContent = tour.i < tour.steps.length - 1 ? "Next" : "Done";
+      var cnt = tour.count;
+      tour.tip.querySelector(".tour-n").textContent = cnt ? "Step " + (cnt.at + tour.i) + " of " + cnt.of
+        : tour.steps.length > 1 ? "Step " + (tour.i + 1) + " of " + tour.steps.length : "";
+      var sayEl = tour.tip.querySelector(".tour-say");
+      if (tour.typed && HL.typeInto) HL.typeInto(sayEl, st.say); else sayEl.textContent = st.say;
+      tour.tip.querySelector(".tour-next").textContent = tour.i < tour.steps.length - 1 ? "Next" : (st.doneLabel || (tour.onDone ? "Next" : "Done"));
       tour.target = null;
       tour.ring.hidden = true;
       tour.tip.classList.add("wait");
@@ -1179,40 +1182,47 @@
         if (!t && tries++ < 20) { setTimeout(look, 150); return; }   // page still drawing
         tour.target = t;
         tour.tip.classList.remove("wait");
-        if (!t) tour.tip.querySelector(".tour-say").textContent = st.say + " (Look for “" + st.label + "”.)";
+        if (!t && !tour.typed) tour.tip.querySelector(".tour-say").textContent = st.say + " (Look for “" + st.label + "”.)";
         if (t) t.el.scrollIntoView({ block: "center", behavior: "smooth" });
         setTimeout(placeTour, t ? 380 : 0);
         placeTour();
       })();
     }
-    HL.endTour = function () {
+    HL.endTour = function (finished) {
       if (!tour) return;
+      var after = finished === true ? tour.onDone : tour.onStop;
       tour.ring.remove(); tour.tip.remove();
       window.removeEventListener("scroll", placeTour, true);
       window.removeEventListener("resize", placeTour);
       document.removeEventListener("click", tour.onClick, true);
       document.body.classList.remove("hl-touring");
       tour = null;
+      if (after) after();
     };
-    HL.tour = function (steps) {
+    /* opts (all optional): who — face markup + name, so a teammate is the
+       one talking; onDone — after the last step's Done; onStop — after Stop;
+       count — {at, of} to number steps across a longer tutorial. */
+    HL.tour = function (steps, opts) {
+      opts = opts || {};
       steps = (steps || []).filter(function (x) { return x && x.label; });
       HL.endTour();
       if (!steps.length) return;
       hidePanel();                       // out of the way — not a "close", so no reset
       var ring = HL.el("div", "hl-tour-ring");
-      var tip = HL.el("div", "hl-tour-tip");
-      tip.innerHTML = '<span class="tour-n"></span><p class="tour-say"></p>' +
+      var tip = HL.el("div", "hl-tour-tip" + (opts.who ? " has-who" : ""));
+      tip.innerHTML = (opts.who ? '<div class="tour-who">' + opts.who.face + "<b>" + HL.esc(opts.who.name) + "</b></div>" : "") +
+        '<span class="tour-n"></span><p class="tour-say"></p>' +
         '<div class="tour-row"><button type="button" class="tour-x">Stop</button><button type="button" class="tour-next">Next</button></div>';
       document.body.appendChild(ring); document.body.appendChild(tip);
       document.body.classList.add("hl-touring");
-      tour = { steps: steps, i: 0, ring: ring, tip: tip, target: null };
+      tour = { steps: steps, i: 0, ring: ring, tip: tip, target: null, onDone: opts.onDone, onStop: opts.onStop, count: opts.count, typed: !!opts.who };
       function next() {
         if (!tour) return;
-        if (tour.i >= tour.steps.length - 1) { HL.endTour(); return; }
+        if (tour.i >= tour.steps.length - 1) { HL.endTour(true); return; }
         tour.i++; showStep();
       }
       tip.querySelector(".tour-next").addEventListener("click", next);
-      tip.querySelector(".tour-x").addEventListener("click", HL.endTour);
+      tip.querySelector(".tour-x").addEventListener("click", function () { HL.endTour(); });
       // pressing the highlighted button counts as doing the step
       tour.onClick = function (e) {
         if (!tour || !tour.target || tip.contains(e.target)) return;
@@ -1337,6 +1347,12 @@
       if (prefill != null) input.value = prefill;
       setTimeout(function () { input.focus(); }, 60);
     };
+    // A teammate says something in the chat without being asked (the end of
+    // the tutorial). Typed in like any live reply.
+    HL.assistantSay = function (text) {
+      if (!panel.classList.contains("open")) toggle();
+      add("bot", text, true);
+    };
     HL.openAssistant = function (prefill) {
       if (!panel.classList.contains("open")) toggle();
       if (prefill != null) input.value = prefill;
@@ -1393,6 +1409,11 @@
         // The AI asked to open a page. He walks there and the page changes —
         // this is the one place the assistant genuinely drives the app.
         var nav = (out.actions || []).filter(function (a) { return a.type === "navigate"; })[0];
+        if (nav && nav.tutorial && HL.tutorial) {
+          hidePanel();
+          setTimeout(HL.tutorial.start, 400);
+          return;
+        }
         if (nav) {
           var pts = nav.points || [];
           var here = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0];

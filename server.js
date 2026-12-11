@@ -1859,6 +1859,8 @@ app.post("/api/chat/stream", async (req, res) => {
   try {
     const thread = threadFor(req);
     const session = getSession(req.user.accountId, thread);
+    // The website's little chat box: short, plain replies (see SITE_NOTE)
+    session.site = (req.body || {}).surface === "site";
     const text = String(message).slice(0, 4000);
     // Who takes this turn. An explicit choice from the @ menu always wins;
     // otherwise the router decides, and says so before any work starts.
@@ -1873,6 +1875,7 @@ app.post("/api/chat/stream", async (req, res) => {
       (req.body || {}).effort,
       (req.body || {}).attachments
     );
+    if (session.site && out.reply) out.reply = require("./src/brief").brief(out.reply);
     keepTurn(thread, session, text, out);
     send({ phase: "done", reply: out.reply, actions: out.actions, steps: out.steps || [], mode: engine.mode() });
   } catch (e) {

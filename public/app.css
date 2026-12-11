@@ -8412,5 +8412,21 @@ body[data-page][data-page]:not([data-page="overview"]) .panel,
 body[data-page][data-page] .au2-group,body[data-page][data-page] .sf-card,body[data-page][data-page] .crm-tw,body[data-page][data-page] .act-list{
   border:1px solid #ECECEC!important;background-image:none!important}
 body[data-page][data-page] .au-ic,body[data-page][data-page] .m-ico,body[data-page][data-page] .pg-ic{background:#F4F4F4!important;color:#111!important}
-/* the floating teammate: no black outline on the flat shapes */
-.hl-fab .px-bot,.hl-fab svg{filter:drop-shadow(0 6px 10px rgba(0,0,0,.16))!important}
+/* the floating teammate: a soft grey outline (not the old hard black one)
+   so a pale robot still stands out on a pale page */
+.hl-fab .px-bot,.hl-fab svg{filter:drop-shadow(1.3px 0 0 rgba(0,0,0,.42)) drop-shadow(-1.3px 0 0 rgba(0,0,0,.42))
+  drop-shadow(0 1.3px 0 rgba(0,0,0,.42)) drop-shadow(0 -1.3px 0 rgba(0,0,0,.42))
+  drop-shadow(0 8px 14px rgba(0,0,0,.22))!important}
+html.dark .hl-fab .px-bot,html.dark .hl-fab svg{filter:drop-shadow(1.3px 0 0 rgba(255,255,255,.55)) drop-shadow(-1.3px 0 0 rgba(255,255,255,.55))
+  drop-shadow(0 1.3px 0 rgba(255,255,255,.55)) drop-shadow(0 -1.3px 0 rgba(255,255,255,.55))
+  drop-shadow(0 8px 16px rgba(0,0,0,.5))!important}
+.hl-tour-tip .tour-who{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hl-tour-tip .tour-who svg{width:26px;height:26px;flex:none}
+.hl-tour-tip .tour-who b{font-size:13.5px;font-weight:600}
+
+/* character picker: faces stand on the page, no tile behind them (the
+   chosen one sits a touch bigger, with a small blue dot under it) */
+html .ibx-picks button,html .ibx-picks button:hover,html .ibx-picks button.on,html .ibx-picks button.mine,html .ibx-picks button.mine.on,html:not(.dark) .ibx-picks button,html:not(.dark) .ibx-picks button:hover{border:0!important;background:transparent!important;box-shadow:none!important;position:relative;transition:transform .15s}
+.ibx-picks button:hover{transform:scale(1.08)}
+.ibx-picks button.on{transform:scale(1.14)}
+.ibx-picks button.on::after{content:"";position:absolute;left:50%;bottom:-3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#0071E3}

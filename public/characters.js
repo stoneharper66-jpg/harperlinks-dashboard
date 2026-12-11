@@ -173,11 +173,34 @@
   function svg(id, colour, cls) {
     var ch = C[id] || C.robot;
     var u = "hlc" + (++n), c = colour || "#3E7BEA";
-    var defs = "";
-    return '<svg class="' + (cls || "hlr-ch") + '" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + defs +
-      ch.draw(c, c, mix(c, "#000000", 0.3)) + "</svg>";
+    /* A clean outline round the whole silhouette, in a darker shade of the
+       bot's own colour, like the edge of a sticker. Grown from the shape
+       itself (dilate), so it follows ears, leaves and flames exactly and
+       never puts a box or tile behind the face. */
+    var edge = mix(c, "#000000", 0.38);
+    var defs = '<defs><filter id="' + u + 'o" x="-10%" y="-10%" width="120%" height="120%">' +
+      '<feMorphology in="SourceAlpha" operator="dilate" radius="1.6" result="w"/>' +
+      '<feFlood flood-color="' + edge + '"/><feComposite in2="w" operator="in" result="o"/>' +
+      '<feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+    return '<svg class="' + (cls || "hlr-ch") + '" viewBox="0 0 64 64" overflow="visible" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + defs +
+      '<g filter="url(#' + u + 'o)">' + ch.draw(c, c, mix(c, "#000000", 0.3)) + "</g></svg>";
   }
+  /* Each character's own colour, the one it wears in the bot shop and the
+     picker: a burger is orange, a coffee cup brown. Anything not listed
+     falls back to HarperLinks blue. */
+  var NATURAL = {
+    bean: "#3E7BEA", sprout: "#22C55E", flame: "#F97316", gem: "#8B5CF6", bubble: "#22C55E",
+    star: "#EAB308", robot: "#3E7BEA", moto: "#EF4444", car: "#0EA5E9", drop: "#0EA5E9",
+    bolt: "#3E7BEA", cup: "#8B5A2B", cupcake: "#EC4899", dog: "#B7791F", house: "#22C55E",
+    plant: "#16A34A", tooth: "#94A3B8", kettlebell: "#475569", bottle: "#14B8A6",
+    briefcase: "#6366F1", helmet: "#F59E0B", flower: "#A855F7", pizza: "#EF4444",
+    bicycle: "#10B981", truck: "#3E7BEA", cat: "#F59E0B", scissors: "#EC4899",
+    camera: "#EC4899", laptop: "#14B8A6", paint: "#F43F5E", toolbox: "#F97316",
+    book: "#0EA5E9", heart: "#F43F5E", bag: "#8B5CF6", burger: "#F97316",
+    icecream: "#F472B6", sun: "#F59E0B", key: "#CA8A04", shield: "#64748B",
+  };
   window.HLChars = {
+    natural: function (id) { return NATURAL[id] || "#3E7BEA"; },
     ids: Object.keys(C),
     label: function (id) { return (C[id] || C.robot).label; },
     svg: svg,

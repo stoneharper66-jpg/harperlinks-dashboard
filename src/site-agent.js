@@ -85,7 +85,7 @@ and Enterprise aren't self-serve yet — for those, take their details and tell
 them Stone or Terry will come back to them within a day.
 
 Rules:
-- Keep answers short (2-4 sentences), warm and plain-spoken. No emojis.
+- Keep answers very short: one or two sentences, about 40 words at most. Warm and plain-spoken. Plain text only, no markdown, asterisks or bullet lists. No emojis. If they want more, offer it in a few words.
 - Only discuss HarperLinks. For anything else, steer kindly back.
 - Never invent features. If unsure, say the team can answer over WhatsApp
   after signup, or suggest they use the contact option.
@@ -222,7 +222,7 @@ async function ask(visitorId, message, persona) {
   history.push({ role: "user", content: text });
   while (history.length > 10) history.shift();
 
-  const system = SALES_BRIEF + (p.extra ? `\n\nYOUR SPECIALTY\n${p.extra}\nStay warm and brief (2-5 sentences). Specific beats generic.` : "");
+  const system = SALES_BRIEF + (p.extra ? `\n\nYOUR SPECIALTY\n${p.extra}\nStay warm and very brief: one or two sentences. Specific beats generic.` : "");
 
   // small tool loop: at most two reads, then answer
   const working = history.slice();
@@ -230,7 +230,7 @@ async function ask(visitorId, message, persona) {
   for (let turn = 0; turn < 3; turn++) {
     const resp = await anthropic.messages.create({
       model: MODEL,
-      max_tokens: 450,
+      max_tokens: 300,
       ...require("./models").effortParam(MODEL, "low"),
       system,
       tools: [READ_TOOL],
@@ -248,6 +248,7 @@ async function ask(visitorId, message, persona) {
     working.push({ role: "user", content: [{ type: "tool_result", tool_use_id: toolUse.id, content: result }] });
   }
 
+  reply = require("./brief").brief(reply);
   history.push({ role: "assistant", content: reply });
   while (history.length > 10) history.shift();
   convos.set(key, history);

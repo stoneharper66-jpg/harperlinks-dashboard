@@ -536,6 +536,10 @@ const toolSchemas = [
           description: "overview=home, employees=the AI team, crm=customers & leads, integrations=connect apps",
         },
         why: { type: "string", description: "Short reason shown to the owner, e.g. 'Here's this week's calendar'" },
+        start_tutorial: {
+          type: "boolean",
+          description: "Start the full guided tutorial (the same one offered after setup): a walk round the dashboard that helps them connect accounts and their calendar, check their details and link their website. Use when they ask for the tutorial, a tour, to be shown around, or how to get set up. Pass page 'overview' with it.",
+        },
         point_at: {
           type: "array", maxItems: 6,
           description: "When the owner asks how or where to do something, walk them through it ON the page: each item highlights one thing to click or fill, in order. Your chat window closes while they follow along. Use the exact visible label (button text, field name or tab name), e.g. 'Save changes', 'Business name', 'Link & learn'.",
@@ -999,8 +1003,11 @@ function makeHandlers(base = dt.now(), employeeId) {
       // owner may be reading it on a page that didn't change.
       return {
         ok: true,
-        content: `Opened the ${page} page for them${(input.point_at || []).length ? " and started pointing at each step on screen — keep your reply short, they're following the highlights" : ""}.`,
+        content: input.start_tutorial === true
+        ? "Started the guided tutorial: Harper is walking them round each page and pointing at what to press. Keep your reply to one short line."
+        : `Opened the ${page} page for them${(input.point_at || []).length ? " and started pointing at each step on screen — keep your reply short, they're following the highlights" : ""}.`,
         action: { type: "navigate", page, why: String(input.why || "").slice(0, 80),
+          tutorial: input.start_tutorial === true,
           points: (Array.isArray(input.point_at) ? input.point_at : []).slice(0, 6)
             .map((p) => ({ label: String(p.label || "").slice(0, 60), say: String(p.say || "").slice(0, 160) }))
             .filter((p) => p.label) },
