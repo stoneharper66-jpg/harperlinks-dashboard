@@ -132,7 +132,7 @@ async function fetchGhl(days) {
     });
     out.stats = shapeStats(r);
   } catch (e) {
-    if (scopeMissing(e)) out.needsScope.push("socialplanner/statistics.readonly");
+    if (scopeMissing(e)) { out.needsScope.push("socialplanner/statistics.readonly"); console.warn(`[social-stats] statistics refused: ${e.status} ${String(e.message).slice(0, 160)}`); }
     else console.warn(`[social-stats] statistics: ${e.message}`);
   }
   try {
@@ -143,7 +143,7 @@ async function fetchGhl(days) {
     });
     out.posts = ((r && r.results && r.results.posts) || []).map((p) => shapePost(p, platformOf));
   } catch (e) {
-    if (scopeMissing(e)) out.needsScope.push("socialplanner/post.readonly");
+    if (scopeMissing(e)) { out.needsScope.push("socialplanner/post.readonly"); console.warn(`[social-stats] posts refused: ${e.status} ${String(e.message).slice(0, 160)}`); }
     else console.warn(`[social-stats] posts: ${e.message}`);
   }
   return out;
@@ -151,7 +151,7 @@ async function fetchGhl(days) {
 
 /** Everything the Results views need for the last `days` days. */
 async function get(days) {
-  days = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+  days = [7, 30, 90, 365].includes(Number(days)) ? Number(days) : 30;
   const local = localPosts();
   const base = { days, connected: false, needsScope: [], accounts: [], totals: null, change: {}, labels: [], series: {}, platforms: [], drafts: local.drafts };
 

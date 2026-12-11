@@ -9,6 +9,14 @@
   var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   var NAMES = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn", google: "Google Business", pinterest: "Pinterest", twitter: "X" };
   var DOT = { facebook: "#1877F2", instagram: "#E1306C", tiktok: "#111111", youtube: "#FF0000", linkedin: "#0A66C2", google: "#34A853", pinterest: "#E60023", twitter: "#111111" };
+  /* the platform's real logo (Connections uses the same marks); a dot only if unknown */
+  function logo(p) {
+    var svg = window.HL && HL.BRAND_ICONS && HL.BRAND_ICONS[p];
+    var s = el("span", "ss-logo");
+    if (svg) s.innerHTML = svg;
+    else { var d = el("i"); d.style.cssText = "width:8px;height:8px;border-radius:50%;margin:auto;background:" + (DOT[p] || "#8E8E93"); s.appendChild(d); }
+    return s;
+  }
   var name = function (p) { return NAMES[p] || (p ? p.charAt(0).toUpperCase() + p.slice(1) : "—"); };
 
   function fmt(n) {
@@ -46,8 +54,8 @@
   }
   function seg(days, onPick) {
     var s = el("div", "ss-seg");
-    [7, 30, 90].forEach(function (d) {
-      var b = el("button", d === days ? "on" : "", d + " days");
+    [7, 30, 90, 365].forEach(function (d) {
+      var b = el("button", d === days ? "on" : "", d === 365 ? "12 months" : d + " days");
       b.type = "button";
       b.addEventListener("click", function () { if (d !== days) onPick(d); });
       s.appendChild(b);
@@ -100,8 +108,8 @@
     root.classList.add("ss");
     function load() {
       root.innerHTML = "";
-      var head = sec("Social", "Last " + days + " days");
-      head.appendChild(seg(days, function (d) { days = d; load(); }));
+      var head = sec("Social", days === 365 ? "Last 12 months" : "Last " + days + " days");
+      if (!(opts && opts.noSwitch)) head.appendChild(seg(days, function (d) { days = d; load(); }));
       root.appendChild(head);
       var sk = el("div", "ss-totals");
       for (var i = 0; i < 5; i++) sk.appendChild(el("section", "h3-panel sk ss-total"));
@@ -154,8 +162,7 @@
     function platCard(p, d) {
       var c = el("section", "h3-panel ss-plat");
       var hd = el("div", "ss-ph");
-      var dot = el("i"); dot.style.background = DOT[p.platform] || "#8E8E93";
-      hd.appendChild(dot);
+      hd.appendChild(logo(p.platform));
       hd.appendChild(el("b", null, name(p.platform)));
       var acct = (d.accounts || []).filter(function (a) { return a.platform === p.platform; })[0];
       if (acct && acct.username && !/^\d+$/.test(acct.username)) hd.appendChild(el("span", null, "@" + String(acct.username).replace(/^@/, "")));
@@ -191,8 +198,7 @@
         c.appendChild(tx);
         r.appendChild(c);
         var pl = el("span", "ss-pl");
-        var dot = el("i"); dot.style.background = DOT[p.platform] || "#8E8E93";
-        pl.appendChild(dot); pl.appendChild(document.createTextNode(name(p.platform)));
+        pl.appendChild(logo(p.platform)); pl.appendChild(document.createTextNode(name(p.platform)));
         r.appendChild(pl);
         [p.views, p.likes, p.comments].forEach(function (v) { r.appendChild(el("span", "ss-n", fmt(v))); });
         var act = el("span", "ss-act");

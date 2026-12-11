@@ -3619,6 +3619,58 @@ app.post("/api/competitors", async (req, res) => {
   }
 });
 
+// A competitor's site icon, fetched here so the page's image policy stays tight.
+// Only a bare domain goes to a fixed icon service; cached for the day.
+const favCache = new Map();
+app.get("/api/favicon", async (req, res) => {
+  const d = String(req.query.domain || "").toLowerCase();
+  if (!/^[a-z0-9.-]{3,253}$/.test(d) || !d.includes(".")) return res.status(400).end();
+  const hit = favCache.get(d);
+  const send = (x) => { res.set("Cache-Control", "public, max-age=86400"); res.type(x.type); res.send(x.buf); };
+  if (hit && Date.now() - hit.at < 864e5) return hit.buf ? send(hit) : res.status(404).end();
+  try {
+    const r = await fetch(`https://icons.duckduckgo.com/ip3/${d}.ico`, { signal: AbortSignal.timeout(5000) });
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (!r.ok || !buf.length || buf.length > 200000) throw new Error("no icon");
+    const x = { at: Date.now(), buf, type: r.headers.get("content-type") || "image/x-icon" };
+    favCache.set(d, x);
+    send(x);
+  } catch {
+    favCache.set(d, { at: Date.now(), buf: null });
+    res.status(404).end();
+  }
+});
+
+app.delete("/api/competitors", (req, res) => {
+  const url = String((req.body && req.body.url) || req.query.url || "");
+  res.json({ ok: require("./src/insights").removeCompetitor(url) });
+});
+
+// ---- website orders: HarperLinks builds the customer's site (Dec 12) ----------
+// Prices come from src/site-offer.js; the browser never sends an amount.
+app.get("/api/site-offer", (_req, res) => {
+  const o = require("./src/site-offer");
+  res.json({ base: o.BASE, pages: o.PAGES, addons: o.ADDONS, includedPages: o.INCLUDED_PAGES, extraPageAUD: o.EXTRA_PAGE_AUD });
+});
+app.get("/api/site-request", (req, res) => res.json({ request: require("./src/site-requests").mine(req.user.accountId) }));
+app.post("/api/site-request", async (req, res) => {
+  const origin = process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get("host")}`;
+  const out = await require("./src/site-requests").create({ user: req.user, body: req.body, origin });
+  res.status(out.ok ? 200 : 400).json(out);
+});
+// Local dev only: stands in for Stripe so the whole flow can be tried without real money.
+if (process.env.HL_DEV_PAY === "1" && !process.env.RAILWAY_ENVIRONMENT) {
+  app.get("/api/dev/site-pay/:id", (req, res) => {
+    require("./src/site-requests").markPaid(req.params.id, {});
+    res.redirect("/#/website?paid=1");
+  });
+}
+app.get("/api/hq/site-requests", adminOnly, (_req, res) => res.json({ items: require("./src/site-requests").hqList() }));
+app.post("/api/hq/site-requests/:id", adminOnly, (req, res) => {
+  const out = require("./src/site-requests").hqUpdate(req.params.id, req.body);
+  res.status(out.ok ? 200 : 400).json(out);
+});
+
 // ---- website ---------------------------------------------------------------
 app.get("/api/website", (req, res) => {
   const w = website.get();
@@ -4034,6 +4086,9 @@ app.patch("/api/tasks/:id", (req, res) => {
   res.json(t);
 });
 
+// Who on the AI team is working on which page right now (sidebar faces).
+app.get("/api/working", (_req, res) => res.json(require("./src/work").now()));
+
 // Social results (followers, views, likes, comments, posts) from GoHighLevel.
 app.get("/api/social/stats", async (req, res) => {
   try { res.json(await require("./src/social-stats").get(req.query.days)); }
@@ -4041,7 +4096,7 @@ app.get("/api/social/stats", async (req, res) => {
 });
 
 app.get("/api/stats", (req, res) => {
-  const days = Math.max(7, Math.min(90, parseInt(req.query.days, 10) || 30));
+  const days = Math.max(7, Math.min(365, parseInt(req.query.days, 10) || 30));
   const now = new Date();
   const dayKey = (d) => d.toISOString().slice(0, 10);
   const series = [];

@@ -692,11 +692,11 @@
     return g;
   }
 
-  function strSeriesDrawer(s, key, title, go, pageName, extra) {
+  function strSeriesDrawer(s, key, title, go, pageName, extra, period) {
     var ser = s.series || [];
     var pts = ser.map(function (d) { return Number(d[key]) || 0; });
     var total = strSum(ser, key);
-    var body = strDrawer(title, "Last 30 days");
+    var body = strDrawer(title, period || "Last 30 days");
     var hero = HL.el("div", "h3-dhero");
     hero.appendChild(HL.el("b", null, String(total)));
     var tr = trendOf(ser, key);
@@ -714,7 +714,7 @@
     body.appendChild(strFacts((extra || []).concat(facts)));
     body.appendChild(HL.el("h3", "h3-dsub", "Day by day"));
     var days = ser.map(function (d, i) { return [d.day, pts[i]]; }).filter(function (d) { return d[1] > 0; }).reverse();
-    if (!days.length) body.appendChild(HL.el("p", "h3-empty", "Nothing in the last 30 days."));
+    if (!days.length) body.appendChild(HL.el("p", "h3-empty", "Nothing in " + (period ? period.toLowerCase().replace(/^last/, "the last") : "the last 30 days") + "."));
     days.forEach(function (d) {
       var r = HL.el("div", "h3-row h3-act");
       r.appendChild(HL.el("span", null, strLongDay(d[0])));
@@ -5815,21 +5815,24 @@
     title: "Analytics",
     render: function () {
       var days = 30;
-      var root = HL.el("div");
+      var root = HL.el("div", "ana3");
       function load() {
         return HL.api("/api/stats?days=" + days).then(function (stats) {
           root.innerHTML = "";
-          // social results first: followers, views, likes, posts, drafts
-          if (HL.socialStats) root.appendChild(HL.socialStats.full(HL.el("div"), { days: days }));
-          var bh = HL.el("div", "h3-sec ss-sec"); bh.appendChild(HL.el("h2", null, "Business")); root.appendChild(bh);
-          var bar = HL.el("div");
-          bar.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-bottom:14px";
-          [7, 30, 90].forEach(function (d) {
-            var b = HL.el("button", "btn " + (d === days ? "" : "ghost") + " sm", "Last " + d + " days");
-            b.addEventListener("click", function () { days = d; load(); });
-            bar.appendChild(b);
+          // Home's title, and one quiet 7/30/90 switch for the whole page
+          var head = HL.el("div", "ana-head");
+          head.appendChild(HL.el("h1", "h3-date", "Analytics"));
+          var sw = HL.el("div", "ss-seg");
+          [7, 30, 90, 365].forEach(function (d) {
+            var b = HL.el("button", d === days ? "on" : "", d === 365 ? "12 months" : d + " days");
+            b.type = "button";
+            b.addEventListener("click", function () { if (d !== days) { days = d; load(); } });
+            sw.appendChild(b);
           });
-          root.appendChild(bar);
+          head.appendChild(sw);
+          root.appendChild(head);
+          // social results: followers, views, likes, posts, drafts
+          if (HL.socialStats) root.appendChild(HL.socialStats.full(HL.el("div"), { days: days, noSwitch: true }));
 
           var t = stats.totals;
           var fmtWhen = function (d) {
@@ -5961,176 +5964,49 @@
             sec.grid.appendChild(card);
           }
 
-          root.appendChild(HL.el("h3", "cmd-h", "Business performance"));
-          var s1 = section();
-          anaCard(s1, "New " + HL.word("leads", "leads").toLowerCase(), t.leads,
-            t.conversion === null ? "no conversions yet" : t.conversion + "% become customers", "leads", {
-              listTitle: "Latest " + HL.word("leads", "enquiries").toLowerCase(),
-              rows: function () {
-                return HL.api("/api/leads").then(function (ls) {
-                  return ls.slice().sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); })
-                    .map(function (l) { return { t: l.name || l.email || "Someone", s: (HL.stageLabel(l.status || "new")) + " · " + fmtWhen(l.createdAt) }; });
-                });
-              },
-            });
-          anaCard(s1, HL.word("appointments", "Appointments"), t.appointments, t.upcoming + " coming up", "appointments", {
-            listTitle: "Coming up",
-            rows: function () {
-              return HL.api("/api/appointments").then(function (as) {
-                return as.filter(function (a) { return a.status !== "cancelled" && a.startsAt; })
-                  .sort(function (a, b) { return new Date(a.startsAt) - new Date(b.startsAt); })
-                  .filter(function (a) { return new Date(a.startsAt) > new Date(Date.now() - 864e5); })
-                  .map(function (a) {
-                    return { t: a.title || a.with || a.name || "Appointment",
-                             s: new Date(a.startsAt).toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) };
-                  });
-              });
-            },
-            empty: "Nothing booked ahead yet.",
-          });
-          anaCard(s1, "Posts published", t.postsPublished, "via the pipeline", "published", {
-            listTitle: "Recently published",
-            rows: function () {
-              return HL.api("/api/posts").then(function (ps) {
-                return ps.filter(function (p) { return p.status === "published"; })
-                  .sort(function (a, b) { return new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0); })
-                  .map(function (p) {
-                    return { t: String(p.text || p.caption || "Post").slice(0, 64),
-                             s: (p.platform || "") + (p.publishedAt ? " · " + fmtWhen(p.publishedAt) : "") };
-                  });
-              });
-            },
-            empty: "Nothing has gone out yet — it will land here when it does.",
-          });
-          anaCard(s1, "Automation runs",
-            stats.series.reduce(function (n, d) { return n + d.automations; }, 0), "in this period", "automations", {
-              listTitle: "Latest runs",
-              rows: function () {
-                return HL.api("/api/activity").then(function (a) {
-                  return a.filter(function (x) { return x.type === "automation"; })
-                    .map(function (x) { return { t: x.message, s: fmtWhen(x.at) }; });
-                });
-              },
-              empty: "No automations have fired yet — build one on the Automations page.",
-            });
-          root.appendChild(s1.wrap);
-
-          /* -- what the AI team actually did, counted not claimed -- */
-          Promise.all([HL.api("/api/activity"), HL.api("/api/budget"), HL.api("/api/tasks")]).then(function (xa) {
-            var acts = xa[0] || [], bud = xa[1] || {}, tasks = xa[2] || [];
-            var byAI = acts.filter(function (a) { return ["content", "ingested", "research", "auto", "published"].indexOf(a.type) >= 0; });
-            var hdr = HL.el("h3", "cmd-h", "Your AI team's work");
-            var s2 = section();
-            anaCard(s2, "Actions logged", acts.length, "everything is auditable", null, {
-              listTitle: "The log, newest first",
-              rows: function () {
-                return acts.map(function (a) { return { t: a.message, s: fmtWhen(a.at) }; });
-              },
-            });
-            anaCard(s2, "AI work items", byAI.length, "posts, scans, research, publishes", null, {
-              listTitle: "What the team produced",
-              rows: function () {
-                return byAI.map(function (a) { return { t: a.message, s: fmtWhen(a.at) }; });
-              },
-              empty: "Nothing produced yet — ask for a week of posts on the Home page.",
-            });
-            anaCard(s2, "Open tasks", tasks.filter(function (x) { return x.status !== "done"; }).length, "handed to you", null, {
-              listTitle: "Waiting on you",
-              rows: function () {
-                return tasks.filter(function (x) { return x.status !== "done"; })
-                  .map(function (x) { return { t: x.what || x.title || "Task", s: x.status }; });
-              },
-              empty: "Nothing is waiting on you. Enjoy it.",
-            });
-            if (HL.user && HL.user.role === "admin") {
-              anaCard(s2, "AI spend", "A$" + Number(bud.spent || 0).toFixed(2),
-                "of A$" + Number(bud.cap || 50).toFixed(0) + " this month (HQ only)", null, {
-                  listTitle: "This month",
-                  rows: function () {
-                    return [
-                      { t: "Spent so far", s: "A$" + Number(bud.spent || 0).toFixed(2) },
-                      { t: "Monthly cap", s: "A$" + Number(bud.cap || 50).toFixed(0) },
-                      { t: "Left before the team pauses", s: "A$" + Math.max(0, Number(bud.cap || 50) - Number(bud.spent || 0)).toFixed(2) },
-                    ];
-                  },
-                });
-            } else {
-              anaCard(s2, "Team on duty", "—", "who's working right now", null, {
-                listTitle: "On duty",
-                rows: function () {
-                  return HL.api("/api/employees").then(function (es) {
-                    return es.filter(function (e) { return e.enabled; })
-                      .map(function (e) { return { t: e.name + " — " + e.role, s: e.mode || "on" }; });
-                  });
-                },
-              });
-            }
-            root.insertBefore(s2.wrap, s1.wrap.nextSibling);
-            root.insertBefore(hdr, s2.wrap);
-          }).catch(function () {});
-
-          // A chart of nothing is a flat line at zero under 250px of empty
-          // card, which reads as broken rather than as new. Say what will
-          // fill it instead, and draw the chart once there is anything to
-          // draw.
-          function chartOrNothing(panel, keys, colors, labels, waitingFor) {
-            var total = (stats.series || []).reduce(function (n, d) {
-              return n + keys.reduce(function (m, k) { return m + (Number(d[k]) || 0); }, 0);
-            }, 0);
-            /* The period total, per series, next to the title. A month that
-               arrived in one burst is a flat line with one spike, and the
-               shape alone tells you nothing — "24 leads · 7 appointments"
-               does, whatever the line is doing. Counted from the same
-               series the chart draws, so the two can't disagree. */
-            if (total > 0) {
-              var sums = keys.map(function (k) {
-                return (stats.series || []).reduce(function (n, d) { return n + (Number(d[k]) || 0); }, 0);
-              });
-              /* Appended to the panel, NOT into .panel-head — the head is a
-                 flex row holding the title and its hint, and dropping a
-                 third item in made it wrap and left a stray dashed swatch
-                 sitting above the title. It belongs above the chart anyway:
-                 the totals are what the chart is of. */
-              var tally = HL.el("div", "ana-tally");
-              keys.forEach(function (k, i) {
-                var t = HL.el("span");
-                var dot = HL.el("i");
-                dot.style.background = colors[i];
-                dot.style.color = colors[i];
-                /* "dsh", not "dash" — bare .dash is the page wrapper
-                   (max-width, column flex, padding-bottom:72px), so a
-                   2px swatch wearing it rendered 78px tall and stretched
-                   the whole row. */
-                if (i) dot.className = "dsh";
-                t.appendChild(dot);
-                t.appendChild(HL.el("b", null, sums[i].toLocaleString("en-AU")));
-                t.appendChild(document.createTextNode(" " + labels[i].toLowerCase()));
-                tally.appendChild(t);
-              });
-              panel.appendChild(tally);
-            }
-            if (total > 0) {
-              panel.appendChild(HL.lineChart(stats.series, keys, colors));
-              panel.appendChild(HL.legend(labels, colors));
-              return panel;
-            }
-            var empty = HL.el("div", "ana-empty");
-            empty.appendChild((function(){var d=HL.el("div","ana-empty-ic");d.innerHTML='<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 19h16M6 16l4-5 3 3 5-7"/></svg>';return d;})());
-            empty.appendChild(HL.el("p", null, waitingFor));
-            panel.appendChild(empty);
-            return panel;
+          /* Business, built from Home's parts: the "Your overview" panel, one
+             row of key numbers over a plain line of enquiries per day. Click
+             it for the day-by-day drawer, same as Home. */
+          var word = String(HL.word("leads", "Enquiries"));
+          root.appendChild(strSection("Business", days === 365 ? "Last 12 months" : "Last " + days + " days"));
+          var main = HL.el("section", "h3-panel h3-main ana-main");
+          var nums = HL.el("div", "h3-nums");
+          function num(label, value, sub) {
+            var c = HL.el("div", "h3-num");
+            c.appendChild(HL.el("span", "l", label));
+            var v = HL.el("b", null, String(value));
+            c.appendChild(v);
+            var s = HL.el("span", "s", sub);
+            c.appendChild(s);
+            nums.appendChild(c);
+            return { v: v, s: s };
           }
-
-          var two = HL.el("div", "ana-two");
-          two.appendChild(chartOrNothing(
-            HL.panel("Growth", "Leads & appointments per day"),
-            ["leads", "appointments"], COLORS, ["Leads", "Appointments"],
-            "This fills in as enquiries arrive and get booked. Connect your website and socials and your team starts bringing them in."));
-          two.appendChild(chartOrNothing(
-            HL.panel("Content", "Posts published & scheduled per day"),
-            ["published", "scheduled"], [COLORS[1], COLORS[2]], ["Published", "Scheduled"],
-            "This fills in once Sage starts publishing. Ask her for a week of posts and they'll show up here."));
-          root.appendChild(two);
+          num("New " + word.toLowerCase(), strSum(stats.series, "leads"),
+            t.conversion === null || t.conversion === undefined ? "No customers from them yet" : t.conversion + "% become customers");
+          num(HL.word("appointments", "Appointments"), t.appointments, (t.upcoming || 0) + " coming up");
+          num("Automations run", strSum(stats.series, "automations"), "In this period");
+          var last = num("Open tasks", "—", "Waiting on you");
+          main.appendChild(nums);
+          main.appendChild(strChart(stats.series, "leads", 110));
+          main.appendChild(strAxis(stats.series));
+          main.addEventListener("click", function () {
+            strSeriesDrawer(stats, "leads", "New " + word.toLowerCase(), "#/crm", word, [
+              ["Appointments", t.appointments], ["Coming up", t.upcoming || 0], ["Automations run", strSum(stats.series, "automations")]],
+              days === 365 ? "Last 12 months" : "Last " + days + " days");
+          });
+          root.appendChild(main);
+          // the fourth number: AI spend for HQ, open tasks for everyone else
+          if (HL.user && HL.user.role === "admin") {
+            HL.api("/api/budget").then(function (bud) {
+              last.v.parentNode.querySelector(".l").textContent = "AI spend";
+              last.v.textContent = "A$" + Number(bud.spent || 0).toFixed(2);
+              last.s.textContent = "of A$" + Number(bud.cap || 50).toFixed(0) + " this month";
+            }).catch(function () {});
+          } else {
+            HL.api("/api/tasks").then(function (ts) {
+              last.v.textContent = String((ts || []).filter(function (x) { return x.status !== "done"; }).length);
+            }).catch(function () {});
+          }
 
           /* -- what's working: the learning loop, honest about its data -- */
           var ip = HL.panel("What's working", "The team reads this and shapes new content toward it");
@@ -6157,42 +6033,101 @@
               ip.appendChild(r);
             });
 
-            /* -- competitors: researched from their real websites -- */
-            var cp = HL.panel("Competition", "The team reads their actual websites — nothing invented");
-            cp.style.marginTop = "16px";
-            var addRow = HL.el("form", "comp-add");
-            var findB = HL.el("button", "btn sm", "Find them for me");
+            /* -- competitors: researched from their real websites (Dec 12).
+               Home's parts: a hairline heading, one plain card each, with a
+               link to their site, strengths, risks to you, your edge and what
+               to do. Anything not compared yet says so and can be refreshed. -- */
+            var cp = HL.el("div", "comp3");
+            var chd = strSection("Competition", "From their real websites");
+            var addRow = HL.el("form", "comp3-add");
+            var cu = HL.input("Add one: competitor-website.com.au");
+            var cb = HL.el("button", "ss-btn", "Study");
+            cb.type = "submit";
+            var findB = HL.el("button", "ss-btn", "Find them for me");
             findB.type = "button";
             findB.addEventListener("click", function () {
-              findB.disabled = true; findB.textContent = "Hunting — checking real sites…";
+              findB.disabled = true; findB.textContent = "Checking real sites…";
               HL.post("/api/competitors/find", {}).then(function () {
-                HL.toast("Darcy's hunting — each candidate's real website gets checked. Back in a minute or two.");
+                HL.toast("Darcy's on it. Each one's real website gets read first. Back in a minute or two.");
                 setTimeout(function () { HL.navigate(); }, 75000);
               }).catch(function (e2) { HL.toast(e2.message, true); findB.disabled = false; findB.textContent = "Find them for me"; });
             });
-            addRow.appendChild(findB);
-            var cu = HL.input("or paste one: competitor-website.com.au");
-            var cb = HL.el("button", "btn ghost sm", "Study them");
-            cb.type = "submit";
-            addRow.appendChild(cu); addRow.appendChild(cb);
+            addRow.appendChild(cu); addRow.appendChild(cb); addRow.appendChild(findB);
             addRow.addEventListener("submit", function (ev) {
               ev.preventDefault();
               if (!cu.value.trim()) return;
-              cb.disabled = true; cb.textContent = "Reading their site…";
+              cb.disabled = true; cb.textContent = "Reading…";
               HL.post("/api/competitors", { url: cu.value.trim() })
                 .then(function () { HL.toast("Studied them"); HL.navigate(); })
-                .catch(function (e2) { HL.toast(e2.message, true); cb.disabled = false; cb.textContent = "Study them"; });
+                .catch(function (e2) { HL.toast(e2.message, true); cb.disabled = false; cb.textContent = "Study"; });
             });
-            cp.appendChild(addRow);
+            chd.appendChild(addRow);
+            cp.appendChild(chd);
             if (!comps.length) {
-              cp.appendChild(HL.el("p", "sec-intro", "No competitors studied yet. Paste one's website above, or just ask Darcy \"who's our competition?\""));
+              var none = HL.el("section", "h3-panel comp3-card");
+              none.appendChild(HL.el("p", "ss-empty", "No competitors yet. Add one's website above, or tap Find them for me."));
+              cp.appendChild(none);
             }
             comps.forEach(function (c) {
-              var card = HL.el("div", "comp-card");
-              card.innerHTML = "<div class='comp-head'><b>" + HL.esc(c.name) + "</b><span>" + HL.esc(c.url) + " · " + c.pagesRead + " pages read</span></div>" +
-                "<div class='comp-offer'>" + HL.esc(c.offer || "") + "</div>" +
-                ((c.gaps || []).length ? "<div class='comp-gaps'>" + c.gaps.map(function (g) { return "<span>" + HL.esc(g) + "</span>"; }).join("") + "</div>" : "") +
-                (c.takeaway ? "<div class='comp-take'>" + HL.esc(c.takeaway) + "</div>" : "");
+              var host = ""; try { host = new URL(c.url).hostname.replace(/^www\./, ""); } catch (e) { host = c.url; }
+              var analysed = c.analysed !== false && ((c.strengths || []).length || (c.gaps || []).length || (c.risks || []).length) && !/needs the live engine/.test(c.takeaway || "");
+              var card = HL.el("section", "h3-panel comp3-card");
+              var top = HL.el("div", "comp3-top");
+              var ic = HL.el("img", "comp3-ic"); ic.alt = ""; ic.loading = "lazy";
+              ic.src = "/api/favicon?domain=" + encodeURIComponent(host);
+              ic.onerror = function () { ic.remove(); };
+              top.appendChild(ic);
+              var nm = HL.el("div", "comp3-nm");
+              nm.appendChild(HL.el("b", null, c.name || host));
+              var link = HL.el("a", "comp3-link", host + " ↗"); link.href = c.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+              nm.appendChild(link);
+              top.appendChild(nm);
+              var meta = HL.el("div", "comp3-meta");
+              meta.appendChild(HL.el("span", null, (c.pagesRead || 0) + " pages read" + (c.at ? " · " + fmtWhen(c.at) : "")));
+              var rf = HL.el("button", "ss-btn", "Refresh"); rf.type = "button";
+              rf.addEventListener("click", function () {
+                rf.disabled = true; rf.textContent = "Reading…";
+                HL.post("/api/competitors", { url: c.url }).then(function () { HL.navigate(); })
+                  .catch(function (e2) { HL.toast(e2.message, true); rf.disabled = false; rf.textContent = "Refresh"; });
+              });
+              var rm = HL.el("button", "ss-btn comp3-rm", "Remove"); rm.type = "button";
+              rm.addEventListener("click", function () {
+                HL.api("/api/competitors?url=" + encodeURIComponent(c.url), { method: "DELETE" }).then(function () { card.remove(); });
+              });
+              meta.appendChild(rf); meta.appendChild(rm);
+              top.appendChild(meta);
+              card.appendChild(top);
+              if (c.offer) card.appendChild(HL.el("p", "comp3-offer", c.offer));
+              var facts = [];
+              if (c.audience) facts.push(["Sells to", c.audience]);
+              if (c.pricing) facts.push(["Pricing", c.pricing]);
+              if (facts.length) {
+                var fr = HL.el("div", "comp3-facts");
+                facts.forEach(function (f) { var x = HL.el("span"); x.appendChild(HL.el("i", null, f[0])); x.appendChild(document.createTextNode(f[1])); fr.appendChild(x); });
+                card.appendChild(fr);
+              }
+              if (!analysed) {
+                card.appendChild(HL.el("p", "comp3-wait", "Not compared yet. Tap Refresh and Darcy reads their site again and compares it with yours."));
+              } else {
+                var cols = HL.el("div", "comp3-cols");
+                [["Their strengths", c.strengths, "s"], ["Risks to you", c.risks, "r"], ["Your edge", c.gaps, "e"]].forEach(function (col) {
+                  var box = HL.el("div", "comp3-col " + col[2]);
+                  box.appendChild(HL.el("h4", null, col[0]));
+                  var items = col[1] || [];
+                  if (!items.length) box.appendChild(HL.el("p", "comp3-none", col[2] === "r" ? "Refresh to check" : "None found"));
+                  var ul = HL.el("ul");
+                  items.forEach(function (t) { ul.appendChild(HL.el("li", null, t)); });
+                  box.appendChild(ul);
+                  cols.appendChild(box);
+                });
+                card.appendChild(cols);
+                if (c.takeaway) {
+                  var tk = HL.el("div", "comp3-do");
+                  tk.appendChild(HL.el("i", null, "What to do"));
+                  tk.appendChild(HL.el("p", null, c.takeaway));
+                  card.appendChild(tk);
+                }
+              }
               cp.appendChild(card);
             });
             root.appendChild(cp);
@@ -7356,6 +7291,7 @@
 
   /* The throwable character on the customer's website: AI-picked, owner-editable,
      previewed live in a mini page running the real widget. */
+  HL.lookCard = function (acct) { return lookCard(acct); };
   function lookCard(acct) {
     var card = HL.el("div", "ibx-look");
     var prev = HL.el("div", "ibx-lp");
@@ -7477,7 +7413,7 @@
       push();
       var v = val(), dirty = !saved || ["character","name","color","greeting","svg"].some(function (k) { return (v[k] || "") !== (saved[k] || ""); });
       if (dirty) HL.unsaved.set("look", { el: card, save: function () {
-        HL.post("/api/chat-look", val(), "PUT").then(function (l) { saved = l; HL.unsaved.clear("look"); HL.toast("Saved — it's live on your website"); });
+        return HL.post("/api/chat-look", val(), "PUT").then(function (l) { saved = l; HL.unsaved.clear("look"); HL.toast("Saved — it's live on your website"); });
       }, cancel: function () { fill(saved); HL.unsaved.clear("look"); } });
       else HL.unsaved.clear("look");
     }
@@ -7503,7 +7439,8 @@
 
         var head = HL.el("div", "ibx-head");
         var ht = HL.el("div");
-        ht.appendChild(HL.el("h2", null, "Riley answers your website chat"));
+        var h2 = ht.appendChild(HL.el("h2", null, "Riley answers your website chat"));
+        HL.api("/api/chat-look").then(function (l) { if (l && l.name) h2.textContent = l.name + " answers your website chat"; }).catch(function () {});
         var need = items.filter(function (c) { return c.needsYou; }).length;
         var headP = ht.appendChild(HL.el("p", null, items.length
           ? items.length + " conversation" + (items.length === 1 ? "" : "s") + (need ? " · " + need + " need" + (need === 1 ? "s" : "") + " you" : " · all handled")
@@ -7522,7 +7459,10 @@
         hb.appendChild(view); hb.appendChild(copy);
         head.appendChild(hb);
         root.appendChild(head);
-        root.appendChild(lookCard(acct));
+        // The chat bot picker moved to the Website order (Dec 12); point there.
+        var mv = HL.el("p", "ibx-moved");
+        mv.innerHTML = 'Your chat bot’s look, name and greeting are chosen when you order your website. <a href="#/website">Open Website</a>';
+        root.appendChild(mv);
 
         if (!items.length) {
           var es = HL.el("div", "ibx-empty");

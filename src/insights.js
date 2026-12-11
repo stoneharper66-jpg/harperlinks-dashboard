@@ -111,14 +111,17 @@ async function researchCompetitor(url) {
     const client = new Anthropic();
     const resp = await client.messages.create({
       model: MODEL,
-      max_tokens: 900,
+      max_tokens: 1400,
       ...require("./models").effortParam(MODEL, "low"),
       system:
         "You compare a competitor's website against your client's business. Reply with ONLY JSON: " +
         '{ "name": string, "offer": string (what they sell, 1 sentence), "strengths": [max 4 short strings], ' +
         '"gaps": [max 3 short strings — things the CLIENT offers or could say that the competitor doesn\'t], ' +
+        '"risks": [max 3 short strings — where this competitor could take customers from the CLIENT], ' +
+        '"pricing": string or null (only if their site states prices; quote it plainly, else null), ' +
+        '"audience": string (who they sell to, a few words), ' +
         '"takeaway": string (one plain-English sentence on how the client should respond) }. ' +
-        "Base everything strictly on the two texts given. Never invent prices, reviews or claims.",
+        "Write strengths, risks, gaps and takeaway speaking to the business owner as \"you\" and \"your\" (never \"the client\"). Base everything strictly on the two texts given. Never invent prices, reviews or claims.",
       messages: [{
         role: "user",
         content: `MY CLIENT:\n${JSON.stringify({ name: profile.name, services: profile.services, audience: profile.audience, location: profile.location })}\n\nCOMPETITOR SITE (${clean}):\n${site.text.slice(0, 12000)}`,
@@ -134,10 +137,10 @@ async function researchCompetitor(url) {
     analysis = {
       name: site.pages[0].title.split(/[|–—-]/)[0].trim() || new URL(clean).hostname,
       offer: site.pages[0].metaDescription || site.pages[0].text.slice(0, 140),
-      strengths: [], gaps: [],
-      takeaway: "Read their site above — full AI comparison needs the live engine.",
+      strengths: [], gaps: [], risks: [], pricing: null, audience: null,
+      takeaway: null, analysed: false,
     };
-  }
+  } else analysis.analysed = true;
 
   const record = Object.assign({ url: clean, pagesRead: site.pages.length, at: new Date().toISOString() }, analysis);
   const all = store.getCol("competitors").filter((c) => c.url !== clean);
@@ -149,6 +152,12 @@ async function researchCompetitor(url) {
 
 function listCompetitors() {
   return store.getCol("competitors");
+}
+
+function removeCompetitor(url) {
+  const all = store.getCol("competitors");
+  store.saveCol("competitors", all.filter((c) => c.url !== url));
+  return all.length !== store.getCol("competitors").length;
 }
 
 /**
@@ -193,4 +202,4 @@ async function findCompetitors(max = 3) {
   return { suggested: candidates.length, verified: found };
 }
 
-module.exports = { computeInsights, insightsBlock, researchCompetitor, listCompetitors, findCompetitors, score };
+module.exports = { computeInsights, insightsBlock, researchCompetitor: (url) => require("./work").during("manager", "Studying a competitor", () => researchCompetitor(url)), listCompetitors, removeCompetitor, findCompetitors: (max) => require("./work").during("manager", "Finding competitors", () => findCompetitors(max)), score };

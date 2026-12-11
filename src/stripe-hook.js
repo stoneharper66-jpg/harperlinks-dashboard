@@ -345,6 +345,11 @@ async function handle(rawBody, signature, secret) {
 
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
+    // A website order (src/site-requests.js) is tagged site_request.
+    if (session.metadata && session.metadata.site_request) {
+      const out = require("./site-requests").fromStripe(session);
+      return { status: 200, body: { received: true, result: out } };
+    }
     // A one-off purchase (top-up / Launch Pack) is tagged in its metadata;
     // anything else is a new subscription signup.
     if (session.metadata && session.metadata.credit_kind) {
@@ -363,6 +368,9 @@ async function handle(rawBody, signature, secret) {
   // that says the money arrived. Idempotent: the ledger keys on session id.
   if (event.type === "checkout.session.async_payment_succeeded") {
     const session = event.data.object;
+    if (session.metadata && session.metadata.site_request) {
+      return { status: 200, body: { received: true, result: require("./site-requests").fromStripe(session) } };
+    }
     if (session.metadata && session.metadata.credit_kind) {
       const out = await handleOneOffPurchase(session);
       return { status: 200, body: { received: true, result: out } };

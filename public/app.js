@@ -1117,6 +1117,7 @@
     { id: "billing", label: "Billing", icon: IC.billing },
     { sep: "HarperLinks HQ", admin: true },
     { id: "accounts", label: "Customer Accounts", icon: IC.team, admin: true },
+    { id: "siteorders", label: "Website orders", icon: IC.website, admin: true },
   ];
 
   // Reachable, just not in the sidebar. My Team is linked from Settings; the
@@ -1627,6 +1628,8 @@
   HL.unsaved = {
     set: function (key, entry) { reg[key] = entry; paint(); },
     clear: function (key) { delete reg[key]; paint(); },
+    // Save one pending change now (resolves when done; no-op if nothing pending).
+    save: function (key) { return Promise.resolve(reg[key] ? reg[key].save() : null); },
   };
   window.addEventListener("hashchange", function () { setTimeout(paint, 50); });
 })();

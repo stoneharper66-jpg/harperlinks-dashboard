@@ -553,10 +553,13 @@ async function respond(session, userMessage, employeeId, onStep, modelId, effort
   const bots = require("./bots");
   const bot = bots.resolve(employeeId);
   if (bot) return bots.run(bot, () => respond(session, userMessage, bot.base, onStep, modelId, effortId, attachments));
-  if (HAS_KEY) return respondLive(session, userMessage, employeeId, onStep, modelId, effortId, attachments);
-  // The demo brain runs the same tools without an API call, so there is no
-  // model to pick and nothing to bill — modelId is simply not used here.
-  return respondDemo(session, userMessage, onStep, employeeId, attachments);
+  // the sidebar shows this teammate working on their page while the turn runs
+  return require("./work").during(employeeId, "Working", () => {
+    if (HAS_KEY) return respondLive(session, userMessage, employeeId, onStep, modelId, effortId, attachments);
+    // The demo brain runs the same tools without an API call, so there is no
+    // model to pick and nothing to bill — modelId is simply not used here.
+    return respondDemo(session, userMessage, onStep, employeeId, attachments);
+  });
 }
 
 module.exports = { respond, mode, MODEL, toolsFor, SHARED };
