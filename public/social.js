@@ -548,7 +548,9 @@
       // because something told him to look busy.
       if (HL.buddy) HL.buddy.think(opts.employee ? "Thinking…" : null);
 
+      var gotEvent = false;
       HL.stream("/api/chat/stream", payload, function (ev) {
+        gotEvent = true;
         if (ev.phase === "routed") {
           // The server picked an employee for an unaddressed turn. Say so —
           // automatic routing that happens silently is just unpredictability.
@@ -576,6 +578,9 @@
         .catch(function () {
           // an abort is the user's own doing — _abort already settled it
           if (settled || stopped) return;
+          // once the server has started the turn, re-sending would run any
+          // tools (publishing, sending, charging) a second time
+          if (gotEvent) { fail("the connection dropped mid-answer. Check what was done before asking again."); return; }
           // older browser, or the stream never opened: fall back to the plain
           // endpoint, which still works — just without live progress
           live.remove();
@@ -1552,7 +1557,7 @@
         }
         var suppress = false;
         window.addEventListener("hashchange", function onHash() {
-          if (!document.body.contains(root)) { window.removeEventListener("hashchange", onHash); return; }
+          if (!root.isConnected) return;   // parked by the router; it may come back, so keep listening
           if (suppress) { suppress = false; return; }
           var t = tabFromHash();
           if (t !== current) paint(t);

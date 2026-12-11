@@ -2,15 +2,15 @@
 /* mirrored from dark.css */
 html:not(.dark){color-scheme:light;--bg:#FFFFFF!important;--panel:#F2F2F4!important;--card:#F2F2F4!important;--text:#1D1D1F!important;--muted:#6E6E73!important;--dim:#6E6E73!important;--border:#D2D2D7!important;--border-soft:#EBEBEE!important;--white-line:#D2D2D7!important;--line:#D2D2D7!important;--field-bg:#F2F2F4!important;--glass:#FFFFFF!important;--glass-top:#FFFFFF!important;--modal-bg:#F2F2F4!important;--off-bg:#EBEBEE!important;--off-ink:#6E6E73!important;--ink-soft:#EBEBEE!important;--accent:#1D1D1F!important;--accent2:#CFCFCF;--on-accent:#FFFFFF!important;--accent-ink:#1D1D1F!important;--accent-border:rgba(0,0,0,0.198)!important;--accent-tint:rgba(0,0,0,0.054)!important;--ok:#1D1D1F!important;--ok-ink:#1D1D1F!important;--warn:#CFCFCF;--warn-ink:#1D1D1F!important;--bad:#FF6B6B;--bad-ink:#FF8A8A;--spark:#1D1D1F!important;--spark-ink:#1D1D1F!important;--surface:#F2F2F4!important;--surface-line:#EBEBEE!important;--surface-line-strong:#EBEBEE!important;--pc:#1D1D1F!important;--pw:#F2F2F4!important}
 html:not(.dark) body,html:not(.dark) .os-main{background:#FFFFFF!important;color:#1D1D1F!important}
-html:not(.dark) .sidebar{border-right:1px solid var(--#D2D2D7-line)!important}
+html:not(.dark) .sidebar{border-right:1px solid var(--white-line)!important}
 html:not(.dark) .lrow{border-bottom:1px solid #D2D2D7!important}
-html:not(.dark) .stat{border:1px solid var(--#D2D2D7-line)!important}
+html:not(.dark) .stat{border:1px solid var(--white-line)!important}
 html:not(.dark) .switch .thb{background:#F2F2F4!important}
 html:not(.dark) .bigcal-day.wknd{background:#F2F2F4!important}
 html:not(.dark) .bigcal-ev.plat-tiktok .ev-dot{background:#1D1D1F!important;color:#FFFFFF!important}
 html:not(.dark) .bigcal-ev.plat-linkedin .ev-dot{background:#1D1D1F!important;color:#FFFFFF!important}
 html:not(.dark) .toast{background:#1D1D1F!important;color:#FFFFFF!important}
-html:not(.dark) .spend-bar{border:1px solid var(--#D2D2D7-line)!important}
+html:not(.dark) .spend-bar{border:1px solid var(--white-line)!important}
 html:not(.dark) .wscan-score.ok{color:#1D1D1F!important}
 html:not(.dark) .wscan-score.bad{color:#6E6E73!important}
 html:not(.dark) .wsc-ok{color:#1D1D1F!important}

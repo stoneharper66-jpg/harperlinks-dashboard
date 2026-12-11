@@ -1463,7 +1463,8 @@
         var back = HL.el("button", "imp-back", "← Return to HQ");
         back.addEventListener("click", function () {
           back.disabled = true;
-          HL.post("/api/auth/return").then(function () { location.href = "/"; });
+          HL.post("/api/auth/return").then(function () { location.href = "/"; })
+            .catch(function (e) { back.disabled = false; HL.toast((e && e.message) || "Couldn't return to HQ. Try again.", true); });
         });
         bar.appendChild(back);
         document.body.prepend(bar);

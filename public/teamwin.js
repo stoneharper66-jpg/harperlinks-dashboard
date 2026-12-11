@@ -115,6 +115,7 @@
       }).forEach(function (e) {
         var b = HL.el("button", "tw-row" + (picked && picked.id === e.id ? " on" : "") + (e.enabled ? "" : " off"));
         b.type = "button";
+        b.dataset.who = e.id;
         b.appendChild(face(e.id));
         var t = HL.el("span", "tw-rt");
         var top = HL.el("span", "tw-rtop");
@@ -323,7 +324,7 @@
         thread.scrollTop = thread.scrollHeight;
       }).catch(function () {
         wait.remove();
-        bubble("bot", "I hit a snag there. Try that again?");
+        if (picked === e) bubble("bot", "I hit a snag there. Try that again?");
       });
     }
 
@@ -343,6 +344,10 @@
       HL.api("/api/nudges").catch(function () { return null; }),
     ]).then(function (r) {
       unread = {};
+      ((r[3] && r[3].fresh) || []).slice(0, 2).forEach(function (n) {
+        var nm = { support: "Riley", receptionist: "Harper", sales: "Flynn", social: "Sage", web: "Indi", manager: "Darcy" }[n.employee];
+        if (HL.toast && n.text) HL.toast((nm || "A teammate") + " messaged you: " + n.text.slice(0, 90) + (n.text.length > 90 ? "…" : ""));
+      });
       ((r[3] && r[3].unread) || []).forEach(function (n) { unread[n.employee] = (unread[n.employee] || 0) + 1; });
       stats = r[0];
       activity = r[1] || [];

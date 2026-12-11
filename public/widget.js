@@ -71,7 +71,7 @@
     ".hlr-who{font-size:11px;color:#9A968B;margin:4px 2px -4px}" +
     ".hlr-typing{align-self:flex-start;color:#9A968B;font-size:13px;padding:4px 6px}" +
     ".hlr-f{display:flex;gap:8px;padding:12px;border-top:1px solid #F0EEEA;background:#fff}" +
-    ".hlr-f input{flex:1;border:1px solid #E6E3DC;border-radius:999px;padding:10px 15px;font-size:14px;outline:none;min-width:0}" +
+    ".hlr-f input{flex:1;border:1px solid #E6E3DC;border-radius:999px;padding:10px 15px;font-size:16px;outline:none;min-width:0}" +
     ".hlr-f input:focus{border-color:" + c + "}" +
     ".hlr-f button{border:0;background:" + c + ";color:#fff;border-radius:999px;padding:0 16px;font-weight:600;font-size:14px;cursor:pointer}" +
     ".hlr-n{font-size:10.5px;color:#AAA59A;text-align:center;padding:0 12px 9px;background:#fff}";
@@ -103,6 +103,8 @@
     form.addEventListener("submit", send);
     // the dashboard's live preview re-skins without reloading
     window.addEventListener("message", function (ev) {
+      // only the dashboard's own preview frame may re-skin, never a third-party frame on the customer's site
+      if (!preview || ev.origin !== base || ev.source !== window.parent) return;
       if (ev.data && ev.data.hlrLook) { look = Object.assign(look, ev.data.hlrLook); applyLook(); }
     });
   }
@@ -254,6 +256,8 @@
       savePos();
     }
     ch.addEventListener("pointerup", end);
+    // keyboard (Enter/Space) fires a click with detail 0; mouse/touch open via pointerup above
+    ch.addEventListener("click", function (ev) { if (ev.detail === 0) { panel.classList.contains("open") ? close() : open(); } });
     ch.addEventListener("pointercancel", end);
     // an occasional hop and a hello, only while nobody's chatting
     (function idle() {
@@ -329,9 +333,11 @@
       document.head.appendChild(cs);
       return;
     }
-    fetch(base + "/api/public/chat/" + acct + "/look").then(function (r) { return r.json(); })
+    var gone = false;
+    fetch(base + "/api/public/chat/" + acct + "/look").then(function (r) { if (r.status === 404) gone = true; return r.json(); })
       .then(function (l) { if (l && l.character) look = l; }).catch(function () {})
       .then(function () {
+        if (gone && !preview) return;   // cancelled or switched-off account: show nothing
         build();
         if (st.c && !preview) fetch(base + "/api/public/chat/" + acct + "?v=" + st.v + "&c=" + st.c)
           .then(function (r) { return r.json(); }).then(function (d) { if (d && d.messages) msgs = d.messages; }).catch(function () {});

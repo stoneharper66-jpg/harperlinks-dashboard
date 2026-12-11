@@ -1862,6 +1862,11 @@
       return Promise.all([
         HL.api("/api/employees"),
         HL.api("/api/team-health").catch(function () { return null; }),
+        Promise.all([
+          HL.api("/api/stats").catch(function () { return null; }),
+          HL.api("/api/website").catch(function () { return null; }),
+          HL.api("/api/activity").catch(function () { return []; }),
+        ]).then(function (r) { return { stats: r[0], website: r[1], activity: r[2] }; }),
       ]).then(function (res) {
         var emps = res[0] || [];
         var hd = res[1];
@@ -1873,7 +1878,7 @@
         var left = HL.el("div");
         left.appendChild(HL.el("h2", null, "Your AI team"));
         left.appendChild(HL.el("p", null,
-          "Click anyone to switch them on, set how much they decide alone, and see when they work."));
+          "Chat with anyone up top. Everything they do is controlled on their card below."));
         head.appendChild(left);
 
         // The headline is whatever is most worth knowing: if something needs
@@ -1903,73 +1908,270 @@
         if (HL.teamWindow) {
           root.appendChild(HL.teamWindow(emps));
           var sh = HL.el("div", "tw-sub");
-          sh.appendChild(HL.el("h3", null, "How each one works"));
-          sh.appendChild(HL.el("p", null, "Switch them on, set how much they decide alone, and when they work."));
+          sh.appendChild(HL.el("h3", null, "Everyone at a glance"));
+          sh.appendChild(HL.el("p", null, "Switch anyone on or off, choose how much they decide alone, set their hours and skills — all right here."));
           root.appendChild(sh);
         }
 
-        var tree = HL.el("section", "hx-tree");
-        TEAM_TREE.forEach(function (ids, i) {
-          if (i) tree.appendChild(teamBranch(TEAM_TREE[i - 1].length, ids.length));
-          var row = HL.el("div", "hx-row");
-          row.style.setProperty("--n", ids.length);
-          ids.forEach(function (id) {
-            var e = emps.filter(function (x) { return x.id === id; })[0];
-            if (e) row.appendChild(buildTeamCard(e));
+        // A plain grid of teammates. Every control lives on the card: on/off,
+        // how much they decide alone, hours, skills, and what they've done
+        // or are waiting on. No sheet to open, nothing hidden.
+        var extra = res[2] || {};
+        var TYPE_OWNER = {
+          media: "social", video: "social", published: "social", scheduled: "social", content: "social",
+          created: "social", updated: "social", failed: "social", deleted: "social", paused: "social",
+          lead: "sales", task: "sales", sms: "sales",
+          appointment: "receptionist", calendar: "receptionist", call: "receptionist",
+          website: "web", wordpress: "web",
+          research: "manager", budget: "manager",
+          message: "support", whatsapp: "support", knowledge: "support",
+        };
+        var grid = HL.el("section", "tm-grid");
+        var ORDER = ["social", "support", "receptionist", "sales", "web", "manager"];
+        emps.slice().sort(function (a, b) { return ORDER.indexOf(a.id) - ORDER.indexOf(b.id); })
+          .forEach(function (e) { grid.appendChild(buildTeamCard(e)); });
+        root.appendChild(grid);
+
+        function repaintHead() {
+          var onNow = emps.filter(function (x) { return x.enabled && x.onDuty !== false; }).length;
+          var b = st.querySelector("b"); if (b) b.textContent = onNow + "/" + emps.length;
+          [].forEach.call(dots.children, function (d) {
+            var x = emps.filter(function (y) { return y.id === d.dataset.who; })[0];
+            if (x) d.classList.toggle("on", !!(x.enabled && x.onDuty !== false));
           });
-          tree.appendChild(row);
-        });
-        root.appendChild(tree);
+        }
 
         function buildTeamCard(e) {
-          var card = HL.el("button", "hx-card mc-card");
+          var card = HL.el("article", "tm-card");
           card.dataset.who = e.id;
-          card.type = "button";
           card.dataset.state = teamState(e);
-          card.setAttribute("aria-haspopup", "dialog");
+          var locked = !e.ready;
 
-          var top = HL.el("div", "hx-who");
-          var face = HL.el("span", "hx-face");
+          function rebuild() {
+            var fresh = buildTeamCard(e);
+            card.replaceWith(fresh);
+            repaintHead();
+          }
+          function save(patch, okMsg, undo) {
+            return HL.post("/api/employees/" + e.id, patch, "PATCH")
+              .then(function (row) {
+                if (row && typeof row === "object") Object.keys(row).forEach(function (k) { e[k] = row[k]; });
+                HL.toast(okMsg); rebuild();
+              })
+              .catch(function (err) { if (undo) undo(); HL.toast(err.message, true); rebuild(); });
+          }
+
+          // who + switch
+          var top = HL.el("div", "tm-top");
+          var face = HL.el("span", "tm-face");
           face.innerHTML = HL.botFace(e.id);
           top.appendChild(face);
-          var who = HL.el("div", "hx-who-t");
+          var who = HL.el("div", "tm-who");
           who.appendChild(HL.el("b", null, e.name));
           who.appendChild(HL.el("span", null, e.role));
           top.appendChild(who);
-          var pill = HL.el("span", "hx-state", stateWord(e));
-          top.appendChild(pill);
+          var sw = HL.switchEl(e.enabled, function (isOn) {
+            var was = e.enabled; e.enabled = isOn;
+            save({ enabled: isOn }, e.name + (isOn ? " is on" : " is paused"), function () { e.enabled = was; });
+          });
+          sw.classList.add("tm-switch");
+          sw.title = e.enabled ? "Pause " + e.name : "Switch " + e.name + " on";
+          if (locked) { var si = sw.querySelector("input"); if (si) si.disabled = true; }
+          top.appendChild(sw);
           card.appendChild(top);
 
-          card.appendChild(HL.el("p", "mc-card-d", e.description));
+          var status = HL.el("div", "tm-status");
+          status.appendChild(HL.el("i", "tm-dot"));
+          status.appendChild(HL.el("span", null, locked ? "Needs setting up"
+            : !e.enabled ? "Paused"
+            : e.onDuty === false ? "Off shift" + (e.nextOnDutyLabel ? " · back " + e.nextOnDutyLabel : "")
+            : "Working now"));
+          card.appendChild(status);
 
-          // Two facts, the same two on every card, so the row stays a board.
-          var facts = HL.el("ul", "mc-facts");
+          card.appendChild(HL.el("p", "tm-desc", e.description));
+
+          if (locked) {
+            var need = HL.el("div", "tm-need");
+            need.appendChild(HL.el("span", null, "Needs " + ((e.needs || [])[0] || "a quick setup") + "."));
+            var setup = HL.el("button", "btn", "Set up " + e.name);
+            setup.type = "button";
+            setup.addEventListener("click", function () { location.hash = "#/integrations"; });
+            need.appendChild(setup);
+            card.appendChild(need);
+          }
+
+          // how much they decide alone
+          var SHORT = { assisted: "Ask me first", supervised: "Routine alone", autonomous: "Fully alone" };
+          var fr = HL.el("div", "tm-sec");
+          fr.appendChild(HL.el("div", "tm-k", "Decides alone"));
+          var seg = HL.el("div", "tm-seg");
+          seg.setAttribute("role", "radiogroup");
+          seg.setAttribute("aria-label", "How much " + e.name + " decides alone");
+          LEVELS.forEach(function (lv) {
+            var b = HL.el("button", "tm-opt" + (e.mode === lv.id ? " on" : ""), SHORT[lv.id] || lv.name);
+            b.type = "button";
+            b.setAttribute("role", "radio");
+            b.setAttribute("aria-checked", e.mode === lv.id ? "true" : "false");
+            b.title = lv.blurb;
+            b.disabled = locked || !e.enabled;
+            b.addEventListener("click", function () {
+              if (e.mode === lv.id) return;
+              var prev = e.mode; e.mode = lv.id;
+              save({ mode: lv.id }, e.name + ": " + SHORT[lv.id], function () { e.mode = prev; });
+            });
+            seg.appendChild(b);
+          });
+          fr.appendChild(seg);
+          var cur = LEVELS.filter(function (l) { return l.id === e.mode; })[0];
+          fr.appendChild(HL.el("p", "tm-note", !e.enabled && !locked ? "Switch " + e.name + " on to change this." : (cur ? cur.blurb : "")));
+          card.appendChild(fr);
+
+          // hours
+          var BUSINESS = { days: { mon: [[9, 17]], tue: [[9, 17]], wed: [[9, 17]], thu: [[9, 17]], fri: [[9, 17]] } };
+          var hoursNow = !e.schedule ? "always" : sameSchedule(e.schedule, BUSINESS) ? "business" : "custom";
+          var hr = HL.el("div", "tm-sec");
+          hr.appendChild(HL.el("div", "tm-k", "Works"));
+          var hseg = HL.el("div", "tm-seg");
           [
-            { l: "Decides alone", v: e.ready ? (MODE_WORD[e.mode] || "—") : "—" },
-            { l: "Works", v: e.scheduleLabel || "Always on" },
-          ].forEach(function (f) {
-            var li = HL.el("li");
-            li.appendChild(HL.el("span", null, f.l));
-            li.appendChild(HL.el("b", null, f.v));
-            facts.appendChild(li);
+            { id: "always", label: "Always on", sched: null },
+            { id: "business", label: "Mon–Fri 9–5", sched: BUSINESS },
+            { id: "custom", label: hoursNow === "custom" ? "Custom ✎" : "Custom…" },
+          ].forEach(function (o) {
+            var b = HL.el("button", "tm-opt" + (hoursNow === o.id ? " on" : ""), o.label);
+            b.type = "button";
+            b.disabled = locked;
+            b.addEventListener("click", function () {
+              if (o.id === "custom") { location.hash = "#/workflows?emp=" + e.id; return; }
+              if (hoursNow === o.id) return;
+              save({ schedule: o.sched }, e.name + " works " + o.label.toLowerCase());
+            });
+            hseg.appendChild(b);
           });
-          card.appendChild(facts);
+          hr.appendChild(hseg);
+          if (hoursNow === "custom") hr.appendChild(HL.el("p", "tm-note", e.scheduleLabel || ""));
+          card.appendChild(hr);
 
-          var h = healthOf[e.id];
-          if (h && h.needsYou) card.dataset.needs = "1";
+          // waiting for you
+          var waits = waitingFor(e);
+          if (waits) {
+            var wt = HL.el("button", "tm-wait");
+            wt.type = "button";
+            wt.appendChild(HL.el("span", null, waits.text));
+            wt.appendChild(HL.el("b", null, "Review →"));
+            wt.addEventListener("click", function () { location.hash = waits.href; });
+            card.appendChild(wt);
+          }
 
-          var foot = HL.el("div", "hx-foot");
-          foot.appendChild(HL.el("span", "hx-tally", h
-            ? h.ok + "/" + h.total + " clear"
-            : (e.ready ? (e.enabled ? "Switched on" : "Switched off") : "Needs setting up")));
-          foot.appendChild(HL.el("span", "hx-go" + (h && h.needsYou ? " hx-go-act" : ""),
-            h && h.needsYou ? "Fix →" : "Open →"));
-          card.appendChild(foot);
+          // recent work
+          var recent = recentFor(e);
+          var rw = HL.el("div", "tm-sec");
+          rw.appendChild(HL.el("div", "tm-k", "Recently"));
+          if (!recent.length) rw.appendChild(HL.el("p", "tm-note", "Nothing yet."));
+          else {
+            var ul = HL.el("ul", "tm-recent");
+            recent.forEach(function (a) {
+              var li = HL.el("li");
+              li.appendChild(HL.el("span", null, a.message));
+              li.appendChild(HL.el("time", null, ago(a.at)));
+              ul.appendChild(li);
+            });
+            rw.appendChild(ul);
+          }
+          card.appendChild(rw);
 
-          card.addEventListener("click", function () {
-            openSheet(e, card, function () { HL.navigate(); }, h);
+          // skills, loaded when opened
+          var sk = HL.el("details", "tm-skills");
+          var sum = HL.el("summary", null, "Skills");
+          sk.appendChild(sum);
+          var skBody = HL.el("div", "tm-skbody");
+          sk.appendChild(skBody);
+          var loaded = false;
+          sk.addEventListener("toggle", function () {
+            if (!sk.open || loaded) return;
+            loaded = true;
+            skBody.textContent = "Loading…";
+            HL.api("/api/employees/" + e.id + "/permissions").then(function (pm) {
+              skBody.textContent = "";
+              var granted = [];
+              (pm.groups || []).forEach(function (g) { g.abilities.forEach(function (a) { if (a.granted) granted.push(a.key); }); });
+              sum.textContent = "Skills · " + granted.length + " on";
+              (pm.groups || []).forEach(function (g) {
+                if (!g.allowedNow) skBody.appendChild(HL.el("p", "tm-note", "These need \u201cFully alone\u201d to actually run:"));
+                g.abilities.forEach(function (a) {
+                  var row = HL.el("label", "tm-skill" + (g.allowedNow ? "" : " dim"));
+                  var cb = document.createElement("input");
+                  cb.type = "checkbox"; cb.checked = a.granted; cb.disabled = locked;
+                  cb.addEventListener("change", function () {
+                    var set = granted.filter(function (k) { return k !== a.key; });
+                    if (cb.checked) set.push(a.key);
+                    cb.disabled = true;
+                    HL.post("/api/employees/" + e.id, { tools: set }, "PATCH")
+                      .then(function () { granted = set; a.granted = cb.checked; sum.textContent = "Skills · " + set.length + " on"; HL.toast(e.name + (cb.checked ? " can " : " can no longer ") + a.label.toLowerCase()); })
+                      .catch(function (err) { cb.checked = !cb.checked; HL.toast(err.message, true); })
+                      .then(function () { cb.disabled = locked; });
+                  });
+                  row.appendChild(cb);
+                  row.appendChild(HL.el("span", null, a.label));
+                  skBody.appendChild(row);
+                });
+              });
+              if (pm.customised) {
+                var reset = HL.el("button", "tm-link", "Reset to " + e.name + "\u2019s usual skills");
+                reset.type = "button";
+                reset.addEventListener("click", function () { save({ tools: null }, e.name + "\u2019s skills reset"); });
+                skBody.appendChild(reset);
+              }
+            }).catch(function (err) { loaded = false; skBody.textContent = err.message; });
           });
+          card.appendChild(sk);
+
+          // actions
+          var acts = HL.el("div", "tm-acts");
+          var ask = HL.el("button", "btn", "Message " + e.name);
+          ask.type = "button";
+          ask.disabled = locked;
+          ask.addEventListener("click", function () {
+            var row = document.querySelector('.tw-rows .tw-row[data-who="' + e.id + '"]');
+            if (row) { row.click(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+            else if (HL.openAssistant) HL.openAssistant(e.name + ", ");
+          });
+          var all = HL.el("button", "btn ghost", "All their work");
+          all.type = "button";
+          all.addEventListener("click", function () { location.hash = "#/employee?emp=" + e.id; });
+          acts.appendChild(ask); acts.appendChild(all);
+          card.appendChild(acts);
           return card;
+        }
+
+        function waitingFor(e) {
+          var t = (extra.stats && extra.stats.totals) || {};
+          if (e.id === "social" && t.drafts) return { text: t.drafts + (t.drafts === 1 ? " post" : " posts") + " waiting for your OK", href: "#/social" };
+          if (e.id === "web" && extra.website && extra.website.hasDraft) return { text: "A website draft is waiting for your OK", href: "#/website" };
+          var h = healthOf[e.id];
+          if (h && h.needsYou && e.enabled) {
+            var bad = (h.checks || []).filter(function (c) { return c.tone === "bad" || c.tone === "warn"; })[0];
+            if (bad) return { text: bad.label, href: "#/employee?emp=" + e.id };
+          }
+          return null;
+        }
+
+        function recentFor(e) {
+          var list = Array.isArray(extra.activity) ? extra.activity : [];
+          var out = [];
+          for (var i = list.length - 1; i >= 0 && out.length < 3; i--) {
+            var a = list[i];
+            if (!a || !a.message || a.type === "auth" || a.type === "system") continue;
+            if (TYPE_OWNER[a.type] === e.id || String(a.message).indexOf(e.name) !== -1) out.push(a);
+          }
+          return out;
+        }
+        function ago(iso) {
+          var s = (Date.now() - new Date(iso).getTime()) / 1000;
+          if (!(s >= 0)) return "";
+          if (s < 60) return "just now";
+          if (s < 3600) return Math.floor(s / 60) + "m ago";
+          if (s < 86400) return Math.floor(s / 3600) + "h ago";
+          return Math.floor(s / 86400) + "d ago";
         }
 
         return root;
@@ -3064,9 +3266,12 @@
           it.querySelector(".au2-txt").addEventListener("click", function () { builder(wf); });
           return it;
         }
-        document.addEventListener("click", function () {
-          document.querySelectorAll(".au2-menu.open").forEach(function (x) { x.classList.remove("open"); });
-        });
+        if (!window.__au2MenuCloser) {
+          window.__au2MenuCloser = true;
+          document.addEventListener("click", function () {
+            document.querySelectorAll(".au2-menu.open").forEach(function (x) { x.classList.remove("open"); });
+          });
+        }
 
         /* builder: two plain lists and a name */
         function builder(wf) {
@@ -3634,7 +3839,7 @@
           }
           var suppress = false;
           window.addEventListener("hashchange", function onH() {
-            if (!document.body.contains(root)) { window.removeEventListener("hashchange", onH); return; }
+            if (!root.isConnected) return;   // parked by the router; it may come back, so keep listening
             if (suppress) { suppress = false; return; }
             var t = crmTab(); if (t !== current) paint(t);
           });
@@ -7056,7 +7261,7 @@
            and because we never fire it ourselves there is nothing to filter
            out any more. */
         window.addEventListener("hashchange", function onH() {
-          if (!document.body.contains(root)) { window.removeEventListener("hashchange", onH); return; }
+          if (!root.isConnected) return;   // parked by the router; it may come back, so keep listening
           var w = wanted();
           if (w && available.indexOf(w) >= 0) open(w);
         });

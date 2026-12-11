@@ -34,8 +34,7 @@
       var d = ev.data || {};
       if (typeof d === "string") { try { d = JSON.parse(d); } catch (e) { d = {}; } }
       var fromPopup = ev.source === pop;
-      var fromEngine = /^https:\/\/([a-z0-9-]+\.)*(leadconnectorhq|gohighlevel|msgsndr)\.com$/.test(ev.origin);
-      if (!fromPopup && !fromEngine) return;
+      if (!fromPopup) return;   // only our own sign-in window; any page on those domains could post otherwise
       if (!d || !d.accountId) return;
       done = true;
       window.removeEventListener("message", onMessage);

@@ -56,7 +56,7 @@
         catalog.plans.forEach(function (p) { PLAN_LABEL[p.id] = p.name + " · A$" + p.priceAUD; PLAN_NAME[p.id] = p.name; });
         var DEFAULT_PLAN = catalog.defaultPlan;
         var customers = both[0].filter(function (u) { return u.role !== "admin"; });
-        var root = el("div", "hx");
+        var root = el("div", "hx hx-hq");
         var view = localStorage.getItem("hx-view") || "applying";
         var applicants = [], statuses = [], offer = null, appFilter = "all", query = "", loaded = false;
 
@@ -962,7 +962,7 @@
     HL.api("/api/accounts/" + u.accountId + "/connect-info").then(function (ci) {
       if (ci.configured) window.open(ci.url, "_blank", "noopener");
       else HL.toast("No engine on this account yet. Connect first.", true);
-    });
+    }).catch(function (e) { HL.toast((e && e.message) || "Couldn't open their socials.", true); });
   }
   function connectGhl(u) {
     var body = HL.el("div");

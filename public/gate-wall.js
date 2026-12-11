@@ -53,8 +53,10 @@
   }
 
   build();
-  var t=null;
+  var t=null, lastW=document.documentElement.clientWidth;
   window.addEventListener('resize',function(){
+    // a phone keyboard or address bar changes height only; don't reshuffle the wall for that
+    var w=document.documentElement.clientWidth; if(w===lastW) return; lastW=w;
     clearTimeout(t); t=setTimeout(build,220);   // rebuilding is cheap; doing it per resize event is not
   },{passive:true});
 })();

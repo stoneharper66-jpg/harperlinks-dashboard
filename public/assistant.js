@@ -1441,7 +1441,9 @@
       }
 
       HL.buddy.think();
+      var gotEvent = false;
       HL.stream("/api/chat/stream", payload, function (ev) {
+        gotEvent = true;
         if (ev.phase === "model") { think.say("Thinking…"); if (job) HL.jobStep(job, "Thinking…"); HL.buddy.think(); }
         else if (ev.phase === "tool-start") {
           think.say("Working…"); think.start(ev.tool);
@@ -1455,6 +1457,8 @@
         if (!settled) fail("the connection dropped mid-answer.");
       }).catch(function () {
         if (settled) return;
+        // the turn already started server-side: re-sending would repeat its tools
+        if (gotEvent) { fail("the connection dropped mid-answer. Check what was done before asking again."); return; }
         think.drop();
         HL.post("/api/chat", payload).then(land).catch(function (err) { fail(err.message); });
       });
