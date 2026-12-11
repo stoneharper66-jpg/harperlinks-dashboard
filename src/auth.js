@@ -307,6 +307,7 @@ function login(email, password) {
 }
 
 module.exports = {
+  secret,
   COOKIE,
   hasAdmin, createUser, setPassword, setDisabled, setPlan, setStripeCustomer, recordPayment, publicUser,
   startReset, completeReset,

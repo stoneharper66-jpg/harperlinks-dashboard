@@ -611,6 +611,71 @@ app.options("/api/public/reserve", (_req, res) => {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   res.status(204).end();
 });
+/* Verify before a spot is saved: a real email, an optional real phone, and
+   a 6-digit code sent to whichever one they pick. See src/verify.js. */
+const IS_LIVE = !!(process.env.RAILWAY_PUBLIC_DOMAIN || process.env.NODE_ENV === "production");
+function verifyChannels() {
+  return tenant.run(tenant.MAIN, () => ({ email: !!notify.configured(), sms: !!twilio.isConfigured() }));
+}
+app.options("/api/public/verify/:step", (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.status(204).end();
+});
+app.get("/api/public/verify/options", (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.json(verifyChannels());
+});
+app.post("/api/public/verify/start", async (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  if (rateLimited("verify:" + ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
+  const V = require("./src/verify");
+  const b = req.body || {};
+  const em = await V.checkEmail(b.email);
+  if (!em.ok) return res.status(400).json({ error: em.error, field: "email", suggest: em.suggest });
+  const ph = V.checkPhone(b.phone);
+  if (!ph.ok) return res.status(400).json({ error: ph.error, field: "phone" });
+  const channel = b.channel === "sms" ? "sms" : "email";
+  if (channel === "sms" && !ph.e164) return res.status(400).json({ error: "Add your mobile number to get a text.", field: "phone" });
+  if (channel === "sms" && !ph.mobile) return res.status(400).json({ error: "That's a landline, so it can't get a text. Use a mobile, or verify by email.", field: "phone" });
+  const gate = V.canSend(em.email);
+  if (!gate.ok) return res.status(429).json({ error: "Give it " + Math.ceil(gate.wait / 1000) + " seconds before asking for another code.", wait: gate.wait });
+  const code = V.issue(em.email, channel);
+  const to = channel === "sms" ? ph.e164 : em.email;
+  let sent = { sent: false, reason: "" };
+  await tenant.run(tenant.MAIN, async () => {
+    if (channel === "sms") {
+      if (!twilio.isConfigured()) { sent.reason = "texts aren't set up yet"; return; }
+      try { await twilio.sendSMS(to, "Your HarperLinks code is " + code + ". It expires in 10 minutes."); sent.sent = true; }
+      catch (e) { sent.reason = e.message; }
+    } else {
+      const text = "Your HarperLinks code is " + code + ".\n\nType it on the page to save your launch spot. It expires in 10 minutes.\n\nIf this wasn't you, you can ignore this email.";
+      const html = notify.wrapHtml({ title: "Your code: " + code, bodyHtml: "<p>Type this code on the page to save your HarperLinks launch spot:</p><p style=\"font-size:32px;font-weight:700;letter-spacing:6px;margin:18px 0\">" + code + "</p><p style=\"color:#86868B\">It expires in 10 minutes. If this wasn't you, ignore this email.</p>" });
+      sent = await notify.sendTo(to, "Your HarperLinks code: " + code, text, html);
+    }
+  });
+  if (!sent.sent) {
+    if (!IS_LIVE) { console.log("[verify] dev code for " + to + ": " + code + " (" + (sent.reason || "not sent") + ")"); }
+    else {
+      console.error("[verify] couldn't send code via " + channel + ":", sent.reason);
+      return res.status(503).json({ error: channel === "sms" ? "We couldn't text that number. Try email instead." : "We couldn't send the email just now. Try again in a minute.", field: channel === "sms" ? "phone" : "email" });
+    }
+  }
+  res.json({ ok: true, channel, sentTo: V.mask(channel, to), email: em.email });
+});
+app.post("/api/public/verify/check", (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+  if (rateLimited("verify:" + ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
+  const V = require("./src/verify");
+  const b = req.body || {};
+  const out = V.check(String(b.email || "").trim().toLowerCase(), b.code);
+  if (!out.ok) return res.status(400).json({ error: out.error });
+  res.json({ ok: true, token: out.token, channel: out.channel });
+});
+
 app.post("/api/public/reserve", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
@@ -628,13 +693,17 @@ app.post("/api/public/reserve", async (req, res) => {
   // Everything is asked up front now; a spot isn't saved without it.
   if (!name) return res.status(400).json({ error: "What's your name?", field: "name" });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "That email doesn't look right.", field: "email" });
-  if (phone.replace(/\D/g, "").length < 8) return res.status(400).json({ error: "What's the best number to reach you on?", field: "phone" });
+  const V = require("./src/verify");
+  const ph = V.checkPhone(phone);
+  if (!ph.ok) return res.status(400).json({ error: ph.error, field: "phone" });
+  const proof = V.readToken(b.verifyToken, email);
+  if (!proof) return res.status(401).json({ error: "Please verify your email or phone first.", field: "verify" });
   if (!business) return res.status(400).json({ error: "What's your business called?", field: "business" });
   if (description.length < 10) return res.status(400).json({ error: "Tell us a little about what your business does.", field: "description" });
   if (!noWebsite && !/\.[a-z]{2,}/i.test(website)) return res.status(400).json({ error: "Add your website, or tick that you don't have one yet.", field: "website" });
   if (noWebsite) website = "none yet";
   if (!needs.length) return res.status(400).json({ error: "Pick at least one thing you'd like help with.", field: "needs" });
-  const details = { company: business, description, phone, website, needs };
+  const details = { company: business, description, phone: ph.e164, website, needs, verifiedBy: proof.c };
   const out = await LO.reserve({ name, email, business, details });
   if (!out.ok) return res.status(409).json({ error: "Every launch spot has been claimed. We'll still let you know when we open.", full: true });
   if (!out.already || out.filled) {
