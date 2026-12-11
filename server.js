@@ -616,32 +616,52 @@ app.post("/api/public/reserve", async (req, res) => {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
   if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and try again." });
   const b = req.body || {};
+  const LO = require("./src/launch-offer");
   const name = String(b.name || "").trim().slice(0, 80);
   const email = String(b.email || "").trim().slice(0, 120);
-  const business = String(b.business || "").trim().slice(0, 80);
-  if (!name) return res.status(400).json({ error: "What's your name?" });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "That email doesn't look right." });
-  const out = await require("./src/launch-offer").reserve({ name, email, business });
+  const business = String(b.business || "").trim().slice(0, 120);
+  const description = String(b.description || "").trim().slice(0, 600);
+  const phone = String(b.phone || "").trim().slice(0, 40);
+  let website = String(b.website || "").trim().slice(0, 200);
+  const noWebsite = !!b.noWebsite;
+  const needs = (Array.isArray(b.needs) ? b.needs : []).filter((n) => LO.NEEDS.includes(n));
+  // Everything is asked up front now; a spot isn't saved without it.
+  if (!name) return res.status(400).json({ error: "What's your name?", field: "name" });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "That email doesn't look right.", field: "email" });
+  if (phone.replace(/\D/g, "").length < 8) return res.status(400).json({ error: "What's the best number to reach you on?", field: "phone" });
+  if (!business) return res.status(400).json({ error: "What's your business called?", field: "business" });
+  if (description.length < 10) return res.status(400).json({ error: "Tell us a little about what your business does.", field: "description" });
+  if (!noWebsite && !/\.[a-z]{2,}/i.test(website)) return res.status(400).json({ error: "Add your website, or tick that you don't have one yet.", field: "website" });
+  if (noWebsite) website = "none yet";
+  if (!needs.length) return res.status(400).json({ error: "Pick at least one thing you'd like help with.", field: "needs" });
+  const details = { company: business, description, phone, website, needs };
+  const out = await LO.reserve({ name, email, business, details });
   if (!out.ok) return res.status(409).json({ error: "Every launch spot has been claimed. We'll still let you know when we open.", full: true });
-  if (!out.already) {
+  if (!out.already || out.filled) {
     await tenant.run(tenant.MAIN, async () => {
       const leads = store.getCol("leads");
-      const record = {
-        id: store.newId("lead"), name, phone: "", email,
-        interest: `${business ? business + " — " : ""}claimed a launch spot (${out.percent}% off for life)`,
-        source: "coming soon page", status: "new", score: 85,
-        tags: ["launch-spot", out.tier], notes: [], followUps: [], createdAt: new Date().toISOString(),
-      };
-      leads.push(record);
+      const about = [`Client ${out.clientNo}`, `About: ${description}`, `Website: ${website}`, `Wants help with: ${needs.join(", ")}`].join("\n");
+      let record = leads.find((l) => String(l.email || "").toLowerCase() === email.toLowerCase());
+      if (!record) {
+        record = {
+          id: store.newId("lead"), name, phone, email,
+          interest: `${business} — claimed launch spot ${out.clientNo} (${out.percent}% off for life)`,
+          source: "coming soon page", status: "new", score: 85,
+          tags: ["launch-spot", out.tier, out.clientNo], notes: [], followUps: [], createdAt: new Date().toISOString(),
+        };
+        leads.push(record);
+      }
+      Object.assign(record, { phone: phone || record.phone, business, website, clientNo: out.clientNo });
+      record.notes = (record.notes || []).concat([{ at: new Date().toISOString(), text: about }]);
       store.saveCol("leads", leads);
-      store.logActivity("lead", `${name}${business ? ` (${business})` : ""} claimed a ${out.percent}% launch spot`, record.id);
+      store.logActivity("lead", `${name} (${business}) claimed launch spot ${out.clientNo}, ${out.percent}% off`, record.id);
       events.emit("lead.created", { leadId: record.id, summary: record.interest });
-      require("./src/launch-offer").addDetails(out.token, { leadId: record.id });
-      Promise.resolve().then(() => notify.sendToTeam(`Launch spot claimed: ${name}${business ? ` — ${business}` : ""}`,
-        `${name} claimed a ${out.percent}% off for life launch spot.\n\nEmail: ${email}\nSpots left in this tier: ${out.spotsLeft}\n\nTheir business details follow in a second email if they finish the questions.`)).catch(() => {});
+      if (out.token) LO.addDetails(out.token, { leadId: record.id });
+      Promise.resolve().then(() => notify.sendToTeam(`New applicant ${out.clientNo}: ${name} — ${business}`,
+        `${name} claimed a ${out.percent}% off for life launch spot.\n\nClient number: ${out.clientNo}\nEmail: ${email}\nPhone: ${phone}\nBusiness: ${business}\nWebsite: ${website}\nWants help with: ${needs.join(", ")}\n\nWhat they do:\n${description}\n\nSpots left in this tier: ${out.spotsLeft}\nSee them in HQ → Customer Accounts → Applying.`)).catch(() => {});
     });
   }
-  res.json({ ok: true, percent: out.percent, tier: out.tier, spotsLeft: out.spotsLeft, already: !!out.already, detailsDone: !!out.detailsDone, token: out.token || null });
+  res.json({ ok: true, percent: out.percent, tier: out.tier, spotsLeft: out.spotsLeft, clientNo: out.clientNo, already: !!out.already && !out.filled, detailsDone: !!out.detailsDone, token: out.token || null });
 });
 
 // The questions after claiming: what the business does, its name, website,
@@ -924,6 +944,23 @@ app.post("/api/settings/email/test", adminOnly, async (_req, res) => {
 });
 
 // ---- admin: customer accounts ----------------------------------------------
+
+// HQ: everyone who has applied for a launch spot, and what they need.
+app.get("/api/hq/applicants", adminOnly, (_req, res) => {
+  res.json({ applicants: require("./src/launch-offer").applicants(), statuses: require("./src/launch-offer").STATUSES });
+});
+app.post("/api/hq/applicants/:no", adminOnly, async (req, res) => {
+  try {
+    const r = await require("./src/launch-offer").updateApplicant(req.params.no, req.body || {});
+    if (!r) return res.status(404).json({ error: "No applicant with that number." });
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.delete("/api/hq/applicants/:no", adminOnly, async (req, res) => {
+  const ok = await require("./src/launch-offer").removeApplicant(req.params.no);
+  if (!ok) return res.status(404).json({ error: "No applicant with that number." });
+  res.json({ ok: true });
+});
 
 app.get("/api/accounts", adminOnly, (_req, res) => {
   // each customer row carries whether their publishing engine is connected —

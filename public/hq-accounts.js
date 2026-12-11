@@ -56,78 +56,230 @@
         catalog.plans.forEach(function (p) { PLAN_LABEL[p.id] = p.name + " · A$" + p.priceAUD; PLAN_NAME[p.id] = p.name; });
         var DEFAULT_PLAN = catalog.defaultPlan;
         var customers = both[0].filter(function (u) { return u.role !== "admin"; });
-        var sortBy = localStorage.getItem("hq-sort") || "best";
-        var filter = "all";
+        var root = el("div", "hx");
+        var view = localStorage.getItem("hx-view") || "applying";
+        var applicants = [], statuses = [], offer = null, appFilter = "all", query = "", loaded = false;
 
-        var root = el("div", "hq");
-
-        /* ---- totals across every customer ---- */
-        var tot = { rev: 0, cost: 0, profit: 0, help: 0, thriving: 0, unused: 0 };
-        customers.forEach(function (u) {
-          var i = u.insight; if (!i) return;
-          tot.rev += i.money.revenue; tot.cost += i.money.aiCost; tot.profit += i.money.profit;
-          if (i.status === "needs-help") tot.help++;
-          if (i.status === "thriving") tot.thriving++;
-          if (i.status === "unused") tot.unused++;
-        });
-        var strip = el("div", "hq-strip");
-        [["Customers", num(customers.length), ""],
-         ["Monthly revenue", money(tot.rev), ""],
-         ["AI cost this month", money(tot.cost), ""],
-         ["Profit", money(tot.profit), tot.profit >= 0 ? "pos" : "neg"],
-         ["Need help", String(tot.help), tot.help ? "warn" : ""]].forEach(function (k) {
-          var c = el("div", "hq-kpi " + k[2]);
-          c.appendChild(el("div", "hq-kpi-l", k[0]));
-          c.appendChild(el("div", "hq-kpi-v", k[1]));
-          strip.appendChild(c);
-        });
-        root.appendChild(strip);
-
-        /* ---- waiting to claim (people who paid but haven't signed in) ---- */
-        var claimWrap = el("div");
-        root.appendChild(claimWrap);
-        paintClaims(claimWrap, PLAN_LABEL);
-
-        /* ---- toolbar: status filters on the left, sort + new on the right ---- */
-        var bar = el("div", "hq-bar");
-        var chips = el("div", "hq-chips");
-        [["all", "All", customers.length], ["thriving", "Thriving", tot.thriving], ["needs-help", "Needs help", tot.help],
-         ["good", "Doing fine", customers.filter(function (u) { return u.insight && u.insight.status === "good"; }).length],
-         ["unused", "Not using it", tot.unused]].forEach(function (f) {
-          var b = el("button", "hq-chip " + (f[0] === "all" ? "" : (STATUS[f[0]] || {}).cls) + (filter === f[0] ? " on" : ""));
-          b.type = "button";
-          b.innerHTML = (f[0] === "all" ? "" : '<i></i>') + HL.esc(f[1]) + ' <span>' + f[2] + "</span>";
-          b.addEventListener("click", function () {
-            filter = f[0];
-            chips.querySelectorAll(".hq-chip").forEach(function (x) { x.classList.remove("on"); });
-            b.classList.add("on");
-            draw();
-          });
-          chips.appendChild(b);
-        });
-        bar.appendChild(chips);
-        var right = el("div", "hq-right");
-        var sortWrap = el("label", "hq-sort");
-        sortWrap.appendChild(el("span", null, "Sort"));
-        var sortSel = document.createElement("select");
-        SORTS.forEach(function (s) { var o = document.createElement("option"); o.value = s[0]; o.textContent = s[1]; if (s[0] === sortBy) o.selected = true; sortSel.appendChild(o); });
-        sortSel.addEventListener("change", function () { sortBy = sortSel.value; localStorage.setItem("hq-sort", sortBy); draw(); });
-        sortWrap.appendChild(sortSel);
-        right.appendChild(sortWrap);
-        var addBtn = el("button", "btn", "New customer");
+        /* ---- the two sections ---- */
+        var head = el("div", "hx-head");
+        var seg = el("div", "hx-seg");
+        var segApp = el("button", "", ""), segCus = el("button", "", "");
+        segApp.type = segCus.type = "button";
+        seg.appendChild(segApp); seg.appendChild(segCus);
+        head.appendChild(seg);
+        var tools = el("div", "hx-tools");
+        var search = HL.input("Search name, business, HL number…"); search.className += " hx-search"; search.type = "search";
+        search.addEventListener("input", function () { query = search.value.trim().toLowerCase(); paint(); });
+        tools.appendChild(search);
+        var addBtn = el("button", "hx-btn primary", "New customer");
         addBtn.addEventListener("click", function () { newCustomer(catalog, DEFAULT_PLAN); });
-        right.appendChild(addBtn);
-        bar.appendChild(right);
-        root.appendChild(bar);
+        tools.appendChild(addBtn);
+        head.appendChild(tools);
+        root.appendChild(head);
 
-        var grid = el("div", "hq-grid");
-        root.appendChild(grid);
-
-        if (!customers.length) {
-          grid.appendChild(HL.emptyState("", "No customers yet. When someone pays, create their account here and set them up within 7 days."));
-          return root;
+        /* ---- real numbers only ---- */
+        var kpis = el("div", "hx-kpis");
+        root.appendChild(kpis);
+        var paid = 0, cost = 0;
+        customers.forEach(function (u) { if (u.insight) { paid += u.insight.money.revenue; cost += u.insight.money.aiCost; } });
+        function paintKpis() {
+          var live = applicants.filter(function (a) { return !a.released; });
+          var fresh = live.filter(function (a) { return a.status === "new"; }).length;
+          kpis.innerHTML = "";
+          [["Applying", loaded ? String(live.length) : "…", !loaded ? "" : fresh ? fresh + " new" : live.length ? "all followed up" : "nobody yet"],
+           ["Launch spots left", !loaded ? "…" : offer ? String(offer.spotsLeft) : "0", !loaded ? "" : offer ? "at " + offer.percent + "% off for life" : "all claimed"],
+           ["Customers", String(customers.length), customers.filter(function (u) { return u.lastPaidAt; }).length + " paying"],
+           ["Paid this month", money(paid), "real Stripe payments"],
+           ["AI cost this month", money(cost), "across all customers"]].forEach(function (k) {
+            var d = el("div", "hx-kpi");
+            d.appendChild(el("span", "hx-kl", k[0])); d.appendChild(el("b", "hx-kv", k[1])); d.appendChild(el("span", "hx-ks", k[2]));
+            kpis.appendChild(d);
+          });
         }
 
+        var body = el("div", "hx-body");
+        root.appendChild(body);
+
+        function paint() {
+          var live = applicants.filter(function (a) { return !a.released; }).length;
+          segApp.innerHTML = "Applying <span>" + live + "</span>";
+          segCus.innerHTML = "Customers <span>" + customers.length + "</span>";
+          segApp.className = view === "applying" ? "on" : ""; segCus.className = view === "customers" ? "on" : "";
+          paintKpis();
+          body.innerHTML = "";
+          if (view === "applying") paintApplying(); else paintCustomers();
+        }
+        segApp.addEventListener("click", function () { view = "applying"; localStorage.setItem("hx-view", view); paint(); });
+        segCus.addEventListener("click", function () { view = "customers"; localStorage.setItem("hx-view", view); paint(); });
+
+        function matches(txt) { return !query || String(txt).toLowerCase().indexOf(query) >= 0; }
+        var SLABEL = { "new": "New", contacted: "Contacted", approved: "Approved", onboarded: "Onboarded", declined: "Declined", removed: "Removed" };
+
+        /* ---- Applying: everyone who claimed a launch spot ---- */
+        function paintApplying() {
+          var chips = el("div", "hx-chips");
+          ["all"].concat(statuses).concat(["removed"]).forEach(function (s) {
+            var n = applicants.filter(function (a) { return s === "all" ? !a.released : a.status === s; }).length;
+            if (s === "removed" && !n) return;
+            var b = el("button", "hx-chip" + (appFilter === s ? " on" : "") + " s-" + s);
+            b.type = "button"; b.innerHTML = (s === "all" ? "" : "<i></i>") + (s === "all" ? "All" : SLABEL[s]) + " <span>" + n + "</span>";
+            b.addEventListener("click", function () { appFilter = s; paint(); });
+            chips.appendChild(b);
+          });
+          body.appendChild(chips);
+
+          var list = applicants.filter(function (a) {
+            var okStatus = appFilter === "all" ? !a.released : a.status === appFilter;
+            var d = a.details || {};
+            return okStatus && matches([a.clientNo, a.name, a.email, d.company, d.description, d.phone].join(" "));
+          });
+          if (!applicants.length) {
+            body.appendChild(el("div", "hx-empty", "Nobody has applied yet. When someone claims a launch spot on harperlinks.com they appear here with their client number and everything they told us."));
+            return;
+          }
+          if (!list.length) { body.appendChild(el("div", "hx-empty", "Nobody here right now.")); return; }
+          var box = el("div", "hx-list");
+          list.forEach(function (a) { box.appendChild(appRow(a)); });
+          body.appendChild(box);
+        }
+
+        function appRow(a) {
+          var d = a.details || {};
+          var wrap = el("div", "hx-item s-" + a.status);
+          var row = el("div", "hx-row"); row.tabIndex = 0;
+          row.appendChild(el("span", "hx-no", a.clientNo || "—"));
+          var who = el("div", "hx-who");
+          who.appendChild(el("b", null, a.name || a.email));
+          who.appendChild(el("span", null, (d.company || "No business name") + (d.description ? " · " + d.description : "")));
+          row.appendChild(who);
+          var tags = el("div", "hx-tags");
+          (d.needs || []).slice(0, 2).forEach(function (n) { tags.appendChild(el("span", "hx-tag", n)); });
+          if ((d.needs || []).length > 2) tags.appendChild(el("span", "hx-tag more", "+" + (d.needs.length - 2)));
+          row.appendChild(tags);
+          row.appendChild(el("span", "hx-tier", a.percent ? a.percent + "% off" : ""));
+          row.appendChild(el("span", "hx-when", ago(a.at)));
+          row.appendChild(el("span", "hx-pill s-" + a.status, "<i></i>" + SLABEL[a.status]));
+          row.lastChild.innerHTML = "<i></i>" + HL.esc(SLABEL[a.status]);
+          wrap.appendChild(row);
+
+          var open = false, more = null;
+          function toggle() {
+            open = !open; wrap.classList.toggle("open", open);
+            if (!open) { if (more) more.remove(); more = null; return; }
+            more = el("div", "hx-more");
+            var grid = el("div", "hx-grid");
+            function field(label, html) { var f = el("div", "hx-f"); f.appendChild(el("span", "hx-fl", label)); var v = el("div", "hx-fv"); v.innerHTML = html; f.appendChild(v); grid.appendChild(f); return f; }
+            field("Email", '<a href="mailto:' + HL.esc(a.email) + '">' + HL.esc(a.email) + "</a>");
+            field("Phone", d.phone ? '<a href="tel:' + HL.esc(d.phone.replace(/[^\d+]/g, "")) + '">' + HL.esc(d.phone) + "</a>" : "<em>Not given</em>");
+            var site = d.website && d.website !== "none yet" ? (/^https?:/i.test(d.website) ? d.website : "https://" + d.website) : "";
+            field("Website", site ? '<a href="' + HL.esc(site) + '" target="_blank" rel="noopener">' + HL.esc(d.website) + "</a>" : "<em>" + (d.website ? "None yet" : "Not given") + "</em>");
+            field("Launch price", a.percent ? a.percent + "% off for life (" + (a.tier === "founding" ? "founding member" : "early member") + ")" : "—");
+            field("Applied", HL.esc(new Date(a.at).toLocaleString("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })));
+            field("Wants help with", (d.needs || []).length ? d.needs.map(function (n) { return '<span class="hx-tag">' + HL.esc(n) + "</span>"; }).join(" ") : "<em>Not given</em>");
+            var about = field("What they do", d.description ? HL.esc(d.description) : "<em>Not given</em>"); about.classList.add("wide");
+            if (d.extra) field("Anything else", HL.esc(d.extra)).classList.add("wide");
+            more.appendChild(grid);
+
+            var notes = el("div", "hx-notes");
+            notes.appendChild(el("span", "hx-fl", "Notes"));
+            (a.notes || []).forEach(function (n) {
+              var r = el("div", "hx-note"); r.appendChild(el("span", null, ago(n.at))); r.appendChild(el("p", null, n.text)); notes.appendChild(r);
+            });
+            var nf = el("form", "hx-noteform");
+            var ni = HL.input("Add a note, e.g. called, wants a demo Tuesday");
+            var nb = el("button", "hx-btn", "Add note"); nb.type = "submit";
+            nf.appendChild(ni); nf.appendChild(nb);
+            nf.addEventListener("submit", function (ev) {
+              ev.preventDefault(); if (!ni.value.trim()) return;
+              HL.post("/api/hq/applicants/" + encodeURIComponent(a.clientNo), { note: ni.value }).then(reload).catch(function (e) { HL.toast(e.message, true); });
+            });
+            notes.appendChild(nf);
+            more.appendChild(notes);
+
+            var act = el("div", "hx-act");
+            if (!a.released) {
+              var stWrap = el("div", "hx-steps");
+              stWrap.appendChild(el("span", "hx-fl", "Status"));
+              var sg = el("div", "hx-seg small");
+              statuses.forEach(function (s) {
+                var b = el("button", a.status === s ? "on" : "", SLABEL[s]); b.type = "button";
+                b.addEventListener("click", function () {
+                  HL.post("/api/hq/applicants/" + encodeURIComponent(a.clientNo), { status: s })
+                    .then(function () { HL.toast(a.clientNo + " is now " + SLABEL[s].toLowerCase()); reload(); })
+                    .catch(function (e) { HL.toast(e.message, true); });
+                });
+                sg.appendChild(b);
+              });
+              stWrap.appendChild(sg);
+              act.appendChild(stWrap);
+              var rm = el("button", "hx-btn danger", "Remove from list");
+              rm.addEventListener("click", function () {
+                if (!window.confirm("Remove " + a.clientNo + " (" + (a.name || a.email) + ") from the list? Their launch spot goes back to the next person. Their details stay here under Removed.")) return;
+                HL.api("/api/hq/applicants/" + encodeURIComponent(a.clientNo), { method: "DELETE" }).then(function () { HL.toast(a.clientNo + " removed"); reload(); })
+                  .catch(function (e) { HL.toast(e.message, true); });
+              });
+              act.appendChild(rm);
+            } else {
+              act.appendChild(el("span", "hx-fl", "Removed " + ago(a.released) + ". Their spot went back to the next person."));
+            }
+            more.appendChild(act);
+            wrap.appendChild(more);
+          }
+          row.addEventListener("click", toggle);
+          row.addEventListener("keydown", function (ev) { if (ev.key === "Enter") toggle(); });
+          return wrap;
+        }
+
+        function reload() {
+          return Promise.all([
+            HL.api("/api/hq/applicants"),
+            HL.api("/api/public/launch-offer").catch(function () { return {}; }),
+          ]).then(function (r) {
+            var openNos = [].map.call(body.querySelectorAll(".hx-item.open .hx-no"), function (x) { return x.textContent; });
+            applicants = r[0].applicants || []; statuses = r[0].statuses || []; offer = r[1] && r[1].offer; loaded = true;
+            paint();
+            [].forEach.call(body.querySelectorAll(".hx-item"), function (it) {
+              if (openNos.indexOf(it.querySelector(".hx-no").textContent) >= 0) it.querySelector(".hx-row").click();
+            });
+          }).catch(function (e) { body.innerHTML = ""; body.appendChild(el("div", "hx-empty", "Couldn't load applicants: " + e.message)); });
+        }
+
+        /* ---- Customers: people already on HarperLinks ---- */
+        function paintCustomers() {
+          var claimWrap = el("div");
+          body.appendChild(claimWrap);
+          paintClaims(claimWrap, PLAN_LABEL);
+
+          var bar = el("div", "hx-bar");
+          var chips = el("div", "hx-chips");
+          [["all", "All"], ["thriving", "Thriving"], ["good", "Doing fine"], ["needs-help", "Needs help"], ["unused", "Not using it"]].forEach(function (f) {
+            var n = customers.filter(function (u) { return f[0] === "all" || (u.insight && u.insight.status === f[0]); }).length;
+            if (f[0] !== "all" && !n) return;
+            var b = el("button", "hx-chip h-" + f[0] + (filter === f[0] ? " on" : "")); b.type = "button";
+            b.innerHTML = (f[0] === "all" ? "" : "<i></i>") + HL.esc(f[1]) + " <span>" + n + "</span>";
+            b.addEventListener("click", function () { filter = f[0]; paint(); });
+            chips.appendChild(b);
+          });
+          bar.appendChild(chips);
+          var sortWrap = el("label", "hx-sort");
+          sortWrap.appendChild(el("span", null, "Sort"));
+          var sortSel = document.createElement("select");
+          SORTS.forEach(function (s) { var o = document.createElement("option"); o.value = s[0]; o.textContent = s[1]; if (s[0] === sortBy) o.selected = true; sortSel.appendChild(o); });
+          sortSel.addEventListener("change", function () { sortBy = sortSel.value; localStorage.setItem("hq-sort", sortBy); paint(); });
+          sortWrap.appendChild(sortSel);
+          bar.appendChild(sortWrap);
+          body.appendChild(bar);
+
+          if (!customers.length) { body.appendChild(el("div", "hx-empty", "No customers yet. When an applicant signs up and pays, create their account with New customer.")); return; }
+          var list = sorted().filter(function (u) { return matches([u.name, u.email, u.accountId].join(" ")); });
+          if (!list.length) { body.appendChild(el("div", "hx-empty", "Nobody here right now.")); return; }
+          var grid = el("div", "hx-cards");
+          list.forEach(function (u) { grid.appendChild(card(u)); });
+          body.appendChild(grid);
+        }
+
+        var sortBy = localStorage.getItem("hq-sort") || "best";
+        var filter = "all";
         function sorted() {
           var rank = { "needs-help": 0, "unused": 1, "good": 2, "thriving": 3 };
           var list = customers.filter(function (u) { return filter === "all" || (u.insight && u.insight.status === filter); });
@@ -144,84 +296,73 @@
           }[sortBy] || function () { return 0; };
           return list.slice().sort(cmp);
         }
-
-        function draw() {
-          grid.innerHTML = "";
-          var list = sorted();
-          if (!list.length) { grid.appendChild(el("div", "hq-none", "Nobody in this group right now.")); return; }
-          list.forEach(function (u) { grid.appendChild(card(u)); });
-        }
+        function draw() { paint(); reload(); }
 
         function card(u) {
           var i = u.insight;
           var st = i ? i.status : "unused";
-          var tone = TONE[st];
-          var c = el("div", "hq-card " + STATUS[st].cls + (u.disabled ? " off" : ""));
+          var c = el("div", "hx-card h-" + st + (u.disabled ? " off" : ""));
           c.tabIndex = 0;
-          c.style.setProperty("--tone", tone);
-
-          var top = el("div", "hq-top");
-          var av = el("div", "hq-av", (u.name || "?").charAt(0).toUpperCase());
-          top.appendChild(av);
-          var who = el("div", "hq-who");
-          who.appendChild(el("div", "hq-name", u.name + (u.disabled ? " (disabled)" : "")));
-          who.appendChild(el("div", "hq-sub", (PLAN_NAME[u.plan] || PLAN_NAME[DEFAULT_PLAN] || "Plan") + " · " + (u.planStatus || "trial") + " · " + u.email));
+          var top = el("div", "hx-ctop");
+          top.appendChild(el("div", "hx-av", (u.name || "?").charAt(0).toUpperCase()));
+          var who = el("div", "hx-who");
+          who.appendChild(el("b", null, u.name + (u.disabled ? " (disabled)" : "")));
+          who.appendChild(el("span", null, u.email));
           top.appendChild(who);
-          top.appendChild(el("span", "hq-badge", STATUS[st].label));
+          top.appendChild(el("span", "hx-pill h-" + st, ""));
+          top.lastChild.innerHTML = "<i></i>" + HL.esc(STATUS[st].label);
           c.appendChild(top);
 
+          var meta = el("div", "hx-meta");
+          meta.appendChild(el("span", "hx-tag", (PLAN_NAME[u.plan] || PLAN_NAME[DEFAULT_PLAN] || "Plan") + " · " + (u.planStatus || "trial")));
+          c.appendChild(meta);
+
+          var stats = el("div", "hx-stats");
+          function stat(l, v, sub) { var s = el("div", "hx-stat"); s.appendChild(el("span", "hx-fl", l)); s.appendChild(el("b", null, v)); if (sub) s.appendChild(el("span", "hx-ks", sub)); stats.appendChild(s); }
+          stat("Last payment", u.lastPaidAt ? money(u.lastPaidAUD) : "None yet", u.lastPaidAt ? ago(u.lastPaidAt) : "nothing paid yet");
           if (i) {
-            var stats = el("div", "hq-stats");
-            function stat(l, v, cls) { var s = el("div", "hq-stat"); s.appendChild(el("div", "hq-sl", l)); s.appendChild(el("div", "hq-sv " + (cls || ""), v)); stats.appendChild(s); }
-            stat("Profit", money(i.money.profit), i.money.profit >= 0 ? "pos" : "neg");
-            stat("Growth", signed(i.growth.pct), i.growth.pct > 0 ? "pos" : i.growth.pct < 0 ? "neg" : "");
-            stat("Team on", i.teamOn + " of " + i.team.length);
-            var sp = el("div", "hq-stat hq-spk");
-            sp.innerHTML = '<div class="hq-sl">Last 30 days</div>' + spark(i.activity.series, tone);
-            stats.appendChild(sp);
-            c.appendChild(stats);
-
-            var cr = i.credits;
-            var left = Math.max(0, cr.balance), pct = cr.allowance ? Math.min(1, left / cr.allowance) : 1;
-            var cw = el("div", "hq-cred");
-            cw.appendChild(el("div", "hq-cred-l", num(left) + " credits left" + (cr.allowance ? " of " + num(cr.allowance) : "")));
-            var tr = el("div", "hq-track"); var fl = el("i", pct < 0.1 ? "bad" : pct < 0.25 ? "warn" : "ok"); fl.style.width = Math.round(pct * 100) + "%"; tr.appendChild(fl);
-            cw.appendChild(tr);
-            c.appendChild(cw);
-
-            var why = el("div", "hq-why");
-            var lines = (i.problems.length ? i.problems : i.wins).slice(0, 2);
-            if (!lines.length) lines = [st === "unused" ? "No activity in the last two weeks" : "Last active " + ago(i.activity.lastActive)];
-            lines.forEach(function (t) { why.appendChild(el("span", i.problems.length ? "bad" : "", t)); });
-            c.appendChild(why);
+            stat("AI cost", money(i.money.aiCost), "this month");
+            stat("Team on", i.teamOn + " of " + i.team.length, i.activity.lastActive ? "active " + ago(i.activity.lastActive) : "no activity yet");
           }
+          c.appendChild(stats);
 
+          if (i) {
+            var cr = i.credits, left = Math.max(0, cr.balance), pct = cr.allowance ? Math.min(1, left / cr.allowance) : 1;
+            var cw = el("div", "hx-cred");
+            cw.appendChild(el("span", "hx-fl", num(left) + " credits left" + (cr.allowance ? " of " + num(cr.allowance) : "")));
+            var tr = el("div", "hx-track"); var fl = el("i", pct < 0.1 ? "bad" : pct < 0.25 ? "warn" : "ok"); fl.style.width = Math.round(pct * 100) + "%"; tr.appendChild(fl);
+            cw.appendChild(tr); c.appendChild(cw);
+            var lines = (i.problems.length ? i.problems : i.wins).slice(0, 2);
+            if (lines.length) {
+              var why = el("div", "hx-why");
+              lines.forEach(function (t) { why.appendChild(el("span", i.problems.length ? "bad" : "good", t)); });
+              c.appendChild(why);
+            }
+          }
           var sv = u.service;
           if (sv && (sv.doneForYou || sv.cancel || sv.offline)) {
-            var line = el("div", "hq-svc" + (sv.offline ? " off" : sv.cancel ? " warn" : ""));
+            var line = el("div", "hx-svc" + (sv.offline ? " off" : sv.cancel ? " warn" : ""));
             if (sv.offline) line.textContent = "Website + AI buddy offline";
             else if (sv.cancel) line.textContent = "Cancelled · site goes offline " + HL.fmtWhen(sv.cancel.offlineFrom);
             else line.textContent = "Setup " + sv.progress + "% done" + (sv.setupDue ? " · due " + HL.fmtWhen(sv.setupDue) : "");
             c.appendChild(line);
           }
-
-          var act = el("div", "hq-actions");
+          var act = el("div", "hx-act");
           if (sv && (sv.cancel || sv.offline)) {
-            var siteBtn = el("button", "btn sm " + (sv.offline ? "ghost" : "ghost danger"), sv.offline ? "Bring site online" : "Take site offline");
+            var siteBtn = el("button", "hx-btn" + (sv.offline ? "" : " danger"), sv.offline ? "Bring site online" : "Take site offline");
             siteBtn.addEventListener("click", function (ev) { ev.stopPropagation(); siteSwitch(u, !sv.offline); });
             act.appendChild(siteBtn);
           }
-          var manageBtn = el("button", "btn sm", "Manage");
+          var manageBtn = el("button", "hx-btn primary", "Manage");
           manageBtn.addEventListener("click", function (ev) { ev.stopPropagation(); openManage(u); });
           act.appendChild(manageBtn);
-          var asBtn = el("button", "btn ghost sm", "Log in as");
+          var asBtn = el("button", "hx-btn", "Log in as");
           asBtn.addEventListener("click", function (ev) { ev.stopPropagation(); logInAs(u, asBtn); });
           act.appendChild(asBtn);
-          var pwBtn = el("button", "btn ghost sm", "Password");
+          var pwBtn = el("button", "hx-btn", "Password");
           pwBtn.addEventListener("click", function (ev) { ev.stopPropagation(); resetPw(u); });
           act.appendChild(pwBtn);
           c.appendChild(act);
-
           c.addEventListener("click", function () { openManage(u); });
           c.addEventListener("keydown", function (ev) { if (ev.key === "Enter") openManage(u); });
           return c;

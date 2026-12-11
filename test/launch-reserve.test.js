@@ -61,3 +61,26 @@ test("only the claim's token can add business details; it comes back only until 
   assert.ok(!again.token, "once described, a repeat claim never hands out the token");
   assert.ok(again.detailsDone);
 });
+
+test("every applicant gets their own client number, HL-001 upwards, never reused", async () => {
+  process.env.HARPERLINKS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "hl-reserve4-"));
+  delete require.cache[require.resolve("../src/launch-offer")];
+  Object.keys(require.cache).filter((k) => /src[\\/](store|tenant)/.test(k)).forEach((k) => delete require.cache[k]);
+  const o = require("../src/launch-offer");
+  const det = { description: "We groom dogs in Fremantle", phone: "0400 000 000", website: "none yet", needs: ["Bookings", "Not a real option"] };
+  const a = await o.reserve({ name: "A", email: "a@x.test", business: "A Co", details: det });
+  const b = await o.reserve({ name: "B", email: "b@x.test", business: "B Co", details: det });
+  assert.strictEqual(a.clientNo, "HL-001");
+  assert.strictEqual(b.clientNo, "HL-002");
+  assert.strictEqual((await o.reserve({ name: "A", email: "a@x.test" })).clientNo, "HL-001", "coming back keeps your number");
+  const list = o.applicants();
+  assert.deepStrictEqual(list.find((x) => x.clientNo === "HL-001").details.needs, ["Bookings"]);
+  assert.strictEqual(list[0].status, "new");
+  await o.updateApplicant("HL-002", { status: "contacted", note: "Called, keen" });
+  assert.strictEqual(o.applicants().find((x) => x.clientNo === "HL-002").status, "contacted");
+  await assert.rejects(o.updateApplicant("HL-002", { status: "nonsense" }));
+  assert.ok(await o.removeApplicant("HL-002"));
+  const c = await o.reserve({ name: "C", email: "c@x.test", business: "C Co", details: det });
+  assert.strictEqual(c.clientNo, "HL-003", "a removed applicant's number is not handed out again");
+  assert.strictEqual(o.publicStatus().offer.spotsLeft, 8, "removing someone gives their spot back");
+});

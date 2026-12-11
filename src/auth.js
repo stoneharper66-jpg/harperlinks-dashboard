@@ -136,6 +136,18 @@ function setStripeCustomer(userId, customerId) {
   return publicUser(u);
 }
 
+// A real Stripe payment arrived for this account. HQ revenue counts only these,
+// never the plan's list price, so the numbers are never made up.
+function recordPayment(userId, aud) {
+  const users = getUsers();
+  const u = users.find((x) => x.id === userId);
+  if (!u) return null;
+  u.lastPaidAt = new Date().toISOString();
+  u.lastPaidAUD = Math.round(Number(aud) * 100) / 100;
+  saveUsers(users);
+  return publicUser(u);
+}
+
 // ---- forgotten passwords ---------------------------------------------------
 // A reset link carries a long random token. We only ever store its HASH, so a
 // leaked data file can't be used to reset anyone's password. Tokens are
@@ -189,6 +201,7 @@ function publicUser(u) {
     // in the UI while being allowanced and priced as Starter.
     plan: u.plan || require("./credits/catalog").DEFAULT_PLAN,
     planStatus: u.planStatus || "trial",
+    lastPaidAt: u.lastPaidAt || null, lastPaidAUD: u.lastPaidAUD || 0,
   };
 }
 
@@ -295,7 +308,7 @@ function login(email, password) {
 
 module.exports = {
   COOKIE,
-  hasAdmin, createUser, setPassword, setDisabled, setPlan, setStripeCustomer, publicUser,
+  hasAdmin, createUser, setPassword, setDisabled, setPlan, setStripeCustomer, recordPayment, publicUser,
   startReset, completeReset,
   getUsers, findByEmail,
   login, makeToken, readToken, cookieFor, clearCookie, userFromRequest, contextFromRequest,

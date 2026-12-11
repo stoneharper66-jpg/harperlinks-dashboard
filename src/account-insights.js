@@ -85,7 +85,10 @@ function forAccount(u, ghlInfo) {
     const k = prettyKind(e.kind, e.note);
     costByKind[k] = Math.round(((costByKind[k] || 0) + e.cost) * 100) / 100;
   });
-  const revenue = (u.planStatus === "active") ? plan.priceAUD : 0;
+  // Only money that really arrived: the last Stripe payment, if it was within
+  // the last 40 days. A plan set to active by hand is not revenue.
+  const paidRecently = u.lastPaidAt && Date.now() - new Date(u.lastPaidAt).getTime() < 40 * 86400000;
+  const revenue = paidRecently ? Number(u.lastPaidAUD) || 0 : 0;
   const aiCost = bud.spent;
   const profit = Math.round((revenue - aiCost) * 100) / 100;
 

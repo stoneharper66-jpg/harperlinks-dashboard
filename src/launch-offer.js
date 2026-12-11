@@ -37,9 +37,38 @@ function read() {
     const d = store.getCol(COL, null);
     const out = d && Array.isArray(d.claims) ? d : { claims: [], pending: [] };
     if (!Array.isArray(out.reservations)) out.reservations = [];
+    numberAll(out);
     return out;
   });
 }
+// Every applicant gets a client number, HL-001 upwards, in the order they
+// claimed. Numbers are never reused, even if someone is removed.
+function clientNo(n) { return "HL-" + String(n).padStart(3, "0"); }
+function numberAll(d) {
+  d.nextClient = Math.max(Number(d.nextClient) || 1, 1);
+  d.reservations.slice().sort((a, b) => (a.at < b.at ? -1 : 1)).forEach((r) => {
+    if (!r.clientNo) r.clientNo = clientNo(d.nextClient++);
+  });
+  const top = d.reservations.reduce((m, r) => Math.max(m, Number(String(r.clientNo || "").replace(/\D/g, "")) || 0), 0);
+  if (d.nextClient <= top) d.nextClient = top + 1;
+}
+
+// What they can tick on the claim form.
+const NEEDS = ["Social media", "Leads & sales", "Bookings", "Customer support", "Website", "Automations"];
+const STATUSES = ["new", "contacted", "approved", "onboarded", "declined"];
+
+function cleanDetails(x) {
+  x = x || {};
+  const out = {};
+  if (x.company != null) out.company = String(x.company).trim().slice(0, 120);
+  if (x.description != null) out.description = String(x.description).trim().slice(0, 600);
+  if (x.website != null) out.website = String(x.website).trim().slice(0, 200);
+  if (x.phone != null) out.phone = String(x.phone).trim().slice(0, 40);
+  if (Array.isArray(x.needs)) out.needs = x.needs.filter((n) => NEEDS.includes(n));
+  if (x.extra != null) out.extra = String(x.extra).trim().slice(0, 800);
+  return out;
+}
+
 function save(d) { tenant.run(tenant.MAIN, () => store.saveCol(COL, d)); }
 
 function live(d, at = Date.now()) {
@@ -164,19 +193,27 @@ function releaseIfUnpaid(customerId) {
  * Before sales open: the coming-soon page lets people put their name on a
  * spot. A reservation takes a spot in whichever tier has room, exactly like a
  * held checkout, so the counter on the page is honest. One per email.
- * Returns { ok, tier, percent, spotsLeft, already } or { ok:false, full:true }.
+ * The form asks for everything up front (business, what they do, phone,
+ * website, what they need), and every applicant gets a client number.
+ * Returns { ok, tier, percent, spotsLeft, clientNo, already, filled } or { ok:false, full:true }.
  */
-function reserve({ name, email, business }) {
+function reserve({ name, email, business, details }) {
   return exclusive(async () => {
     const key = String(email || "").trim().toLowerCase();
     const d = live(read());
+    const det = cleanDetails(Object.assign({ company: business }, details || {}));
     const had = d.reservations.find((r) => r.email === key && !r.released);
     if (had) {
       const t = TIERS.find((x) => x.id === had.tier);
-      const base = { ok: true, already: true, tier: had.tier, percent: t ? t.percent : null, spotsLeft: t ? t.slots - used(d, t.id) : 0 };
-      // Came back before telling us about their business: hand the token
-      // back so they can finish. Once the business is described, the token
-      // stays with the browser that did it and repeat claims can't rewrite it.
+      const base = { ok: true, already: true, tier: had.tier, percent: t ? t.percent : null, spotsLeft: t ? t.slots - used(d, t.id) : 0, clientNo: had.clientNo };
+      // Claimed before the form asked for everything: this fills it in, once.
+      // After that a repeat claim can't rewrite someone's details.
+      if (!(had.details && had.details.description) && det.description) {
+        had.details = Object.assign(had.details || {}, det);
+        had.detailsAt = new Date().toISOString();
+        save(d);
+        return { ...base, filled: true, detailsDone: true };
+      }
       if (had.details && had.details.description) return { ...base, detailsDone: true };
       if (!had.token) { had.token = require("crypto").randomBytes(18).toString("base64url"); save(d); }
       return { ...base, token: had.token };
@@ -184,15 +221,60 @@ function reserve({ name, email, business }) {
     const c = current();
     if (!c) return { ok: false, full: true };
     const token = require("crypto").randomBytes(18).toString("base64url");
-    d.reservations.push({ tier: c.tier, email: key, name: String(name || "").slice(0, 80), business: String(business || "").slice(0, 80), token, at: new Date().toISOString(), released: false });
+    const no = clientNo(d.nextClient++);
+    d.reservations.push({ clientNo: no, tier: c.tier, email: key, name: String(name || "").slice(0, 80), business: det.company || "",
+      details: det, detailsAt: det.description ? new Date().toISOString() : undefined, status: "new",
+      token, at: new Date().toISOString(), released: false });
     save(d);
-    return { ok: true, tier: c.tier, percent: c.percent, spotsLeft: c.spotsLeft - 1, token };
+    return { ok: true, tier: c.tier, percent: c.percent, spotsLeft: c.spotsLeft - 1, token, clientNo: no, detailsDone: !!det.description };
+  });
+}
+
+/* HQ: everyone who has applied, newest first, with what they told us. */
+function applicants() {
+  const d = read();
+  return d.reservations.slice().sort((a, b) => (a.at < b.at ? 1 : -1)).map((r) => {
+    const t = TIERS.find((x) => x.id === r.tier);
+    return {
+      clientNo: r.clientNo, name: r.name, email: r.email, at: r.at, tier: r.tier, percent: t ? t.percent : null,
+      status: r.released ? "removed" : (r.status || "new"), released: !!r.released,
+      details: Object.assign({}, r.details || {}, { leadId: undefined }), notes: r.notes || [],
+    };
+  });
+}
+
+/* HQ: move an applicant along, or leave a note. */
+function updateApplicant(no, { status, note } = {}) {
+  return exclusive(async () => {
+    const d = read();
+    const r = d.reservations.find((x) => x.clientNo === no);
+    if (!r) return null;
+    if (status !== undefined) {
+      if (!STATUSES.includes(status)) throw new Error("Status must be one of: " + STATUSES.join(", ") + ".");
+      r.status = status; r.statusAt = new Date().toISOString();
+    }
+    if (note) r.notes = (r.notes || []).concat([{ at: new Date().toISOString(), text: String(note).trim().slice(0, 1000) }]);
+    save(d);
+    return r;
+  });
+}
+
+/* HQ: take someone off the list. Their spot goes back to the next person;
+   their client number is never given to anyone else. */
+function removeApplicant(no) {
+  return exclusive(async () => {
+    const d = read();
+    const r = d.reservations.find((x) => x.clientNo === no && !x.released);
+    if (!r) return false;
+    r.released = new Date().toISOString();
+    save(d);
+    return true;
   });
 }
 
 /* After claiming, the page asks about their business. Only the browser that
    made the claim holds the token, so nobody can rewrite someone else's. */
-const DETAIL_FIELDS = { description: 600, website: 200, company: 120, category: 60, extra: 800, leadId: 60 };
+const DETAIL_FIELDS = { description: 600, website: 200, company: 120, category: 60, extra: 800, leadId: 60, phone: 40 };
 function addDetails(token, details) {
   const t = String(token || "");
   if (t.length < 20) return null;
@@ -208,4 +290,4 @@ function addDetails(token, details) {
   return r;
 }
 
-module.exports = { reserve, addDetails, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };
+module.exports = { reserve, addDetails, applicants, updateApplicant, removeApplicant, NEEDS, STATUSES, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };
