@@ -91,6 +91,16 @@ function forAccount(u, ghlInfo) {
   const revenue = paidRecently ? Number(u.lastPaidAUD) || 0 : 0;
   const aiCost = bud.spent;
   const profit = Math.round((revenue - aiCost) * 100) / 100;
+  // All time, what HarperLinks has actually made from them:
+  //   everything they've paid  - Stripe's fee on each payment  - every cent of AI
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const pays = u.payments || (u.lastPaidAt ? [{ aud: Number(u.lastPaidAUD) || 0 }] : []);
+  const paidTotal = r2(pays.reduce((t, p) => t + (Number(p.aud) || 0), 0));
+  // Stripe Australia standard card pricing: 1.75% + A$0.30 a payment (an estimate;
+  // international cards cost more).
+  const stripeFees = r2(pays.reduce((t, p) => t + ((Number(p.aud) || 0) > 0 ? (Number(p.aud) || 0) * 0.0175 + 0.3 : 0), 0));
+  const aiCostTotal = r2(budget.lifetime().total);
+  const lifetime = { paid: paidTotal, payments: pays.length, stripeFees, aiCost: aiCostTotal, profit: r2(paidTotal - stripeFees - aiCostTotal) };
 
   // credits: how much of the month is used, and by whom
   const cr = ledger.summary(plan.id);
@@ -130,7 +140,7 @@ function forAccount(u, ghlInfo) {
 
   return {
     status, score, problems, wins,
-    money: { revenue, aiCost, profit, planPrice: plan.priceAUD, costByKind, cap: bud.cap, capUsedPct: bud.percent },
+    money: { revenue, aiCost, profit, lifetime, planPrice: plan.priceAUD, costByKind, cap: bud.cap, capUsedPct: bud.percent },
     credits: { balance: cr.balance, allowance: cr.allowance, used: cr.used, percentUsed: cr.percentUsed, resetsAt: cr.resetsAt, byTeammate },
     growth: { pct: growth, leads30, leadsPrev, appts30, apptsPrev, posts30, chats30, won, totalLeads: leads.length },
     activity: { last7: act7, trendPct: activityTrend, lastActive, series },

@@ -239,6 +239,7 @@ function applicants() {
       clientNo: r.clientNo, name: r.name, email: r.email, at: r.at, tier: r.tier, percent: t ? t.percent : null,
       status: r.released ? "removed" : (r.status || "new"), released: !!r.released,
       details: Object.assign({}, r.details || {}, { leadId: undefined }), notes: r.notes || [],
+      welcomedAt: r.welcomedAt || null, acceptedEmailAt: r.acceptedEmailAt || null, onboardedAt: r.onboardedAt || null,
     };
   });
 }
@@ -248,7 +249,7 @@ function getApplicant(no) {
   return read().reservations.find((x) => x.clientNo === no) || null;
 }
 
-function updateApplicant(no, { status, note, acceptedEmailAt } = {}) {
+function updateApplicant(no, { status, note, acceptedEmailAt, welcomedAt, onboardedAt } = {}) {
   return exclusive(async () => {
     const d = read();
     const r = d.reservations.find((x) => x.clientNo === no);
@@ -258,6 +259,8 @@ function updateApplicant(no, { status, note, acceptedEmailAt } = {}) {
       r.status = status; r.statusAt = new Date().toISOString();
     }
     if (acceptedEmailAt) r.acceptedEmailAt = acceptedEmailAt;
+    if (welcomedAt) r.welcomedAt = welcomedAt;
+    if (onboardedAt) r.onboardedAt = onboardedAt;
     if (note) r.notes = (r.notes || []).concat([{ at: new Date().toISOString(), text: String(note).trim().slice(0, 1000) }]);
     save(d);
     return r;

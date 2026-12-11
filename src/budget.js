@@ -106,6 +106,16 @@ function setConfig(patch) {
   return cfg;
 }
 
+/* Everything this account's AI has ever cost us. The ledger is trimmed to the
+   last 2000 entries, so this keeps its own total (seeded from the ledger the
+   first time it's read). */
+function lifetime() {
+  const saved = store.getCol("budget-lifetime", null);
+  if (saved && typeof saved.total === "number") return saved;
+  const all = ledger();
+  return { total: Math.round(all.reduce((t, e) => t + (Number(e.cost) || 0), 0) * 10000) / 10000, since: all.length ? all[0].at : new Date().toISOString() };
+}
+
 function ledger() {
   return store.getCol("budget-ledger", []);
 }
@@ -207,6 +217,8 @@ function record(kind, units = 1, note, modelId, effortId) {
   });
   while (entries.length > 2000) entries.shift();
   store.saveCol("budget-ledger", entries);
+  const life = lifetime();
+  store.saveCol("budget-lifetime", { total: Math.round((life.total + cost) * 10000) / 10000, since: life.since });
   // and into the one counter that spans every account, so the total is a
   // number somebody can actually look at
   recordPlatform(monthKey(), cost);
@@ -228,4 +240,5 @@ function record(kind, units = 1, note, modelId, effortId) {
   return after;
 }
 
-module.exports = { getConfig, setConfig, status, canSpend, record, estimate, PRICES, platformStatus, platformCap};
+module.exports = {
+  lifetime, getConfig, setConfig, status, canSpend, record, estimate, PRICES, platformStatus, platformCap};

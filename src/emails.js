@@ -11,7 +11,7 @@ function esc(s) {
    happens next. `note` is an optional personal line from Stone or Terry. */
 function acceptance({ name, clientNo, percent, business, note }) {
   const first = String(name || "").trim().split(/\s+/)[0] || "there";
-  const biz = String(business || "").trim();
+  const biz = /^(https?:\/\/|www\.)/i.test(String(business || "").trim()) ? "" : String(business || "").trim();
   const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   const pct = Number(percent) || 0;
   const msg = String(note || "").trim();
@@ -54,4 +54,40 @@ function acceptance({ name, clientNo, percent, business, note }) {
   return { subject: `You're in: HarperLinks spot ${clientNo} confirmed`, text, html };
 }
 
-module.exports = { acceptance };
+/* Harper's hello: sent automatically the moment someone applies, which is
+   what moves them from New to Contacted in HQ. */
+function welcome({ name, clientNo, percent, business }) {
+  const first = String(name || "").trim().split(/\s+/)[0] || "there";
+  const biz = /^(https?:\/\/|www\.)/i.test(String(business || "").trim()) ? "" : String(business || "").trim();
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const pct = Number(percent) || 0;
+  const steps = [
+    ["We look at your application", "Stone and Terry read every one" + (biz ? ", including " + biz : "") + ". Usually within a couple of days."],
+    ["You get a \"You're in\" email", "That confirms your spot" + (pct ? " and your " + pct + "% off for life" : "") + "."],
+    ["Launch day", "We email you your login. Your AI team will be ready."],
+  ];
+  const rows = steps.map(([h, p], i) => `
+    <tr>
+      <td valign="top" style="width:30px;padding:0 12px 16px 0"><div style="width:26px;height:26px;line-height:26px;border-radius:50%;background:${i === 0 ? "#2F6BFF" : "#E8E8ED"};color:${i === 0 ? "#FFFFFF" : "#6E6E73"};font-family:${F};font-size:13px;font-weight:700;text-align:center">${i + 1}</div></td>
+      <td valign="top" style="padding:2px 0 16px;font-family:${F};text-align:left">
+        <div style="font-size:15px;font-weight:600;color:#1D1D1F">${esc(h)}</div>
+        <div style="font-size:14px;line-height:1.5;color:#6E6E73;margin-top:2px">${esc(p)}</div>
+      </td>
+    </tr>`).join("");
+  const bodyHtml = `I'm Harper, one of the AI teammates at HarperLinks. Thanks for applying${biz ? " for " + esc(biz) : ""}. Your place in line is held.
+    <div style="margin:20px auto 22px"><span style="display:inline-block;padding:8px 16px;border-radius:999px;background:#EEF3FF;color:#2F6BFF;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;font-weight:700;letter-spacing:1px">${esc(clientNo)}</span>${pct ? `<span style="display:inline-block;margin-left:8px;padding:8px 14px;border-radius:999px;background:#E9F8EF;color:#1F8A55;font-family:${F};font-size:14px;font-weight:600">${pct}% off held for you</span>` : ""}</div>
+    <div style="border-top:1px solid #EFEFF2;margin:0 0 18px"></div>
+    <div style="font-family:${F};font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#A1A1A6;text-align:left;margin-bottom:14px">What happens now</div>
+    <table role="presentation" cellspacing="0" cellpadding="0" width="100%">${rows}</table>
+    <div style="font-size:13.5px;color:#86868B;margin-top:6px">Questions? Email us at <a href="mailto:harperlinksteam@gmail.com" style="color:#2F6BFF;text-decoration:none">harperlinksteam@gmail.com</a></div>`;
+  const html = notify.wrapHtml({ title: `Hi ${esc(first)}, we got your application.`, bodyHtml, preheader: `You're ${clientNo} in line. Here's what happens now.` });
+  const text = [
+    `Hi ${first}, we got your application.`, "",
+    `I'm Harper, one of the AI teammates at HarperLinks. Thanks for applying${biz ? " for " + biz : ""}. You're ${clientNo}${pct ? ", with " + pct + "% off held for you" : ""}.`, "",
+    "What happens now:", ...steps.map(([h, p], i) => `${i + 1}. ${h}: ${p}`), "",
+    "Questions? Email us at harperlinksteam@gmail.com", "", "Harper, HarperLinks · harperlinks.com",
+  ].join("\n");
+  return { subject: `We got your application, ${first} (${clientNo})`, text, html };
+}
+
+module.exports = { acceptance, welcome };

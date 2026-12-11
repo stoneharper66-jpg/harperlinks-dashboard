@@ -707,6 +707,7 @@ app.post("/api/public/reserve", async (req, res) => {
   const details = { company: business, description, phone: ph.e164, website, needs, verifiedBy: proof.c };
   const out = await LO.reserve({ name, email, business, details });
   if (!out.ok) return res.status(409).json({ error: "Every launch spot has been claimed. We'll still let you know when we open.", full: true });
+  if (!out.already) welcomeApplicant(out.clientNo).catch((e) => console.error("[welcome]", e.message));
   if (!out.already || out.filled) {
     await tenant.run(tenant.MAIN, async () => {
       const leads = store.getCol("leads");
@@ -1016,12 +1017,43 @@ app.post("/api/settings/email/test", adminOnly, async (_req, res) => {
 // ---- admin: customer accounts ----------------------------------------------
 
 // HQ: everyone who has applied for a launch spot, and what they need.
-app.get("/api/hq/applicants", adminOnly, (_req, res) => {
+/* The pipeline moves by itself:
+     New        → they applied
+     Contacted  → Harper's welcome email went out (right after they apply)
+     Approved   → HQ sent the "You're in" email
+     Onboarded  → they have a HarperLinks account
+   Only Declined is set by hand. */
+async function welcomeApplicant(no) {
+  const LO = require("./src/launch-offer");
+  const a = LO.getApplicant(no);
+  if (!a || a.welcomedAt || a.released || a.status !== "new") return;
+  const tier = LO.TIERS.find((t) => t.id === a.tier);
+  const mail = require("./src/emails").welcome({ name: a.name, clientNo: a.clientNo, percent: tier ? tier.percent : 0, business: (a.details || {}).company || a.business });
+  const sent = await tenant.run(tenant.MAIN, () => notify.sendTo(a.email, mail.subject, mail.text, mail.html));
+  if (!sent.sent) { console.error("[welcome] " + no + " not sent:", sent.reason); return; }
+  await LO.updateApplicant(no, { status: "contacted", welcomedAt: new Date().toISOString(), note: "Harper emailed a welcome" });
+}
+async function syncOnboarded() {
+  const LO = require("./src/launch-offer");
+  for (const a of LO.applicants()) {
+    if (a.released || a.status === "onboarded" || a.status === "declined") continue;
+    if (auth.findByEmail(a.email)) await LO.updateApplicant(a.clientNo, { status: "onboarded", onboardedAt: new Date().toISOString(), note: "They have a HarperLinks account" });
+  }
+}
+app.get("/api/hq/applicants", adminOnly, async (_req, res) => {
+  try { await syncOnboarded(); } catch (e) { console.error("[onboarded]", e.message); }
   res.json({ applicants: require("./src/launch-offer").applicants(), statuses: require("./src/launch-offer").STATUSES });
 });
 app.post("/api/hq/applicants/:no", adminOnly, async (req, res) => {
   try {
-    const r = await require("./src/launch-offer").updateApplicant(req.params.no, req.body || {});
+    const b = req.body || {};
+    // Status moves on its own; by hand you can only decline, or undo a decline.
+    if (b.status !== undefined && b.status !== "declined" && b.status !== "undecline") return res.status(400).json({ error: "Status updates by itself. You can only decline someone." });
+    if (b.status === "undecline") {
+      const a = require("./src/launch-offer").getApplicant(req.params.no);
+      b.status = !a ? "new" : a.onboardedAt ? "onboarded" : a.acceptedEmailAt ? "approved" : a.welcomedAt ? "contacted" : "new";
+    }
+    const r = await require("./src/launch-offer").updateApplicant(req.params.no, b);
     if (!r) return res.status(404).json({ error: "No applicant with that number." });
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: e.message }); }

@@ -14,3 +14,13 @@ test("You're in email: client number, launch price, business, and a safe persona
   assert.match(plain.html, /You're in, there\./);
   assert.ok(!/% off for life/.test(plain.html));
 });
+
+test("Harper's welcome email: says who Harper is, the client number, and what happens next", () => {
+  const { welcome } = require("../src/emails");
+  const m = welcome({ name: "Bea Harper", clientNo: "HL-007", percent: 30, business: "Bea's Paws" });
+  assert.match(m.subject, /HL-007/);
+  assert.match(m.html, /Hi Bea, we got your application\./);
+  assert.match(m.html, /I'm Harper/);
+  assert.match(m.html, /30% off held for you/);
+  assert.match(m.text, /What happens now/);
+});

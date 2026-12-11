@@ -260,7 +260,7 @@ async function handleInvoicePaid(invoice) {
     return { ok: false, reason: "no account for this customer" };
   }
 
-  try { require("./auth").recordPayment(user.id, paidCents / 100); } catch { /* revenue display only */ }
+  try { require("./auth").recordPayment(user.id, paidCents / 100, invoice.id); } catch { /* revenue display only */ }
   const planId = catalog.PLANS[user.plan] ? user.plan : catalog.DEFAULT_PLAN;
   const periodStart = invoice.period_start ? new Date(invoice.period_start * 1000).toISOString() : undefined;
 

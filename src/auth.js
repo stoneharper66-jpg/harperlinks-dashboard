@@ -138,12 +138,17 @@ function setStripeCustomer(userId, customerId) {
 
 // A real Stripe payment arrived for this account. HQ revenue counts only these,
 // never the plan's list price, so the numbers are never made up.
-function recordPayment(userId, aud) {
+function recordPayment(userId, aud, invoiceId) {
   const users = getUsers();
   const u = users.find((x) => x.id === userId);
   if (!u) return null;
+  const amt = Math.round(Number(aud) * 100) / 100;
+  // Every payment, once per invoice, so HQ can add up what they've paid us.
+  u.payments = u.payments || (u.lastPaidAt ? [{ at: u.lastPaidAt, aud: Number(u.lastPaidAUD) || 0 }] : []);
+  if (invoiceId && u.payments.some((p) => p.invoice === invoiceId)) return publicUser(u);
+  u.payments.push({ at: new Date().toISOString(), aud: amt, invoice: invoiceId || null });
   u.lastPaidAt = new Date().toISOString();
-  u.lastPaidAUD = Math.round(Number(aud) * 100) / 100;
+  u.lastPaidAUD = amt;
   saveUsers(users);
   return publicUser(u);
 }
@@ -202,6 +207,7 @@ function publicUser(u) {
     plan: u.plan || require("./credits/catalog").DEFAULT_PLAN,
     planStatus: u.planStatus || "trial",
     lastPaidAt: u.lastPaidAt || null, lastPaidAUD: u.lastPaidAUD || 0,
+    payments: u.payments || (u.lastPaidAt ? [{ at: u.lastPaidAt, aud: Number(u.lastPaidAUD) || 0 }] : []),
   };
 }
 
