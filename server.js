@@ -652,7 +652,7 @@ app.post("/api/public/verify/start", async (req, res) => {
       catch (e) { sent.reason = e.message; }
     } else {
       const text = "Your HarperLinks code is " + code + ".\n\nType it on the page to save your launch spot. It expires in 10 minutes.\n\nIf this wasn't you, you can ignore this email.";
-      const html = notify.wrapHtml({ title: "Here's your code", code, preheader: "Your HarperLinks code is " + code + ". It expires in 10 minutes.", bodyHtml: "Type it on the page to save your HarperLinks launch spot.<br><span style=\"font-size:13px;color:#A1A1A6\">It expires in 10 minutes. If this wasn't you, ignore this email.</span>" });
+      const html = notify.wrapHtml({ title: "Here's your code", code, buttonText: "Fill in my code", buttonUrl: "https://harperlinks.com/?code=" + code, preheader: "Your HarperLinks code is " + code + ". It expires in 10 minutes.", bodyHtml: "Type it on the page to save your HarperLinks launch spot.<br><span style=\"font-size:13px;color:#A1A1A6\">It expires in 10 minutes. If this wasn't you, ignore this email.</span>" });
       sent = await notify.sendTo(to, "Your HarperLinks code: " + code, text, html);
     }
   });

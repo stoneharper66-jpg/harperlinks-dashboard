@@ -103,10 +103,10 @@ function wrapHtml({ title, bodyHtml, buttonText, buttonUrl, code, preheader }) {
          <a href="${buttonUrl}" style="display:inline-block;padding:14px 32px;font-family:${F};font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:14px">${buttonText}</a>
        </td></tr></table>`
     : "";
+  // One piece of text, not six boxes, so a long-press copies the whole code.
   const digits = code
-    ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:22px auto 6px"><tr>` +
-      String(code).split("").map((d) => `<td style="padding:0 3px"><div style="width:44px;height:56px;line-height:56px;border-radius:12px;background:#F5F5F7;border:1px solid #E8E8ED;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:700;color:#1D1D1F">${d}</div></td>`).join("") +
-      `</tr></table>`
+    ? `<div style="margin:22px auto 4px;display:inline-block;padding:14px 22px 14px 32px;border-radius:16px;background:#F5F5F7;border:1px solid #E8E8ED;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:34px;font-weight:700;letter-spacing:10px;color:#1D1D1F;-webkit-user-select:all;user-select:all">${code}</div>
+       <div style="font-family:${F};font-size:12.5px;color:#A1A1A6;margin-top:6px">Press and hold the code to copy it</div>`
     : "";
   const pre = preheader || (code ? "Your HarperLinks code is " + code : "");
   return `<!doctype html><html><head><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
