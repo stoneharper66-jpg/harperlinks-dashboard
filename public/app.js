@@ -103,7 +103,11 @@
         // session expired or signed out elsewhere → back to the door
         if (r.status === 401 && d.authRequired) { location.href = "/login.html"; throw new Error("Please sign in."); }
         if (!r.ok) {
-          var msg = d.error || "Something went wrong";
+          // Railway answers for us when the server is restarting (a deploy)
+          // or didn't reply: {"status":"error","message":"Application failed to respond"}
+          var msg = d.error || (/failed to respond|restart/i.test(d.message || "")
+            ? "The server was restarting and dropped that. Press it again."
+            : d.message || "Something went wrong");
           // User-friendly error messages for common issues
           if (msg.includes("API key")) msg = "Invalid API key. Check it and try again.";
           if (msg.includes("network")) msg = "Network error. Check your connection and try again.";

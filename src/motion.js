@@ -437,6 +437,9 @@ async function render(scenes, opts) {
     ff.on("error", reject);
     ff.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg failed: ${errTail.slice(-300)}`))));
   });
+  // If drawing a frame fails we throw that (the real reason) below, and
+  // ffmpeg's own failure must not escape as an unhandled rejection.
+  done.catch(() => {});
   let pipeErr = null;
   ff.stdin.on("error", (e) => { pipeErr = e; });
   const write = (buf) => new Promise((resolve, reject) => {
