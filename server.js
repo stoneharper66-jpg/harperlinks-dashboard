@@ -1256,10 +1256,51 @@ app.delete("/api/apps/:id", (req, res) => {
 app.get("/api/apps/:id/oauth-url", (req, res) => {
   if (!appOr403(req, res)) return;
   try {
-    res.json({ url: connectorSetup.getOAuthUrl(req.params.id, req.user?.id) });
+    res.json({ url: connectorSetup.getOAuthUrl(req.params.id, req.user?.id, `${req.protocol}://${req.get("host")}`) });
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
+});
+
+// ---- "Sign in with…" apps: Analytics, Search Console, Gmail, Outlook, Xero, QuickBooks
+/* The provider sends the person's browser here, inside the popup the
+   Connections page opened. It answers with a tiny page that tells the page
+   behind what happened and closes itself — never raw JSON on a white page.
+   It sits behind the /api session gate, so the token lands in the signed-in
+   account's own folder, and the signed state must name that same account. */
+app.get("/api/oauth/callback", async (req, res) => {
+  const oauthApps = require("./src/oauth-apps");
+  let ok = false, text;
+  try {
+    const out = await oauthApps.callback(req.query || {}, `${req.protocol}://${req.get("host")}`);
+    const name = connectorSetup.getConnector(out.service).name;
+    store.logActivity("integration", `${name} connected${out.label ? " (" + out.label + ")" : ""}`);
+    ok = true; text = `${name} is connected${out.label ? " to " + out.label : ""}.`;
+  } catch (e) {
+    store.logActivity("integration", "A connection didn't complete — " + e.message);
+    text = e.message;
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  res.type("html").send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>HarperLinks</title>
+<body style="font:15px -apple-system,BlinkMacSystemFont,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;color:#111;text-align:center">
+<div><div style="font-size:34px">${ok ? "&#10003;" : "&#9888;"}</div><p style="max-width:320px;line-height:1.5">${esc(text)}</p>
+<a href="/#/integrations" style="color:#2563eb">Back to HarperLinks</a></div>
+<script>try{if(window.opener){window.opener.postMessage({hlOauth:${ok ? "true" : "false"}},location.origin);setTimeout(function(){window.close()},${ok ? 900 : 4000});}}catch(e){}</script>`);
+});
+
+/* The live numbers from every connected app, for the Analytics page. Each
+   one is read separately: one broken connection says so on its own card and
+   doesn't blank the rest. */
+app.get("/api/connected-data", async (req, res) => {
+  const oauthApps = require("./src/oauth-apps");
+  const jobs = Object.keys(oauthApps.SERVICES).filter((id) => oauthApps.has(id))
+    .map((id) => [id, () => oauthApps.summary(id)]);
+  if (require("./src/credentials").isConfigured("square")) jobs.push(["square", () => require("./src/square").summary()]);
+  const out = {};
+  await Promise.all(jobs.map(async ([id, run]) => {
+    try { out[id] = { ok: true, ...(await run()) }; } catch (e) { out[id] = { ok: false, error: e.message }; }
+  }));
+  res.json(out);
 });
 
 // ---- Stripe billing --------------------------------------------------------

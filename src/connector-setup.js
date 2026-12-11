@@ -26,7 +26,12 @@ const CLIENTS = {
   resend: () => require("./notify"),
   ghl: () => require("./ghl"),
   github: () => require("./github"),
+  square: () => require("./square"),
+  "microsoft-app": () => ({ health: async () => require("./oauth-apps").appHealth("microsoft") }),
+  "xero-app": () => ({ health: async () => require("./oauth-apps").appHealth("xero") }),
+  "intuit-app": () => ({ health: async () => require("./oauth-apps").appHealth("intuit") }),
 };
+const oauthApps = require("./oauth-apps");
 
 function getConnector(id) {
   return CONNECTORS[id];
@@ -40,6 +45,7 @@ function getConnector(id) {
 const TOKEN_HELD = {
   gcal: () => !!require("./gcal").getToken(),
 };
+Object.keys(oauthApps.SERVICES).forEach((id) => { TOKEN_HELD[id] = () => oauthApps.has(id); });
 
 function isConnected(id) {
   if (TOKEN_HELD[id]) return TOKEN_HELD[id]();
@@ -83,6 +89,8 @@ function status(id) {
     instructions: def.instructions,
     fields: publicFields(id),
     configured: isConnected(id),
+    // Which account it's signed in to — "you@business.com", "My Café".
+    connectedAs: oauthApps.SERVICES[id] ? oauthApps.label(id) : null,
     missing: def.setupMethod === "oauth" ? [] : credentials.missing(id),
     // An optional field that's worth chasing anyway: the thing still counts
     // as connected, but something it could do isn't happening.
@@ -178,19 +186,21 @@ function removeConnectorConfig(id) {
   const def = CONNECTORS[id];
   if (!def) throw new Error(`Unknown connector: ${id}`);
   credentials.clear(id);
+  if (oauthApps.SERVICES[id]) oauthApps.forget(id);
   store.logActivity("integration", `${def.name} disconnected`);
   // A value in .env outlives a disconnect — say so rather than letting the
   // card flip back to green with no explanation.
   return { ok: true, stillSetByEnv: credentials.isConfigured(id) };
 }
 
-function getOAuthUrl(id, userId) {
+function getOAuthUrl(id, userId, base) {
   const def = CONNECTORS[id];
   if (!def || def.setupMethod !== "oauth") throw new Error(`${id} does not support OAuth`);
   if (def.needs && !credentials.isConfigured(def.needs)) {
     throw new Error(`${CONNECTORS[def.needs].name} has to be set up first.`);
   }
   if (id === "gcal") return require("./gcal").getAuthUrl(userId);
+  if (oauthApps.SERVICES[id]) return oauthApps.authUrl(id, base);
   throw new Error(`OAuth not configured for ${id}`);
 }
 

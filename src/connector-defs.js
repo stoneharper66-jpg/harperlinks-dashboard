@@ -46,11 +46,144 @@ const CONNECTORS = {
     instructions:
       "Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID (Web application). " +
       "Add the redirect URI below to the client's Authorised redirect URIs, then paste the ID and secret here. " +
-      "Set this up once and every customer can connect their calendar in one click.",
+      "Also add <your dashboard address>/api/oauth/callback as a second redirect URI, and switch on the " +
+      "Google Analytics Data, Google Analytics Admin, Search Console and Gmail APIs. " +
+      "Set this up once and every customer can connect their calendar, Analytics, Search Console and Gmail in one click.",
     fields: [
       { name: "clientId", label: "Client ID", type: "text", env: "GOOGLE_CLIENT_ID", placeholder: "…apps.googleusercontent.com" },
       { name: "clientSecret", label: "Client secret", type: "password", env: "GOOGLE_CLIENT_SECRET", secret: true },
       { name: "redirectUri", label: "Redirect URI", type: "url", env: "GOOGLE_REDIRECT_URI", placeholder: "https://…/api/gcal/callback" },
+    ],
+  },
+
+  /* ---- sign in with Google / Microsoft / Xero / Intuit ------------------
+     The flow, tokens and live checks are in src/oauth-apps.js. Each one
+     waits on its HQ app (needs:), the same way Google Calendar does. */
+  ga: {
+    name: "Google Analytics",
+    category: "analytics",
+    group: "customer",
+    scope: "account",
+    description: "Website visitors, sessions and page views on your Analytics page",
+    setupMethod: "oauth",
+    needs: "google-app",
+    instructions: "Click Connect and sign in with the Google account that owns your website's Analytics. Read-only: we can see your numbers, never change them.",
+    fields: [],
+  },
+  gsc: {
+    name: "Search Console",
+    category: "analytics",
+    group: "customer",
+    scope: "account",
+    description: "How often you show up on Google, and how many people click",
+    setupMethod: "oauth",
+    needs: "google-app",
+    instructions: "Click Connect and sign in with the Google account that verified your site in Search Console. Read-only.",
+    fields: [],
+  },
+  gmail: {
+    name: "Gmail",
+    category: "email",
+    group: "customer",
+    scope: "account",
+    description: "Your business inbox: see what's waiting and reply from here",
+    setupMethod: "oauth",
+    needs: "google-app",
+    instructions: "Click Connect and sign in with your business Gmail. We read your inbox and send only the replies you approve.",
+    fields: [],
+  },
+  outlook: {
+    name: "Outlook",
+    category: "email",
+    group: "customer",
+    scope: "account",
+    description: "Your Microsoft 365 or Outlook.com inbox",
+    setupMethod: "oauth",
+    needs: "microsoft-app",
+    instructions: "Click Connect and sign in with your business Microsoft account. We read your inbox and send only the replies you approve.",
+    fields: [],
+  },
+  xero: {
+    name: "Xero",
+    category: "payments",
+    group: "customer",
+    scope: "account",
+    description: "Your real income, straight from your books",
+    setupMethod: "oauth",
+    needs: "xero-app",
+    instructions: "Click Connect, sign in to Xero and tick your business. Read-only: we never create or change anything in your books.",
+    fields: [],
+  },
+  quickbooks: {
+    name: "QuickBooks",
+    category: "payments",
+    group: "customer",
+    scope: "account",
+    description: "Your real income, straight from your books",
+    setupMethod: "oauth",
+    needs: "intuit-app",
+    instructions: "Click Connect, sign in to QuickBooks and pick your company.",
+    fields: [],
+  },
+  square: {
+    name: "Square",
+    category: "payments",
+    group: "customer",
+    scope: "account",
+    description: "Card payments and sales from your Square terminal",
+    setupMethod: "api-key",
+    instructions:
+      "In Square: developer.squareup.com → Applications → open (or create) an app → Credentials → Production access token. " +
+      "Paste it here. We only read payments and locations.",
+    fields: [
+      { name: "accessToken", label: "Access token", type: "password", env: "SQUARE_ACCESS_TOKEN", secret: true, placeholder: "EAAA…" },
+    ],
+  },
+
+  "microsoft-app": {
+    name: "Microsoft app (HQ)",
+    category: "email",
+    group: "hq",
+    scope: "global",
+    description: "The Microsoft app every customer's Outlook sign-in runs through",
+    setupMethod: "api-key",
+    instructions:
+      "portal.azure.com → App registrations → New registration. Supported account types: any organisational directory and personal Microsoft accounts. " +
+      "Redirect URI (Web): <your dashboard address>/api/oauth/callback. Then Certificates & secrets → New client secret. " +
+      "API permissions (Microsoft Graph, delegated): offline_access, User.Read, Mail.ReadWrite, Mail.Send.",
+    fields: [
+      { name: "clientId", label: "Application (client) ID", type: "text", env: "MS_CLIENT_ID" },
+      { name: "clientSecret", label: "Client secret value", type: "password", env: "MS_CLIENT_SECRET", secret: true },
+    ],
+  },
+  "xero-app": {
+    name: "Xero app (HQ)",
+    category: "payments",
+    group: "hq",
+    scope: "global",
+    description: "The Xero app every customer's Xero sign-in runs through",
+    setupMethod: "api-key",
+    instructions:
+      "developer.xero.com → My Apps → New app → Web app. Redirect URI: <your dashboard address>/api/oauth/callback. " +
+      "Then Configuration → Generate a secret, and paste the client ID and secret here.",
+    fields: [
+      { name: "clientId", label: "Client ID", type: "text", env: "XERO_CLIENT_ID" },
+      { name: "clientSecret", label: "Client secret", type: "password", env: "XERO_CLIENT_SECRET", secret: true },
+    ],
+  },
+  "intuit-app": {
+    name: "Intuit app (HQ)",
+    category: "payments",
+    group: "hq",
+    scope: "global",
+    description: "The Intuit app every customer's QuickBooks sign-in runs through",
+    setupMethod: "api-key",
+    instructions:
+      "developer.intuit.com → Dashboard → Create an app → QuickBooks Online and Payments, scope Accounting. " +
+      "Keys & credentials → Production → add the redirect URI <your dashboard address>/api/oauth/callback, then paste the client ID and secret here.",
+    fields: [
+      { name: "clientId", label: "Client ID", type: "text", env: "INTUIT_CLIENT_ID" },
+      { name: "clientSecret", label: "Client secret", type: "password", env: "INTUIT_CLIENT_SECRET", secret: true },
     ],
   },
 

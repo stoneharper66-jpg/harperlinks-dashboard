@@ -5988,9 +5988,49 @@
           }).catch(function () {});
           root.appendChild(ip);
 
+          /* Live numbers from the apps this business connected: Google
+             Analytics, Search Console, the inbox, the books, the till. Read
+             fresh each visit; a card only appears for a real connection. */
+          var live = HL.el("div", "cxd");
+          root.appendChild(live);
+          var money = function (n, cur) {
+            try { return new Intl.NumberFormat("en-AU", { style: "currency", currency: cur || "AUD", maximumFractionDigits: 0 }).format(n || 0); }
+            catch (e) { return "$" + Math.round(n || 0).toLocaleString("en-AU"); }
+          };
+          var num = function (n) { return Math.round(n || 0).toLocaleString("en-AU"); };
+          var CARDS = {
+            ga: ["ga", "Google Analytics", function (d) { return [num(d.visitors) + " visitors", num(d.sessions) + " visits · " + num(d.views) + " page views"]; }],
+            gsc: ["gsc", "Google Search", function (d) { return [num(d.clicks) + " clicks", num(d.impressions) + " times shown on Google" + (d.position ? " · average spot " + d.position : "")]; }],
+            gmail: ["gmail", "Gmail", function (d) { return [num(d.unread) + " unread", "in " + (d.label || "your inbox")]; }],
+            outlook: ["outlook", "Outlook", function (d) { return [num(d.unread) + " unread", "in " + (d.label || "your inbox")]; }],
+            xero: ["xero", "Xero", function (d) { return [money(d.income), "income · " + (d.label || "")]; }],
+            quickbooks: ["quickbooks", "QuickBooks", function (d) { return [money(d.income), "income · " + (d.label || "")]; }],
+            square: ["square", "Square", function (d) { return [money(d.income, d.currency), num(d.payments) + " card payments" + (d.partial ? " (first 1,000)" : "")]; }],
+          };
+          HL.api("/api/connected-data").then(function (data) {
+            Object.keys(CARDS).forEach(function (id) {
+              var d = data && data[id];
+              if (!d) return;
+              var c = CARDS[id], card = HL.el("div", "cxd-card" + (d.ok ? "" : " err"));
+              var top = HL.el("div", "cxd-top");
+              top.innerHTML = cxIcon(c[0]);
+              top.appendChild(HL.el("span", null, c[1]));
+              if (d.period) top.appendChild(HL.el("small", null, d.period));
+              card.appendChild(top);
+              if (d.ok) {
+                var v = c[2](d);
+                card.appendChild(HL.el("div", "cxd-big", v[0]));
+                card.appendChild(HL.el("div", "cxd-sub", v[1]));
+              } else {
+                card.appendChild(HL.el("div", "cxd-sub", "Couldn't read it just now: " + d.error));
+              }
+              live.appendChild(card);
+            });
+          }).catch(function () {});
+
           var missing = HL.el("p", "sec-intro");
           missing.style.marginTop = "14px";
-          missing.innerHTML = "Revenue, calls and email unlock when their <a href='#/integrations' style='color:var(--accent-ink);font-weight:600'>integrations</a> connect. Only ever real data.";
+          missing.innerHTML = "Connect Google Analytics, Search Console, your inbox and your books on <a href='#/integrations' style='color:var(--accent-ink);font-weight:600'>Connections</a> and their real numbers show up here. Only ever real data.";
           root.appendChild(missing);
           return root;
         });
@@ -5999,7 +6039,38 @@
     },
   };
 
-  /* ================= INTEGRATIONS — boxless list ================= */
+  /* ================= CONNECTIONS — app gallery (Dec 11 redesign) =================
+     Every app as a card in a grid, grouped by what it does for the business,
+     with search and an All / Connected switch. The rule hasn't changed:
+     nothing says Connected unless the server says it really is. All the
+     actions are the same ones the old list ran — this is only the look. */
+  // Official brand marks (Simple Icons paths; Gmail, Analytics and Microsoft in
+  // their real colours). All on one padded canvas so they read the same size.
+  var CX_EXTRA_ICONS = {
+    "xero": "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#13B5EA\" d=\"M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm6.585 14.655c-1.485 0-2.69-1.206-2.69-2.689 0-1.485 1.207-2.691 2.69-2.691 1.485 0 2.69 1.207 2.69 2.691s-1.207 2.689-2.69 2.689zM7.53 14.644c-.099 0-.192-.041-.267-.116l-2.043-2.04-2.052 2.047c-.069.068-.16.108-.258.108-.202 0-.368-.166-.368-.368 0-.099.04-.191.111-.263l2.04-2.05-2.038-2.047c-.075-.069-.113-.162-.113-.261 0-.203.166-.366.368-.366.098 0 .188.037.258.105l2.055 2.048 2.048-2.045c.069-.071.162-.108.26-.108.211 0 .375.165.375.366 0 .098-.029.188-.104.258l-2.056 2.055 2.055 2.051c.068.069.104.16.104.258 0 .202-.165.368-.365.368h-.01zm8.017-4.591c-.796.101-.882.476-.882 1.404v2.787c0 .202-.165.366-.366.366-.203 0-.367-.165-.368-.366v-4.53c0-.204.16-.366.362-.366.166 0 .316.125.346.289.27-.209.6-.317.93-.317h.105c.195 0 .359.165.359.368 0 .201-.164.352-.375.359 0 0-.09 0-.164.008l.053-.002zm-3.091 2.205H8.625c0 .019.003.037.006.057.02.105.045.211.083.31.194.531.765 1.275 1.829 1.29.33-.003.631-.086.9-.229.21-.12.391-.271.525-.428.045-.058.09-.112.12-.168.18-.229.405-.186.54-.083.164.135.18.391.045.57l-.016.016c-.21.27-.435.495-.689.66-.255.164-.525.284-.811.345-.33.09-.645.104-.975.06-1.095-.135-2.01-.93-2.28-2.01-.06-.21-.09-.42-.09-.645 0-.855.421-1.695 1.125-2.205.885-.615 2.085-.66 3-.075.63.405 1.035 1.021 1.185 1.771.075.419-.21.794-.734.81l.068-.046zm6.129-2.223c-1.064 0-1.931.865-1.931 1.931 0 1.064.866 1.931 1.931 1.931s1.931-.867 1.931-1.931c0-1.065-.866-1.933-1.931-1.933v.002zm0 2.595c-.367 0-.666-.297-.666-.666 0-.367.3-.665.666-.665.367 0 .667.299.667.665 0 .369-.3.667-.667.666zm-8.04-2.603c-.91 0-1.672.623-1.886 1.466v.03h3.776c-.203-.855-.973-1.494-1.891-1.494v-.002z\"/></svg>",
+    "quickbooks": "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#2CA01C\" d=\"M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm.642 4.1335c.9554 0 1.7296.776 1.7296 1.7332v9.0667h1.6c1.614 0 2.9275-1.3156 2.9275-2.933 0-1.6173-1.3136-2.9333-2.9276-2.9333h-.6654V7.3334h.6654c2.5722 0 4.6577 2.0897 4.6577 4.667 0 2.5774-2.0855 4.6666-4.6577 4.6666H12.642zM7.9837 7.333h3.3291v12.533c-.9555 0-1.73-.7759-1.73-1.7332V9.0662H7.9837c-1.6146 0-2.9277 1.316-2.9277 2.9334 0 1.6175 1.3131 2.9333 2.9277 2.9333h.6654v1.7332h-.6654c-2.5725 0-4.6577-2.0892-4.6577-4.6665 0-2.5771 2.0852-4.6666 4.6577-4.6666Z\"/></svg>",
+    "square": "<svg class=\"tt-logo\" viewBox=\"-1 -1 26 26\"><path fill=\"#161823\" d=\"M4.01 0A4.01 4.01 0 000 4.01v15.98c0 2.21 1.8 4 4.01 4.01h15.98C22.2 24 24 22.2 24 19.99V4A4.01 4.01 0 0019.99 0H4zm1.62 4.36h12.74c.7 0 1.26.57 1.26 1.27v12.74c0 .7-.56 1.27-1.26 1.27H5.63c-.7 0-1.26-.57-1.26-1.27V5.63a1.27 1.27 0 011.26-1.27zm3.83 4.35a.73.73 0 00-.73.73v5.09c0 .4.32.72.72.72h5.1a.73.73 0 00.73-.72V9.44a.73.73 0 00-.73-.73h-5.1Z\"/></svg>",
+    "gsc": "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#458CF5\" d=\"M8.548 1.156L6.832 2.872v1.682h1.716zm0 3.398v.035H6.832v-.035H3.386L0 7.844v3.577h2.826V8.94c0-.525.429-.954.954-.954h16.476c.525 0 .954.43.954.954v2.48h2.754V7.844l-3.386-3.29H17.3v.035h-1.717v-.035zm7.035 0H17.3V2.872l-1.717-1.716zM8.679 1.188V2.84h6.773V1.188zm11.471 7.07a.834.834 0 00-.132.01l-.543.002c-5.216.014-10.432-.008-15.648.01-.435-.063-.794.436-.716.883v2.264h17.812c-.016-.888.045-1.782-.034-2.666-.104-.342-.427-.502-.739-.502zm-15.422.634a.689.698 0 01.689.698.689.698 0 01-.689.697.689.698 0 01-.688-.697.689.698 0 01.688-.698zm2.134 0a.689.698 0 01.689.698.689.698 0 01-.689.697.689.698 0 01-.688-.697.689.698 0 01.688-.698zM.036 11.645v9.156c0 1.05.858 1.908 1.907 1.908h.883V11.645zm21.174 0v11.064h.882c1.05 0 1.908-.858 1.908-1.908v-9.156zM4.057 13.133v6.85h6.137v-6.85zm13.243.021v3.777l-1.708.977-1.708-.977v-3.758a4.006 4.006 0 000 7.23v2.441h3.457v-2.442a4.006 4.006 0 00-.041-7.248zm-13.243 8.26v1.43h7.925v-1.43z\"/></svg>",
+    "gbp": "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#4285F4\" d=\"M3.273 1.636c-.736 0-1.363.492-1.568 1.16L0 9.272c0 1.664 1.336 3 3 3a3 3 0 003-3c0 1.664 1.336 3 3 3a3 3 0 003-3c0 1.65 1.35 3 3 3 1.664 0 3-1.336 3-3 0 1.664 1.336 3 3 3s3-1.336 3-3l-1.705-6.476a1.646 1.646 0 00-1.568-1.16zm8.729 9.326c-.604 1.063-1.703 1.81-3.002 1.81-1.304 0-2.398-.747-3-1.806-.604 1.06-1.702 1.806-3 1.806-.484 0-.944-.1-1.363-.277v8.232c0 .9.736 1.637 1.636 1.637h17.454c.9 0 1.636-.737 1.636-1.637v-8.232a3.48 3.48 0 01-1.363.277c-1.304 0-2.398-.746-3-1.804-.602 1.058-1.696 1.804-3 1.804-1.299 0-2.394-.75-2.998-1.81zm5.725 3.765c.808 0 1.488.298 2.007.782l-.859.859a1.623 1.623 0 00-1.148-.447c-.98 0-1.772.827-1.772 1.806 0 .98.792 1.807 1.772 1.807.882 0 1.485-.501 1.615-1.191h-1.615v-1.16h2.826c.035.196.054.4.054.613 0 1.714-1.147 2.931-2.88 2.931a3 3 0 010-6z\"/></svg>",
+    "outlook": "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#0078D4\" d=\"M7.88 12.04q0 .45-.11.87-.1.41-.33.74-.22.33-.58.52-.37.2-.87.2t-.85-.2q-.35-.21-.57-.55-.22-.33-.33-.75-.1-.42-.1-.86t.1-.87q.1-.43.34-.76.22-.34.59-.54.36-.2.87-.2t.86.2q.35.21.57.55.22.34.31.77.1.43.1.88zM24 12v9.38q0 .46-.33.8-.33.32-.8.32H7.13q-.46 0-.8-.33-.32-.33-.32-.8V18H1q-.41 0-.7-.3-.3-.29-.3-.7V7q0-.41.3-.7Q.58 6 1 6h6.5V2.55q0-.44.3-.75.3-.3.75-.3h12.9q.44 0 .75.3.3.3.3.75V10.85l1.24.72h.01q.1.07.18.18.07.12.07.25zm-6-8.25v3h3v-3zm0 4.5v3h3v-3zm0 4.5v1.83l3.05-1.83zm-5.25-9v3h3.75v-3zm0 4.5v3h3.75v-3zm0 4.5v2.03l2.41 1.5 1.34-.8v-2.73zM9 3.75V6h2l.13.01.12.04v-2.3zM5.98 15.98q.9 0 1.6-.3.7-.32 1.19-.86.48-.55.73-1.28.25-.74.25-1.61 0-.83-.25-1.55-.24-.71-.71-1.24t-1.15-.83q-.68-.3-1.55-.3-.92 0-1.64.3-.71.3-1.2.85-.5.54-.75 1.3-.25.74-.25 1.63 0 .85.26 1.56.26.72.74 1.23.48.52 1.17.81.69.3 1.56.3zM7.5 21h12.39L12 16.08V17q0 .41-.3.7-.29.3-.7.3H7.5zm15-.13v-7.24l-5.9 3.54Z\"/></svg>",
+    "resend": "<svg class=\"tt-logo\" viewBox=\"-1 -1 26 26\"><path fill=\"#161823\" d=\"M14.679 0c4.648 0 7.413 2.765 7.413 6.434s-2.765 6.434-7.413 6.434H12.33L24 24h-8.245l-8.88-8.44c-.636-.588-.93-1.273-.93-1.86 0-.831.587-1.565 1.713-1.883l4.574-1.224c1.737-.465 2.936-1.81 2.936-3.572 0-2.153-1.761-3.4-3.939-3.4H0V0z\"/></svg>",
+    "github": "<svg class=\"tt-logo\" viewBox=\"-1 -1 26 26\"><path fill=\"#161823\" d=\"M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12\"/></svg>",
+    "gcal": "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#4285F4\" d=\"M18.316 5.684H24v12.632h-5.684V5.684zM5.684 24h12.632v-5.684H5.684V24zM18.316 5.684V0H1.895A1.894 1.894 0 0 0 0 1.895v16.421h5.684V5.684h12.632zm-7.207 6.25v-.065c.272-.144.5-.349.687-.617s.279-.595.279-.982c0-.379-.099-.72-.3-1.025a2.05 2.05 0 0 0-.832-.714 2.703 2.703 0 0 0-1.197-.257c-.6 0-1.094.156-1.481.467-.386.311-.65.671-.793 1.078l1.085.452c.086-.249.224-.461.413-.633.189-.172.445-.257.767-.257.33 0 .602.088.816.264a.86.86 0 0 1 .322.703c0 .33-.12.589-.36.778-.24.19-.535.284-.886.284h-.567v1.085h.633c.407 0 .748.109 1.02.327.272.218.407.499.407.843 0 .336-.129.614-.387.832s-.565.327-.924.327c-.351 0-.651-.103-.897-.311-.248-.208-.422-.502-.521-.881l-1.096.452c.178.616.505 1.082.977 1.401.472.319.984.478 1.538.477a2.84 2.84 0 0 0 1.293-.291c.382-.193.684-.458.902-.794.218-.336.327-.72.327-1.149 0-.429-.115-.797-.344-1.105a2.067 2.067 0 0 0-.881-.689zm2.093-1.931l.602.913L15 10.045v5.744h1.187V8.446h-.827l-2.158 1.557zM22.105 0h-3.289v5.184H24V1.895A1.894 1.894 0 0 0 22.105 0zm-3.289 23.5l4.684-4.684h-4.684V23.5zM0 22.105C0 23.152.848 24 1.895 24h3.289v-5.184H0v3.289z\"/></svg>",
+    "gmail": "<svg viewBox=\"49 36 94 78\"><path fill=\"#4285f4\" d=\"M58 108h14V74L52 59v43c0 3.32 2.69 6 6 6\"/><path fill=\"#34a853\" d=\"M120 108h14c3.32 0 6-2.69 6-6V59l-20 15\"/><path fill=\"#fbbc04\" d=\"M120 48v26l20-15v-8c0-7.42-8.47-11.65-14.4-7.2\"/><path fill=\"#ea4335\" d=\"M72 74V48l24 18 24-18v26L96 92\"/><path fill=\"#c5221f\" d=\"M52 51v8l20 15V48l-5.6-4.2c-5.94-4.45-14.4-.22-14.4 7.2\"/></svg>",
+    "ga": "<svg viewBox=\"-1 -1 26 26\"><rect x=\"16\" y=\"1\" width=\"6.4\" height=\"22\" rx=\"3.2\" fill=\"#F9AB00\"/><rect x=\"8.8\" y=\"8.6\" width=\"6.4\" height=\"14.4\" rx=\"3.2\" fill=\"#E37400\"/><circle cx=\"4.8\" cy=\"19.8\" r=\"3.2\" fill=\"#E37400\"/></svg>",
+    "microsoft": "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#F25022\" d=\"M1 1h10.5v10.5H1z\"/><path fill=\"#7FBA00\" d=\"M12.5 1H23v10.5H12.5z\"/><path fill=\"#00A4EF\" d=\"M1 12.5h10.5V23H1z\"/><path fill=\"#FFB900\" d=\"M12.5 12.5H23V23H12.5z\"/></svg>",
+    "email": "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#3E7BEA\" d=\"M2 6.5A2.5 2.5 0 0 1 4.5 4h15A2.5 2.5 0 0 1 22 6.5v.6l-10 6.2L2 7.1z\"/><path fill=\"#2F64C8\" d=\"M2 9.3l9.47 5.87a1 1 0 0 0 1.06 0L22 9.3v8.2a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5z\"/></svg>",
+    "ghl": "<svg viewBox=\"-1 -1 26 26\"><path fill=\"#FFBC00\" d=\"M2.5 9.5 5.8 5l3.3 4.5H7.1V21H4.5V9.5z\"/><path fill=\"#188BF6\" d=\"M8.7 7.5 12 3l3.3 4.5h-2V21h-2.6V7.5z\"/><path fill=\"#37CA37\" d=\"M14.9 5.5 18.2 1l3.3 4.5h-2V21h-2.6V5.5z\"/></svg>",
+    "videoai": "<svg viewBox=\"1.5 1.5 22 22\"><defs><linearGradient id=\"cx-vai\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#8B5CF6\"/><stop offset=\"1\" stop-color=\"#E84393\"/></linearGradient></defs><path fill=\"url(#cx-vai)\" d=\"M4 6.2C4 4.4 5.95 3.3 7.5 4.2l11.3 6.6c1.53.9 1.53 3.1 0 4L7.5 21.4C5.95 22.3 4 21.2 4 19.4z\"/><path fill=\"#fff\" d=\"m10.2 9.6.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z\"/></svg>",
+    "plug": "<svg viewBox=\"-1 -1 26 26\" fill=\"none\" stroke=\"#8E8E93\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 2v5M15 2v5M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v6\"/></svg>",
+  };
+  var CX_ALIAS = { google: "gbp", "google-app": "gword", smtp: "email", "xero-app": "xero", "intuit-app": "quickbooks", "microsoft-app": "microsoft" };
+  function cxIcon(id) {
+    var k = CX_ALIAS[id] || id;
+    if (k === "gword") return HL.BRAND_ICONS.google;
+    return CX_EXTRA_ICONS[k] || (HL.BRAND_ICONS && HL.BRAND_ICONS[k]) || CX_EXTRA_ICONS.plug;
+  }
+
   HL.pages.integrations = {
     title: "Connections",
     render: function () {
@@ -6011,272 +6082,285 @@
       reqs.push(HL.api("/api/apps").catch(function () { return []; }));
       return Promise.all(reqs).then(function (out) {
         var ints = out[0], conns = out[1], apps = out[2] || [];
-        var root = HL.el("div");
+        var root = HL.el("div", "cx");
+        function refresh() { HL.navigate(); }
 
-        // No count here. Each section keeps its own score now, and a total
-        // across all of them disagreed with every one of them — "3 connected"
-        // above a list reading "0 of 8" is just confusing, even though both
-        // numbers were right.
-        var intro = HL.el("p", "conn-intro");
-        intro.textContent = "Nothing here shows green unless it really is.";
-        root.appendChild(intro);
+        var CATS = [
+          ["social", "Social media", "Where your posts go. You approve each one on the platform's own screen; we never see a password."],
+          ["site", "Website & search", "Who visits your site and how people find you on Google."],
+          ["mail", "Email & messages", "Your inbox, WhatsApp and phone, so your team can answer customers."],
+          ["money", "Sales & payments", "Real income from your books, till and online store."],
+          ["cal", "Bookings & calendar", "Appointments go straight into your calendar."],
+          ["engine", "Running underneath", "Managed by HarperLinks."],
+          ["hq", "HarperLinks HQ", "Ours, not the customer's. Set once, and they cover every account."],
+        ];
+        var APP_CAT = { ga: "site", gsc: "site", wordpress: "site", gmail: "mail", outlook: "mail", whatsapp: "mail", twilio: "mail",
+          xero: "money", quickbooks: "money", square: "money", shopify: "money", gcal: "cal" };
 
-        /* ---------- the connect flow ----------
-           Three real steps, the same three the platform runs:
-             1. we ask our publishing engine for the platform's consent URL
-             2. you sign in and authorise in a popup on the platform's domain
-             3. you pick which page/channel, and we attach it
-           Every state below comes from a real response. If the popup is
-           closed or the platform says no, it says so — nothing turns green
-           on hope. */
-        // The flow itself lives in connect-flow.js, so the first-run setup
-        // can run exactly the same one without leaving the conversation.
-        function connect(it) { HL.connectSocial(it, function () { HL.navigate(); }); }
+        /* One shape for both kinds of card: the socials (connected through
+           the publishing engine) and the apps we hold sign-ins for. */
+        var items = [];
+        // The rest of this list (calendar, Stripe, Shopify…) are the same apps
+        // the /api/apps cards below already cover, with real setup behind them.
+        ints.filter(function (it) { return /^(social|engine|other)$/.test(it.group); }).forEach(function (it) {
+          items.push({
+            kind: "int", raw: it, id: it.id, name: it.name,
+            cat: it.group === "engine" ? "engine" : "social",
+            on: !!it.connected, soon: !!it.soon,
+            blocked: !it.connected && !it.connectable && !it.soon,
+            desc: it.desc,
+            note: it.connected && it.detail ? it.detail : (!it.connected && !it.connectable && !it.soon && it.how ? it.how : ""),
+          });
+        });
+        apps.forEach(function (a) {
+          items.push({
+            kind: "app", raw: a, id: a.id, name: a.name.replace(/ \(HQ\)$/, ""),
+            cat: a.group === "hq" ? "hq" : (APP_CAT[a.id] || "site"),
+            on: !!a.configured, soon: false, blocked: !!a.blockedBy,
+            desc: a.description,
+            note: a.blockedBy ? a.blockedReason : (a.configured && (a.warnings || []).length ? a.warnings[0] : ""),
+          });
+        });
 
-        /* ---------- one row per app ----------
-           This was a gallery of tall cards: eight of them, each holding a
-           logo, two lines that said nearly the same thing, and a full-width
-           blue button. Seven identical blue bars means none of them is the
-           one to press, and it took three screens to show eight choices.
+        /* ---- the top ---- */
+        var head = HL.el("div", "cx-head");
+        var ht = HL.el("div");
+        ht.appendChild(HL.el("h2", null, "Connect your apps"));
+        ht.appendChild(HL.el("p", null, "Plug in the tools your business already uses, and your AI team works with them. Nothing shows as connected unless it really is."));
+        head.appendChild(ht);
+        var tools = HL.el("div", "cx-tools");
+        var sw = HL.el("label", "cx-search");
+        sw.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';
+        var q = document.createElement("input");
+        q.type = "search"; q.placeholder = "Search apps"; q.setAttribute("aria-label", "Search apps");
+        sw.appendChild(q);
+        tools.appendChild(sw);
+        var tabs = HL.el("div", "cx-tabs");
+        var view = "all";
+        var tAll = HL.el("button", "on", "All"), tOn = HL.el("button");
+        tAll.type = tOn.type = "button";
+        var onCount = items.filter(function (i) { return i.on; }).length;
+        tOn.innerHTML = "Connected<b>" + onCount + "</b>";
+        [tAll, tOn].forEach(function (b, n) {
+          b.addEventListener("click", function () {
+            view = n ? "on" : "all";
+            tAll.classList.toggle("on", !n); tOn.classList.toggle("on", !!n);
+            draw();
+          });
+          tabs.appendChild(b);
+        });
+        tools.appendChild(tabs);
+        head.appendChild(tools);
+        root.appendChild(head);
 
-           A row says the same thing in a quarter of the space, and the eye
-           can run down the left edge to find what it wants. Colour is spent
-           on what's connected, not on the invitation to connect. */
-        function row(it) {
-          var r = HL.el("div", "conn-row" + (it.connected ? " on" : "") + (it.soon ? " soon" : ""));
+        var body = HL.el("div");
+        root.appendChild(body);
+        var hooks = isAdmin ? webhooks() : null;
+        if (hooks) root.appendChild(hooks);
 
-          var ic = HL.el("div", "conn-ic");
-          if (HL.BRAND_ICONS[it.id]) ic.innerHTML = HL.BRAND_ICONS[it.id];
-          else { ic.classList.add("mono"); ic.textContent = it.name.charAt(0); }
-          r.appendChild(ic);
+        /* ---- one card ---- */
+        function primary(item) {
+          var it = item.raw;
+          if (item.kind === "app") {
+            if (it.blockedBy) return isAdmin ? function () { HL.ConnectorSetup.open(it.blockedBy, refresh); } : null;
+            return function () { HL.ConnectorSetup.open(it.id, refresh); };
+          }
+          if (it.connectable && !it.connected) return function () { HL.connectSocial(it, refresh); };
+          if (item.blocked && isAdmin) {
+            return function () {
+              if (it.group === "social") return HL.ConnectorSetup.showGuide("ghl-scopes", "Switch the Connect buttons on");
+              var b = HL.el("div"), p = HL.el("p", null, it.how);
+              p.style.cssText = "color:var(--muted);font-size:13.5px;line-height:1.6";
+              b.appendChild(p);
+              HL.modal(it.name, b);
+            };
+          }
+          return null;
+        }
 
-          var mid = HL.el("div", "conn-mid");
-          var nameRow = HL.el("div", "conn-name", it.name);
-          if (it.connected) nameRow.appendChild(HL.el("span", "conn-tick", "\u2713"));
-          mid.appendChild(nameRow);
-          // One line, not two. Connected shows what it's doing; blocked
-          // shows WHY, right here — the reason used to hide behind a
-          // "Why not?" button, which read as the product shrugging.
-          mid.appendChild(HL.el("div", "conn-sub" + (it.connected ? " live" : ""),
-            it.connected && it.detail ? it.detail
-              : !it.connectable && !it.connected && !it.soon && it.how ? it.how
-              : it.desc));
-          r.appendChild(mid);
+        function tile(item, i, sharedNote) {
+          var it = item.raw;
+          var t = HL.el("div", "cx-tile" + (item.on ? " on" : "") + (item.soon ? " soon" : ""));
+          t.style.setProperty("--i", i);
+          var go = primary(item);
+          if (go) {
+            t.tabIndex = 0; t.setAttribute("role", "button");
+            t.setAttribute("aria-label", item.name);
+            t.addEventListener("click", function (e) { if (!e.target.closest("button")) go(); });
+            t.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target === t) { e.preventDefault(); go(); } });
+          } else if (!item.soon) t.style.cursor = "default";
 
-          var act = HL.el("div", "conn-act");
-          // Which account it's connected to: their picture and @handle, at
-          // the end of the row, so nobody has to guess where posts go.
-          if (it.connected && it.accounts && it.accounts.length) {
-            var who = HL.el("div", "conn-who");
-            var a0 = it.accounts[0];
-            var av = HL.el("span", "conn-av");
+          var top = HL.el("div", "cx-top");
+          var logo = HL.el("div", "cx-logo");
+          logo.innerHTML = cxIcon(item.id);
+          top.appendChild(logo);
+          var badge = item.on ? ["on", "Connected"] : item.soon ? ["", "Coming soon"] : item.blocked ? ["wait", isAdmin ? "Needs setup" : "Almost ready"] : null;
+          if (badge) {
+            var bd = HL.el("span", "cx-badge " + badge[0]);
+            bd.innerHTML = "<i></i>" + badge[1];
+            top.appendChild(bd);
+          }
+          t.appendChild(top);
+          t.appendChild(HL.el("div", "cx-name", item.name));
+          t.appendChild(HL.el("div", "cx-desc", item.desc || ""));
+          if (item.note && item.note !== sharedNote && !(item.on && item.kind === "int" && it.accounts && it.accounts.length)) {
+            t.appendChild(HL.el("div", "cx-note", item.note));
+          }
+
+          var foot = HL.el("div", "cx-foot");
+          // Who it's connected as, so nobody has to guess where posts or
+          // replies go: their picture and name, or the account's address.
+          if (item.on && item.kind === "int" && it.accounts && it.accounts.length) {
+            var a0 = it.accounts[0], who = HL.el("div", "cx-who"), av = HL.el("span", "av");
             var initial = String(a0.name || a0.username || "?").trim().charAt(0).toUpperCase();
             if (a0.avatar) {
               var img = document.createElement("img");
-              // through our own server: the page may only load images from here
               img.alt = ""; img.src = "/api/connect/avatar/" + encodeURIComponent(a0.id);
               img.onerror = function () { av.textContent = initial; img.remove(); };
               av.appendChild(img);
             } else av.textContent = initial;
             who.appendChild(av);
-            var wt = HL.el("div", "conn-who-t");
-            wt.appendChild(HL.el("b", null, a0.name || a0.username || "Connected account"));
-            if (a0.username && a0.username !== a0.name) wt.appendChild(HL.el("span", null, "@" + String(a0.username).replace(/^@/, "")));
-            else if (it.accounts.length > 1) wt.appendChild(HL.el("span", null, "+" + (it.accounts.length - 1) + " more"));
-            who.appendChild(wt);
-            act.appendChild(who);
-          }
-          if (it.connected && it.accounts && it.accounts.length) {
-            var dis = HL.el("button", "conn-btn ghost", "Disconnect");
+            who.appendChild(HL.el("span", null, a0.username ? "@" + String(a0.username).replace(/^@/, "") : (a0.name || "Connected")));
+            foot.appendChild(who);
+            var dis = HL.el("button", "cx-btn ghost", "Disconnect");
+            dis.type = "button";
             dis.addEventListener("click", function () {
-              if (!confirm("Disconnect " + it.accounts[0].name + " from " + it.name + "?\n\nScheduled posts to it will go back to preview mode.")) return;
+              if (!confirm("Disconnect " + a0.name + " from " + it.name + "?\n\nScheduled posts to it will go back to preview mode.")) return;
               dis.disabled = true;
-              HL.api("/api/connect/account/" + encodeURIComponent(it.accounts[0].id), { method: "DELETE" })
-                .then(function () { HL.toast(it.name + " disconnected"); HL.navigate(); })
+              HL.api("/api/connect/account/" + encodeURIComponent(a0.id), { method: "DELETE" })
+                .then(function () { HL.toast(it.name + " disconnected"); refresh(); })
                 .catch(function (e) { HL.toast(e.message, true); dis.disabled = false; });
             });
-            act.appendChild(dis);
-          } else if (it.connectable) {
-            var b = HL.el("button", "conn-btn", "Connect");
-            b.addEventListener("click", function () { connect(it); });
-            act.appendChild(b);
-          } else if (it.connected) {
-            act.appendChild(HL.el("span", "conn-state", "On"));
-          } else if (it.soon) {
-            var sp = HL.el("span", "conn-state", "Soon");
-            sp.title = it.how || "";
-            act.appendChild(sp);
-          } else if (HL.user && HL.user.role === "admin") {
-            /* a button only for the person who can act on it: the admin's
-               fix for the socials is a four-step scope change on the
-               engine's token, shown as a guide with diagrams */
-            var w = HL.el("button", "conn-btn ghost", "Fix this");
-            w.addEventListener("click", function () {
-              if (it.group === "social") {
-                HL.ConnectorSetup.showGuide("ghl-scopes", "Switch the Connect buttons on");
-              } else {
-                var body = HL.el("div");
-                var pp = HL.el("p", null, it.how);
-                pp.style.cssText = "color:var(--muted);font-size:13.5px;line-height:1.6";
-                body.appendChild(pp);
-                HL.modal(it.name, body);
-              }
+            foot.appendChild(dis);
+          } else {
+            if (item.on && it.connectedAs) {
+              var w2 = HL.el("div", "cx-who");
+              w2.appendChild(HL.el("span", null, it.connectedAs));
+              foot.appendChild(w2);
+            }
+            if (item.kind === "int" && it.group === "social" && HL.ConnectorSetup.hasGuide("social-" + it.id)) {
+              var qb = HL.el("button", "cx-help", "?");
+              qb.type = "button"; qb.title = "How to connect " + it.name;
+              qb.setAttribute("aria-label", "How to connect " + it.name);
+              qb.addEventListener("click", function () { HL.ConnectorSetup.showGuide("social-" + it.id, "Connecting " + it.name); });
+              foot.appendChild(qb);
+            }
+            var label = !go ? null
+              : item.kind === "app" ? (it.blockedBy ? "Fix this" : item.on ? "Manage" : "Connect")
+              : item.blocked ? "Fix this" : "Connect";
+            if (label) {
+              var b = HL.el("button", "cx-btn" + (item.on || label === "Fix this" ? " ghost" : ""), label);
+              b.type = "button";
+              b.addEventListener("click", go);
+              foot.appendChild(b);
+            }
+          }
+          t.appendChild(foot);
+          return t;
+        }
+
+        /* ---- the grid, redrawn on every search keystroke or tab ---- */
+        function draw() {
+          var term = q.value.trim().toLowerCase();
+          body.innerHTML = "";
+          var shown = 0, n = 0;
+          CATS.forEach(function (c) {
+            var all = items.filter(function (i) { return i.cat === c[0]; });
+            if (!all.length) return;
+            var list = all.filter(function (i) {
+              if (view === "on" && !i.on) return false;
+              if (!term) return true;
+              return (i.name + " " + (i.desc || "") + " " + c[1]).toLowerCase().indexOf(term) !== -1;
             });
-            act.appendChild(w);
+            if (!list.length) return;
+            // Connected first, then the ones you can act on, then the waiting.
+            var rank = function (i) { return i.on ? 0 : i.soon ? 3 : i.blocked ? 2 : 1; };
+            list.sort(function (a, b) { return rank(a) - rank(b) || a.name.localeCompare(b.name); });
+
+            var sec = HL.el("section", "cx-sec");
+            var h = HL.el("div", "cx-sec-h");
+            h.appendChild(HL.el("h3", null, c[1]));
+            var done = all.filter(function (i) { return i.on; }).length;
+            if (all.length > 1) h.appendChild(HL.el("span", done === all.length ? "all" : "", done + " of " + all.length + " connected"));
+            sec.appendChild(h);
+            // When every card in a section waits on the same thing, say it
+            // once here rather than eight times on the cards.
+            var waiting = list.filter(function (i) { return i.blocked && i.note; });
+            var shared = waiting.length > 1 && waiting.every(function (i) { return i.note === waiting[0].note; }) ? waiting[0].note : null;
+            sec.appendChild(HL.el("p", "cx-hint", shared || c[2]));
+            var grid = HL.el("div", "cx-grid");
+            list.forEach(function (i) { grid.appendChild(tile(i, n++, shared)); });
+            sec.appendChild(grid);
+            body.appendChild(sec);
+            shown += list.length;
+          });
+          if (!shown) {
+            body.appendChild(HL.el("div", "cx-empty", term ? "No apps match “" + q.value.trim() + "”."
+              : "Nothing connected yet. Pick an app under All to get started."));
           }
-          // "?" — how to get this account ready and connect it, with pictures
-          if (it.group === "social" && HL.ConnectorSetup.hasGuide("social-" + it.id)) {
-            var q = HL.el("button", "conn-help", "?");
-            q.type = "button";
-            q.title = "How to connect " + it.name;
-            q.setAttribute("aria-label", "How to connect " + it.name);
-            q.addEventListener("click", function (e) {
-              e.stopPropagation();
-              HL.ConnectorSetup.showGuide("social-" + it.id, "Connecting " + it.name);
+          if (hooks) hooks.style.display = term || view === "on" ? "none" : "";
+        }
+        q.addEventListener("input", draw);
+        draw();
+
+        /* ---- raw webhooks (admin only — this is plumbing) ---- */
+        function webhooks() {
+          var sec = HL.el("section", "cx-sec");
+          var h = HL.el("div", "cx-sec-h");
+          h.appendChild(HL.el("h3", null, "Your own webhooks"));
+          h.appendChild(HL.el("span", null, "Zapier, Make, n8n, your own site"));
+          var addC = HL.el("button", "cx-btn ghost", "+ Add");
+          addC.type = "button";
+          addC.addEventListener("click", function () {
+            var bd = HL.el("div");
+            var nm = HL.input("Name — e.g. Zapier leads hook");
+            var url = HL.input("https://hooks.zapier.com/…");
+            var sec2 = HL.input("Signing secret (optional)");
+            var note = HL.el("p", null, "Workflows POST the event as JSON. With a secret set, every delivery is signed (X-HarperLinks-Signature, HMAC-SHA256) so the other end can verify it's really you.");
+            note.style.cssText = "color:var(--muted);font-size:12.5px;line-height:1.55";
+            bd.appendChild(HL.field("Name", nm));
+            bd.appendChild(HL.field("Webhook URL", url));
+            bd.appendChild(HL.field("Secret", sec2));
+            bd.appendChild(note);
+            HL.modal("Add connector", bd, function () {
+              return HL.post("/api/connectors", { name: nm.value, url: url.value, secret: sec2.value })
+                .then(function () { HL.toast("Connector added — hit Test to check it"); refresh(); });
+            }, "Add");
+          });
+          h.appendChild(addC);
+          sec.appendChild(h);
+
+          var list = HL.el("div", "cx-list");
+          if (!conns.length) list.appendChild(HL.el("div", "cx-li-empty", "No webhooks yet. Add one and it becomes a workflow step: “Send the event to …”"));
+          conns.forEach(function (c) {
+            var row = HL.el("div", "cx-li");
+            var tx = HL.el("div", "t");
+            tx.appendChild(HL.el("b", null, c.name));
+            var ls = c.lastStatus;
+            var stText = !ls ? "never fired yet"
+              : ls.ok ? "last delivery worked (HTTP " + ls.code + ") · " + HL.fmtWhen(ls.at)
+              : "last delivery FAILED — " + (ls.error || "") + " · " + HL.fmtWhen(ls.at);
+            tx.appendChild(HL.el("small", null, c.host + (c.hasSecret ? " · signed" : "") + " · " + stText));
+            row.appendChild(tx);
+            var tBtn = HL.el("button", "cx-btn ghost", "Test");
+            tBtn.addEventListener("click", function () {
+              tBtn.disabled = true; tBtn.textContent = "Testing…";
+              HL.post("/api/connectors/" + c.id + "/test").then(function (o) {
+                HL.toast(o.ok ? "Delivered — HTTP " + o.code : "Failed: " + o.error, !o.ok);
+                refresh();
+              }).catch(function (e) { HL.toast(e.message, true); refresh(); });
             });
-            act.appendChild(q);
-          }
-          r.appendChild(act);
-          return r;
-        }
-
-        /* One section: a count, what's done on top, and a line between the
-           done and the not-done.
-
-           A flat alphabetical list makes you read all eight rows to answer
-           the only question anyone actually has — what's working and what
-           isn't. Sorted and counted, the page answers it before you read a
-           single row. */
-        function connSection(title, hint, items, isOn, makeRow) {
-          if (!items.length) return;
-
-          var done = items.filter(isOn).length;
-
-          var h = HL.el("div", "app-sec");
-          h.appendChild(HL.el("h3", null, title));
-          if (hint) h.appendChild(HL.el("span", null, hint));
-          // Only worth a counter when there's a score to keep.
-          if (items.length > 1) {
-            h.appendChild(HL.el("span", "conn-count" + (done === items.length ? " all" : done ? " some" : ""),
-              done + " of " + items.length + " connected"));
-          }
-          root.appendChild(h);
-
-          // Connected first, then what you can do something about, and the
-          // ones that need us or aren't built last — in that order, a
-          // customer's own work rises and our excuses sink.
-          var rank = function (it) {
-            if (isOn(it)) return 0;
-            if (it.soon || it.blockedBy) return 2;
-            return 1;
-          };
-          var sorted = items.slice().sort(function (a, b) {
-            var d = rank(a) - rank(b);
-            return d !== 0 ? d : String(a.name).localeCompare(String(b.name));
+            row.appendChild(tBtn);
+            var rBtn = HL.el("button", "cx-btn ghost", "Remove");
+            rBtn.addEventListener("click", function () {
+              HL.api("/api/connectors/" + c.id, { method: "DELETE" }).then(function () { HL.toast("Connector removed"); refresh(); });
+            });
+            row.appendChild(rBtn);
+            list.appendChild(row);
           });
-
-          var list = HL.el("div", "conn-list");
-          var splitDone = false;
-          sorted.forEach(function (it) {
-            var r = makeRow(it);
-            // The line that separates "working" from "not yet".
-            if (done && !splitDone && !isOn(it)) { r.classList.add("conn-split"); splitDone = true; }
-            list.appendChild(r);
-          });
-          root.appendChild(list);
+          sec.appendChild(list);
+          return sec;
         }
-
-        function section(title, hint, items) {
-          connSection(title, hint, items, function (it) { return !!it.connected; }, row);
-        }
-
-        section("Where your content goes", "You approve each one on the platform's own screen — no passwords given to us",
-          ints.filter(function (i) { return i.group === "social"; }));
-        section("Running underneath", "Managed by HarperLinks",
-          ints.filter(function (i) { return i.group === "engine"; }));
-        section("Not yet", "Honest list — these have no working connection behind them",
-          ints.filter(function (i) { return i.group === "other"; }));
-
-        /* ---------- apps you hold credentials for ----------
-           Calendar, phone, store, site. Each card asks the server what its
-           real state is; none of them turn green on hope. */
-        function appSection(title, hint, items) {
-          connSection(title, hint, items,
-            function (a) { return !!a.configured; },
-            function (a) { return HL.ConnectorSetup.row(a, function () { HL.navigate(); }); });
-        }
-
-        appSection("Your apps", "Your own accounts — we check the details really work before saving them",
-          apps.filter(function (a) { return a.group !== "hq"; }));
-        appSection("HarperLinks HQ", "Ours, not the customer's — these cover every account",
-          apps.filter(function (a) { return a.group === "hq"; }));
-
-        /* ---- raw webhook connectors (admin only — this is plumbing) ---- */
-        if (!isAdmin) return root;
-
-        var ch = HL.el("div", "app-sec");
-        var chT = HL.el("h3", null, "Your own webhooks");
-        ch.appendChild(chT);
-        ch.appendChild(HL.el("span", null, "Zapier, Make, n8n, your own site"));
-        var addC = HL.el("button", "btn sm", "+ Add");
-        addC.style.marginLeft = "auto";
-        addC.addEventListener("click", function () {
-          var body = HL.el("div");
-          var nm = HL.input("Name — e.g. Zapier leads hook");
-          var url = HL.input("https://hooks.zapier.com/…");
-          var sec = HL.input("Signing secret (optional)");
-          var note = HL.el("p", null, "Workflows POST the event as JSON. With a secret set, every delivery is signed (X-HarperLinks-Signature, HMAC-SHA256) so the other end can verify it's really you.");
-          note.style.cssText = "color:var(--muted);font-size:12.5px;line-height:1.55";
-          body.appendChild(HL.field("Name", nm));
-          body.appendChild(HL.field("Webhook URL", url));
-          body.appendChild(HL.field("Secret", sec));
-          body.appendChild(note);
-          HL.modal("Add connector", body, function () {
-            return HL.post("/api/connectors", { name: nm.value, url: url.value, secret: sec.value })
-              .then(function () { HL.toast("Connector added — hit Test to check it"); HL.navigate(); });
-          }, "Add");
-        });
-        ch.appendChild(addC);
-        root.appendChild(ch);
-
-        var clist = HL.el("div", "rowlist");
-        if (!conns.length) {
-          var ce = HL.el("div", "lsub");
-          ce.style.cssText = "text-align:center;padding:16px;border:1.5px dashed var(--border);border-radius:14px";
-          ce.textContent = "No webhooks yet — add one and it becomes a workflow step: \"Send the event to …\"";
-          clist.appendChild(ce);
-        }
-        conns.forEach(function (c) {
-          var row = HL.el("div", "lrow");
-          row.appendChild(HL.el("div", "mono on", "⟐"));
-          var main = HL.el("div", "lmain");
-          main.appendChild(HL.el("div", "lname", c.name));
-          var ls = c.lastStatus;
-          var stText = !ls ? "never fired yet"
-            : ls.ok ? "last delivery worked (HTTP " + ls.code + ") · " + HL.fmtWhen(ls.at)
-            : "last delivery FAILED — " + (ls.error || "") + " · " + HL.fmtWhen(ls.at);
-          main.appendChild(HL.el("div", "lsub", c.host + (c.hasSecret ? " · signed" : "") + " · " + stText));
-          row.appendChild(main);
-          var ctl = HL.el("div", "lctl");
-          ctl.style.cssText = "display:flex;gap:7px";
-          var tBtn = HL.el("button", "btn ghost sm", "Test");
-          tBtn.addEventListener("click", function () {
-            tBtn.disabled = true; tBtn.textContent = "Testing…";
-            HL.post("/api/connectors/" + c.id + "/test").then(function (o) {
-              HL.toast(o.ok ? "Delivered — HTTP " + o.code : "Failed: " + o.error, !o.ok);
-              HL.navigate();
-            }).catch(function (e) { HL.toast(e.message, true); HL.navigate(); });
-          });
-          ctl.appendChild(tBtn);
-          var rBtn = HL.el("button", "btn ghost sm", "Remove");
-          rBtn.addEventListener("click", function () {
-            HL.api("/api/connectors/" + c.id, { method: "DELETE" }).then(function () { HL.toast("Connector removed"); HL.navigate(); });
-          });
-          ctl.appendChild(rBtn);
-          row.appendChild(ctl);
-          clist.appendChild(row);
-        });
-        root.appendChild(clist);
 
         return root;
       });
