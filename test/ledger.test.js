@@ -99,7 +99,11 @@ test("video rounds up to whole 15-second blocks", async () => {
 });
 
 test("the phone receptionist cannot be charged while its flag is off", async () => {
-  assert.equal(catalog.FLAGS.phoneReceptionist, false);
+  // The flag is on now that Harper answers calls; switch it off to prove the gate.
+  assert.equal(catalog.FLAGS.phoneReceptionist, true);
+  assert.equal(catalog.action("phone.minute").employee, "receptionist", "phone minutes are Harper's");
+  catalog.FLAGS.phoneReceptionist = false;
+  try {
   assert.equal(catalog.cost("phone.minute", 10), null);
   const acc = freshAccount();
   await as(acc, async () => {
@@ -109,6 +113,7 @@ test("the phone receptionist cannot be charged while its flag is off", async () 
     assert.equal(out.ok, false);
     assert.equal(ledger.balance(), before, "nothing should have been charged");
   });
+  } finally { catalog.FLAGS.phoneReceptionist = true; }
 });
 
 // ------------------------------------------------- reserve / commit / release ----

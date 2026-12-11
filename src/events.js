@@ -49,16 +49,28 @@ const STAFF = {
   publish_everywhere: "social",
 };
 
+// One short piece of writing from Claude for an automation step. Returns
+// null (and the step falls back to a plain template) with no key or budget.
+async function aiWrite(system, user, note) {
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) return null;
+    const budget = require("./budget");
+    if (!budget.canSpend("claude.message").ok) return null;
+    const Anthropic = require("@anthropic-ai/sdk");
+    const models = require("./models");
+    const client = new Anthropic();
+    const resp = await client.messages.create({ model: models.LIGHT_ID, max_tokens: 300, ...models.effortParam(models.LIGHT_ID, "low"), system, messages: [{ role: "user", content: user }] });
+    budget.record("claude.message", 1, note);
+    return resp.content.filter((x) => x.type === "text").map((x) => x.text).join("\n").trim() || null;
+  } catch (e) { console.error("automation write:", e.message); return null; }
+}
+
 async function runAction(action, event, payload, workflow) {
   // Every workflow step that actually fires is a billable run. Flynn's
   // follow-up draft is priced separately on top, because the spec lists it
   // as its own action.
-  const billed = await charge.run("workflow.run", { refId: workflow && workflow.id }, async () => true);
-  if (!billed.ok) return { ok: false, detail: billed.reason };
-  if (action.type === "draft_reply" || action.type === "create_followup") {
-    const f = await charge.run("crm.follow_up", { refId: workflow && workflow.id }, async () => true);
-    if (!f.ok) return { ok: false, detail: f.reason };
-  }
+  // A paused or off-shift teammate's step is skipped before anything is
+  // charged, so the customer never pays for work that didn't happen.
   const staffId = STAFF[action.type];
   if (staffId) {
     const emp = employees.getState(staffId);
@@ -73,6 +85,12 @@ async function runAction(action, event, payload, workflow) {
       store.logActivity("automation", `Workflow "${workflow.name}" skipped "${action.type}" — ${emp.name} is outside their working hours`);
       return { ok: false, error: `${emp.name} is outside their working hours` };
     }
+  }
+  const billed = await charge.run("workflow.run", { refId: workflow && workflow.id }, async () => true);
+  if (!billed.ok) return { ok: false, detail: billed.reason };
+  if (action.type === "draft_reply" || action.type === "create_followup") {
+    const f = await charge.run("crm.follow_up", { refId: workflow && workflow.id }, async () => true);
+    if (!f.ok) return { ok: false, detail: f.reason };
   }
   const actionType = String(action.type || "").startsWith("send_webhook") ? "send_webhook" : action.type;
   switch (actionType) {
@@ -121,7 +139,10 @@ async function runAction(action, event, payload, workflow) {
       const record = {
         id: store.newPostId(),
         platform: action.platform || "instagram",
-        content: `${profile.configured ? profile.name : "We"}'ve got news — ${subject}. More soon!`,
+        content: (await aiWrite(
+          `You are Sage, writing one social media post for ${profile.configured ? profile.name : "a business"}${profile.industry ? " (" + profile.industry + ")" : ""}. Plain, warm, specific, no emojis, no hashtags, under 60 words. Reply with the post text only.`,
+          `Write a ${action.platform || "instagram"} post about: ${subject}`, "Sage — automation post")) ||
+          `${profile.configured ? profile.name : "We"}'ve got news — ${subject}. More soon!`,
         hashtags: (profile.keywords || []).slice(0, 4),
         status: "draft",
         scheduledAt: null,
@@ -130,21 +151,31 @@ async function runAction(action, event, payload, workflow) {
         simulated: true,
         createdBy: `workflow:${workflow.name}`,
       };
-      posts.push(record);
-      store.savePosts(posts);
+      // re-read after the AI call so posts saved meanwhile aren't lost
+      const freshPosts = store.getPosts();
+      freshPosts.push(record);
+      store.savePosts(freshPosts);
       if (payload) payload.lastPostId = record.id; // later steps in this run pick it up
       store.logActivity("automation", `Workflow "${workflow.name}" drafted a ${record.platform} post (awaiting your review)`, record.id);
       return { ok: true };
     }
     case "draft_reply": {
       if (!payload || !payload.leadId) return { ok: false, error: "no lead in this event" };
+      const lead0 = store.getCol("leads").find((l) => l.id === payload.leadId);
+      if (!lead0) return { ok: false, error: "lead not found" };
+      const first = String(lead0.name || "there").split(" ")[0];
+      const prof = store.getProfile() || {};
+      const written = await aiWrite(
+        `You are Flynn, writing a short first reply to a new enquiry for ${prof.name || "the business"}. Friendly, specific to what they asked, 2-3 sentences, ask one clear next step. No emojis. Never invent prices or availability. Reply with the message only.`,
+        `Their name: ${lead0.name}. What they want: ${lead0.interest || lead0.message || payload.summary || "not stated"}.`, "Flynn — enquiry reply");
       const leads = store.getCol("leads");
       const lead = leads.find((l) => l.id === payload.leadId);
       if (!lead) return { ok: false, error: "lead not found" };
       lead.notes = lead.notes || [];
       lead.notes.push({
         at: new Date().toISOString(),
-        text: `[AI draft — review before sending] Hi ${lead.name.split(" ")[0]}, thanks for getting in touch! We'd love to help — when suits you for a quick chat?`,
+        text: written ? `[AI draft — review before sending] ${written}`
+          : `[Draft — review before sending] Hi ${first}, thanks for getting in touch! We'd love to help — when suits you for a quick chat?`,
         by: `workflow:${workflow.name}`,
       });
       store.saveCol("leads", leads);
@@ -193,10 +224,13 @@ async function runAction(action, event, payload, workflow) {
         if (out.ok) sent.push(plat); else failed.push(`${plat} (${out.reason})`);
       }
       if (sent.length) {
-        post.status = "published";
-        post.publishedAt = new Date().toISOString();
-        post.simulated = false;
-        store.savePosts(posts);
+        // re-read: the publishing calls took a while and other posts may have been saved
+        const fresh = store.getPosts();
+        const live = fresh.find((p) => p.id === post.id) || post;
+        live.status = "published";
+        live.publishedAt = new Date().toISOString();
+        live.simulated = false;
+        store.savePosts(fresh);
       }
       store.logActivity("automation",
         `Workflow "${workflow.name}" published to ${sent.length ? sent.join(", ") : "nothing"}${failed.length ? ` — failed: ${failed.join("; ")}` : ""}`, post.id);
@@ -217,9 +251,20 @@ async function runAction(action, event, payload, workflow) {
     }
     case "send_sms":
     case "send_email": {
-      const needs = action.type === "send_sms" ? "Twilio" : "an email";
-      store.logActivity("automation", `Workflow "${workflow.name}" skipped "${action.type}" — ${needs} integration isn't connected yet`);
-      return { ok: false, error: `${needs} integration not connected` };
+      const lead = payload && payload.leadId ? (store.getCol("leads") || []).find((l) => l.id === payload.leadId) : null;
+      const to = action.to || (lead && (action.type === "send_sms" ? lead.phone : lead.email));
+      const text = action.message || action.text || (payload && payload.summary) || "";
+      if (!to) return { ok: false, error: `no ${action.type === "send_sms" ? "phone number" : "email"} to send to` };
+      if (!text) return { ok: false, error: "no message written for this step" };
+      try {
+        if (action.type === "send_sms") await require("./twilio").sendSMS(to, text);
+        else await require("./notify").sendTo(to, action.subject || ((store.getProfile() || {}).name || "A message from us"), text);
+      } catch (e) {
+        store.logActivity("automation", `Workflow "${workflow.name}" couldn't send the ${action.type === "send_sms" ? "text" : "email"} — ${e.message}`);
+        return { ok: false, error: e.message };
+      }
+      store.logActivity("automation", `Workflow "${workflow.name}" sent a ${action.type === "send_sms" ? "text" : "email"} to ${to}`, lead && lead.id);
+      return { ok: true };
     }
     default:
       return { ok: false, error: `unknown action "${action.type}"` };

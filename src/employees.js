@@ -33,13 +33,12 @@ const DEFINITIONS = [
     name: "Harper",
     role: "AI Receptionist",
     emoji: "",
-    // Works in chat today: books (clash-checked, and against Google Calendar
-    // when it's connected), takes messages, answers questions. Phone
-    // answering isn't built — there's no voice webhook — so it isn't claimed.
-    description: "Books appointments without double-booking you, answers questions about your business and takes messages. Answering phone calls isn't switched on yet.",
-    capabilities: ["Book appointments (checked against your Google Calendar when connected)", "Take messages", "Answer business questions"],
+    // Chat and phone (src/voice.js: Twilio ConversationRelay). On the phone
+    // she checks availability, books, takes messages and transfers calls.
+    description: "Answers your phone, books appointments without double-booking you, answers questions about your business, takes messages and puts callers through to you.",
+    capabilities: ["Answer phone calls (once a number is set up)", "Book appointments (checked against your Google Calendar when connected)", "Take messages", "Transfer calls to you", "Answer business questions"],
     ready: true,
-    needs: ["A phone line, to answer calls — not available yet"],
+    needs: ["A phone number, to answer calls (we set it up for you)"],
   },
   {
     id: "sales",
@@ -75,7 +74,10 @@ const DEFINITIONS = [
 
 // `schedule: null` is "always on", which is what every account had before
 // working hours existed — so adding them changed nobody's behaviour.
-const STATE_DEFAULTS = { enabled: false, mode: "assisted", activatedAt: null, schedule: null };
+// Every teammate is on, in Supervised, unless the customer has changed it:
+// they do their jobs (book, schedule, publish) and only ask before the
+// critical things (changing other teammates, force-running automations).
+const STATE_DEFAULTS = { enabled: true, mode: "supervised", activatedAt: null, schedule: null };
 
 function getEmployees() {
   const state = store.getCol("employees", []);
@@ -114,15 +116,9 @@ function withSkills(row, id) {
 }
 
 /**
- * Switch on the employees that can do useful work with nothing connected,
- * in Assisted mode — they draft and ask, so nothing reaches a customer of
- * theirs without a human saying yes.
- *
- * A new account used to open on "0 of 6 on duty": somebody paid, signed in,
- * and the product did nothing until they found and flipped six toggles. The
- * receptionist stays off because it genuinely cannot work without a phone
- * number, and a switched-on employee that silently does nothing is worse
- * than an honest paused one.
+ * Switch every ready teammate on, in Supervised mode: they do their jobs
+ * and ask only before critical actions. All six are ready, Harper included;
+ * without a phone number she still answers in chat and takes bookings.
  *
  * Idempotent: it only ever touches employees with no saved state, so it
  * cannot re-enable somebody a customer deliberately paused.
@@ -138,7 +134,7 @@ function activateSafeDefaults() {
     // only the receptionist genuinely cannot start without a phone number.
     if (!def.ready) continue;
     if (state.some((e) => e.id === def.id)) continue;   // already decided
-    state.push({ id: def.id, enabled: true, mode: "assisted", activatedAt: new Date().toISOString() });
+    state.push({ id: def.id, enabled: true, mode: "supervised", activatedAt: new Date().toISOString() });
     turnedOn.push(def.name);
   }
   if (!turnedOn.length) return { turnedOn: [] };
@@ -197,8 +193,8 @@ function getState(id) {
   if (!def) return { enabled: false, mode: "assisted", schedule: null, name: id };
   const s = store.getCol("employees", []).find((e) => e.id === id) || {};
   return {
-    enabled: s.enabled || false,
-    mode: s.mode || "assisted",
+    enabled: typeof s.enabled === "boolean" ? s.enabled : STATE_DEFAULTS.enabled,
+    mode: s.mode || STATE_DEFAULTS.mode,
     schedule: s.schedule || null,
     name: def.name,
     role: def.role,

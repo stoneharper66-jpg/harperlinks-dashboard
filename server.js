@@ -375,6 +375,11 @@ app.post("/api/auth/forgot", async (req, res) => {
 require("./src/voice").routes(app, express);
 
 app.post("/api/webhooks/twilio/sms", express.urlencoded({ extended: false }), async (req, res) => {
+  // Twilio proves itself with X-Twilio-Signature; anything else is refused.
+  const base = require("./src/base-url").publicBaseUrl() || `${req.headers["x-forwarded-proto"] || req.protocol}://${req.headers.host}`;
+  if (!require("./src/voice").validSignature(base + req.originalUrl, req.body || {}, req.headers["x-twilio-signature"])) {
+    return res.status(403).type("text/plain").send("Bad signature");
+  }
   try {
     await twilio.handleSmsWebhook(req.body);
     res.type("text/xml").send('<Response></Response>');
@@ -383,14 +388,6 @@ app.post("/api/webhooks/twilio/sms", express.urlencoded({ extended: false }), as
   }
 });
 
-app.post("/api/webhooks/twilio/call", express.urlencoded({ extended: false }), async (req, res) => {
-  try {
-    await twilio.handleCallWebhook(req.body);
-    res.type("text/xml").send('<Response></Response>');
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
 
 app.post("/api/webhooks/videoai/status", express.json(), async (req, res) => {
   try {
@@ -1593,17 +1590,6 @@ app.get("/api/twilio/messages", adminOnly, async (req, res) => {
   }
 });
 
-app.post("/api/twilio/call", adminOnly, async (req, res) => {
-  try {
-    const { to } = req.body || {};
-    if (!to) return res.status(400).json({ error: "to number required" });
-    const result = await twilio.makeCall(to);
-    store.logActivity("call", `Call made to ${to}`);
-    res.json(result);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
 
 // Webhooks from Twilio (inbound calls/SMS)
 
@@ -3047,7 +3033,7 @@ app.get("/api/employees/:id/permissions", (req, res) => {
     grantedCount: granted.size,
     customised: skills.isCustomised(id),
     generalist: skills.isGeneralist(id),
-    // The ten everybody holds. Shown rather than hidden, so "where did Read
+    // The eleven everybody holds. Shown rather than hidden, so "where did Read
     // the knowledge base go?" has an answer on the page.
     shared: skills.SHARED
       .map((n) => ({ key: n, label: TOOL_LABELS[n] || n, level: guard.levelOf(n) }))
@@ -3298,16 +3284,12 @@ app.get("/api/integrations", async (req, res) => {
     {
       id: "twilio", name: "Twilio", desc: "AI phone calls & SMS.",
       group: "communication", connectable: false, connected: twilio.isConfigured(),
-      // This said "Harper can receive calls and send SMS messages". Sending
-      // an SMS is real — sendSMS posts to Twilio's Messages API and works.
-      // Receiving a call is not built: the webhook answers with an empty
-      // <Response/>, so a caller is connected to silence and hung up on.
-      // There is no TwiML anywhere in this codebase. Outbound calls fail
-      // too — makeCall sends no Url, which Twilio rejects every time.
-      detail: twilio.isConfigured() ? "Connected — sending SMS only" : undefined,
+      // Harper answers calls through src/voice.js once a number is assigned
+      // to the account; sending SMS goes through src/twilio.js.
+      detail: twilio.isConfigured() ? "Connected · Harper answers calls, SMS sending works" : undefined,
       how: twilio.isConfigured()
-        ? "Connected to Twilio. Sending SMS works. Answering calls is not built yet — a caller would hear silence — and inbound replies aren't wired up."
-        : "Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER in your environment to enable SMS.",
+        ? "Connected to Twilio. Harper answers calls on any number assigned to this account, and texts can be sent."
+        : "Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER in your environment to turn on calls and SMS.",
     },
     {
       id: "videoai", name: "Video AI", desc: "Turns video scripts into filmed footage.",
@@ -3935,7 +3917,7 @@ app.get("/api/stats", (req, res) => {
       postsFailed: posts.filter((p) => p.status === "failed").length,
       activeEmployees,
       workflows: store.getCol("workflows").filter((w) => w.enabled).length,
-      callsHandled: 0, // honest: no phone integration yet
+      callsHandled: (() => { try { return require("./src/voice").listCalls(500).filter((c) => new Date(c.at || c.startedAt || 0).getTime() > Date.now() - 30 * 864e5).length; } catch { return 0; } })(),
       revenue: null,   // honest: no payments integration yet
     },
   });

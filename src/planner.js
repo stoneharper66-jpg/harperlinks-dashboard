@@ -195,14 +195,12 @@ async function attachMedia(post, idea, profile, index) {
  */
 async function onboard(profile, opts = {}) {
   const count = Math.min(opts.count || MAX_POSTS, MAX_POSTS);
-  // A new team ships switched off and in its most cautious mode, which means
-  // a customer who just paid watches nothing happen. Reading their website is
-  // an unambiguous "get started", so the ready staff clock on here.
-  // Supervised, not autonomous: work lands on the calendar where it can be
-  // edited or pulled, rather than going straight out unseen.
+  // The team starts switched on (src/employees.js). Only teammates nobody has
+  // ever set are touched here, so one the customer paused on purpose stays paused.
   if (opts.startTeam !== false) {
+    const saved = store.getCol("employees", []);
     employees.getEmployees()
-      .filter((e) => e.ready && !e.enabled)
+      .filter((e) => e.ready && !saved.some((s) => s.id === e.id))
       .forEach((e) => employees.updateEmployee(e.id, { enabled: true, mode: "supervised" }));
   }
 

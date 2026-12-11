@@ -82,7 +82,7 @@ const CATALOGUE = {
   open_page:            { label: "Open a page for you", group: "Running the business" },
 };
 
-/* The ten every employee holds no matter what. They are the floor of being
+/* The eleven every employee holds no matter what. They are the floor of being
    useful at all — reading the business, keeping a task list, remembering a
    fact — and none of them can change anything a customer sees. They are not
    editable, and the editor says so rather than showing them as removable. */

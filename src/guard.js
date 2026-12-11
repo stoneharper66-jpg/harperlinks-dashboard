@@ -176,9 +176,9 @@ function check(employeeId, tool) {
   return {
     ok: false,
     content: `${who} is set to ${state.mode === "assisted" ? "Assisted" : "Supervised"}, which means asking you first ` +
-      `before something like this. I've gone as far as I can without your say-so — tell me to go ahead, ` +
-      `or set ${who} to ${needed} on the AI Team page if you'd rather not be asked each time.`,
+      `before something like this. I've gone as far as I can without your say-so. To let them do it, ` +
+      `set ${who} to ${needed} on the AI Team page, then ask again.`,
   };
 }
 
-module.exports = { check, allows, verdict, levelOf, LEVELS, CEILING, ORDER };
+module.exports = { check, allows, verdict, levelOf, onDutyNow, LEVELS, CEILING, ORDER };

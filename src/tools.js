@@ -371,7 +371,7 @@ const toolSchemas = [
   {
     name: "build_website",
     description:
-      "Write a complete one-page website for this business and publish it. YOU write the full HTML yourself: a single self-contained file with inline <style>, no external files, no frameworks, no placeholder lorem ipsum. Use the real business profile and knowledge base. Make it genuinely attractive — a hero, what they do, why choose them, and contact details. This replaces the current built site (the previous version is kept and can be restored).",
+      "Write a complete one-page website for this business and save it as a draft (publish_website makes it live). YOU write the full HTML yourself: a single self-contained file with inline <style>, no external files, no frameworks, no placeholder lorem ipsum. Use the real business profile and knowledge base. Make it genuinely attractive — a hero, what they do, why choose them, and contact details. This replaces the current built site (the previous version is kept and can be restored).",
     input_schema: {
       type: "object",
       properties: {
@@ -860,16 +860,18 @@ function makeHandlers(base = dt.now(), employeeId) {
     async build_website(input) {
       const website = require("./website");
       try {
-        const out = website.saveHtml(input.html, { title: input.title, note: input.note || "first draft" });
-        // billed once the draft is genuinely saved, never before
-        await charge.run("website.build", { refId: "site" }, async () => out);
+        // Credits are reserved first; with none left, nothing is saved.
+        const billed = await charge.run("website.build", { refId: "site" },
+          async () => website.saveHtml(input.html, { title: input.title, note: input.note || "first draft" }));
+        if (!billed.ok) return { ok: false, content: `Not enough credits to build the website (${billed.reason || "top up to continue"}). Nothing was changed.` };
+        const out = billed.result;
         return {
           ok: true,
           content: `Saved "${input.title}" as a draft. The preview on the Website page shows it now; it is NOT live yet — run publish_website (it security-scans first), or the owner can hit Publish on the Website page.`,
           action: { type: "website", record: { title: out.title, updatedAt: out.updatedAt, note: input.note || "first draft" } },
         };
       } catch (e) {
-        return { ok: false, content: `Couldn't publish that page — ${e.message}` };
+        return { ok: false, content: `Couldn't save that page — ${e.message}` };
       }
     },
 
@@ -880,10 +882,12 @@ function makeHandlers(base = dt.now(), employeeId) {
         return { ok: false, content: "There's no HarperLinks-built site to edit. Use build_website to create one, or tell the user we can't edit an externally hosted site without CMS access." };
       }
       try {
-        const out = website.saveHtml(input.html, { title: current.title, note: input.note });
         // a rewrite costs more than a tweak; the split is by how much HTML changed
         const big = Math.abs(String(input.html || "").length - String(current.html || "").length) > 1200;
-        await charge.run(big ? "website.edit_large" : "website.edit_small", { refId: "site" }, async () => out);
+        const billed = await charge.run(big ? "website.edit_large" : "website.edit_small", { refId: "site" },
+          async () => website.saveHtml(input.html, { title: current.title, note: input.note }));
+        if (!billed.ok) return { ok: false, content: `Not enough credits for that edit (${billed.reason || "top up to continue"}). Nothing was changed.` };
+        const out = billed.result;
         return {
           ok: true,
           content: `Saved the edit as a draft — ${input.note}. The Website page preview shows it; publish_website makes it live after the security scan passes.`,

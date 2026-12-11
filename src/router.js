@@ -47,6 +47,13 @@ const SAYS = {
   list_scheduled_posts: ["scheduled", "going out", "this week"],
 };
 
+// Words that point at a teammate's JOB rather than a tool. Riley shares
+// every one of her tools with Flynn and Harper, so without this a customer
+// question ("someone asked about our prices") could never reach her.
+const JOB_WORDS = {
+  support: ["question", "asked", "asking", "complain", "complaint", "refund", "unhappy", "opening hours", "hours", "price", "prices", "how much", "faq", "reply to", "review", "chat bubble", "website chat"],
+};
+
 function termsFor(toolName) {
   // the tool's own name, split, plus anything a person would say instead
   var own = toolName.split("_").filter(function (w) { return w.length > 3; });
@@ -90,6 +97,8 @@ function route(message) {
     });
     // the role itself ("receptionist", "sales agent") is a direct address
     if (e.role && text.indexOf(e.role.toLowerCase()) >= 0) score += 2;
+    var job = (JOB_WORDS[e.id] || []).filter(function (w) { return text.indexOf(w) >= 0; });
+    if (job.length) { score += 1.5; matched.unshift(job[0]); }
     if (score > 0) scores.push({ id: e.id, name: e.name, score: score, matched: matched });
   });
 

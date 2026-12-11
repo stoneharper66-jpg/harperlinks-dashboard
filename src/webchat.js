@@ -166,9 +166,14 @@ async function visitorSays({ visitorId, chatId, message }) {
   let reply = null;
   // Owner has taken over this chat → Riley stays quiet and lets them talk.
   if (chat.ownerTookOver) reply = null;
-  else if (!riley.enabled) reply = fallback(chat, b);
+  // Paused, or outside the hours the owner set: take details, flag the owner.
+  else if (!riley.enabled || !require("./guard").onDutyNow(riley)) reply = fallback(chat, b);
   else {
     try { reply = await answer(chat, b); } catch (e) { console.error("webchat:", e.message); }
+    if (reply) {
+      // Riley's website replies cost the same as her dashboard replies.
+      try { await require("./credits/charge").run("support.reply", { refId: chat.id }, async () => true); } catch (e) { console.error("webchat charge:", e.message); }
+    }
     if (!reply) reply = fallback(chat, b);
   }
   if (reply) {
@@ -187,7 +192,12 @@ async function visitorSays({ visitorId, chatId, message }) {
   chat.unread = true;
   chat.updatedAt = new Date().toISOString();
   while (chat.messages.length > MAX_MSGS) chat.messages.shift();
-  save(list);
+  // Re-read before saving: the AI reply took a moment, and another visitor's
+  // chat may have been saved meanwhile. Writing back the old list would drop it.
+  const fresh = all();
+  const at = fresh.findIndex((c) => c.id === chat.id);
+  if (at >= 0) fresh[at] = chat; else fresh.push(chat);
+  save(fresh);
   return publicView(chat);
 }
 

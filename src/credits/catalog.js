@@ -108,9 +108,9 @@ const ACTIONS = {
   "website.edit_small":     { credits: 50,   employee: "web",          label: "Website edit + security scan (small)" },
   "website.edit_large":     { credits: 100,  employee: "web",          label: "Website edit + security scan (large)" },
 
-  // Off until the phone receptionist actually ships. `flag` names the feature
-  // flag that must be true before this can ever be charged.
-  "phone.minute":           { credits: 40,   employee: "manager",      label: "Phone receptionist", unit: "per minute",
+  // Harper on the phone. `flag` names the feature flag that must be true
+  // before this can be charged.
+  "phone.minute":           { credits: 40,   employee: "receptionist",      label: "Phone receptionist", unit: "per minute",
                               flag: "phoneReceptionist" },
 };
 
@@ -202,9 +202,9 @@ const ADDONS = {
 // ---- feature flags ----------------------------------------------------------
 
 const FLAGS = {
-  // The AI phone receptionist is not built. Until this is true, phone.minute
-  // can never be charged and the feature is advertised as coming soon.
-  phoneReceptionist: false,
+  // The AI phone receptionist (src/voice.js) is built. Calls only reach her
+  // once a Twilio number is assigned to the account.
+  phoneReceptionist: true,
   // Waive the Launch Pack fee for anyone on annual billing. Off by default.
   waiveLaunchPackOnAnnual: false,
 

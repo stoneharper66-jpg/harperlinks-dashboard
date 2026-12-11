@@ -61,7 +61,7 @@ test("a customer pays, claims the account, and lands on a working dashboard", as
     const team = employees.getEmployees();
     const on = team.filter((e) => e.enabled);
     assert.ok(on.length >= 5, `team should be working, got ${on.length} of ${team.length}`);
-    assert.ok(on.every((e) => e.mode === "assisted"), "and asking first");
+    assert.ok(on.every((e) => e.mode === "supervised"), "doing their jobs, asking only before critical actions");
     assert.equal(team.filter((e) => e.enabled && !e.ready).length, 0,
       "nothing switched on that cannot actually work");
     assert.equal(ledger.balance(), catalog.plan("business").monthlyCredits,

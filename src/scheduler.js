@@ -112,9 +112,14 @@ function start() {
     try {
       // every customer's queue gets a pass, each inside its own account
       // context so posts, logs and GHL credentials never cross accounts
+      // One account's problem must not stop everyone after it in the list.
       for (const id of store.listAccountIds()) {
-        const fired = await tenant.run(id, () => runDue(note));
-        if (fired) console.log(`Scheduler [${id}]: handled ${fired} item(s)`);
+        try {
+          const fired = await tenant.run(id, () => runDue(note));
+          if (fired) console.log(`Scheduler [${id}]: handled ${fired} item(s)`);
+        } catch (e) {
+          console.error(`Scheduler [${id}] failed:`, e.message);
+        }
       }
     } catch (e) {
       console.error("Scheduler tick failed:", e.message);

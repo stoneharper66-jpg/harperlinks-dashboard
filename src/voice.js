@@ -140,6 +140,16 @@ function incomingTwiml({ base, to, callSid }) {
   if (!line) {
     return `<?xml version="1.0" encoding="UTF-8"?><Response><Say language="en-AU">Sorry, this number isn't set up yet. Please try again later.</Say><Hangup/></Response>`;
   }
+  // Harper paused, or outside the hours the owner set: put the caller
+  // through to the owner if there's a number, otherwise apologise.
+  const onDuty = tenant.run(line.accountId, () => {
+    const st = require("./employees").getState("receptionist");
+    return st.enabled && require("./guard").onDutyNow(st);
+  });
+  if (!onDuty) {
+    if (line.forwardTo) return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial callerId="${xml(line.number)}" timeout="25">${xml(line.forwardTo)}</Dial><Hangup/></Response>`;
+    return `<?xml version="1.0" encoding="UTF-8"?><Response><Say language="en-AU">Thanks for calling. Nobody can take your call right now. Please try again later.</Say><Hangup/></Response>`;
+  }
   const name = businessName(line.accountId);
   const greeting = withNotice(line.greeting, name);
   const wss = base.replace(/^http/, "ws") + `/api/voice/relay?a=${encodeURIComponent(line.accountId)}&c=${encodeURIComponent(callSid)}&k=${relayKey(line.accountId, callSid)}`;

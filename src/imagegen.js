@@ -44,10 +44,13 @@ async function callOpenAI(prompt, size) {
     method: "POST",
     headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
     // medium quality: about 6c a picture, which is what the budget assumes
-    body: JSON.stringify({ model: "gpt-image-1", prompt, size, n: 1, quality: "medium" }),
+    body: JSON.stringify({ model: process.env.IMAGEGEN_MODEL || "gpt-image-2", prompt, size, n: 1, quality: "medium" }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (!res.ok) throw new Error(`image provider said ${res.status}`);
+  if (!res.ok) {
+    let why = ""; try { const e = await res.json(); why = e && e.error && e.error.message ? ": " + e.error.message : ""; } catch {}
+    throw new Error(`image provider said ${res.status}${why}`);
+  }
   const j = await res.json();
   const b64 = j.data && j.data[0] && j.data[0].b64_json;
   if (!b64) throw new Error("image provider returned nothing usable");

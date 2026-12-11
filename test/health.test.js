@@ -96,8 +96,9 @@ test("a quiet week is true, not a fault", () => {
 
 test("paused and not-set-up are the two things that do need you", () => {
   inAccount(() => {
+    employees.updateEmployee("social", { enabled: false });   // the customer paused Sage
     const h = health.teamHealth();
-    const sage = find(h, "social");          // ready, but off by default
+    const sage = find(h, "social");
     assert.equal(check(sage, "on").tone, "bad");
     assert.equal(sage.needsYou, true);
     assert.equal(sage.stateWord, "Paused");
@@ -116,6 +117,9 @@ test("paused and not-set-up are the two things that do need you", () => {
 
 test("switching the team on clears the things that needed you", () => {
   inAccount(() => {
+    for (const id of ["social", "support", "sales", "web", "manager", "receptionist"]) {
+      employees.updateEmployee(id, { enabled: false });
+    }
     const before = health.teamHealth().summary.needsYou;
     for (const id of ["social", "support", "sales", "web", "manager"]) {
       employees.updateEmployee(id, { enabled: true });
@@ -199,12 +203,12 @@ test("a broken activity log degrades to zero rather than a blank page", () => {
 
 test("one account's health is not another's", () => {
   tenant.run("health-a", () => {
-    employees.updateEmployee("social", { enabled: true });
+    employees.updateEmployee("social", { enabled: false });
     store.logActivity("published", "a post");
   });
   tenant.run("health-b", () => {
     const t = find(health.teamHealth(), "social");
     assert.equal(t.recentActions, 0);
-    assert.equal(t.enabled, false);
+    assert.equal(t.enabled, true, "pausing Sage in one account leaves her on in another");
   });
 });

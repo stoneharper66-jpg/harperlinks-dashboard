@@ -13,16 +13,15 @@ const as = (id, fn) => tenant.run(id, fn);
 
 // A new account used to open on "0 of 6 on duty": somebody paid, signed in,
 // and nothing happened until they found six toggles.
-test("setup puts the team on duty, in Assisted mode", () => {
+test("setup puts the whole team on duty, in Supervised mode", () => {
   as("acct1", () => {
     const out = employees.activateSafeDefaults();
-    assert.ok(out.turnedOn.length >= 5, "all but the receptionist should be on");
+    assert.equal(out.turnedOn.length, 6, "all six teammates should be on");
     const list = employees.getEmployees();
     const on = list.filter((e) => e.enabled);
-    assert.ok(on.length >= 5);
-    // Assisted means it drafts and asks. Nothing reaches the public without
-    // a human saying yes, which is why switching them on is safe at all.
-    for (const e of on) assert.equal(e.mode, "assisted", `${e.id} must start Assisted`);
+    assert.equal(on.length, 6);
+    // Supervised: they do their jobs and only ask before critical actions.
+    for (const e of on) assert.equal(e.mode, "supervised", `${e.id} must start Supervised`);
   });
 });
 

@@ -60,8 +60,9 @@ test("every displayed ability has a human label, not a tool name", () => {
 });
 
 test("a locked employee is reported as unable to act", () => {
-  // Switched off (the default for a new account), she must not act —
+  // Switched off by the customer, she must not act —
   // `enabled` is what the guard checks, whatever the UI shows.
+  employees.updateEmployee("receptionist", { enabled: false });
   assert.equal(guard.allows("receptionist", "act"), false,
     "a disabled employee must not be permitted to act, whatever the UI shows");
 });
