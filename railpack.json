@@ -4,9 +4,9 @@
     "build": {
       "commands": [
         "...",
-        { "cmd": "cd video && npm ci --no-audit --no-fund", "customName": "Install the video engine (Remotion)" },
-        { "cmd": "cd video && npx remotion browser ensure", "customName": "Download the headless browser the renderer drives" },
-        { "cmd": "cd video && node render.mjs --bundle", "customName": "Pre-build the video template bundle" }
+        { "cmd": "sh -c 'cd video && npm ci --no-audit --no-fund'", "customName": "Install the video engine (Remotion)" },
+        { "cmd": "sh -c 'cd video && npx remotion browser ensure'", "customName": "Download the headless browser the renderer drives" },
+        { "cmd": "sh -c 'cd video && node render.mjs --bundle'", "customName": "Pre-build the video template bundle" }
       ]
     }
   },
