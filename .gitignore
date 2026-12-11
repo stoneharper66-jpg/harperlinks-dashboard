@@ -18,3 +18,7 @@ data/*
 # os
 .DS_Store
 *.log
+
+# Signature video engine: render bundle cache and test renders
+video/.bundle-cache/
+video/out/

@@ -17,6 +17,9 @@ const media = require("./media");
 const charge = require("./credits/charge");
 const budget = require("./budget");
 const employees = require("./employees");
+const tenant = require("./tenant");
+const engine = require("./video-engine");
+const videospec = require("./videospec");
 
 const MODEL = require("./models").DEFAULT_ID;
 const LEVELS = ["auto", "check", "edit"];
@@ -32,6 +35,8 @@ function settings() {
     involvement: LEVELS.includes(s.involvement) ? s.involvement : "check",
     platforms: Array.isArray(s.platforms) && s.platforms.length ? s.platforms.filter((p) => PLATFORMS.includes(p)) : ["instagram", "tiktok"],
     format: ["story", "square", "wide"].includes(s.format) ? s.format : "story",
+    // "signature" = the house template (Remotion, video/), "classic" = the older scene engine
+    look: s.look === "classic" ? "classic" : "signature",
   };
 }
 
@@ -48,6 +53,7 @@ function saveSettings(patch) {
     if (p.length) s.platforms = p;
   }
   if (patch && ["story", "square", "wide"].includes(patch.format)) s.format = patch.format;
+  if (patch && ["signature", "classic"].includes(patch.look)) s.look = patch.look;
   store.writeJson(store.fileFor("studio"), s);
   return s;
 }
@@ -182,13 +188,110 @@ function applyVideo(post, vid) {
 }
 
 function snapshot(post) {
-  return { caption: post.content, hashtags: post.hashtags, scenes: post.studio.scenes, theme: post.studio.theme, mediaFile: post.mediaFile, mediaId: post.mediaId, at: new Date().toISOString() };
+  return { caption: post.content, hashtags: post.hashtags, scenes: post.studio.scenes, theme: post.studio.theme, spec: post.studio.spec, cover: post.studio.cover, mediaFile: post.mediaFile, mediaId: post.mediaId, at: new Date().toISOString() };
 }
 
 /** 9am tomorrow (+ offset days) — when hands-off posts go out. */
 function nextSlot(offset) {
   const t = new Date(); t.setDate(t.getDate() + 1 + (offset || 0)); t.setHours(9, 0, 0, 0);
   return t;
+}
+
+// ---- Signature videos (video-engine + videospec) ------------------------------
+// Sage writes a VideoSpec, it's checked, and the render is queued. The post
+// exists straight away with studio.rendering = true; the page polls it, and the
+// video lands on it when the render (and its QA gate) finishes.
+
+const isSig = (post) => !!(post && post.studio && post.studio.engine === "signature");
+
+function useSignature(format) {
+  return settings().look !== "classic" && !!engine.FORMAT[format] && engine.available();
+}
+
+function checkCredits() {
+  const c = charge.check("social.video", { units: Math.ceil(engine.SECONDS) });
+  if (c && c.ok === false) {
+    const e = new Error(c.reason || "Not enough credits to make a video.");
+    e.needsCredits = true;
+    throw e;
+  }
+}
+
+function queueRender(post) {
+  post.studio.rendering = true;
+  post.studio.renderError = null;
+  engine.enqueue({ kind: "studio", ref: post.id, spec: post.studio.spec, format: engine.FORMAT[post.studio.format] || "9x16" });
+}
+
+function specForModel(post) {
+  const sp = Object.assign({}, post.studio.spec);
+  delete sp.brand; delete sp.template; delete sp.audio;
+  return Object.assign({ post: { title: post.studio.title, caption: post.content, hashtags: post.hashtags } }, sp);
+}
+
+function signaturePost(w, format, extra) {
+  const s = settings();
+  return {
+    id: store.newPostId(),
+    platform: s.platforms[0],
+    content: w.post.caption || w.post.title,
+    hashtags: w.post.hashtags,
+    status: "draft",
+    scheduledAt: null,
+    createdAt: new Date().toISOString(),
+    publishedAt: null,
+    simulated: true,
+    createdBy: "studio",
+    kind: "video",
+    isVideo: true,
+    mediaFile: null,
+    studio: Object.assign({ engine: "signature", title: w.post.title, spec: w.spec, scenes: [], theme: "signature", format, history: [] }, extra || {}),
+  };
+}
+
+engine.onDone("studio", async (job, entry, err) => {
+  const posts = store.getPosts();
+  const post = posts.find((p) => p.id === job.ref);
+  if (!post || !post.studio) return;
+  post.studio.rendering = false;
+  if (err) {
+    post.studio.renderError = err.message;
+    post.studio.needsCredits = !!err.needsCredits;
+    store.savePosts(posts);
+    store.logActivity("error", `Sage couldn't finish a video: ${err.message}`, post.id);
+    return;
+  }
+  applyVideo(post, { id: entry.id, file: entry.file });
+  post.studio.cover = entry.cover;
+  post.studio.renderError = null;
+  const auto = post.studio.autoPost;
+  delete post.studio.autoPost;
+  store.savePosts(posts);
+  store.logActivity("created", `Sage finished a Signature video: "${post.studio.title}"`, post.id);
+  if (auto && post.status === "draft" && settings().involvement === "auto") {
+    try { await publish({ ids: [post.id], platforms: settings().platforms, when: nextSlot(auto.startDay || 0).toISOString() }); }
+    catch (e) { console.warn(`[studio] auto-post failed: ${e.message}`); }
+  }
+});
+
+/** One piece, as the page polls it while it renders. */
+function get(id) {
+  const post = find(store.getPosts(), id);
+  return Object.assign({}, post, { render: post.studio.rendering ? engine.status(post.id) || { state: "queued" } : null });
+}
+
+// A deploy restart drops the in-memory queue: put every half-made video back on it.
+if (!process.env.NODE_TEST_CONTEXT) {
+  setTimeout(() => {
+    for (const id of engine.accounts()) {
+      tenant.run(id, () => {
+        try {
+          store.getPosts().filter((p) => isSig(p) && p.studio.rendering && p.studio.spec)
+            .forEach((p) => engine.enqueue({ kind: "studio", ref: p.id, spec: p.studio.spec, format: engine.FORMAT[p.studio.format] || "9x16" }));
+        } catch { /* that account's data isn't readable; skip it */ }
+      });
+    }
+  }, 5000).unref();
 }
 
 // ---- posts ------------------------------------------------------------------
@@ -225,6 +328,17 @@ async function create({ idea, format }) {
   idea = String(idea || "").trim();
   if (idea.length < 3) throw Object.assign(new Error("Say what the post is about."), { status: 400 });
   const fmt = ["story", "square", "wide"].includes(format) ? format : settings().format;
+  if (useSignature(fmt)) {
+    checkCredits();
+    const w = await videospec.write({ ask: `Make a video post about: ${idea}`, details: brief(), idea });
+    const post = signaturePost(w, fmt, { idea, group: store.newId("grp"), autoPost: settings().involvement === "auto" ? { startDay: 0 } : undefined });
+    queueRender(post);
+    const posts = store.getPosts();
+    posts.push(post);
+    store.savePosts(posts);
+    store.logActivity("created", `Sage is making a Signature video: "${post.studio.title}"`, post.id);
+    return get(post.id);
+  }
   const [piece] = await write(`Make a video post about: ${idea}`, 1, idea);
   const vid = await render(piece, fmt);
   const post = newPost(piece, vid, { idea, group: store.newId("grp") });
@@ -245,6 +359,21 @@ async function revise(id, instruction) {
   if (!instruction) throw Object.assign(new Error("Say what to change."), { status: 400 });
   const posts = store.getPosts();
   const post = find(posts, id);
+  if (isSig(post)) {
+    if (post.studio.rendering) throw Object.assign(new Error("Sage is still making this one. Give it a moment."), { status: 409 });
+    checkCredits();
+    const w = await videospec.write({
+      ask: `The owner wants this change: "${instruction}"\nKeep everything they didn't ask to change exactly as it is. Return the whole spec, including "post".`,
+      current: specForModel(post), details: brief(), idea: post.studio.idea || post.content,
+    });
+    post.studio.history = (post.studio.history || []).concat([snapshot(post)]).slice(-10);
+    post.content = w.post.caption || post.content;
+    post.hashtags = w.post.hashtags.length ? w.post.hashtags : post.hashtags;
+    Object.assign(post.studio, { title: w.post.title || post.studio.title, spec: w.spec });
+    queueRender(post);
+    store.savePosts(posts);
+    return get(post.id);
+  }
   const current = { title: post.studio.title, caption: post.content, hashtags: post.hashtags, theme: post.studio.theme, scenes: post.studio.scenes };
   const [piece] = await write(
     `Here is the current piece:\n${JSON.stringify(current)}\n\nThe owner wants this change: "${instruction}"\nKeep everything they didn't ask to change exactly as it is.`,
@@ -266,7 +395,7 @@ async function edit(id, patch) {
   patch = patch || {};
   const scenes = patch.scenes ? cleanScenes(patch.scenes) : null;
   const theme = ["dark", "light", "premium", "studio", "editorial", "playful"].includes(patch.theme) ? patch.theme : null;
-  const rerender = (scenes && JSON.stringify(scenes) !== JSON.stringify(post.studio.scenes)) || (theme && theme !== post.studio.theme);
+  const rerender = !isSig(post) && (scenes && JSON.stringify(scenes) !== JSON.stringify(post.studio.scenes)) || (theme && theme !== post.studio.theme);
   if (rerender && scenes && scenes.length < 2) throw Object.assign(new Error("A video needs at least two scenes."), { status: 400 });
   const before = snapshot(post);
   if (rerender) {
@@ -290,6 +419,7 @@ function undo(id) {
   if (!prev) throw Object.assign(new Error("Nothing to undo."), { status: 400 });
   post.content = prev.caption; post.hashtags = prev.hashtags;
   Object.assign(post.studio, { scenes: prev.scenes, theme: prev.theme });
+  if (prev.spec) Object.assign(post.studio, { spec: prev.spec, cover: prev.cover, rendering: false, renderError: null });
   post.mediaFile = prev.mediaFile; post.mediaId = prev.mediaId; post.mediaUrl = media.publicUrl(prev.mediaFile);
   store.savePosts(posts);
   return post;
@@ -305,6 +435,27 @@ async function more(id, { count, mode }) {
   const kind = mode === "versions" ? "versions" : "series";
   const posts = store.getPosts();
   const base = find(posts, id);
+  if (isSig(base)) {
+    checkCredits();
+    const made = [];
+    for (let i = 0; i < n; i++) {
+      const w = await videospec.write({
+        ask: kind === "versions"
+          ? `Write a different version of this SAME post: same message, different wording and angle (take ${i + 1} of ${n}).`
+          : `Write a NEW post in the same style about a different aspect of the business or the same offer from a new angle (${i + 1} of ${n}; they go out over the coming days, so don't repeat each other or the current one).`,
+        current: specForModel(base), details: brief(), idea: base.studio.idea || base.content,
+      });
+      const auto = kind === "series" && settings().involvement === "auto" ? { startDay: 1 + i } : undefined;
+      const p = signaturePost(w, base.studio.format, { idea: base.studio.idea, group: base.studio.group, role: kind === "versions" ? "version" : "series", from: base.id, autoPost: auto });
+      queueRender(p);
+      made.push(p);
+    }
+    const all = store.getPosts();
+    all.push(...made);
+    store.savePosts(all);
+    store.logActivity("created", `Sage is making ${made.length} ${kind === "versions" ? "version(s) to pick from" : "more post(s) like it"}`, base.id);
+    return { posts: made.map((m) => get(m.id)), note: "" };
+  }
   const current = { title: base.studio.title, caption: base.content, scenes: base.studio.scenes, theme: base.studio.theme };
   const ask = kind === "versions"
     ? `Here is a piece:\n${JSON.stringify(current)}\n\nWrite ${n} different versions of this SAME post — same message, different wording, angle and look.`
@@ -354,6 +505,10 @@ async function publish({ ids, platforms, when, startDay }) {
   // rather than adding more of them.
   posts = posts.filter((p) => !(p.studio && list.includes(p.studio.copyOf) && p.status !== "published"));
   const out = [];
+  list.forEach((id) => {
+    const post = find(posts, id);
+    if (post.studio.rendering || (isSig(post) && !post.mediaFile)) throw Object.assign(new Error("That video is still being made. Post it once it's ready."), { status: 409 });
+  });
   list.forEach((id, i) => {
     const post = find(posts, id);
     let time;
@@ -389,4 +544,4 @@ function discard(id) {
   return { ok: true };
 }
 
-module.exports = { settings, saveSettings, create, revise, edit, undo, more, publish, discard, PLATFORMS, LEVELS, MAX_MORE };
+module.exports = { settings, saveSettings, get, create, revise, edit, undo, more, publish, discard, PLATFORMS, LEVELS, MAX_MORE };

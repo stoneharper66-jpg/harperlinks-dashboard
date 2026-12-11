@@ -414,6 +414,31 @@
      this browser's own jobs really took (blended, so one slow run doesn't
      swing it). Stored per kind of job, per unit (a video). */
   var WAIT_DEFAULT = { create: 18, change: 16, more: 13 };
+  /* Signature videos render in the background: the server answers with the
+     post straight away (studio.rendering), and we wait here until the video
+     is on it. Resolves with the finished post, rejects with the render error. */
+  function ready(p) {
+    if (!p || !p.studio || !p.studio.rendering) {
+      if (p && p.studio && p.studio.renderError) return Promise.reject(Object.assign(new Error(p.studio.renderError), { needsCredits: !!p.studio.needsCredits }));
+      return Promise.resolve(p);
+    }
+    return new Promise(function (resolve, reject) {
+      var tries = 0;
+      (function tick() {
+        setTimeout(function () {
+          HL.api("/api/studio/" + p.id).then(function (np) {
+            if (np.studio && np.studio.rendering && ++tries < 240) return tick();
+            if (np.studio && np.studio.renderError) return reject(Object.assign(new Error(np.studio.renderError), { needsCredits: !!np.studio.needsCredits }));
+            resolve(np);
+          }).catch(function (e) { if (++tries < 240) tick(); else reject(e); });
+        }, 2500);
+      })();
+    });
+  }
+  function readyAll(res) {
+    return Promise.all((res.posts || []).map(ready)).then(function (posts) { return Object.assign({}, res, { posts: posts }); });
+  }
+
   function waitEst(kind, units) {
     var v = parseFloat(localStorage.getItem("hl.wait." + kind));
     var per = v > 0 ? v : WAIT_DEFAULT[kind] || 18;
@@ -741,7 +766,7 @@
         card.innerHTML = "";
         card.appendChild(busy("", ["Sage is reading your idea…", "Writing the words…", "Animating the scenes…", "Rendering the video…", "Nearly there…"], null, waitEst("create")));
         var t0 = Date.now();
-        HL.post("/api/studio/create", { idea: idea, format: st.format }).then(function (p) {
+        HL.post("/api/studio/create", { idea: idea, format: st.format }).then(ready).then(function (p) {
           waitLearn("create", t0);
           st.busy = false; st.post = p; st.extra = []; st.picked = []; st.idea = "";
           refreshList();
@@ -787,7 +812,16 @@
       }
 
       var scenesBox, themeSel;
-      if (editing) {
+      var sig = p.studio.engine === "signature";
+      if (editing && sig) {
+        // Signature videos: the words on screen change by asking Sage below; captions by hand here.
+        var saveC = el("button", "cr-btn ghost", "Save caption");
+        saveC.type = "button";
+        saveC.addEventListener("click", function () {
+          run(HL.post("/api/studio/" + p.id + "/edit", { caption: cap.value, hashtags: tags.value.split(/[\s,]+/).filter(Boolean) }), "Saving…");
+        });
+        right.appendChild(saveC);
+      } else if (editing) {
         right.appendChild(el("p", "cr-label", "Scenes"));
         scenesBox = el("div", "cr-scenes");
         (p.studio.scenes || []).forEach(function (sc, i) { scenesBox.appendChild(sceneRow(sc, i)); });
@@ -856,7 +890,7 @@
         left.appendChild(busy(msg, null, null, waitEst("change")));
         right.classList.add("cr-dim");
         var t0 = Date.now();
-        promise.then(function (np) {
+        promise.then(ready).then(function (np) {
           waitLearn("change", t0);
           st.busy = false; st.post = np; refreshList(); paint();
         }).catch(function (e) {
@@ -971,7 +1005,7 @@
         card.innerHTML = "";
         card.appendChild(busy("", ["Sage is writing " + n + " more…", "Animating them…", "Rendering the videos…", "This one takes a minute…", "Nearly there…"], null, waitEst("more", n)));
         var t0 = Date.now();
-        HL.post("/api/studio/" + p.id + "/more", { count: n, mode: st.moreMode }).then(function (res) {
+        HL.post("/api/studio/" + p.id + "/more", { count: n, mode: st.moreMode }).then(readyAll).then(function (res) {
           waitLearn("more", t0, n);
           var made = res.posts || [];
           st.busy = false;

@@ -1,0 +1,163 @@
+{
+ "r1": [
+  {
+   "file": "r1-00.wav",
+   "text": "You run the business.",
+   "frames": 34
+  },
+  {
+   "file": "r1-01.wav",
+   "text": "We'll run the busywork.",
+   "frames": 36
+  },
+  {
+   "file": "r1-02.wav",
+   "text": "Meet HarperLinks.",
+   "frames": 34
+  },
+  {
+   "file": "r1-03.wav",
+   "text": "A whole AI team.",
+   "frames": 38
+  },
+  {
+   "file": "r1-04.wav",
+   "text": "Content, leads, bookings, support. Handled.",
+   "frames": 77
+  },
+  {
+   "file": "r1-05.wav",
+   "text": "Working around the clock.",
+   "frames": 39
+  },
+  {
+   "file": "r1-06.wav",
+   "text": "HarperLinks.",
+   "frames": 28
+  },
+  {
+   "file": "r1-07.wav",
+   "text": "Your whole business, on autopilot.",
+   "frames": 58
+  }
+ ],
+ "r2": [
+  {
+   "file": "r2-00.wav",
+   "text": "Still answering enquiries?",
+   "frames": 50
+  },
+  {
+   "file": "r2-01.wav",
+   "text": "Not anymore.",
+   "frames": 28
+  },
+  {
+   "file": "r2-02.wav",
+   "text": "Sage.",
+   "frames": 20
+  },
+  {
+   "file": "r2-03.wav",
+   "text": "Flynn.",
+   "frames": 19
+  },
+  {
+   "file": "r2-04.wav",
+   "text": "Riley.",
+   "frames": 20
+  },
+  {
+   "file": "r2-05.wav",
+   "text": "Indi.",
+   "frames": 20
+  },
+  {
+   "file": "r2-06.wav",
+   "text": "Darcy.",
+   "frames": 22
+  },
+  {
+   "file": "r2-07.wav",
+   "text": "And Harper, who runs the whole team.",
+   "frames": 61
+  },
+  {
+   "file": "r2-08.wav",
+   "text": "It knows your business.",
+   "frames": 37
+  },
+  {
+   "file": "r2-09.wav",
+   "text": "HarperLinks.",
+   "frames": 29
+  },
+  {
+   "file": "r2-10.wav",
+   "text": "Your whole business, on autopilot.",
+   "frames": 59
+  }
+ ],
+ "r3": [
+  {
+   "file": "r3-00.wav",
+   "text": "Who's handling your posts?",
+   "frames": 35
+  },
+  {
+   "file": "r3-01.wav",
+   "text": "Leads?",
+   "frames": 16
+  },
+  {
+   "file": "r3-02.wav",
+   "text": "Bookings?",
+   "frames": 18
+  },
+  {
+   "file": "r3-03.wav",
+   "text": "Support?",
+   "frames": 19
+  },
+  {
+   "file": "r3-04.wav",
+   "text": "One login.",
+   "frames": 26
+  },
+  {
+   "file": "r3-05.wav",
+   "text": "Six AI employees.",
+   "frames": 40
+  },
+  {
+   "file": "r3-06.wav",
+   "text": "Just ask.",
+   "frames": 24
+  },
+  {
+   "file": "r3-07.wav",
+   "text": "Book Jane in for Tuesday, 2pm.",
+   "frames": 66
+  },
+  {
+   "file": "r3-08.wav",
+   "text": "Done.",
+   "frames": 15
+  },
+  {
+   "file": "r3-09.wav",
+   "text": "Then watch it run.",
+   "frames": 32
+  },
+  {
+   "file": "r3-10.wav",
+   "text": "Hire your AI team.",
+   "frames": 37
+  },
+  {
+   "file": "r3-11.wav",
+   "text": "harperlinks dot com.",
+   "frames": 38
+  }
+ ]
+}

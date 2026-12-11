@@ -2788,6 +2788,7 @@ function studioRoute(fn) {
 }
 app.get("/api/studio/settings", (_req, res) => res.json(studio.settings()));
 app.patch("/api/studio/settings", (req, res) => res.json(studio.saveSettings(req.body || {})));
+app.get("/api/studio/:id", studioRoute((req) => studio.get(req.params.id)));
 app.post("/api/studio/create", studioRoute((req) => studio.create(req.body || {})));
 app.post("/api/studio/:id/revise", studioRoute((req) => studio.revise(req.params.id, (req.body || {}).instruction)));
 app.post("/api/studio/:id/edit", studioRoute((req) => studio.edit(req.params.id, req.body || {})));

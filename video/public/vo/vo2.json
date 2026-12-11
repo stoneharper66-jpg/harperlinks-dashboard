@@ -1,0 +1,2731 @@
+{
+ "r1": {
+  "file": "r1-full.wav",
+  "total": 19.941,
+  "chunks": [
+   {
+    "text": "Running a business means wearing every hat at once.",
+    "start": 0.0,
+    "dur": 2.688,
+    "onsets": [
+     0.0,
+     0.013,
+     1.059,
+     2.515
+    ]
+   },
+   {
+    "text": "HarperLinks gives you six AI employees that learn your business, straight from your website.",
+    "start": 2.888,
+    "dur": 4.853,
+    "onsets": [
+     0.0,
+     0.055,
+     3.759,
+     4.167
+    ]
+   },
+   {
+    "text": "They write your posts, follow up every lead, and book appointments, with no double-bookings.",
+    "start": 7.942,
+    "dur": 4.771,
+    "onsets": [
+     0.0,
+     0.014,
+     1.389,
+     2.671,
+     3.072,
+     4.559
+    ]
+   },
+   {
+    "text": "And you can watch all of it, live, in one clean dashboard.",
+    "start": 12.912,
+    "dur": 3.285,
+    "onsets": [
+     0.0,
+     0.01,
+     1.276,
+     1.989
+    ]
+   },
+   {
+    "text": "Your whole business, on autopilot.",
+    "start": 16.397,
+    "dur": 1.875,
+    "onsets": [
+     0.0,
+     0.01,
+     0.963,
+     1.795
+    ]
+   },
+   {
+    "text": "Try it free for seven days.",
+    "start": 18.472,
+    "dur": 1.469,
+    "onsets": [
+     0.0,
+     0.022,
+     0.392
+    ]
+   }
+  ]
+ },
+ "r2": {
+  "file": "r2-full.wav",
+  "total": 19.305,
+  "chunks": [
+   {
+    "text": "It's almost midnight, and the messages still haven't stopped.",
+    "start": 0.0,
+    "dur": 3.166,
+    "onsets": [
+     0.0,
+     0.006,
+     1.352,
+     3.073
+    ]
+   },
+   {
+    "text": "So hand them off.",
+    "start": 3.366,
+    "dur": 0.989,
+    "onsets": [
+     0.0,
+     0.01
+    ]
+   },
+   {
+    "text": "Meet your night shift. Six AI specialists who reply to customers, chase every lead, and keep your socials posting, while you sleep.",
+    "start": 4.554,
+    "dur": 8.278,
+    "onsets": [
+     0.0,
+     0.006,
+     1.635,
+     3.422,
+     4.72,
+     5.905,
+     7.534
+    ]
+   },
+   {
+    "text": "Harper runs the team, and knows your business inside out.",
+    "start": 13.033,
+    "dur": 3.211,
+    "onsets": [
+     0.0,
+     0.063,
+     1.458,
+     3.12
+    ]
+   },
+   {
+    "text": "HarperLinks. Your whole business, on autopilot.",
+    "start": 16.444,
+    "dur": 2.861,
+    "onsets": [
+     0.0,
+     0.04,
+     1.006,
+     2.773
+    ]
+   }
+  ]
+ },
+ "r3": {
+  "file": "r3-full.wav",
+  "total": 16.987,
+  "chunks": [
+   {
+    "text": "Posts.",
+    "start": 0.0,
+    "dur": 0.575,
+    "onsets": [
+     0.0,
+     0.008
+    ]
+   },
+   {
+    "text": "Leads.",
+    "start": 0.665,
+    "dur": 0.561,
+    "onsets": [
+     0.0,
+     0.005
+    ]
+   },
+   {
+    "text": "Bookings.",
+    "start": 1.317,
+    "dur": 0.592,
+    "onsets": [
+     0.0,
+     0.006
+    ]
+   },
+   {
+    "text": "Support.",
+    "start": 1.999,
+    "dur": 0.639,
+    "onsets": [
+     0.0,
+     0.01
+    ]
+   },
+   {
+    "text": "That's a full-time job, before you've even started.",
+    "start": 2.838,
+    "dur": 2.638,
+    "onsets": [
+     0.0,
+     0.011,
+     0.34,
+     1.499
+    ]
+   },
+   {
+    "text": "With HarperLinks, you just ask.",
+    "start": 5.676,
+    "dur": 1.569,
+    "onsets": [
+     0.0,
+     0.005
+    ]
+   },
+   {
+    "text": "Book Jane in for Tuesday at two?",
+    "start": 7.444,
+    "dur": 1.638,
+    "onsets": [
+     0.0,
+     0.009,
+     0.207
+    ]
+   },
+   {
+    "text": "Done. And checked for clashes.",
+    "start": 9.282,
+    "dur": 1.52,
+    "onsets": [
+     0.0,
+     0.005,
+     0.829
+    ]
+   },
+   {
+    "text": "Then your AI team handles the rest, all from one dashboard.",
+    "start": 11.002,
+    "dur": 3.331,
+    "onsets": [
+     0.0,
+     0.017,
+     2.134
+    ]
+   },
+   {
+    "text": "Hire yours today, at harperlinks dot com.",
+    "start": 14.533,
+    "dur": 2.453,
+    "onsets": [
+     0.0,
+     0.045,
+     1.139,
+     2.095,
+     2.358
+    ]
+   }
+  ]
+ },
+ "a1": {
+  "file": "a1-full.wav",
+  "total": 10.577,
+  "chunks": [
+   {
+    "text": "Paste your website.",
+    "start": 0,
+    "dur": 0.976,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks reads it in seconds,",
+    "start": 1.136,
+    "dur": 1.644,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "then builds you a team of six AI employees.",
+    "start": 2.941,
+    "dur": 2.312,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "They post, reply, follow up and book, around the clock.",
+    "start": 5.413,
+    "dur": 2.91,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "All in one dashboard.",
+    "start": 8.483,
+    "dur": 1.108,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks.",
+    "start": 9.751,
+    "dur": 0.826,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "a2": {
+  "file": "a2-full.wav",
+  "total": 8.384,
+  "chunks": [
+   {
+    "text": "Three steps.",
+    "start": 0,
+    "dur": 0.724,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "One. Point it at your website.",
+    "start": 0.884,
+    "dur": 1.485,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Two. Switch on your AI employees.",
+    "start": 2.529,
+    "dur": 1.861,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Three. Watch the dashboard run.",
+    "start": 4.55,
+    "dur": 1.67,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Free for seven days.",
+    "start": 6.379,
+    "dur": 2.005,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "a3": {
+  "file": "a3-full.wav",
+  "total": 9.674,
+  "chunks": [
+   {
+    "text": "A receptionist. A marketer. A sales assistant.",
+    "start": 0,
+    "dur": 2.796,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "That's thousands a month.",
+    "start": 2.956,
+    "dur": 1.139,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks gives you all three, plus three more,",
+    "start": 4.256,
+    "dur": 2.467,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "from ninety-nine dollars a month.",
+    "start": 6.882,
+    "dur": 1.644,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Try it free today.",
+    "start": 8.686,
+    "dur": 0.988,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "a3v2": {
+  "file": "a3v2-full.wav",
+  "total": 23.825,
+  "chunks": [
+   {
+    "text": "Think about what it actually costs to run your front office.",
+    "start": 0,
+    "dur": 2.915,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "A receptionist.",
+    "start": 3.465,
+    "dur": 1.009,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "A marketer.",
+    "start": 4.794,
+    "dur": 0.758,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Someone to chase every lead.",
+    "start": 5.872,
+    "dur": 1.619,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "That's over thirteen thousand dollars... every single month.",
+    "start": 8.092,
+    "dur": 3.396,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Now, imagine all of that handled for you, by six AI employees who never take a day off.",
+    "start": 12.187,
+    "dur": 5.74,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "For just ninety-nine dollars a month.",
+    "start": 18.477,
+    "dur": 2.059,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Try it free for seven days.",
+    "start": 21.286,
+    "dur": 2.539,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "a3v3": {
+  "file": "a3v3-full.wav",
+  "total": 20.28,
+  "chunks": [
+   {
+    "text": "A receptionist.",
+    "start": 0,
+    "dur": 1.009,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "A marketer.",
+    "start": 1.289,
+    "dur": 0.758,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Someone to chase every lead.",
+    "start": 2.327,
+    "dur": 1.619,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "That's over thirteen thousand dollars... every single month.",
+    "start": 4.546,
+    "dur": 3.396,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Now, imagine all of that handled for you, by six AI employees who never take a day off.",
+    "start": 8.642,
+    "dur": 5.74,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "For just ninety-nine dollars a month.",
+    "start": 14.932,
+    "dur": 2.059,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Try it free for seven days.",
+    "start": 17.741,
+    "dur": 2.539,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "a3v4": {
+  "file": "a3v4-full.wav",
+  "total": 16.159,
+  "chunks": [
+   {
+    "text": "Stop paying thirteen thousand dollars a month...",
+    "start": 0,
+    "dur": 2.404,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "for a receptionist,",
+    "start": 2.724,
+    "dur": 1.148,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "a marketer,",
+    "start": 3.971,
+    "dur": 0.758,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "and someone to chase every lead.",
+    "start": 4.83,
+    "dur": 1.773,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Six AI employees can handle all of it, around the clock.",
+    "start": 7.102,
+    "dur": 3.532,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "For just ninety-nine dollars a month.",
+    "start": 11.084,
+    "dur": 2.001,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Try it free for seven days.",
+    "start": 13.685,
+    "dur": 2.474,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "film": {
+  "file": "film-full.wav",
+  "total": 44.357,
+  "chunks": [
+   {
+    "text": "It starts with a missed call.",
+    "start": 1.0,
+    "dur": 1.581,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "A message, left unread.",
+    "start": 3.8,
+    "dur": 1.66,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "A lead that goes cold.",
+    "start": 6.4,
+    "dur": 1.714,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "But what if nothing slipped through?",
+    "start": 9.0,
+    "dur": 2.135,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Introducing HarperLinks.",
+    "start": 11.9,
+    "dur": 1.789,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Your AI front office.",
+    "start": 14.5,
+    "dur": 1.72,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley answers every call.",
+    "start": 17.1,
+    "dur": 1.787,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books the jobs.",
+    "start": 19.5,
+    "dur": 1.167,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn chases every lead.",
+    "start": 21.9,
+    "dur": 1.545,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Sage keeps you posting.",
+    "start": 24.3,
+    "dur": 1.576,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Indi runs your website.",
+    "start": 26.7,
+    "dur": 1.343,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "And Darcy keeps score.",
+    "start": 29.1,
+    "dur": 1.925,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Six AI employees. One team.",
+    "start": 31.6,
+    "dur": 2.6,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Working day and night.",
+    "start": 34.6,
+    "dur": 1.603,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "So you can get back to the work you love.",
+    "start": 37.1,
+    "dur": 1.863,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten get half off, for life.",
+    "start": 40.0,
+    "dur": 2.349,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Join the waitlist today.",
+    "start": 43.0,
+    "dur": 1.357,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "night2": {
+  "file": "night2-full.wav",
+  "total": 23.414,
+  "chunks": [
+   {
+    "text": "It's midnight... and you're still answering emails.",
+    "start": 0,
+    "dur": 2.534,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "You didn't start a business for this.",
+    "start": 2.984,
+    "dur": 1.641,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "So, hire a whole AI team.",
+    "start": 5.175,
+    "dur": 1.761,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley answers your customers.",
+    "start": 7.386,
+    "dur": 1.722,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books your jobs.",
+    "start": 9.327,
+    "dur": 1.328,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn follows up every lead.",
+    "start": 10.876,
+    "dur": 1.694,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Sage posts for you.",
+    "start": 12.789,
+    "dur": 1.291,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Indi keeps your website fresh, and Darcy keeps everyone on track.",
+    "start": 14.33,
+    "dur": 3.901,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "You just approve the big stuff.",
+    "start": 18.731,
+    "dur": 1.574,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Hire your AI team today.",
+    "start": 20.855,
+    "dur": 2.559,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "crew2": {
+  "file": "crew2-full.wav",
+  "total": 13.973,
+  "chunks": [
+   {
+    "text": "Stop answering emails at midnight.",
+    "start": 0,
+    "dur": 1.912,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Hire a whole AI team.",
+    "start": 2.212,
+    "dur": 1.426,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley handles support.",
+    "start": 3.938,
+    "dur": 1.395,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books your jobs.",
+    "start": 5.473,
+    "dur": 1.311,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn chases every lead.",
+    "start": 6.923,
+    "dur": 1.5,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Sage posts for you.",
+    "start": 8.564,
+    "dur": 1.232,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "You just approve the big stuff.",
+    "start": 10.096,
+    "dur": 1.491,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Free for seven days.",
+    "start": 11.937,
+    "dur": 2.036,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "crew3": {
+  "file": "crew3-full.wav",
+  "total": 14.074,
+  "chunks": [
+   {
+    "text": "Stop answering emails at midnight.",
+    "start": 0,
+    "dur": 1.912,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Hire a whole AI team.",
+    "start": 2.212,
+    "dur": 1.426,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley handles support.",
+    "start": 3.938,
+    "dur": 1.395,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books your jobs.",
+    "start": 5.473,
+    "dur": 1.311,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn chases every lead.",
+    "start": 6.923,
+    "dur": 1.5,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Sage posts for you.",
+    "start": 8.564,
+    "dur": 1.232,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "You just approve the big stuff.",
+    "start": 10.096,
+    "dur": 1.491,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Hire your AI team.",
+    "start": 11.937,
+    "dur": 2.137,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "crew4": {
+  "file": "crew4-full.wav",
+  "total": 10.967,
+  "chunks": [
+   {
+    "text": "Still answering emails at midnight?",
+    "start": 0,
+    "dur": 1.801,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Meet your AI team.",
+    "start": 2.021,
+    "dur": 1.095,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley handles support.",
+    "start": 3.316,
+    "dur": 1.283,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books your jobs.",
+    "start": 4.659,
+    "dur": 1.271,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn chases leads.",
+    "start": 5.99,
+    "dur": 1.212,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Sage posts for you.",
+    "start": 7.261,
+    "dur": 1.181,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "You approve the big stuff.",
+    "start": 8.663,
+    "dur": 1.211,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks.",
+    "start": 10.124,
+    "dur": 0.843,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "crew5": {
+  "file": "crew5-full.wav",
+  "total": 10.662,
+  "chunks": [
+   {
+    "text": "Still answering emails at midnight?",
+    "start": 0,
+    "dur": 1.566,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Meet your AI team.",
+    "start": 1.716,
+    "dur": 1.095,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley handles support.",
+    "start": 3.011,
+    "dur": 1.283,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books your jobs.",
+    "start": 4.354,
+    "dur": 1.271,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn chases leads.",
+    "start": 5.685,
+    "dur": 1.212,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Sage posts for you.",
+    "start": 6.956,
+    "dur": 1.181,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "You approve the big stuff.",
+    "start": 8.358,
+    "dur": 1.211,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks.",
+    "start": 9.819,
+    "dur": 0.843,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "crew6": {
+  "file": "crew6-full.wav",
+  "total": 13.131,
+  "chunks": [
+   {
+    "text": "Still up answering emails at midnight?",
+    "start": 0,
+    "dur": 1.782,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Meet your new AI team.",
+    "start": 1.962,
+    "dur": 1.354,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley handles your support.",
+    "start": 3.555,
+    "dur": 1.487,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books your jobs.",
+    "start": 5.122,
+    "dur": 1.266,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn chases down every lead.",
+    "start": 6.469,
+    "dur": 1.693,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "And Sage? She posts for you.",
+    "start": 8.242,
+    "dur": 1.703,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "You just approve the big stuff.",
+    "start": 10.204,
+    "dur": 1.53,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "That's HarperLinks.",
+    "start": 12.034,
+    "dur": 1.097,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "music2": {
+  "file": "music2-full.wav",
+  "total": 11.383,
+  "chunks": [
+   {
+    "text": "Your inbox never sleeps.",
+    "start": 0,
+    "dur": 1.393,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "So meet your AI team.",
+    "start": 1.573,
+    "dur": 1.285,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley answers your customers.",
+    "start": 3.019,
+    "dur": 1.559,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books your jobs.",
+    "start": 4.658,
+    "dur": 1.266,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "And the whole team works around the clock.",
+    "start": 6.004,
+    "dur": 1.895,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "All from one dashboard.",
+    "start": 8.059,
+    "dur": 1.201,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Get started today.",
+    "start": 9.48,
+    "dur": 1.903,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "fast3": {
+  "file": "fast3-full.wav",
+  "total": 9.234,
+  "chunks": [
+   {
+    "text": "Your inbox never sleeps.",
+    "start": 0.0,
+    "dur": 1.365,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Meet your AI team.",
+    "start": 1.475,
+    "dur": 1.65,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley handles your customers.",
+    "start": 3.233,
+    "dur": 1.442,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books your jobs.",
+    "start": 4.729,
+    "dur": 1.178,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "They work around the clock.",
+    "start": 5.962,
+    "dur": 1.281,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Get started today.",
+    "start": 7.369,
+    "dur": 1.856,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "prem2": {
+  "file": "prem2-full.wav",
+  "total": 14.44,
+  "chunks": [
+   {
+    "text": "Your inbox never sleeps.",
+    "start": 0,
+    "dur": 1.45,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Meet your AI team.",
+    "start": 1.9,
+    "dur": 1.49,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley handles your customers.",
+    "start": 5.79,
+    "dur": 1.71,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books your jobs.",
+    "start": 8.1,
+    "dur": 1.31,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "They work around the clock.",
+    "start": 9.96,
+    "dur": 1.47,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Get started today.",
+    "start": 12.03,
+    "dur": 2.41,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "lead4": {
+  "file": "lead4-full.wav",
+  "total": 15.317,
+  "chunks": [
+   {
+    "text": "Never miss a lead again.",
+    "start": 0,
+    "dur": 1.612,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn follows up in seconds.",
+    "start": 2.3,
+    "dur": 1.428,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Sage keeps your socials posting.",
+    "start": 5.2,
+    "dur": 1.748,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Darcy reports back every morning.",
+    "start": 7.8,
+    "dur": 1.958,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "You just approve the big stuff.",
+    "start": 10.3,
+    "dur": 1.486,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks. Hire your AI team.",
+    "start": 13.0,
+    "dur": 2.317,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "prem2L": {
+  "file": "prem2L-full.wav",
+  "total": 20.817,
+  "chunks": [
+   {
+    "text": "Your inbox never sleeps.",
+    "start": 0,
+    "dur": 1.45,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Meet your AI team.",
+    "start": 1.9,
+    "dur": 1.49,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley handles your customers.",
+    "start": 5.79,
+    "dur": 1.71,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper books your jobs.",
+    "start": 8.1,
+    "dur": 1.31,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "They work around the clock.",
+    "start": 9.96,
+    "dur": 1.47,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks is coming soon.",
+    "start": 12.03,
+    "dur": 1.632,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 14.53,
+    "dur": 3.083,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Then the next thirty get thirty percent off, for life.",
+    "start": 18.013,
+    "dur": 2.804,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "lead4L": {
+  "file": "lead4L-full.wav",
+  "total": 21.787,
+  "chunks": [
+   {
+    "text": "Never miss a lead again.",
+    "start": 0,
+    "dur": 1.612,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn follows up in seconds.",
+    "start": 2.3,
+    "dur": 1.428,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Sage keeps your socials posting.",
+    "start": 5.2,
+    "dur": 1.748,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Darcy reports back every morning.",
+    "start": 7.8,
+    "dur": 1.958,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "You just approve the big stuff.",
+    "start": 10.3,
+    "dur": 1.486,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks is coming soon.",
+    "start": 13.0,
+    "dur": 1.632,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 15.5,
+    "dur": 3.083,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Then the next thirty get thirty percent off, for life.",
+    "start": 18.983,
+    "dur": 2.804,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "setupL": {
+  "file": "setupL-full.wav",
+  "total": 19.587,
+  "chunks": [
+   {
+    "text": "Paste your website.",
+    "start": 0,
+    "dur": 0.971,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "It learns your business in seconds.",
+    "start": 2.4,
+    "dur": 1.741,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Then builds your own AI team.",
+    "start": 5.3,
+    "dur": 1.68,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Ready to work, day and night.",
+    "start": 8.0,
+    "dur": 1.873,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "HarperLinks is coming soon.",
+    "start": 10.8,
+    "dur": 1.632,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 13.3,
+    "dur": 3.083,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Then the next thirty get thirty percent off, for life.",
+    "start": 16.783,
+    "dur": 2.804,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "kin": {
+  "file": "kin-full.wav",
+  "total": 16.343,
+  "chunks": [
+   {
+    "text": "Answer it.",
+    "start": 0,
+    "dur": 0.784,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Book it.",
+    "start": 1.084,
+    "dur": 0.65,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Post it.",
+    "start": 2.034,
+    "dur": 0.726,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Chase it.",
+    "start": 3.06,
+    "dur": 0.692,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Report it.",
+    "start": 4.052,
+    "dur": 0.662,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Seven AI employees. One team.",
+    "start": 5.014,
+    "dur": 2.625,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Coming soon.",
+    "start": 7.939,
+    "dur": 0.685,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 10.139,
+    "dur": 3.083,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Then the next thirty get thirty percent off, for life.",
+    "start": 13.539,
+    "dur": 2.804,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "char": {
+  "file": "char-full.wav",
+  "total": 21.404,
+  "chunks": [
+   {
+    "text": "Meet the team that never clocks off.",
+    "start": 0,
+    "dur": 1.859,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley answers every message.",
+    "start": 2.6,
+    "dur": 1.646,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Harper fills your calendar.",
+    "start": 5.2,
+    "dur": 1.175,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn follows up every lead.",
+    "start": 7.8,
+    "dur": 1.565,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "And you just tap approve.",
+    "start": 10.4,
+    "dur": 1.681,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Coming soon.",
+    "start": 13.0,
+    "dur": 0.685,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 15.2,
+    "dur": 3.083,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Then the next thirty get thirty percent off, for life.",
+    "start": 18.6,
+    "dur": 2.804,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "cine": {
+  "file": "cine-full.wav",
+  "total": 21.204,
+  "chunks": [
+   {
+    "text": "Introducing HarperLinks.",
+    "start": 0,
+    "dur": 1.597,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Your AI front office.",
+    "start": 2.4,
+    "dur": 1.135,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "It hears every customer.",
+    "start": 5.0,
+    "dur": 1.349,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "It works right through the night.",
+    "start": 7.6,
+    "dur": 1.345,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "And it learns your business.",
+    "start": 10.2,
+    "dur": 1.324,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Coming soon.",
+    "start": 12.8,
+    "dur": 0.685,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 15.0,
+    "dur": 3.083,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Then the next thirty get thirty percent off, for life.",
+    "start": 18.4,
+    "dur": 2.804,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "cine2": {
+  "file": "cine2-full.wav",
+  "total": 13.851,
+  "chunks": [
+   {
+    "text": "Introducing HarperLinks.",
+    "start": 0,
+    "dur": 1.623,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Your AI front office.",
+    "start": 1.843,
+    "dur": 1.115,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "It hears every customer.",
+    "start": 3.278,
+    "dur": 1.46,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "It works right through the night.",
+    "start": 5.058,
+    "dur": 1.325,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "And it learns your business.",
+    "start": 6.703,
+    "dur": 1.304,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 8.557,
+    "dur": 2.665,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Then the next thirty get thirty percent off, for life.",
+    "start": 11.522,
+    "dur": 2.329,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "cine3": {
+  "file": "cine3-full.wav",
+  "total": 14.296,
+  "chunks": [
+   {
+    "text": "Introducing HarperLinks.",
+    "start": 0,
+    "dur": 1.623,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Your AI front office.",
+    "start": 2.043,
+    "dur": 1.115,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "It hears every customer.",
+    "start": 3.778,
+    "dur": 1.46,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Works through the night.",
+    "start": 5.838,
+    "dur": 1.022,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "And learns your business.",
+    "start": 7.44,
+    "dur": 1.304,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 9.594,
+    "dur": 2.665,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The next thirty get thirty percent.",
+    "start": 12.759,
+    "dur": 1.538,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "cine4": {
+  "file": "cine4-full.wav",
+  "total": 18.778,
+  "chunks": [
+   {
+    "text": "Introducing HarperLinks.",
+    "start": 3.9,
+    "dur": 1.497,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Your AI front office.",
+    "start": 6.3,
+    "dur": 1.115,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "It hears every customer.",
+    "start": 8.45,
+    "dur": 1.46,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Works through the night.",
+    "start": 10.23,
+    "dur": 1.022,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "And learns your business.",
+    "start": 11.572,
+    "dur": 1.304,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 14.126,
+    "dur": 2.665,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The next thirty get thirty percent.",
+    "start": 17.241,
+    "dur": 1.538,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "cine5": {
+  "file": "cine5-full.wav",
+  "total": 18.433,
+  "chunks": [
+   {
+    "text": "Introducing HarperLinks.",
+    "start": 0.7,
+    "dur": 1.756,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Your AI front office.",
+    "start": 3.206,
+    "dur": 1.45,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "It hears every customer.",
+    "start": 5.606,
+    "dur": 1.708,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Works through the night.",
+    "start": 7.694,
+    "dur": 1.173,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "And learns your business.",
+    "start": 9.247,
+    "dur": 1.754,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 12.251,
+    "dur": 3.403,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Then the next thirty get thirty percent off.",
+    "start": 16.154,
+    "dur": 2.279,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "cine6": {
+  "file": "cine6-full.wav",
+  "total": 18.251,
+  "chunks": [
+   {
+    "text": "Introducing HarperLinks.",
+    "start": 0.7,
+    "dur": 1.756,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Your AI front office.",
+    "start": 2.576,
+    "dur": 1.45,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "It hears every customer.",
+    "start": 4.976,
+    "dur": 1.708,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Works through the night.",
+    "start": 7.064,
+    "dur": 1.173,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "And learns your business.",
+    "start": 8.617,
+    "dur": 1.754,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "The first ten users get fifty percent off, for life.",
+    "start": 11.621,
+    "dur": 3.593,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Then the next thirty get thirty percent off.",
+    "start": 15.714,
+    "dur": 2.536,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "arh": {
+  "file": "arh-full.wav",
+  "total": 10.552,
+  "chunks": [
+   {
+    "text": "The Southwest, like never before!",
+    "start": 0.15,
+    "dur": 2.308,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Seven days.",
+    "start": 2.658,
+    "dur": 1.297,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "One unforgettable adventure!",
+    "start": 4.608,
+    "dur": 2.091,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "From three thousand, seven hundred and ninety dollars.",
+    "start": 7.799,
+    "dur": 2.753,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "arh2": {
+  "file": "arh2-full.wav",
+  "total": 8.331,
+  "chunks": [
+   {
+    "text": "The Southwest, like never before!",
+    "start": 0.15,
+    "dur": 2.308,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Seven days.",
+    "start": 2.658,
+    "dur": 1.297,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "From three thousand, seven hundred and ninety dollars.",
+    "start": 5.578,
+    "dur": 2.753,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "arh3": {
+  "file": "arh3-full.wav",
+  "total": 10.196,
+  "chunks": [
+   {
+    "text": "The Southwest, like never before!",
+    "start": 0.12,
+    "dur": 2.972,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Seven days!",
+    "start": 3.242,
+    "dur": 1.305,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "From three thousand, seven hundred and ninety dollars!",
+    "start": 6.162,
+    "dur": 4.034,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "arh4": {
+  "file": "arh4-full.wav",
+  "total": 9.336,
+  "chunks": [
+   {
+    "text": "The Southwest, like never before!",
+    "start": 0.12,
+    "dur": 2.674,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Seven days!",
+    "start": 2.914,
+    "dur": 1.355,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "From three thousand, seven hundred and ninety dollars!",
+    "start": 5.834,
+    "dur": 3.502,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "hlk": {
+  "file": "hlk-full.wav",
+  "total": 8.331,
+  "chunks": [
+   {
+    "text": "Meet your AI team!",
+    "start": 0.2,
+    "dur": 2.022,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Six AI employees,",
+    "start": 2.522,
+    "dur": 1.435,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "One dashboard.",
+    "start": 4.856,
+    "dur": 0.941,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Join the waitlist today!",
+    "start": 6.896,
+    "dur": 1.435,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "hl2": {
+  "file": "hl2-full.wav",
+  "total": 11.456,
+  "chunks": [
+   {
+    "text": "Meet your new AI team.",
+    "start": 0.25,
+    "dur": 1.528,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Six AI employees, always on.",
+    "start": 2.4,
+    "dur": 2.457,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "They follow up on every lead,",
+    "start": 5.156,
+    "dur": 1.755,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "and keep it all in one dashboard.",
+    "start": 7.206,
+    "dur": 2.492,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Join the waitlist today.",
+    "start": 10.049,
+    "dur": 1.408,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "iso": {
+  "file": "iso-full.wav",
+  "total": 14.006,
+  "chunks": [
+   {
+    "text": "This is your new office.",
+    "start": 0.3,
+    "dur": 1.626,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Riley takes the calls, and Harper books the jobs.",
+    "start": 2.6,
+    "dur": 2.707,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Flynn chases every lead, and Sage keeps you posting.",
+    "start": 5.707,
+    "dur": 3.376,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Indi runs your website, and Darcy keeps score.",
+    "start": 9.482,
+    "dur": 2.716,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Join the waitlist today.",
+    "start": 12.598,
+    "dur": 1.408,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "ba": {
+  "file": "ba-full.wav",
+  "total": 13.112,
+  "chunks": [
+   {
+    "text": "Running a business means answering everything.",
+    "start": 0.3,
+    "dur": 2.846,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Every call. Every message. Every lead.",
+    "start": 3.546,
+    "dur": 3.085,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Or, hand it to your AI team.",
+    "start": 7.031,
+    "dur": 2.141,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Same day. Nothing missed.",
+    "start": 9.573,
+    "dur": 1.732,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Join the waitlist today.",
+    "start": 11.704,
+    "dur": 1.408,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "orb": {
+  "file": "orb-full.wav",
+  "total": 9.708,
+  "chunks": [
+   {
+    "text": "Six AI employees.",
+    "start": 0.3,
+    "dur": 1.667,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "One team, built around your business.",
+    "start": 2.6,
+    "dur": 2.183,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Always connected. Always on.",
+    "start": 5.4,
+    "dur": 1.936,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "Join the waitlist today.",
+    "start": 8.3,
+    "dur": 1.408,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "int-riley": {
+  "file": "film-full.wav",
+  "total": 13.7,
+  "chunks": [
+   {
+    "text": "",
+    "start": 0.9,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 3.0,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 6.1,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 9.2,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 12.3,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "int-harper": {
+  "file": "film-full.wav",
+  "total": 13.7,
+  "chunks": [
+   {
+    "text": "",
+    "start": 0.9,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 3.0,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 6.1,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 9.2,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 12.3,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "int-flynn": {
+  "file": "film-full.wav",
+  "total": 13.7,
+  "chunks": [
+   {
+    "text": "",
+    "start": 0.9,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 3.0,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 6.1,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 9.2,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 12.3,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "int-sage": {
+  "file": "film-full.wav",
+  "total": 13.7,
+  "chunks": [
+   {
+    "text": "",
+    "start": 0.9,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 3.0,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 6.1,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 9.2,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 12.3,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "int-indi": {
+  "file": "film-full.wav",
+  "total": 13.7,
+  "chunks": [
+   {
+    "text": "",
+    "start": 0.9,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 3.0,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 6.1,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 9.2,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 12.3,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ },
+ "int-darcy": {
+  "file": "film-full.wav",
+  "total": 13.7,
+  "chunks": [
+   {
+    "text": "",
+    "start": 0.9,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 3.0,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 6.1,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 9.2,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   },
+   {
+    "text": "",
+    "start": 12.3,
+    "dur": 2.0,
+    "onsets": [
+     0
+    ]
+   }
+  ]
+ }
+}
