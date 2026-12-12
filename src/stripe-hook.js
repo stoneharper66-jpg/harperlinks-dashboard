@@ -406,7 +406,24 @@ async function handle(rawBody, signature, secret) {
       } catch { /* never fail the webhook over it */ }
       tenant.run(tenant.MAIN, () => store.logActivity("auth", `Subscription cancelled: ${user.email}`));
     }
-    return { status: 200, body: { received: true, cancelled: !!user } };
+    // Cancelled inside a minimum term (Terms section 6): tell the team what's
+    // still owed. Nothing is charged automatically.
+    let early = null;
+    try { early = require("./min-term").earlyCancel(sub, user && user.plan); } catch { /* never fail the webhook */ }
+    if (early) {
+      const who = (user && user.email) || (typeof sub.customer === "string" ? sub.customer : "a customer");
+      const ends = new Date(early.termEnds).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
+      tenant.run(tenant.MAIN, () => store.logActivity("auth", `Cancelled inside minimum term: ${who} owes ${early.owedMonths} more month(s), term ends ${ends}`));
+      try {
+        Promise.resolve(notify.sendToTeam(`Cancelled inside the minimum term: ${who}`,
+          `${who} cancelled their ${early.plan} subscription after ${early.paidMonths} of ${early.termMonths} months.\n\n` +
+          `Under the Terms (section 6) they keep paying, and keep access, until the minimum term ends on ${ends}.\n` +
+          `Still owed: ${early.owedMonths} month(s), about A$${early.owedAUD.toFixed(2)} at A$${early.monthlyAUD.toFixed(2)} a month (before any launch discount).\n\n` +
+          `Nothing has been charged. If you want to collect it, send them an invoice from Stripe, or talk to them first.\n` +
+          `Next time, cancel in Stripe with "On a custom date" set to ${ends}, so billing stops at the end of the term by itself.`)).catch(() => {});
+      } catch { /* email is best effort */ }
+    }
+    return { status: 200, body: { received: true, cancelled: !!user, earlyCancel: early } };
   }
   if (event.type === "invoice.payment_failed") {
     const inv = event.data.object;

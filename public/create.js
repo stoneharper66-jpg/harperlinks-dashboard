@@ -25,6 +25,8 @@
     { id: "edit", label: "I'll edit", hint: "You can change every detail." },
   ];
   var STEPS = ["Describe", "Review", "How many", "Post"];
+  // Minutes each editing style took to make, measured on Dec 12.
+  var STYLE_MINUTES = { "": "1-2", premium: "1-2", studio: "1-2", editorial: "1-2", playful: "1-2" };
   var FORMATS = [
     { id: "story", label: "Story", sub: "9:16" },
     { id: "square", label: "Square", sub: "1:1" },
@@ -489,13 +491,16 @@
     mainCol.appendChild(card);
 
     // ---- coming up --------------------------------------------------------
-    var list = el("section", "cr-list cr-aside");
-    cols.appendChild(list);
+    var list = el("section", "cr-list cr-aside cr-projects");
+    cols.insertBefore(list, mainCol);
 
     function maxStep() { return st.post ? 3 : 0; }
-    function go(i) { st.step = i; save(st); paint(); }
+    function go(i) { st.studioId = null; st.step = i; save(st); paint(); }
+    function openStudio(id) { st.studioId = id; st.busy = false; st.step = 0; paint(); refreshList(); window.scrollTo({ top: 0, behavior: "smooth" }); }
 
     function paint() {
+      if (st.studioId) { makeSec.style.display = "none"; return renderStudio(); }
+      makeSec.style.display = "";
       Array.prototype.forEach.call(stepper.children, function (li, i) {
         li.classList.toggle("on", i === st.step);
         li.classList.toggle("done", i < st.step);
@@ -580,7 +585,6 @@
         box.appendChild(pills);
         style.appendChild(box);
       }
-      choice("How should it look?", "look", [["", "Sage picks", "best fit"], ["premium", "Dark", "cinematic"], ["studio", "Clean", "white, calm"], ["editorial", "Bold", "big type"], ["playful", "Fun", "bright, bouncy"]]);
       choice("What tone?", "tone", [["", "Sage picks"], ["friendly", "Friendly"], ["professional", "Professional"], ["exciting", "Exciting"], ["funny", "Funny"]]);
       card.appendChild(style);
 
@@ -709,79 +713,362 @@
         var holder = el("div");
         card.appendChild(holder);
         holder.appendChild(busy("", ["Sage is reading your idea…"], null, 8));
-        HL.post("/api/studio/create", { idea: idea, format: st.format, count: st.count, song: st.song, look: st.look, tone: st.tone }).then(function (res) {
+        HL.post("/api/studio/create", { idea: idea, format: st.format, count: st.count, song: st.song, look: st.look, tone: st.tone, plan: true }).then(function (res) {
           if (g !== st.gen) return refreshList();
-          refreshList();
-          return watchBatch(res.posts || [], g, function () { st.gen++; st.busy = false; st.idea = ""; paint(); refreshList(); HL.toast("Sage keeps going. They'll show up in Coming up."); });
-        }).then(function (ok) {
-          if (!ok || g !== st.gen) return;
-          st.busy = false; st.post = ok[0]; st.extra = ok.slice(1); st.picked = []; st.idea = "";
-          refreshList();
-          go(1);
+          st.busy = false; st.idea = "";
+          var first = (res.posts || [])[0];
+          if (first) openStudio(first.id); else { paint(); refreshList(); }
         }).catch(function (e) {
           if (g !== st.gen) return;
           st.busy = false; paint();
-          card.appendChild(errorBox(e, function () { var b = card.querySelector(".cr-row > .cr-btn"); if (b && !b.disabled) b.click(); }));
+          card.appendChild(errorBox(e, function () { var b = card.querySelector(".cz-go"); if (b && !b.disabled) b.click(); }));
         });
       });
       row.appendChild(mk);
       card.appendChild(row);
 
-      /* One thing at a time: the idea, then how it looks, then the video.
-         The same controls, regrouped into three panes that slide. */
-      var kids = [].slice.call(card.children);
-      var iStyle = kids.indexOf(style), iOpts = kids.indexOf(opts);
-      var groups = [kids.slice(0, iStyle), kids.slice(iStyle, iOpts), kids.slice(iOpts)];
-      var NAMES = ["Your idea", "The look", "The video"];
-      card.innerHTML = "";
-      var mini = el("div", "cr-mini-steps");
-      NAMES.forEach(function (n, i) {
-        var d = el("button", "cr-ms", "");
-        d.type = "button";
-        d.appendChild(el("i", null, String(i + 1)));
-        d.appendChild(el("span", null, n));
-        d.addEventListener("click", function () { if (i <= reached) show(i); });
-        mini.appendChild(d);
-      });
-      card.appendChild(mini);
-      var panes = groups.map(function (g, i) {
-        var p = el("div", "cr-pane");
-        g.forEach(function (n) { p.appendChild(n); });
-        if (i < 2) {
-          var nav = el("div", "cr-pnav");
-          if (i > 0) { var bk = el("button", "cr-btn ghost", "Back"); bk.type = "button"; bk.addEventListener("click", function () { show(i - 1); }); nav.appendChild(bk); }
-          var nx = el("button", "cr-btn", "Next");
-          nx.type = "button";
-          nx.addEventListener("click", function () { show(i + 1); });
-          if (i === 0) {
-            var sync = function () { nx.disabled = mk.disabled; };
-            ta.addEventListener("input", sync); chips.addEventListener("click", function () { setTimeout(sync, 0); });
-            sync();
-          }
-          nav.appendChild(nx);
-          p.appendChild(nav);
-        } else {
-          var bk2 = el("button", "cr-btn ghost", "Back"); bk2.type = "button";
-          bk2.addEventListener("click", function () { show(1); });
-          row.insertBefore(bk2, mk);
-        }
-        card.appendChild(p);
-        return p;
-      });
-      var at = 0, reached = 0;
-      function show(i) {
-        var dir = i > at ? 1 : -1;
-        at = i; reached = Math.max(reached, i);
-        panes.forEach(function (p, k) {
-          p.hidden = k !== i;
-          if (k === i) { p.classList.remove("in-l", "in-r"); void p.offsetWidth; p.classList.add(dir > 0 ? "in-r" : "in-l"); }
-        });
-        Array.prototype.forEach.call(mini.children, function (d, k) {
-          d.classList.toggle("on", k === i); d.classList.toggle("done", k < i); d.disabled = k > reached;
-        });
-        if (i === 0) setTimeout(function () { ta.focus(); }, 30);
+      /* One screen, like Claude Design (Dec 12): the idea box with a bar of
+         options under it, then the editing styles as tiles, each showing what
+         it costs and how long it takes. */
+      var est = settings.estimate || { perVideoMin: 120, perVideoMax: 240 };
+      var STYLES = [
+        { id: "", name: "Sage picks", sub: "Best fit for your idea" },
+        { id: "premium", name: "Dark", sub: "Cinematic and glowing" },
+        { id: "studio", name: "Clean", sub: "White and calm" },
+        { id: "editorial", name: "Bold", sub: "Huge type, punchy" },
+        { id: "playful", name: "Fun", sub: "Bright and bouncy" },
+      ];
+      var TONE_NAMES = { "": "Sage picks", friendly: "Friendly", professional: "Professional", exciting: "Exciting", funny: "Funny" };
+      function creditsText(n) {
+        var lo = est.perVideoMin * n, hi = est.perVideoMax * n;
+        return (lo === hi ? lo.toLocaleString() : "Up to " + hi.toLocaleString()) + " credits";
       }
-      show(0);
+      card.innerHTML = "";
+      card.classList.add("cz");
+      card.appendChild(el("h3", "cz-title", "What should we make?"));
+      var box = el("div", "cz-box");
+      ta.classList.add("cz-ta");
+      ta.rows = 2;
+      box.appendChild(ta);
+      var bar = el("div", "cz-bar");
+      var drawer = el("div", "cz-drawer");
+      drawer.hidden = true;
+      var tabs = [];
+      function chip(label, valueFn, content) {
+        var b = el("button", "cz-chip");
+        b.type = "button";
+        b.appendChild(el("span", "cz-chip-k", label));
+        var v = el("span", "cz-chip-v", valueFn());
+        b.appendChild(v);
+        b._sync = function () { v.textContent = valueFn(); };
+        b.addEventListener("click", function () {
+          var open = !drawer.hidden && drawer._for === b;
+          tabs.forEach(function (t) { t.classList.remove("on"); t.setAttribute("aria-expanded", "false"); });
+          drawer.innerHTML = "";
+          if (open) { drawer.hidden = true; drawer._for = null; return; }
+          drawer.appendChild(content);
+          drawer.hidden = false; drawer._for = b;
+          b.classList.add("on"); b.setAttribute("aria-expanded", "true");
+        });
+        tabs.push(b);
+        bar.appendChild(b);
+      }
+      chip("Format", function () { var f = FORMATS.filter(function (x) { return x.id === st.format; })[0] || FORMATS[0]; return f.label + " " + f.sub; }, fmts);
+      chip("How many", function () { return st.count + (st.count > 1 ? " videos" : " video"); }, cntBox);
+      chip("Tone", function () { return TONE_NAMES[st.tone || ""] || "Sage picks"; }, style);
+      chip("Song", function () { var on = songList.querySelector(".cr-song.on b"); return on ? on.textContent : "Bright Morning"; }, songBox);
+      var send = el("span", "cz-send");
+      var cost = el("span", "cz-cost", creditsText(st.count));
+      send.appendChild(cost);
+      mk.classList.add("cz-go");
+      send.appendChild(mk);
+      bar.appendChild(send);
+      box.appendChild(bar);
+      card.appendChild(box);
+      card.appendChild(drawer);
+      function syncAll() { tabs.forEach(function (t) { t._sync(); }); cost.textContent = creditsText(st.count); }
+      drawer.addEventListener("click", function () { setTimeout(syncAll, 0); });
+      setTimeout(syncAll, 400);   // the song list arrives a moment later
+
+      var ideas = el("div", "cz-ideas");
+      ideas.appendChild(el("span", "cz-ideas-k", "Not sure? Try:"));
+      ideas.appendChild(chips);
+      card.appendChild(ideas);
+      card.appendChild(need);
+
+      var sty = el("div", "cz-styles");
+      sty.appendChild(el("p", "cz-k", "Choose a style"));
+      var grid = el("div", "cz-grid");
+      STYLES.forEach(function (o) {
+        var t = el("button", "cz-tile" + ((st.look || "") === o.id ? " on" : ""));
+        t.type = "button";
+        t.setAttribute("aria-pressed", (st.look || "") === o.id ? "true" : "false");
+        var th = el("span", "cz-th cz-th-" + (o.id || "sage"));
+        th.setAttribute("aria-hidden", "true");
+        th.appendChild(el("i")); th.appendChild(el("i")); th.appendChild(el("i"));
+        t.appendChild(th);
+        t.appendChild(el("b", "cz-name", o.name));
+        t.appendChild(el("span", "cz-sub", o.sub));
+        t.appendChild(el("span", "cz-cr", creditsText(1)));
+        t.appendChild(el("span", "cz-min", "About " + (STYLE_MINUTES[o.id] || "1-2") + " min"));
+        t.addEventListener("click", function () {
+          st.look = o.id;
+          try { localStorage.setItem("hl.look", o.id); } catch (e) { /* private mode */ }
+          Array.prototype.forEach.call(grid.children, function (x) { var on = x === t; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+        });
+        grid.appendChild(t);
+      });
+      sty.appendChild(grid);
+      sty.appendChild(el("p", "cz-note", "Videos are charged for their real length, never more than shown. Each one takes under 5 minutes."));
+      card.appendChild(sty);
+      setTimeout(function () { ta.focus(); }, 30);
+    }
+
+
+    /* ---- the studio (Dec 12), laid out like HyperFrames: Sage's chat on the
+       left, the plan and the cut on a canvas on the right. Sage writes a plan
+       first; nothing is made (or charged) until it's approved. ------------- */
+    var svTimer = null;
+    function projState(p) {
+      var x = p.studio || {};
+      if (x.planning) return "Writing plan";
+      if (x.rendering) return "Making cut " + (x.cut || 1);
+      if (x.planReady) return "Plan ready";
+      if (x.renderError || x.planError) return "Needs a look";
+      return p.mediaFile ? "Ready" : "Draft";
+    }
+    function ago(iso) {
+      var m = Math.round((Date.now() - Date.parse(iso || 0)) / 60000);
+      if (m < 1) return "Just now";
+      if (m < 60) return m + "m";
+      if (m < 1440) return Math.round(m / 60) + "h";
+      return Math.round(m / 1440) + "d";
+    }
+    function clock(fromIso) {
+      var sec = Math.max(0, Math.round((Date.now() - Date.parse(fromIso || 0)) / 1000));
+      return (sec >= 60 ? Math.floor(sec / 60) + "m " : "") + (sec % 60) + "s";
+    }
+    var SCENE_NAMES = { title: "Title", words: "Words", stat: "A number", list: "A list", end: "End card", headline: "Headline", inbox: "Inbox", chat: "A chat", calendar: "Calendar", feed: "A feed", team: "The team", icons: "Icons", logo: "Logo", image: "Photo" };
+    function sceneText(sc) {
+      var items = Array.isArray(sc.items) ? sc.items.map(function (x) { return typeof x === "string" ? x : (x.title || x.text || ""); }).filter(Boolean).join(" \u00b7 ") : "";
+      return sc.text || sc.value || sc.title || items || sc.sub || (sc.messages && sc.messages[0] && (sc.messages[0].text || sc.messages[0])) || "";
+    }
+
+    function renderStudio() {
+      clearInterval(svTimer);
+      card.innerHTML = "";
+      card.className = "cr-card h3-panel sv-card";
+      var id = st.studioId, tab = null, sending = false, lastKey = "";
+      var wrap = el("div", "sv");
+      // left: Sage
+      var chat = el("div", "sv-chat");
+      var ch = el("div", "sv-chat-h");
+      var who = el("span", "sv-who");
+      who.appendChild(el("b", null, "Sage"));
+      who.appendChild(el("span", null, "Social media"));
+      ch.appendChild(who);
+      var title = el("span", "sv-title", "");
+      ch.appendChild(title);
+      chat.appendChild(ch);
+      var log = el("div", "sv-log");
+      chat.appendChild(log);
+      var form = el("div", "sv-input");
+      var ti = el("textarea");
+      ti.rows = 2; ti.maxLength = 600; ti.placeholder = "Talk to Sage\u2026";
+      var send = el("button", "sv-send", "\u2191");
+      send.type = "button"; send.setAttribute("aria-label", "Send");
+      form.appendChild(ti); form.appendChild(send);
+      chat.appendChild(form);
+      // right: the canvas
+      var canvas = el("div", "sv-canvas");
+      var tabs = el("div", "sv-tabs");
+      var tPlan = el("button", "sv-tab", "Plan"); tPlan.type = "button";
+      var tCut = el("button", "sv-tab", "Cut"); tCut.type = "button";
+      tabs.appendChild(tPlan); tabs.appendChild(tCut);
+      canvas.appendChild(tabs);
+      var stage = el("div", "sv-stage");
+      canvas.appendChild(stage);
+      wrap.appendChild(chat); wrap.appendChild(canvas);
+      card.appendChild(wrap);
+      var post = null;
+      tPlan.addEventListener("click", function () { tab = "plan"; lastKey = ""; draw(); });
+      tCut.addEventListener("click", function () { tab = "cut"; lastKey = ""; draw(); });
+
+      function sageMsg(text) {
+        var m = el("div", "sv-m sage");
+        m.appendChild(el("p", null, text));
+        return m;
+      }
+      function youMsg(c) {
+        if (c.approved) { var a = el("div", "sv-m you"); a.appendChild(el("span", "sv-approved", c.text)); return a; }
+        var m = el("div", "sv-m you");
+        m.appendChild(el("p", "sv-bubble", c.text));
+        return m;
+      }
+      function statusRow(label, sub, from) {
+        var r = el("div", "sv-status");
+        r.appendChild(el("span", "sv-spin"));
+        var tx = el("div", "sv-status-t");
+        var top = el("div", "sv-status-top");
+        top.appendChild(el("b", null, label));
+        var t = el("span", "sv-clock", from ? clock(from) : "");
+        if (from) t.dataset.from = from;
+        top.appendChild(t);
+        tx.appendChild(top);
+        if (sub) tx.appendChild(el("span", "sv-status-s", sub));
+        r.appendChild(tx);
+        return r;
+      }
+      function divider(text) { return el("div", "sv-div", text); }
+
+      function drawLog() {
+        var x = post.studio;
+        log.innerHTML = "";
+        (x.chat || [{ from: "you", text: x.idea || post.content }]).forEach(function (c) { log.appendChild(c.from === "sage" ? sageMsg(c.text) : youMsg(c)); });
+        if (x.planning) log.appendChild(statusRow("Writing the plan", "Sage is working out the scenes.", post.createdAt));
+        if (x.planError) {
+          var pe = sageMsg(x.planError);
+          var again = el("button", "sv-btn ghost", "Start again"); again.type = "button";
+          again.addEventListener("click", function () { st.studioId = null; go(0); });
+          pe.appendChild(again);
+          log.appendChild(pe);
+        }
+        if (x.planReady && !x.rendering) {
+          log.appendChild(divider("Plan ready for review"));
+          var acts = el("div", "sv-acts");
+          var est = settings.estimate || { perVideoMax: 240 };
+          var ok = el("button", "sv-btn", "Approve plan"); ok.type = "button";
+          acts.appendChild(ok);
+          acts.appendChild(el("span", "sv-cost", "Up to " + est.perVideoMax + " credits"));
+          ok.addEventListener("click", function () {
+            ok.disabled = true; ok.textContent = "Starting\u2026";
+            HL.post("/api/studio/" + id + "/approve", {}).then(function (p) { post = p; tab = "cut"; lastKey = ""; draw(); poll(); refreshList(); })
+              .catch(function (e) { ok.disabled = false; ok.textContent = "Approve plan"; HL.toast(e.message, true); });
+          });
+          log.appendChild(acts);
+        }
+        if (x.rendering) {
+          var pr = post.render || x.progress || {};
+          var sub = pr.state === "queued" || pr.waiting ? "Waiting its turn" + (pr.waiting ? " (" + pr.waiting + " ahead)" : "") + "."
+            : pr.scenes ? "Scene " + (pr.scene || 1) + " of " + pr.scenes + (pr.pct != null ? " \u00b7 " + pr.pct + "%" : "") : "Getting started.";
+          log.appendChild(statusRow("Making cut " + (x.cut || 1), sub, x.renderStartedAt));
+        }
+        if (!x.rendering && x.renderError) {
+          var er = sageMsg(x.renderError);
+          var tr = el("button", "sv-btn ghost", "Try again"); tr.type = "button";
+          tr.addEventListener("click", function () { HL.post("/api/studio/" + id + "/approve", {}).then(function (p) { post = p; lastKey = ""; draw(); poll(); }).catch(function (e) { HL.toast(e.message, true); }); });
+          er.appendChild(tr);
+          log.appendChild(er);
+        }
+        if (!x.rendering && !x.planReady && post.mediaFile && !x.renderError) {
+          var dm = sageMsg("Cut " + (x.cut || 1) + " is ready. Have a look, tell me what to change, or post it.");
+          var a2 = el("div", "sv-acts");
+          var pb = el("button", "sv-btn", "Post it"); pb.type = "button";
+          pb.addEventListener("click", function () { var pp = post; st.studioId = null; st.post = pp; st.extra = []; st.picked = []; go(3); });
+          a2.appendChild(pb);
+          var dl = el("a", "sv-btn ghost", "Download"); dl.href = vidSrc(post); dl.setAttribute("download", post.mediaFile);
+          a2.appendChild(dl);
+          dm.appendChild(a2);
+          log.appendChild(dm);
+        }
+        log.scrollTop = log.scrollHeight;
+        var busyNow = x.planning || x.rendering || sending;
+        ti.disabled = busyNow; send.disabled = busyNow;
+        ti.placeholder = busyNow ? "Sage is working\u2026" : (post.mediaFile ? "Ask for a change. Sage updates the plan for a new cut\u2026" : "Tell Sage what to change in the plan\u2026");
+      }
+
+      function drawStage() {
+        var x = post.studio;
+        if (!tab) tab = x.rendering || post.mediaFile ? "cut" : "plan";
+        tPlan.classList.toggle("on", tab === "plan");
+        tCut.classList.toggle("on", tab === "cut");
+        stage.innerHTML = "";
+        stage.className = "sv-stage " + tab;
+        if (tab === "plan") {
+          var scenes = x.scenes || [];
+          if (!scenes.length) { stage.appendChild(el("p", "sv-empty", x.planning ? "The scenes show up here as soon as Sage has written them." : "No plan yet.")); return; }
+          var row = el("div", "sv-scenes");
+          scenes.forEach(function (sc, i) {
+            var c = el("div", "sv-scene");
+            c.appendChild(el("p", "sv-scene-t", sceneText(sc) || "\u2014"));
+            var f = el("div", "sv-scene-f");
+            f.appendChild(el("i", null, String(i + 1)));
+            f.appendChild(el("span", null, SCENE_NAMES[sc.type] || "Scene"));
+            c.appendChild(f);
+            row.appendChild(c);
+          });
+          stage.appendChild(row);
+          stage.appendChild(el("p", "sv-cap", (post.content || "") + (post.hashtags && post.hashtags.length ? "  " + post.hashtags.map(function (h) { return "#" + h; }).join(" ") : "")));
+          return;
+        }
+        // the cut
+        var frame = el("div", "sv-frame " + (x.format || "story"));
+        if (post.mediaFile) {
+          var v = el("video");
+          v.src = vidSrc(post); v.controls = true; v.playsInline = true; v.preload = "metadata";
+          frame.appendChild(v);
+        } else {
+          var pr = (post.render || x.progress || {});
+          if (pr.preview) { var im = el("img"); im.alt = ""; im.src = "/api/media/file/" + encodeURIComponent(pr.preview) + "?t=" + Date.parse(pr.at || 0); frame.appendChild(im); }
+          else frame.appendChild(el("p", "sv-empty", x.planReady || x.planning ? "Approve the plan and the video is made here." : "Getting started\u2026"));
+        }
+        stage.appendChild(frame);
+        if (x.rendering) {
+          var toast = el("div", "sv-making");
+          toast.appendChild(el("span", "sv-spin"));
+          var tt = el("div");
+          tt.appendChild(el("b", null, "Making cut " + (x.cut || 1)));
+          var p2 = post.render || x.progress || {};
+          tt.appendChild(el("span", null, p2.pct != null && p2.state !== "queued" ? p2.pct + "% \u00b7 under 5 minutes" : "Under 5 minutes"));
+          toast.appendChild(tt);
+          stage.appendChild(toast);
+        }
+      }
+
+      function draw() {
+        if (!post) return;
+        title.textContent = post.studio.title || "";
+        var key = JSON.stringify([tab, post.studio.chat, post.studio.planning, post.studio.planReady, post.studio.rendering, post.mediaFile, post.studio.renderError, post.studio.planError, post.render && post.render.pct, post.render && post.render.scene, post.render && post.render.preview, post.studio.scenes, sending]);
+        if (key === lastKey) { tickClocks(); return; }
+        lastKey = key;
+        drawLog(); drawStage();
+      }
+      function tickClocks() { log.querySelectorAll(".sv-clock[data-from]").forEach(function (t) { t.textContent = clock(t.dataset.from); }); }
+      function poll() {
+        clearInterval(svTimer);
+        svTimer = setInterval(function () {
+          if (st.studioId !== id || !document.body.contains(card)) { clearInterval(svTimer); return; }
+          tickClocks();
+        }, 1000);
+        (function next() {
+          if (st.studioId !== id || !document.body.contains(card)) return;
+          HL.api("/api/studio/" + id).then(function (p) {
+            if (st.studioId !== id) return;
+            var was = post && (post.studio.planning || post.studio.rendering);
+            post = p; draw();
+            if (p.studio.planning || p.studio.rendering) setTimeout(next, 2000);
+            else if (was) refreshList();
+          }).catch(function () { setTimeout(next, 4000); });
+        })();
+      }
+      function sendIt() {
+        var text = ti.value.trim();
+        if (!text || sending || !post) return;
+        sending = true;
+        post.studio.chat = (post.studio.chat || []).concat([{ from: "you", text: text }]);
+        lastKey = ""; draw();
+        log.appendChild(statusRow("Updating the plan", "", new Date().toISOString()));
+        ti.value = "";
+        HL.post("/api/studio/" + id + "/plan", { instruction: text }).then(function (p) {
+          sending = false; post = p; tab = "plan"; lastKey = ""; draw(); refreshList();
+        }).catch(function (e) {
+          sending = false; post.studio.chat = post.studio.chat.slice(0, -1); ti.value = text; lastKey = ""; draw(); HL.toast(e.message, true);
+        });
+      }
+      send.addEventListener("click", sendIt);
+      ti.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendIt(); } });
+      log.appendChild(statusRow("Opening", "", null));
+      poll();
     }
 
     /* ---- the live view while Sage works ------------------------------------
@@ -1285,23 +1572,29 @@
     function paintList() {
       list.innerHTML = "";
       var hd = el("div", "h3-sec cr-sec");
-      hd.appendChild(el("h2", null, "Coming up"));
-      var brand = el("a", "cr-link", "Brand profile");
-      brand.href = "#/social?tab=brand";
-      hd.appendChild(brand);
+      hd.appendChild(el("h2", null, "Projects"));
+      var nw = el("button", "cr-link cr-new", "+ New video");
+      nw.type = "button";
+      nw.addEventListener("click", function () { st.studioId = null; st.post = null; st.extra = []; go(0); });
+      hd.appendChild(nw);
       list.appendChild(hd);
+      var brand = el("a", "cr-brandlink", "Brand profile");
+      brand.href = "#/social?tab=brand";
+      list.appendChild(brand);
 
       var now = Date.now();
-      var drafts = posts.filter(function (p) { return p.studio && p.status === "draft" && (!st.post || p.id !== st.post.id) && !st.extra.some(function (x) { return x.id === p.id; }); });
+      var drafts = posts.filter(function (p) { return p.studio && p.status === "draft"; })
+        .sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
       var upcoming = posts.filter(function (p) { return p.status === "scheduled"; })
         .sort(function (a, b) { return new Date(a.scheduledAt) - new Date(b.scheduledAt); });
       var recent = posts.filter(function (p) { return p.status === "published" || p.status === "failed"; })
         .sort(function (a, b) { return new Date(b.publishedAt || b.createdAt) - new Date(a.publishedAt || a.createdAt); }).slice(0, 5);
       var rows = upcoming.map(function (p) { return [p, "Scheduled", when(p.scheduledAt)]; })
-        .concat(drafts.slice(0, 6).map(function (p) { return [p, "Draft", "Not posted yet"]; }))
+        .concat(drafts.slice(0, 12).map(function (p) { return [p, projState(p), ago(p.createdAt)]; }))
         .concat(recent.map(function (p) { return [p, p.status === "failed" ? "Failed" : p.simulated !== false ? "Preview" : "Posted", when(p.publishedAt || p.createdAt)]; }));
       if (!rows.length) {
         list.appendChild(el("p", "cr-empty", "Nothing yet. What you make and schedule shows up here."));
+        list.appendChild(brand);
         return;
       }
       var ul = el("div", "cr-rows");
@@ -1311,6 +1604,7 @@
         row.tabIndex = 0;
         row.setAttribute("role", "button");
         function show() {
+          if (p.studio && p.status === "draft") return openStudio(p.id);
           var a = [];
           if (p.studio && (p.status === "draft" || p.status === "scheduled")) {
             var target = posts.filter(function (x) { return x.id === ((p.studio && p.studio.copyOf) || p.id); })[0] || p;

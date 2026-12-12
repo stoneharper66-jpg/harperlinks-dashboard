@@ -2892,11 +2892,13 @@ function studioRoute(fn) {
     }
   };
 }
-app.get("/api/studio/settings", (_req, res) => res.json(studio.settings()));
+app.get("/api/studio/settings", (_req, res) => res.json(Object.assign({}, studio.settings(), { estimate: studio.estimate() })));
 app.patch("/api/studio/settings", (req, res) => res.json(studio.saveSettings(req.body || {})));
 app.get("/api/studio/:id", studioRoute((req) => studio.get(req.params.id)));
 app.post("/api/studio/create", studioRoute((req) => studio.create(req.body || {})));
 app.post("/api/studio/:id/revise", studioRoute((req) => studio.revise(req.params.id, (req.body || {}).instruction)));
+app.post("/api/studio/:id/plan", studioRoute((req) => studio.changePlan(req.params.id, (req.body || {}).instruction)));
+app.post("/api/studio/:id/approve", studioRoute((req) => studio.approve(req.params.id)));
 app.post("/api/studio/:id/edit", studioRoute((req) => studio.edit(req.params.id, req.body || {})));
 app.post("/api/studio/:id/undo", studioRoute((req) => studio.undo(req.params.id)));
 app.post("/api/studio/:id/more", studioRoute((req) => studio.more(req.params.id, req.body || {})));

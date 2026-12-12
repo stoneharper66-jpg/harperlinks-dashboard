@@ -298,6 +298,23 @@ async function render(scenes, opts) {
   const lines = premium && opts.narrate !== false
     ? await Promise.all(list.map((sc) => (sc.say ? require("./narrate").speak(sc.say).catch(() => null) : null)))
     : list.map(() => null);
+  // The plan's longest video (opts.maxSeconds) is about the REAL length,
+  // narration included, so work each scene's length out first and drop middle
+  // scenes until it fits. The opening and the end card always stay.
+  if (opts.maxSeconds > 0 && list.length > 2) {
+    const lens = list.map((sc, i) => sceneLen(sc, lines[i], premium, P));
+    const keep = new Set([0, list.length - 1]);
+    let sum = lens[0] + lens[list.length - 1];
+    for (let i = 1; i < list.length - 1; i++) {
+      if (sum + lens[i] <= opts.maxSeconds) { keep.add(i); sum += lens[i]; }
+    }
+    if (keep.size < list.length) {
+      const idx = [...keep].sort((a, b) => a - b);
+      const l2 = idx.map((i) => list[i]), v2 = idx.map((i) => lines[i]);
+      list.length = 0; list.push(...l2);
+      lines.length = 0; lines.push(...v2);
+    }
+  }
   let at = 0;
   list.forEach((sc, i) => {
     let draw, type, len;
@@ -534,4 +551,17 @@ async function render(scenes, opts) {
   return { seconds: Math.round(total * 10) / 10, w: W, h: H, frames, narrated: voice.length > 0 };
 }
 
-module.exports = { render, THEMES, FORMATS, DUR, shape, font, _buildScene: buildScene };
+// How long a scene runs, the same sums render() uses below.
+function sceneLen(sc, vo, premium, P) {
+  if (premium && sc.type === "image") return Math.min(6, Math.max(1.6, Number(sc.seconds) || DUR.image));
+  if (premium) {
+    const type = P.DUR[sc.type] ? sc.type : (sc.type === "title" || sc.type === "words" ? "headline" : sc.type === "list" ? "feed" : "headline");
+    let base = Math.min(7, Math.max(1.5, Number(sc.seconds) || P.DUR[type] * 0.88));
+    if (vo) base = Math.max(base, (type === "logo" ? 0.9 : 0.3) + vo.length / 44100 + 0.45);
+    return Math.min(9, Math.ceil(base * 2) / 2);
+  }
+  const type = DUR[sc.type] ? sc.type : "title";
+  return Math.min(6, Math.max(1.6, Number(sc.seconds) || DUR[type]));
+}
+
+module.exports = { render, sceneLen, THEMES, FORMATS, DUR, shape, font, _buildScene: buildScene };

@@ -654,6 +654,10 @@ function makeHandlers(base = dt.now(), employeeId) {
         }
       });
       if (!billed.ok && billed.needsTopup) return { ok: false, content: billed.reason, action: { type: "needs_credits", cost: billed.cost } };
+      // Billed on a guess up front; if the real video (narration included)
+      // ran into more 15-second blocks, charge those too.
+      const extra = Math.ceil(realSec / 15) - Math.ceil(Math.ceil(guess) / 15);
+      if (billed.ok && extra > 0) { try { await charge.run("social.video", { refId: input.attach_to, units: extra * 15 }, async () => ({ ok: true })); } catch { /* best effort */ } }
       return billed.result;
     },
 
@@ -1172,6 +1176,10 @@ function makeHandlers(base = dt.now(), employeeId) {
         }
       });
       if (!billed.ok && billed.needsTopup) return { ok: false, content: billed.reason, action: { type: "needs_credits", cost: billed.cost } };
+      // Billed on a guess up front; if the real video (narration included)
+      // ran into more 15-second blocks, charge those too.
+      const extra = Math.ceil(realSec / 15) - Math.ceil(Math.ceil(guess) / 15);
+      if (billed.ok && extra > 0) { try { await charge.run("social.video", { refId: input.attach_to, units: extra * 15 }, async () => ({ ok: true })); } catch { /* best effort */ } }
       return billed.result;
     },
 
@@ -1196,6 +1204,10 @@ function makeHandlers(base = dt.now(), employeeId) {
         }
       });
       if (!billed.ok && billed.needsTopup) return { ok: false, content: billed.reason, action: { type: "needs_credits", cost: billed.cost } };
+      // Billed on a guess up front; if the real video (narration included)
+      // ran into more 15-second blocks, charge those too.
+      const extra = Math.ceil(realSec / 15) - Math.ceil(Math.ceil(guess) / 15);
+      if (billed.ok && extra > 0) { try { await charge.run("social.video", { refId: input.attach_to, units: extra * 15 }, async () => ({ ok: true })); } catch { /* best effort */ } }
       return billed.result;
     },
 
@@ -1213,9 +1225,11 @@ function makeHandlers(base = dt.now(), employeeId) {
         if (!scenes.length) scenes = (Array.isArray(input.scenes) ? input.scenes : input.slides || []).slice(0, 1);
       }
       const guess = (scenes || []).reduce((a, s) => a + (Number(s && s.seconds) || 2.8), 0) || 15;
+      let realSec = 0;
       const billed = await charge.run("social.video", { refId: input.attach_to, units: Math.ceil(guess) }, async () => {
         try {
-          const vid = await media.generateMotion({ scenes, format: input.format, theme: input.theme || input.style || "premium" });
+          const vid = await media.generateMotion({ scenes, format: input.format, theme: input.theme || input.style || "premium", maxSeconds: maxSec });
+          realSec = vid.seconds || 0;
           let attached = "";
           if (input.attach_to) {
             const posts = store.getPosts();
@@ -1234,6 +1248,10 @@ function makeHandlers(base = dt.now(), employeeId) {
         }
       });
       if (!billed.ok && billed.needsTopup) return { ok: false, content: billed.reason, action: { type: "needs_credits", cost: billed.cost } };
+      // Billed on a guess up front; if the real video (narration included)
+      // ran into more 15-second blocks, charge those too.
+      const extra = Math.ceil(realSec / 15) - Math.ceil(Math.ceil(guess) / 15);
+      if (billed.ok && extra > 0) { try { await charge.run("social.video", { refId: input.attach_to, units: extra * 15 }, async () => ({ ok: true })); } catch { /* best effort */ } }
       return billed.result;
     },
 

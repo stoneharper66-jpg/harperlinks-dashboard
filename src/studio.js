@@ -170,16 +170,21 @@ async function write(userText, n, idea) {
 
 // ---- rendering --------------------------------------------------------------
 
+// Social videos are short: never longer than the plan allows, nor 30 seconds.
+const SOCIAL_MAX_SECONDS = 30;
+function maxSeconds() {
+  const cap = require("./credits/catalog").rulesFor(charge.planFor()).videoMaxSeconds || 15;
+  return Math.min(cap, SOCIAL_MAX_SECONDS);
+}
+
 async function render(piece, format, extra) {
-  // Longest video the plan includes (catalog RULES).
-  try {
-    const max = require("./credits/catalog").rulesFor(charge.planFor()).videoMaxSeconds || 15;
-    const keep = Math.max(1, Math.floor(max / 2.8));
-    if (piece.scenes.length > keep) piece = Object.assign({}, piece, { scenes: piece.scenes.slice(0, keep) });
-  } catch { /* leave it */ }
-  const seconds = piece.scenes.length * 2.8;
-  const billed = await charge.run("social.video", { units: Math.ceil(seconds) }, () =>
-    media.generateMotion(Object.assign({ scenes: piece.scenes, format, theme: piece.theme }, extra || {})));
+  // Can they afford the longest it could be? Then make it, trimmed to the
+  // plan's length, and charge for how long it really is (per started 15 s).
+  const max = maxSeconds();
+  const c = charge.check("social.video", { units: max });
+  if (c && c.ok === false) throw Object.assign(new Error(c.reason || "Not enough credits to make a video."), { needsCredits: true });
+  const vid = await media.generateMotion(Object.assign({ scenes: piece.scenes, format, theme: piece.theme, maxSeconds: max }, extra || {}));
+  const billed = await charge.run("social.video", { units: Math.max(1, Math.ceil(vid.seconds || max)) }, async () => vid);
   if (!billed.ok) {
     const e = new Error(billed.reason || "Not enough credits to make a video.");
     e.needsCredits = !!billed.needsTopup;
@@ -211,7 +216,8 @@ function nextSlot(offset) {
 const isSig = (post) => !!(post && post.studio && post.studio.engine === "signature");
 
 function useSignature(format) {
-  return settings().look !== "classic" && !!engine.FORMAT[format] && engine.available();
+  // Signature videos are a fixed 16.4 s, so not on plans capped shorter.
+  return settings().look !== "classic" && !!engine.FORMAT[format] && engine.available() && maxSeconds() >= engine.SECONDS;
 }
 
 function checkCredits() {
@@ -448,6 +454,11 @@ function get(id) {
   const posts = store.getPosts();
   const post = find(posts, id);
   unstick(post, posts);
+  if (post.studio.planning && !writing.has(post.id) && Date.now() - (Date.parse(post.createdAt) || 0) > 3 * 60 * 1000) {
+    post.studio.planning = false;
+    post.studio.planError = "Sage got interrupted writing the plan. Try again.";
+    store.savePosts(posts);
+  }
   let r = null;
   if (post.studio.rendering) {
     if (isSig(post)) r = engine.status(post.id) || { state: "finishing", eta: 25 };
@@ -513,7 +524,7 @@ function find(posts, id) {
 }
 
 /** Step 1 → 2: type an idea, get a finished video draft. */
-async function create({ idea, format, count, song, look, tone }) {
+async function create({ idea, format, count, song, look, tone, plan }) {
   look = LOOKS[look] ? look : null;
   tone = TONES[tone] ? tone : null;
   idea = String(idea || "").trim();
@@ -522,15 +533,19 @@ async function create({ idea, format, count, song, look, tone }) {
   const n = Math.max(1, Math.min(MAX_BATCH, parseInt(count, 10) || 1));
   const songId = typeof song === "string" ? song.slice(0, 40) : "upbeat";
   // Signature videos carry their own soundtrack, so a chosen song goes through the classic engine
-  if (n > 1 || !useSignature(fmt) || songId !== "upbeat" || look || tone) {
-    const c = charge.check("social.video", { units: 17 * n });
+  if (plan || n > 1 || !useSignature(fmt) || songId !== "upbeat" || look || tone) {
+    const c = charge.check("social.video", { units: 15 * n * Math.ceil(maxSeconds() / 15) });   // the most n videos can cost
     if (c && c.ok === false) throw Object.assign(new Error(c.reason || "Not enough credits to make that many videos."), { needsCredits: true });
     const auto = settings().involvement === "auto";
     const group = store.newId("grp");
     const made = [];
     for (let i = 0; i < n; i++) {
-      made.push(shellPost(idea, fmt, { group, music: songId, look, tone, batch: { i: i + 1, n },
-        role: i ? "series" : undefined, autoPost: auto ? { startDay: i } : undefined }));
+      const sh = shellPost(idea, fmt, { group, music: songId, look, tone, batch: { i: i + 1, n },
+        role: i ? "series" : undefined, autoPost: auto ? { startDay: i } : undefined });
+      // With a plan, nothing is made until the owner approves it.
+      if (plan) Object.assign(sh.studio, { rendering: false, planning: true, planReady: false, cut: 0,
+        chat: [{ from: "you", text: idea, at: sh.createdAt }], progress: { stage: "planning", pct: 0, at: sh.createdAt } });
+      made.push(sh);
     }
     const all = store.getPosts();
     all.push(...made);
@@ -550,7 +565,25 @@ async function create({ idea, format, count, song, look, tone }) {
       } catch (e) {
         console.warn(`[studio] writing failed, each will be written alone: ${e.message}`);
       } finally {
-        made.forEach((m) => { writing.delete(m.id); enqueueClassic(acct, m.id); });
+        if (plan) {
+          for (const m of made) {
+            await tenant.run(acct, async () => {
+              let p = store.getPosts().find((x) => x.id === m.id);
+              if (p && !(p.studio.scenes || []).length) {
+                try { const [piece] = await write(`Make a video post about: ${idea}`, 1, idea); p = patchPost(m.id, (x) => fillPiece(x, piece)); }
+                catch (e2) { patchPost(m.id, (x) => { x.studio.planning = false; x.studio.planError = e2.message; }); }
+              }
+              patchPost(m.id, (x) => {
+                if (!(x.studio.scenes || []).length) return;
+                x.studio.planning = false; x.studio.planReady = true;
+                x.studio.chat = (x.studio.chat || []).concat([{ from: "sage", text: planSummary(x), at: new Date().toISOString() }]);
+              });
+            });
+            writing.delete(m.id);
+          }
+        } else {
+          made.forEach((m) => { writing.delete(m.id); enqueueClassic(acct, m.id); });
+        }
       }
     })();
     return { posts: made.map((m) => get(m.id)) };
@@ -569,6 +602,61 @@ async function create({ idea, format, count, song, look, tone }) {
 }
 
 /** Step 2: change it in plain words. */
+// ---- the plan (Dec 12) ---------------------------------------------------
+// Sage writes the scenes first and the owner approves them, so credits only
+// go on videos they want. Changes before approval rewrite the plan for free
+// (a little AI writing); after approval the video is made and charged.
+
+const SCENE_WORDS = { title: "Title", words: "Words", stat: "A number", list: "A list", end: "End card", headline: "Headline", inbox: "Inbox", chat: "A chat", calendar: "Calendar", feed: "A feed", team: "The team", icons: "Icons", logo: "Logo", image: "Photo" };
+function sceneLine(sc) {
+  const t = sc.text || sc.value || sc.title || (Array.isArray(sc.items) && sc.items.map((x) => (typeof x === "string" ? x : x.title || x.text)).filter(Boolean).join(", ")) || sc.sub || "";
+  return (SCENE_WORDS[sc.type] || "Scene") + (t ? ": " + String(t).slice(0, 90) : "");
+}
+function planSummary(post) {
+  const n = (post.studio.scenes || []).length;
+  const look = { premium: "Dark", studio: "Clean", editorial: "Bold", playful: "Fun" }[post.studio.theme] || post.studio.theme;
+  return `Here's the plan for "${post.studio.title}": ${n} scenes in the ${look} look, about ${Math.min(maxSeconds(), Math.round(n * 4))} seconds. Approve it, or tell me what to change.`;
+}
+
+/** Change the plan in plain words, before anything is made. */
+async function changePlan(id, instruction) {
+  instruction = String(instruction || "").trim().slice(0, 600);
+  if (!instruction) throw Object.assign(new Error("Say what to change."), { status: 400 });
+  const post = find(store.getPosts(), id);
+  if (post.studio.rendering) throw Object.assign(new Error("Sage is already making this one."), { status: 409 });
+  if (post.studio.planning) throw Object.assign(new Error("Sage is still writing the plan. Give it a moment."), { status: 409 });
+  const current = { title: post.studio.title, caption: post.content, hashtags: post.hashtags, theme: post.studio.theme, scenes: post.studio.scenes };
+  const [piece] = await write(
+    `Here is the current plan:\n${JSON.stringify(current)}\n\nThe owner wants this change: "${instruction}"\nKeep everything they didn't ask to change exactly as it is.`,
+    1, post.studio.idea || post.content);
+  const at = new Date().toISOString();
+  return patchPost(id, (x) => {
+    x.studio.history = (x.studio.history || []).concat([snapshot(x)]).slice(-10);
+    x.studio.look = null;   // a change they asked for (e.g. "make it dark") can switch the look
+    fillPiece(x, piece);
+    x.studio.planReady = true;   // approve again for the next cut
+    x.studio.chat = (x.studio.chat || []).concat([{ from: "you", text: instruction, at }, { from: "sage", text: "Done. " + planSummary(x), at }]);
+  });
+}
+
+/** Approve the plan: the video is made now (and charged for its real length). */
+function approve(id) {
+  const posts = store.getPosts();
+  const post = find(posts, id);
+  if (post.studio.rendering) return get(id);
+  if (!(post.studio.scenes || []).length) throw Object.assign(new Error("There's no plan to approve yet."), { status: 409 });
+  const c = charge.check("social.video", { units: maxSeconds() });
+  if (c && c.ok === false) throw Object.assign(new Error(c.reason || "Not enough credits to make a video."), { needsCredits: true, status: 402 });
+  const at = new Date().toISOString();
+  const cut = (post.studio.cut || 0) + 1;
+  Object.assign(post.studio, { planReady: false, rendering: true, renderStartedAt: at, renderError: null, cut,
+    progress: { stage: "queued", pct: 0, scenes: post.studio.scenes.length, at } });
+  post.studio.chat = (post.studio.chat || []).concat([{ from: "you", text: "Approved \u00b7 Plan", at, approved: true }]);
+  store.savePosts(posts);
+  enqueueClassic(tenant.current(), id);
+  return get(id);
+}
+
 async function revise(id, instruction) {
   instruction = String(instruction || "").trim();
   if (!instruction) throw Object.assign(new Error("Say what to change."), { status: 400 });
@@ -759,4 +847,18 @@ function discard(id) {
   return { ok: true };
 }
 
-module.exports = { settings, saveSettings, get, create, revise, edit, undo, more, publish, discard, PLATFORMS, LEVELS, MAX_MORE, MAX_BATCH, _queue: { jobs, classicBusy } };
+// What one video costs on this account's plan, for the Social page to show
+// before anything is made. A video is billed per started 15 seconds of its
+// real length, and kept to maxSeconds(), so this is the most it can cost.
+function estimate() {
+  const catalog = require("./credits/catalog");
+  const max = maxSeconds();
+  return {
+    perVideoMin: catalog.cost("social.video", Math.min(15, max)),
+    perVideoMax: catalog.cost("social.video", max),
+    seconds: max,
+    maxBatch: MAX_BATCH,
+  };
+}
+
+module.exports = { estimate, changePlan, approve, settings, saveSettings, get, create, revise, edit, undo, more, publish, discard, PLATFORMS, LEVELS, MAX_MORE, MAX_BATCH, _queue: { jobs, classicBusy } };
