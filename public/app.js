@@ -1344,13 +1344,27 @@
     var pageEl = view.firstElementChild;
     if (pageEl && e.target.matches && e.target.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea")) pageEl.dataset.typed = "1";
   }, true);
+  /* A placeholder shaped like the page that is loading. */
+  HL.pageSkeleton = function (id) {
+    var w = HL.el("div", "skp" + (id === "website" ? " skp-site" : ""));
+    function bar(cls) { var b = HL.el("div", "skel " + cls); w.appendChild(b); return b; }
+    if (id === "website") {
+      bar("skp-prog"); bar("skp-kick"); bar("skp-h1"); bar("skp-lead");
+      var g = HL.el("div", "skp-grid3"); for (var i = 0; i < 6; i++) g.appendChild(HL.el("div", "skel skp-card")); w.appendChild(g);
+      return w;
+    }
+    bar("skp-h1"); bar("skp-lead");
+    var r = HL.el("div", "skp-grid3"); for (var j = 0; j < 3; j++) r.appendChild(HL.el("div", "skel skp-stat")); w.appendChild(r);
+    for (var k = 0; k < 5; k++) bar("skp-row");
+    return w;
+  };
   HL.navigate = function () {
     var id = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
     var page = HL.pages[id] || HL.pages.overview;
     var prev = current;
     var viewNow = HL.$("view");
     var outgoing = viewNow && viewNow.firstElementChild;
-    if (prev && prev !== id && outgoing && !outgoing.classList.contains("skel")) {
+    if (prev && prev !== id && outgoing && !outgoing.classList.contains("skel") && !outgoing.classList.contains("skp")) {
       if (keepWorthy(outgoing)) kept[prev] = outgoing; else delete kept[prev];
     }
     // same page again = a deliberate refresh (after a save): always fresh
@@ -1382,6 +1396,7 @@
     if (kept[id]) {
       var back = kept[id];
       delete kept[id];
+      view.classList.remove("view-leaving");
       view.innerHTML = "";
       view.appendChild(back);
       document.body.classList.toggle("wst-open", !!back.querySelector(".wst"));
@@ -1390,18 +1405,23 @@
       HL.$("sidebar").classList.remove("open");
       return;
     }
-    var SKELETON_AFTER = 180;     // under this, a spinner is just a blink
+    /* Dec 13: the old page dims the instant you click, so the click always
+       feels answered; if the new page still isn't ready a moment later, a
+       placeholder shaped like the page takes its place (cards, rows, title),
+       so the layout doesn't jump when the real content lands. */
+    var SKELETON_AFTER = 90;
+    view.classList.add("view-leaving");
     var skelTimer = setTimeout(function () {
       if (current !== id) return;
+      view.classList.remove("view-leaving");
       view.innerHTML = "";
-      var skel = HL.el("div", "skel");
-      skel.style.height = "120px";
-      view.appendChild(skel);
+      view.appendChild(HL.pageSkeleton(id));
     }, SKELETON_AFTER);
 
     Promise.resolve(page.render()).then(function (el) {
       clearTimeout(skelTimer);
       if (current !== id) return; // user navigated away mid-load
+      view.classList.remove("view-leaving");
       view.innerHTML = "";
       view.appendChild(el);
       document.body.classList.toggle("wst-open", !!el.querySelector(".wst"));
@@ -1414,6 +1434,7 @@
     }).catch(function (e) {
       clearTimeout(skelTimer);
       if (current !== id) return;
+      view.classList.remove("view-leaving");
       view.innerHTML = "";
       view.appendChild(HL.emptyState("", "This page hit a snag: " + e.message, "Retry", HL.navigate));
     });

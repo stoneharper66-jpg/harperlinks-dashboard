@@ -524,7 +524,8 @@ app.post("/api/public/ask", async (req, res) => {
   if (rateLimited(ip)) return res.status(429).json({ error: "Easy on! Give it a few seconds and ask again." });
   try {
     const out = await tenant.run(tenant.MAIN, () =>
-      siteAgent.ask((req.body || {}).visitorId, (req.body || {}).message, (req.body || {}).persona)
+      siteAgent.ask((req.body || {}).visitorId, (req.body || {}).message, (req.body || {}).persona,
+        { spot: require("./src/launch-offer").spotByKey((req.body || {}).spotKey), hasKey: !!(req.body || {}).spotKey })
     );
     res.json(out);
   } catch (e) {
@@ -782,7 +783,22 @@ app.post("/api/public/reserve", async (req, res) => {
         `${name} claimed a ${out.percent}% off for life launch spot.\n\nClient number: ${out.clientNo}\nEmail: ${email}\nPhone: ${phone}\nBusiness: ${business}\nWebsite: ${website}\nWants help with: ${needs.join(", ")}\n\nWhat they do:\n${description}\n\nSpots left in this tier: ${out.spotsLeft}\nSee them in HQ → Customer Accounts → Applying.`)).catch(() => {});
     });
   }
-  res.json({ ok: true, percent: out.percent, tier: out.tier, spotsLeft: out.spotsLeft, clientNo: out.clientNo, already: !!out.already && !out.filled, detailsDone: !!out.detailsDone, token: out.token || null });
+  res.json({ ok: true, percent: out.percent, tier: out.tier, spotsLeft: out.spotsLeft, clientNo: out.clientNo, already: !!out.already && !out.filled, detailsDone: !!out.detailsDone, token: out.token || null, viewKey: out.viewKey || null });
+});
+
+// "Is my spot saved?" The coming-soon page asks on load with the key it kept
+// when the spot was claimed, so a refresh still shows their client number.
+app.options("/api/public/reserve/status", (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.status(204).end();
+});
+app.post("/api/public/reserve/status", (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  if (ratelimit.hit("pubstat:" + clientIp(req), 30, 60_000)) return res.status(429).json({ error: "Easy on! Give it a few seconds." });
+  const spot = require("./src/launch-offer").spotByKey((req.body || {}).key);
+  if (!spot || spot.released) return res.status(404).json({ found: false });
+  res.json({ found: true, clientNo: spot.clientNo, percent: spot.percent, first: spot.first, email: spot.email, detailsDone: spot.detailsDone });
 });
 
 // The questions after claiming: what the business does, its name, website,

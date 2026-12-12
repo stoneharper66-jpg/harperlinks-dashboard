@@ -204,8 +204,10 @@ function reserve({ name, email, business, details }) {
     const det = cleanDetails(Object.assign({ company: business }, details || {}));
     const had = d.reservations.find((r) => r.email === key && !r.released);
     if (had) {
+      // email was verified to get here, so this browser may see the spot again
+      if (!had.viewKey) { had.viewKey = newKey(); save(d); }
       const t = TIERS.find((x) => x.id === had.tier);
-      const base = { ok: true, already: true, tier: had.tier, percent: t ? t.percent : null, spotsLeft: t ? t.slots - used(d, t.id) : 0, clientNo: had.clientNo };
+      const base = { ok: true, already: true, tier: had.tier, percent: t ? t.percent : null, spotsLeft: t ? t.slots - used(d, t.id) : 0, clientNo: had.clientNo, viewKey: had.viewKey };
       // Claimed before the form asked for everything: this fills it in, once.
       // After that a repeat claim can't rewrite someone's details.
       if (!(had.details && had.details.description) && det.description) {
@@ -221,12 +223,13 @@ function reserve({ name, email, business, details }) {
     const c = current();
     if (!c) return { ok: false, full: true };
     const token = require("crypto").randomBytes(18).toString("base64url");
+    const viewKey = newKey();
     const no = clientNo(d.nextClient++);
     d.reservations.push({ clientNo: no, tier: c.tier, email: key, name: String(name || "").slice(0, 80), business: det.company || "",
       details: det, detailsAt: det.description ? new Date().toISOString() : undefined, status: "new",
-      token, at: new Date().toISOString(), released: false });
+      token, viewKey, at: new Date().toISOString(), released: false });
     save(d);
-    return { ok: true, tier: c.tier, percent: c.percent, spotsLeft: c.spotsLeft - 1, token, clientNo: no, detailsDone: !!det.description };
+    return { ok: true, tier: c.tier, percent: c.percent, spotsLeft: c.spotsLeft - 1, token, viewKey, clientNo: no, detailsDone: !!det.description };
   });
 }
 
@@ -283,6 +286,22 @@ function removeApplicant(no) {
 /* After claiming, the page asks about their business. Only the browser that
    made the claim holds the token, so nobody can rewrite someone else's. */
 const DETAIL_FIELDS = { description: 600, website: 200, company: 120, category: 60, extra: 800, leadId: 60, phone: 40 };
+function newKey() { return require("crypto").randomBytes(24).toString("base64url"); }
+
+/* A claimed spot, looked up by the key the claiming browser keeps. Read only:
+   it lets the coming-soon page show "your spot is saved" after a refresh and
+   lets the website robot answer "did I get my spot?" truthfully. */
+function spotByKey(k) {
+  const key = String(k || "");
+  if (key.length < 24) return null;
+  const r = read().reservations.find((x) => x.viewKey && x.viewKey === key);
+  if (!r) return null;
+  if (r.released) return { released: true, clientNo: r.clientNo };
+  const t = TIERS.find((x) => x.id === r.tier);
+  return { clientNo: r.clientNo, percent: t ? t.percent : null, first: String(r.name || "").split(" ")[0], email: r.email,
+    business: r.business || (r.details && r.details.company) || "", detailsDone: !!(r.details && r.details.description), at: r.at };
+}
+
 function addDetails(token, details) {
   const t = String(token || "");
   if (t.length < 20) return null;
@@ -299,4 +318,4 @@ function addDetails(token, details) {
 }
 
 module.exports = {
-  getApplicant, reserve, addDetails, applicants, updateApplicant, removeApplicant, NEEDS, STATUSES, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };
+  spotByKey, getApplicant, reserve, addDetails, applicants, updateApplicant, removeApplicant, NEEDS, STATUSES, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };

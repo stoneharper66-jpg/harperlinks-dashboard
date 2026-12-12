@@ -147,10 +147,43 @@ const CANNED = [
 const convos = new Map();
 const MAX_CONVOS = 500;
 
-async function ask(visitorId, message, persona) {
+/* "Did I get my spot?" is answered from the real claim, never guessed.
+   ctx.spot is the claim this browser made (looked up by the key it kept),
+   or null when this browser hasn't claimed one. */
+const SPOT_Q = /\b(my|i|i've|ive|have i|did i|am i|was i)\b[^?]*\b(spot|claim(ed)?|sign(ed)? ?up|regist(er|ered)|reserv(e|ed)|place|on the list|waitlist|client number|in)\b|\b(is|was) (mine|my spot|my claim)\b|\bmine claimed\b|\bclient number\b/i;
+const HOWTO_Q = /\b(how (do|can|would|should) i|can i|could i|i want|i'd like|id like|i wanna|where (do|can) i)\b/i;
+function spotAnswer(text, ctx) {
+  if (!SPOT_Q.test(text)) return null;
+  const s = ctx && ctx.spot;
+  // "how do I sign up?" from someone without a spot is a normal question
+  if (!s && HOWTO_Q.test(text)) return null;
+  if (s && !s.released) {
+    return `Yes${s.first ? ", " + s.first : ""}! Your spot is saved. Your client number is **${s.clientNo}**${s.percent ? `, with **${s.percent}% off for life**` : ""}, held for ${s.email}. ` +
+      (s.detailsDone ? "We have your business details too, so you're all set. We'll email you before launch." : "We'll email you before launch.");
+  }
+  if (s && s.released) return `Spot ${s.clientNo} isn't held any more. Claim again on this page and we'll sort you out, or email harperlinksteam@gmail.com.`;
+  return "I can't see a spot claimed from this browser. If you signed up on another device, enter the same email in the form and it'll show your spot again. If you haven't yet, the form above takes about a minute.";
+}
+function spotBrief(ctx) {
+  const s = ctx && ctx.spot;
+  if (s && !s.released) return `\n\nTHIS VISITOR\nThey have claimed a launch spot from this browser (checked against our records): client number ${s.clientNo}${s.percent ? `, ${s.percent}% off for life` : ""}, held for ${s.email}${s.business ? `, business: ${s.business}` : ""}. Business details ${s.detailsDone ? "received" : "not given yet"}. If they ask whether they got a spot, say yes with their client number. Never say you can't see their claim.`;
+  return "\n\nTHIS VISITOR\nNo launch spot has been claimed from this browser. If they ask whether they got a spot, say you can't see one from this browser: entering the same email in the form shows an existing spot again (\"Welcome back\"), otherwise the form takes about a minute.";
+}
+
+async function ask(visitorId, message, persona, ctx) {
   const text = String(message || "").slice(0, 1000).trim();
   const p = PERSONAS[persona] || PERSONAS.general;
   if (!text) return { reply: "Ask me anything about HarperLinks!" };
+  const direct = spotAnswer(text, ctx);
+  if (direct) {
+    if (convos.size > MAX_CONVOS) convos.clear();
+    const k = String(visitorId || "anon").slice(0, 60) + ":" + (PERSONAS[persona] ? persona : "general");
+    const h = convos.get(k) || [];
+    h.push({ role: "user", content: text }, { role: "assistant", content: direct });
+    while (h.length > 10) h.shift();
+    convos.set(k, h);
+    return { reply: direct };
+  }
 
   if (!HAS_KEY) {
     const hit = CANNED.find((c) => c.re.test(text));
@@ -169,7 +202,7 @@ async function ask(visitorId, message, persona) {
   history.push({ role: "user", content: text });
   while (history.length > 10) history.shift();
 
-  const system = salesBrief() + (p.extra ? `\n\nYOUR SPECIALTY\n${p.extra}\nYou work on autopilot for the owner: if asked what you do, say what you take care of on your own each day and what you check with the owner first. Stay warm and very brief: one or two sentences. Specific beats generic.` : "");
+  const system = salesBrief() + spotBrief(ctx) + (p.extra ? `\n\nYOUR SPECIALTY\n${p.extra}\nYou work on autopilot for the owner: if asked what you do, say what you take care of on your own each day and what you check with the owner first. Stay warm and very brief: one or two sentences. Specific beats generic.` : "");
 
   // small tool loop: at most two reads, then answer
   const working = history.slice();

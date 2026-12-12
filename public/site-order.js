@@ -159,7 +159,7 @@
   var TITLES = [
     ["Tell us about your business", "Just the basics. We'll take care of the rest."],
     ["Pick your pages and style", ""],
-    ["Add anything extra", "Tap Demo to see how each one works."],
+    ["Add anything extra", "Tap any card to watch a quick demo."],
     ["Choose your chat bot", "It sits on every page, answers visitors and sends you the leads."],
     ["Check and pay", "One-off price. GST included."],
   ];
@@ -192,29 +192,47 @@
     root.appendChild(body);
 
     // Solid bar pinned to the bottom of the content area; the page keeps room for it.
-    var dock = el("div", "so-dock");
+    var dock = el("div", "so-dock v2");
     var dockIn = el("div", "so-dock-in");
-    var back = el("button", "so-back", "Back"); back.type = "button";
+    var back = el("button", "so-back"); back.type = "button";
+    back.innerHTML = "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 5l-7 7 7 7\"/></svg><span>Back</span>";
+    back.setAttribute("aria-label", "Back");
     var tot = el("div", "so-tot");
     var next = el("button", "so-next"); next.type = "button";
     dockIn.appendChild(back); dockIn.appendChild(tot); dockIn.appendChild(next);
     dock.appendChild(dockIn);
-    // lives on <body>: the page fades in with a transform, which would trap a fixed bar
+    // Lives on <body> (the page fades in with a transform, which would trap a
+    // fixed bar). It only appears once this page is actually on screen, already
+    // in place, and leaves the moment you head to another page.
     document.querySelectorAll("body > .so-dock").forEach(function (x) { x.remove(); });
     dock.classList.add("so-c");
-    document.body.appendChild(dock);
-    function dropDock() { if (!root.isConnected) { dock.remove(); window.removeEventListener("hashchange", later); window.removeEventListener("resize", placeDock); } }
-    function later() { setTimeout(dropDock, 50); }
-    window.addEventListener("hashchange", later);
+    function onWebsite() { return /^#\/website(\?|$)/.test(location.hash || ""); }
     function placeDock() {
-      if (!root.isConnected) { dropDock(); return; }
-      var host = root.parentElement || root;
-      var r = host.getBoundingClientRect();
+      if (!root.isConnected) return;
+      var r = (root.parentElement || root).getBoundingClientRect();
       dock.style.left = Math.max(0, r.left) + "px";
       dock.style.width = r.width + "px";
     }
+    var tries = 0;
+    function showDock() {
+      if (!onWebsite()) return;
+      if (!root.isConnected) { if (++tries < 600) requestAnimationFrame(showDock); return; }
+      tries = 0;
+      document.querySelectorAll("body > .so-dock").forEach(function (x) { if (x !== dock) x.remove(); });
+      placeDock();
+      if (!dock.isConnected) {
+        document.body.appendChild(dock);
+        if (!REDUCE) dock.animate([{ transform: "translateY(24px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.32,.72,0,1)" });
+      }
+    }
+    function onHash() {
+      if (!onWebsite()) { dock.remove(); return; }
+      // back on Website: this order is shown again if the page was kept
+      requestAnimationFrame(showDock);
+    }
+    window.addEventListener("hashchange", onHash);
     window.addEventListener("resize", placeDock);
-    requestAnimationFrame(placeDock); setTimeout(placeDock, 300);
+    requestAnimationFrame(showDock);
 
     function quote() {
       var lines = [{ name: "Your website", priceAUD: offer.base.priceAUD }];
@@ -227,11 +245,11 @@
     function paintDock() {
       var q = quote();
       var was = tot.dataset.v;
-      tot.innerHTML = "<b>" + money(q.total) + "</b><span>" + (d.addons.length ? d.addons.length + " add-on" + (d.addons.length === 1 ? "" : "s") : "total") + "</span>";
+      tot.innerHTML = "<b>" + money(q.total) + "</b><span>" + (d.addons.length ? d.addons.length + " add-on" + (d.addons.length === 1 ? "" : "s") + " · GST incl." : "One-off · GST incl.") + "</span>";
       if (was && was !== String(q.total)) tot.firstChild.animate([{ transform: "translateY(6px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "ease-out" });
       tot.dataset.v = q.total;
       back.style.visibility = step ? "visible" : "hidden";
-      next.textContent = step === 4 ? "Pay " + money(q.total) : "Continue";
+      if (!next.disabled) next.innerHTML = step === 4 ? "Pay " + money(q.total) : "Continue<svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h13M13 6l6 6-6 6\"/></svg>";
     }
     function save() { d.step = step; d.savedAt = Date.now(); saveDraft(d); paintDock(); }
     function valid(i) {
@@ -311,6 +329,71 @@
       return w;
     }
 
+    // Colour palettes: tap one, or pick your own three. Saved as words the
+    // builder can read, e.g. "Ocean: #0A84FF, #0B2545, #E8F1FF".
+    var PALETTES = [
+      ["Ocean", ["#0A84FF", "#0B2545", "#E8F1FF"]],
+      ["Forest", ["#2E7D4F", "#16301F", "#EAF4E4"]],
+      ["Sunset", ["#FF7A45", "#2B2D42", "#FFF1E6"]],
+      ["Berry", ["#C2185B", "#3A0F2A", "#FCE4EC"]],
+      ["Midnight", ["#6366F1", "#111827", "#EEF0FF"]],
+      ["Sand", ["#C8A27A", "#3E2F23", "#F7F1EA"]],
+      ["Citrus", ["#F5B700", "#1F2937", "#FFFBEA"]],
+      ["Mono", ["#1D1D1F", "#8E8E93", "#F5F5F7"]],
+    ];
+    function colourPicker() {
+      var wrap = el("div", "cp");
+      var grid = el("div", "cp-grid");
+      var custom = el("div", "cp-custom");
+      if (!d.style.custom) d.style.custom = ["#0A84FF", "#1D1D1F", "#F5F5F7"];
+      function words(name, cols) { return name + ": " + cols.join(", "); }
+      function pick(name) {
+        d.style.palette = d.style.palette === name ? "" : name;
+        var p = PALETTES.filter(function (x) { return x[0] === d.style.palette; })[0];
+        d.style.colours = p ? words(p[0], p[1]) : d.style.palette === "Logo" ? "Match my logo" : d.style.palette === "Custom" ? words("Custom", d.style.custom) : "";
+        paintCp(); save();
+      }
+      function tile(name, swatch, label) {
+        var b = el("button", "cp-tile");
+        b.type = "button";
+        b.dataset.p = name;
+        var sw = el("span", "cp-sw");
+        if (swatch) swatch.forEach(function (c) { var i = el("i"); i.style.background = c; sw.appendChild(i); });
+        else sw.classList.add(name === "Logo" ? "logo" : "rainbow");
+        b.appendChild(sw);
+        b.appendChild(el("span", "cp-name", label || name));
+        b.addEventListener("click", function () { pick(name); });
+        grid.appendChild(b);
+      }
+      PALETTES.forEach(function (p) { tile(p[0], p[1]); });
+      tile("Logo", null, "Match my logo");
+      tile("Custom", null, "Pick my own");
+      ["Main", "Dark", "Light"].forEach(function (lab, k) {
+        var w = el("label", "cp-well");
+        var c = el("input"); c.type = "color"; c.value = d.style.custom[k];
+        var dot = el("span", "cp-dot"); dot.style.background = c.value;
+        c.addEventListener("input", function () {
+          d.style.custom[k] = c.value; dot.style.background = c.value;
+          if (d.style.palette === "Custom") { d.style.colours = words("Custom", d.style.custom); save(); }
+        });
+        w.appendChild(c); w.appendChild(dot); w.appendChild(el("span", null, lab));
+        custom.appendChild(w);
+      });
+      function paintCp() {
+        [].forEach.call(grid.children, function (b) { b.classList.toggle("on", b.dataset.p === d.style.palette); });
+        custom.hidden = d.style.palette !== "Custom";
+      }
+      // an older typed answer still counts until something is picked
+      if (!d.style.palette && d.style.colours) {
+        var note = el("p", "cp-note", "You said: " + d.style.colours);
+        wrap.appendChild(note);
+      }
+      paintCp();
+      wrap.appendChild(grid);
+      wrap.appendChild(custom);
+      return wrap;
+    }
+
     function paint(dir) {
       segs.forEach(function (s, i) { s.className = i < step ? "done" : i === step ? "on" : ""; });
       kicker.textContent = "Step " + (step + 1) + " of " + STEPS.length;
@@ -343,46 +426,94 @@
         more.appendChild(g2);
         body.appendChild(more);
       } else if (step === 1) {
-        body.appendChild(field("Pages", pills(offer.pages, function (p) { return d.pages.indexOf(p) >= 0; }, function (p) {
-          var i = d.pages.indexOf(p); if (i >= 0) d.pages.splice(i, 1); else d.pages.push(p);
-        }), offer.includedPages + " pages included, then " + money(offer.extraPageAUD) + " each"));
-        body.appendChild(field("Style", pills(VIBES, function (v) { return d.style.vibe === v; }, function (v) { d.style.vibe = d.style.vibe === v ? "" : v; })));
+        // Pages: a grid of tick tiles with a live "included" counter
+        var pgHead = el("div", "pg-head");
+        pgHead.appendChild(el("h2", "so-sec", "Pages"));
+        var pgCount = el("span", "pg-count");
+        pgHead.appendChild(pgCount);
+        body.appendChild(pgHead);
+        var pg = el("div", "pg-grid");
+        function paintCount() {
+          var n = d.pages.length, inc = offer.includedPages, extra = Math.max(0, n - inc);
+          pgCount.textContent = extra ? n + " pages · " + extra + " extra at " + money(offer.extraPageAUD) + " each" : n + " of " + inc + " included pages";
+          pgCount.classList.toggle("over", !!extra);
+        }
+        offer.pages.forEach(function (p) {
+          var b = el("button", "pg-tile");
+          b.type = "button";
+          b.innerHTML = '<i class="pg-tick"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>';
+          b.appendChild(el("span", null, p));
+          function paintTile() { b.classList.toggle("on", d.pages.indexOf(p) >= 0); b.setAttribute("aria-pressed", d.pages.indexOf(p) >= 0 ? "true" : "false"); }
+          paintTile();
+          b.addEventListener("click", function () { var i = d.pages.indexOf(p); if (i >= 0) d.pages.splice(i, 1); else d.pages.push(p); paintTile(); paintCount(); save(); });
+          pg.appendChild(b);
+        });
+        paintCount();
+        body.appendChild(pg);
+
+        // Style: cards with a small preview of the feel
+        body.appendChild(el("h2", "so-sec", "Style"));
+        var st = el("div", "st-grid");
+        VIBES.forEach(function (v, i) {
+          var b = el("button", "st-card s" + i);
+          b.type = "button";
+          b.innerHTML = '<span class="st-prev"><b>Aa</b><i></i><i></i></span>';
+          b.appendChild(el("span", "st-name", v));
+          function paintSt() { b.classList.toggle("on", d.style.vibe === v); }
+          paintSt();
+          b.addEventListener("click", function () { d.style.vibe = d.style.vibe === v ? "" : v; [].forEach.call(st.children, function (c, k) { c.classList.toggle("on", d.style.vibe === VIBES[k]); }); save(); });
+          st.appendChild(b);
+        });
+        body.appendChild(st);
+
+        // Colours: pick a palette, or choose your own
+        body.appendChild(el("h2", "so-sec", "Colours"));
+        body.appendChild(colourPicker());
+
         var more2 = el("details", "so-more");
-        if (d.style.colours || d.style.examples) more2.open = true;
-        more2.appendChild(el("summary", null, "Colours and sites you like (optional)"));
-        more2.appendChild(field("Colours", inp(d.style.colours, "e.g. navy and orange, or match my logo", function (v) { d.style.colours = v; save(); })));
+        if (d.style.examples) more2.open = true;
+        more2.appendChild(el("summary", null, "Websites you like (optional)"));
         more2.appendChild(field("Websites you like", inp(d.style.examples, "Paste a link or two and say what you like", function (v) { d.style.examples = v; save(); }, true)));
         body.appendChild(more2);
       } else if (step === 2) {
-        var store = el("div", "so-store");
+        var store = el("div", "ao-grid");
         offer.addons.forEach(function (a) {
-          var card = el("div", "so-app");
-          var ic = el("span", "so-app-ic"); ic.innerHTML = icon(a.id); ic.style.color = (ICON[a.id] || ICON.copy)[0];
-          var t = el("div", "so-app-t"); t.appendChild(el("b", null, a.name)); t.appendChild(el("span", null, a.blurb));
-          var demo = el("button", "so-demo"); demo.type = "button";
-          demo.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>Demo';
-          t.appendChild(demo);
-          var get = el("button", "so-get"); get.type = "button";
-          var price = el("small", "so-app-p", money(a.priceAUD));
-          var side = el("div", "so-app-s"); side.appendChild(get); side.appendChild(price);
+          var col = (ICON[a.id] || ICON.copy)[0];
+          var card = el("div", "ao-card");
+          card.style.setProperty("--ao", col);
+          card.tabIndex = 0;
+          card.setAttribute("role", "button");
+          card.setAttribute("aria-label", a.name + ", watch demo");
+          var ic = el("span", "ao-ic"); ic.innerHTML = icon(a.id); ic.style.color = col;
+          var badge = el("i", "ao-badge");
+          badge.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+          var top = el("div", "ao-top"); top.appendChild(ic); top.appendChild(badge);
+          var name = el("b", "ao-name", a.name);
+          var blurb = el("p", "ao-blurb", a.blurb);
+          var demo = el("button", "ao-demo"); demo.type = "button";
+          demo.innerHTML = '<svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>Watch demo';
+          var foot = el("div", "ao-foot");
+          var price = el("span", "ao-price", money(a.priceAUD));
+          var get = el("button", "ao-get"); get.type = "button";
+          foot.appendChild(price); foot.appendChild(get);
           function on() { return d.addons.indexOf(a.id) >= 0; }
           function toggle() { var i = d.addons.indexOf(a.id); if (i >= 0) d.addons.splice(i, 1); else d.addons.push(a.id); save(); paintGet(); }
           function paintGet() {
             get.textContent = on() ? "Added" : "Add";
             get.classList.toggle("on", on());
             card.classList.toggle("on", on());
+            get.setAttribute("aria-pressed", on() ? "true" : "false");
           }
           paintGet();
-          get.addEventListener("click", function () {
+          get.addEventListener("click", function (e) {
+            e.stopPropagation();
             toggle();
-            get.animate([{ transform: "scale(.9)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 320, easing: "cubic-bezier(.2,.9,.25,1)" });
+            if (!REDUCE) get.animate([{ transform: "scale(.9)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], { duration: 320, easing: "cubic-bezier(.2,.9,.25,1)" });
           });
-          // the whole card opens the demo; only the Add button adds
-          card.addEventListener("click", function (e) {
-            if (e.target.closest(".so-get")) return;
-            HL.siteDemo.open(a, card, { biz: d.business.name, icon: icon(a.id), color: (ICON[a.id] || ICON.copy)[0], isOn: on, toggle: function () { toggle(); paintDock(); } });
-          });
-          card.appendChild(ic); card.appendChild(t); card.appendChild(side);
+          function openDemo() { HL.siteDemo.open(a, card, { biz: d.business.name, icon: icon(a.id), color: col, isOn: on, toggle: function () { toggle(); paintDock(); } }); }
+          card.addEventListener("click", function (e) { if (!e.target.closest(".ao-get")) openDemo(); });
+          card.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target === card) { e.preventDefault(); openDemo(); } });
+          card.appendChild(top); card.appendChild(name); card.appendChild(blurb); card.appendChild(demo); card.appendChild(foot);
           store.appendChild(card);
         });
         body.appendChild(store);
