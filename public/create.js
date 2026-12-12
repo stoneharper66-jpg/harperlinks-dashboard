@@ -726,7 +726,62 @@
       });
       row.appendChild(mk);
       card.appendChild(row);
-      setTimeout(function () { ta.focus(); }, 30);
+
+      /* One thing at a time: the idea, then how it looks, then the video.
+         The same controls, regrouped into three panes that slide. */
+      var kids = [].slice.call(card.children);
+      var iStyle = kids.indexOf(style), iOpts = kids.indexOf(opts);
+      var groups = [kids.slice(0, iStyle), kids.slice(iStyle, iOpts), kids.slice(iOpts)];
+      var NAMES = ["Your idea", "The look", "The video"];
+      card.innerHTML = "";
+      var mini = el("div", "cr-mini-steps");
+      NAMES.forEach(function (n, i) {
+        var d = el("button", "cr-ms", "");
+        d.type = "button";
+        d.appendChild(el("i", null, String(i + 1)));
+        d.appendChild(el("span", null, n));
+        d.addEventListener("click", function () { if (i <= reached) show(i); });
+        mini.appendChild(d);
+      });
+      card.appendChild(mini);
+      var panes = groups.map(function (g, i) {
+        var p = el("div", "cr-pane");
+        g.forEach(function (n) { p.appendChild(n); });
+        if (i < 2) {
+          var nav = el("div", "cr-pnav");
+          if (i > 0) { var bk = el("button", "cr-btn ghost", "Back"); bk.type = "button"; bk.addEventListener("click", function () { show(i - 1); }); nav.appendChild(bk); }
+          var nx = el("button", "cr-btn", "Next");
+          nx.type = "button";
+          nx.addEventListener("click", function () { show(i + 1); });
+          if (i === 0) {
+            var sync = function () { nx.disabled = mk.disabled; };
+            ta.addEventListener("input", sync); chips.addEventListener("click", function () { setTimeout(sync, 0); });
+            sync();
+          }
+          nav.appendChild(nx);
+          p.appendChild(nav);
+        } else {
+          var bk2 = el("button", "cr-btn ghost", "Back"); bk2.type = "button";
+          bk2.addEventListener("click", function () { show(1); });
+          row.insertBefore(bk2, mk);
+        }
+        card.appendChild(p);
+        return p;
+      });
+      var at = 0, reached = 0;
+      function show(i) {
+        var dir = i > at ? 1 : -1;
+        at = i; reached = Math.max(reached, i);
+        panes.forEach(function (p, k) {
+          p.hidden = k !== i;
+          if (k === i) { p.classList.remove("in-l", "in-r"); void p.offsetWidth; p.classList.add(dir > 0 ? "in-r" : "in-l"); }
+        });
+        Array.prototype.forEach.call(mini.children, function (d, k) {
+          d.classList.toggle("on", k === i); d.classList.toggle("done", k < i); d.disabled = k > reached;
+        });
+        if (i === 0) setTimeout(function () { ta.focus(); }, 30);
+      }
+      show(0);
     }
 
     /* ---- the live view while Sage works ------------------------------------

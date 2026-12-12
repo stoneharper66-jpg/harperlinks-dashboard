@@ -452,3 +452,27 @@ html.dark .cr-bbar { background: rgba(255,255,255,.1); }
 .cr-sty { flex-direction: column; align-items: flex-start; gap: 0; padding: 8px 14px; }
 .cr-sty span { font-size: 11.5px; }
 html.dark .cr-style { border-top-color: rgba(255,255,255,.08); }
+
+/* ---- Dec 12: three-step maker, Apple blue ---- */
+.cr-mini-steps{display:flex;gap:6px;margin:0 0 18px;padding:4px;border-radius:999px;background:rgba(0,0,0,.04);width:max-content;max-width:100%}
+.cr-ms{display:flex;align-items:center;gap:7px;padding:7px 14px 7px 8px;border:0;border-radius:999px;background:none;font:inherit;font-size:13.5px;color:#86868B;cursor:pointer;transition:background .2s,color .2s}
+.cr-ms i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:600;background:rgba(0,0,0,.08);color:#6E6E73;transition:background .2s,color .2s}
+.cr-ms.on{background:#fff;color:#1D1D1F;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.cr-ms.on i,.cr-ms.done i{background:#0071E3;color:#fff}
+.cr-ms:disabled{cursor:default;opacity:.6}
+.cr-pane.in-r{animation:crInR .35s cubic-bezier(.16,1,.3,1)}
+.cr-pane.in-l{animation:crInL .35s cubic-bezier(.16,1,.3,1)}
+@keyframes crInR{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes crInL{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+.cr-pnav{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.cr-pane .cr-style,.cr-pane .cr-opts{margin-top:4px;padding-top:0;border-top:0}
+.cr-btn{background:#0071E3!important;color:#fff!important;border:0!important;border-radius:999px!important;font-weight:600}
+.cr-btn:disabled{background:#0071E3!important;opacity:.35}
+.cr-btn.ghost{background:rgba(0,113,227,.08)!important;color:#0071E3!important}
+.cr-pill.on,.cr-sty.on,.cr-count .cr-pill.on{background:#0071E3!important;color:#fff!important;border-color:#0071E3!important}
+.cr-pill.on span,.cr-sty.on span{color:rgba(255,255,255,.8)!important}
+.cr-song.on{border-color:#0071E3!important;box-shadow:inset 0 0 0 1px #0071E3!important}
+.cr-chip.on{background:rgba(0,113,227,.1)!important;color:#0071E3!important}
+html.dark .cr-ms.on{background:#2C2C2E;color:#F5F5F7}
+html.dark .cr-mini-steps{background:rgba(255,255,255,.06)}
+.cr-mini-steps{display:none!important}

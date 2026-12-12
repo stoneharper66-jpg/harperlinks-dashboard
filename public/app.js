@@ -525,7 +525,8 @@
     m.appendChild(HL.el("h3", null, title));
     m.appendChild(bodyEl);
     var foot = HL.el("div", "m-foot");
-    var cancel = HL.el("button", "btn ghost", "Cancel");
+    // "Close" when the popup itself already has Cancel buttons in it (a day with bookings)
+    var cancel = HL.el("button", "btn ghost", bodyEl.querySelector && [].some.call(bodyEl.querySelectorAll("button"), function (b) { return b.textContent.trim() === "Cancel"; }) ? "Close" : "Cancel");
     cancel.addEventListener("click", HL.closeModal);
     foot.appendChild(cancel);
     if (onSave) {
@@ -1133,12 +1134,9 @@
     { id: "website", label: "Website", icon: IC.website },
     { id: "automations", label: "Automations", icon: IC.automations },
     { id: "analytics", label: "Analytics", icon: IC.analytics },
-    { sep: "Account" },
     // Customers connect their own calendar, phone and store here; the HQ
     // cards on that page are filtered out server-side for them.
     { id: "integrations", label: "Connections", icon: IC.integrations },
-    { id: "settings", label: "Settings", icon: IC.settings },
-    { id: "billing", label: "Billing", icon: IC.billing },
     { sep: "HarperLinks HQ", admin: true },
     { id: "accounts", label: "Customer Accounts", icon: IC.team, admin: true },
     { id: "siteorders", label: "Website orders", icon: IC.website, admin: true },
@@ -1538,9 +1536,13 @@
           }, "Change");
         });
       }
+      // Settings, Billing and Sign out live in the profile menu (shell.js)
+      if (chip) chip.hidden = true;
+      if (HL.buildProfile) HL.buildProfile(me);
+      if (HL.checkActivation) HL.checkActivation(me);
       var out = HL.$("logoutBtn");
       if (out) {
-        out.hidden = false;
+        out.hidden = true;
         out.addEventListener("click", function () {
           HL.post("/api/auth/logout").then(function () { location.href = "/login.html"; });
         });

@@ -1928,6 +1928,8 @@
           x.addEventListener("click", close);
           veil.addEventListener("click", function (ev) { if (ev.target === veil) close(); });
           document.addEventListener("keydown", esc);
+          // going to another page (Custom hours, All their work) closes the sheet
+          window.addEventListener("hashchange", close, { once: true });
           document.body.appendChild(veil);
           requestAnimationFrame(function () { veil.classList.add("in"); });
         };
@@ -4931,7 +4933,7 @@
               icon: HL.ICON_CAL,
               title: "Nothing booked yet",
               body: "Harper can take bookings over the phone and put them straight on this page. " +
-                    "You can also click any date in the calendar above to book into it.",
+                    "You can also click any day in the calendar below to book into it.",
               action: "Make the first booking",
               onAction: function () { bookModal(null, null); },
             }));
@@ -6084,10 +6086,13 @@
             addRow.addEventListener("submit", function (ev) {
               ev.preventDefault();
               if (!cu.value.trim()) return;
-              cb.disabled = true; cb.textContent = "Reading…";
+              cb.disabled = true; cb.textContent = "Studying&";
+              var scan = HL.el("div", "comp-scan");
+              scan.innerHTML = "<div class=\"cs-page\"><i></i><i></i><i></i><i></i><b class=\"cs-beam\"></b></div><p>Darcy is reading " + HL.esc(cu.value.trim()) + "<span class=\"cs-dots\"></span></p><small>Strengths, prices, gaps and what you can do better</small>";
+              addRow.after(scan);
               HL.post("/api/competitors", { url: cu.value.trim() })
                 .then(function () { HL.toast("Studied them"); HL.navigate(); })
-                .catch(function (e2) { HL.toast(e2.message, true); cb.disabled = false; cb.textContent = "Study"; });
+                .catch(function (e2) { scan.remove(); HL.toast(e2.message, true); cb.disabled = false; cb.textContent = "Study"; });
             });
             chd.appendChild(addRow);
             var compRoot = cp;
@@ -7078,7 +7083,7 @@
            The knowledge base above is the form. This is everything the team
            has picked up from talking to you. Shown in full and deletable,
            because a memory you can't see is a memory you can't correct. */
-        var mp = HL.panel("What your AI remembers", "Things you've told your team in chat — they carry across every conversation");
+        var mp = HL.panel("Teach your AI", "Tell your team about you and your business. Every teammate reads this before every job. Things you've told your team in chat — they carry across every conversation");
         mp.dataset.sec = "memory";
         var mb = HL.el("div", "panel-body");
         mp.appendChild(mb);
@@ -7105,6 +7110,21 @@
             bw.appendChild(addBtn);
             addRow.appendChild(bw);
             mb.appendChild(addRow);
+            factIn.addEventListener("keydown", function (e) { if (e.key === "Enter") addBtn.click(); });
+            // starting points, so a blank box is not the only way in
+            var starts = HL.el("div", "teach-chips");
+            [["How you talk", "When talking to customers, always "],
+             ["Never do", "Never "],
+             ["Best customers", "Our best customers are "],
+             ["Prices", "Our prices: "],
+             ["About you", "About me, the owner: "],
+             ["Busy times", "Our busiest times are "]].forEach(function (c) {
+              var b = HL.el("button", "teach-chip", c[0]);
+              b.type = "button";
+              b.addEventListener("click", function () { factIn.value = c[1]; factIn.focus(); });
+              starts.appendChild(b);
+            });
+            mb.appendChild(starts);
 
             if (!items.length) {
               mb.appendChild(HL.el("p", "sec-intro", "Nothing yet. As you chat, anything you tell them that's worth keeping — how you like things done, standing rules, who's who — gets saved here automatically."));
@@ -7165,7 +7185,7 @@
             { sec: "brand", label: "Brand Profile" },
           ] },
           { label: "AI", items: [
-            { sec: "memory", label: "AI Memory" },
+            { sec: "memory", label: "Teach your AI" },
           ] },
           { label: "Business", items: [
             { sec: "people", label: "Team" },
@@ -7238,7 +7258,7 @@
             try { history.replaceState(null, "", want); }
             catch (e) { /* file:// and the like — the URL simply won't update */ }
           }
-          if (body.scrollIntoView && window.innerWidth < 900) body.scrollIntoView({ block: "start" });
+          if (body.closest && body.closest(".sp-body")) body.scrollTop = 0; else if (body.scrollIntoView && window.innerWidth < 900) body.scrollIntoView({ block: "start" });
         }
         /* Back and forward still work: a real history move fires hashchange,
            and because we never fire it ourselves there is nothing to filter

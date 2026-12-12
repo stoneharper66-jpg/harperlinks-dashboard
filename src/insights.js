@@ -78,15 +78,44 @@ function computeInsights() {
 }
 
 /** A compact prompt block so Sage and the planner write toward what works. */
+/* The first week (Dec 12). Every teammate learns this business the same way:
+   days 1-3 test on purpose, days 4-7 compare and lean in, then run on what
+   works while still testing a little, so nobody ever stops learning or gets
+   stuck repeating one thing. Day 1 = the day the account was activated. */
+function startOf() {
+  try {
+    const id = require("./tenant").current();
+    const u = require("./auth").getUsers().find((x) => x.accountId === id && x.role !== "admin");
+    return Date.parse((u && (u.activatedAt || u.createdAt)) || 0) || null;
+  } catch { return null; }
+}
+function learningDay(now = Date.now(), start = startOf()) {
+  if (!start) return null;
+  return Math.max(1, Math.floor((now - start) / 86400000) + 1);
+}
+function learningBlock(now, start) {
+  const day = learningDay(now, start);
+  if (!day) return "";
+  const stage = day <= 3
+    ? `TESTING (day ${day} of 7). You don't know this audience yet, so test on purpose: every batch mixes formats, hooks, lengths, posting times and platforms, one difference at a time, and each idea's title says what it is testing. Sage: make the first batch varied, not five of the same. Flynn, Riley, Harper: try a couple of styles of reply and follow-up. Tell the owner, once, that week one is for testing.`
+    : day <= 7
+    ? `LEARNING (day ${day} of 7). Compare what has run (see WHAT'S WORKING when it appears). Put about 70% of new work into what is winning and keep about 30% for new tests. When you find something real, save it with remember (category "business", e.g. "Short before/after videos get 3x the views of talking videos").`
+    : `AUTOMATIC (day ${day}). Week one is done: run the business on what works, about 80% proven and 20% new tests so the results keep improving. Never post the same thing twice and never stop testing completely. If results drop for a week, go back to testing.`;
+  return `HOW YOU LEARN THIS BUSINESS — ${stage}
+  - Check search_memory for what the team already learned before you start, so nobody re-learns or contradicts it.
+`;
+}
+
 function insightsBlock() {
   const i = computeInsights();
-  if (!i.hasData) return "";
+  const learn = learningBlock();
+  if (!i.hasData) return learn;
   const lines = ["WHAT'S WORKING (from this account's real engagement numbers)"];
   if (i.byKind[0]) lines.push(`  - Best post type: ${i.byKind[0].key} (avg ${i.byKind[0].avg}); weakest: ${i.byKind[i.byKind.length - 1].key}`);
   if (i.byPlatform[0]) lines.push(`  - Strongest platform: ${i.byPlatform[0].key}`);
   if (i.byHour[0]) lines.push(`  - Best posting window: around ${i.byHour[0].key}`);
   lines.push("  Shape new content toward these. Don't mention the numbers in posts.");
-  return lines.join("\n") + "\n";
+  return learn + lines.join("\n") + "\n";
 }
 
 // ---- competitors --------------------------------------------------------------
@@ -202,4 +231,4 @@ async function findCompetitors(max = 3) {
   return { suggested: candidates.length, verified: found };
 }
 
-module.exports = { computeInsights, insightsBlock, researchCompetitor: (url) => require("./work").during("manager", "Studying a competitor", () => researchCompetitor(url)), listCompetitors, removeCompetitor, findCompetitors: (max) => require("./work").during("manager", "Finding competitors", () => findCompetitors(max)), score };
+module.exports = { learningDay, learningBlock, computeInsights, insightsBlock, researchCompetitor: (url) => require("./work").during("manager", "Studying a competitor", () => researchCompetitor(url)), listCompetitors, removeCompetitor, findCompetitors: (max) => require("./work").during("manager", "Finding competitors", () => findCompetitors(max)), score };

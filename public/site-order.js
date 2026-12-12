@@ -174,7 +174,8 @@
     d.business = d.business || {}; d.style = d.style || {};
     d.pages = d.pages || ["Home", "About", "Services", "Contact"];
     d.addons = d.addons || [];
-    var step = Math.min(d.step || 0, 4);
+    // Always open on step 1 (answers are kept). Only a cancelled payment returns to Pay.
+    var step = (unpaid && /paid=0/.test(location.hash)) ? 4 : 0;
     // fill the basics from their profile the first time
     var P = profile || {};
     if (!d.business.name && P.name) d.business.name = P.name;

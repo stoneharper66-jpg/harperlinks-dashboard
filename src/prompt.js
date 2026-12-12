@@ -111,6 +111,28 @@ function harperlinksFacts() {
   try { return require("./harperlinks-facts").facts(); } catch { return ""; }
 }
 
+/* What the owner set for the team on the AI Team page: each teammate on/off,
+   their mode and their hours. Given to every teammate so "are you on?",
+   "what mode am I in?" and "who handles this?" are answered from the real
+   settings, and so nobody acts outside what the owner chose. */
+const MODE_WORDS = {
+  assisted: "Assisted — suggests and drafts; the owner approves everything before it happens",
+  supervised: "Supervised — does the job, asks the owner only before critical actions",
+  autonomous: "Autonomous — runs the job fully on its own",
+};
+function teamSettingsBlock(employeeId) {
+  let list = [];
+  try { list = require("./employees").getEmployees(); } catch { return ""; }
+  if (!list.length) return "";
+  const line = (e) => `  - ${e.name} (${e.role || e.id}): ${e.enabled ? "ON" : "PAUSED"} · ${MODE_WORDS[e.mode] || e.mode} · hours: ${e.scheduleLabel || "always on"}${e.enabled && e.onDuty === false ? ` (off duty now${e.nextOnDutyLabel ? ", back " + e.nextOnDutyLabel : ""})` : ""}`;
+  const me = list.find((e) => e.id === employeeId);
+  return `
+TEAM SETTINGS (set by the owner on the AI Team page — these are the truth; follow them)
+${me ? `  YOU are ${me.name}. Your mode is ${MODE_WORDS[me.mode] || me.mode}. Act within it: in Assisted, draft and ask; in Supervised, do the work and ask before anything critical; in Autonomous, finish the job.\n` : ""}${list.map(line).join("\n")}
+  - If the owner asks about these settings, answer from this list. To change one when they ask, use manage_employee. Hand work to the teammate who owns it, and never pretend a paused teammate is working.
+`;
+}
+
 function buildSystemPrompt(profile, base = dt.now(), employeeId) {
   const biz = profile && profile.configured
     ? `BUSINESS PROFILE (learned from ${profile.sourceUrl})
@@ -142,7 +164,7 @@ function buildSystemPrompt(profile, base = dt.now(), employeeId) {
   return `${who}Right now it is ${dt.nowContext(base)}. Use this to resolve words like "today", "tomorrow", "next week".
 
 ${biz}
-${knowledgeBlock()}${remembered}${connectionsBlock()}${insights}
+${knowledgeBlock()}${teamSettingsBlock(employeeId)}${remembered}${connectionsBlock()}${insights}
 ${harperlinksFacts()}
 
 YOUR JOB

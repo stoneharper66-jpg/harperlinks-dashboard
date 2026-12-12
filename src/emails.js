@@ -90,4 +90,16 @@ function welcome({ name, clientNo, percent, business }) {
   return { subject: `We got your application, ${first} (${clientNo})`, text, html };
 }
 
-module.exports = { acceptance, welcome };
+/* Signed up, never pressed Activate. Sent every 3 days, at most 3 times. */
+function activateReminder({ name, nth, url }) {
+  const first = String(name || "").trim().split(/\s+/)[0] || "there";
+  const lines = nth > 1
+    ? ["Your AI team is still waiting for you. It takes about two minutes to switch them on, and then they start posting, replying and booking for you."]
+    : ["Your HarperLinks account is ready, but you haven't switched your AI team on yet. It takes about two minutes, and then they start posting, replying and booking for you."];
+  const bodyHtml = esc(lines[0]) + `<div style="font-size:13.5px;color:#86868B;margin-top:18px">Need a hand? Reply to this email or write to <a href="mailto:harperlinksteam@gmail.com" style="color:#0071E3;text-decoration:none">harperlinksteam@gmail.com</a></div>`;
+  const html = notify.wrapHtml({ title: `Hi ${esc(first)}, your AI team is ready.`, bodyHtml, buttonText: "Activate my account", buttonUrl: url, preheader: "Two minutes and your team gets to work." });
+  const text = [`Hi ${first}, your AI team is ready.`, "", lines[0], "", "Activate: " + url, "", "Need a hand? harperlinksteam@gmail.com", "", "Harper, HarperLinks"].join("\n");
+  return { subject: nth > 1 ? `${first}, your AI team is still waiting` : `${first}, switch your AI team on`, text, html };
+}
+
+module.exports = { acceptance, welcome, activateReminder };

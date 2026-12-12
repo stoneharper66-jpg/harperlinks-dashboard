@@ -224,7 +224,18 @@
       else {
         var ph = el("div", "mk-fig mk-ghost");
         var g = el("div", "mk-phone ghost");
+        if (st.busy) {
+          g.classList.add("mk-looking");
+          var sc = el("div", "mk-scan");
+          sc.innerHTML = "<i class=\"mk-ring\"></i><i class=\"mk-ring r2\"></i><span class=\"mk-face\">" + (HL.botFace ? HL.botFace("social") : "") + "</span>";
+          g.appendChild(sc);
+          var msg = el("b", "mk-lmsg", "Sage is looking…");
+          g.appendChild(msg);
+          var MS = ["Reading your bio…", "Checking your photo…", "Looking at your last posts…", "Comparing with top accounts…", "Writing your changes…"], mi = 0;
+          var iv = setInterval(function () { if (!msg.isConnected) return clearInterval(iv); msg.textContent = MS[mi++ % MS.length]; }, 1050);
+        }
         var gb = el("button", "mk-btn", st.busy ? "Sage is looking…" : "Show me what to change");
+        if (st.busy) gb.style.display = "none";
         gb.type = "button"; gb.disabled = st.busy;
         gb.addEventListener("click", function () { run(""); });
         g.appendChild(gb);
@@ -435,7 +446,8 @@
 
     function run(goal) {
       st.busy = true; draw();
-      HL.post("/api/makeover/" + platform + "/analyze", { goal: goal })
+      var minWait = new Promise(function (r) { setTimeout(r, 5200); });  // let the look-over play
+      Promise.all([HL.post("/api/makeover/" + platform + "/analyze", { goal: goal }), minWait]).then(function (x) { return x[0]; })
         .then(function (r) { st.report = r.report; })
         .catch(function (e) { HL.toast(e.message, true); })
         .then(function () { st.busy = false; draw(); });

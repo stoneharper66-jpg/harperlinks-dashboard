@@ -211,11 +211,30 @@ function completeReset(token, newPassword) {
   return publicUser(u);
 }
 
+/* Activation: the customer pressed "Activate" on the welcome screen after
+   paying. Until then they get a nudge email every 3 days (max 3). */
+function markActivated(userId) {
+  const users = getUsers();
+  const u = users.find((x) => x.id === userId);
+  if (!u) throw new Error("No such user.");
+  if (!u.activatedAt) { u.activatedAt = new Date().toISOString(); saveUsers(users); }
+  return publicUser(u);
+}
+function noteActivationNudge(userId) {
+  const users = getUsers();
+  const u = users.find((x) => x.id === userId);
+  if (!u) return;
+  u.activationNudges = (u.activationNudges || 0) + 1;
+  u.lastActivationNudgeAt = new Date().toISOString();
+  saveUsers(users);
+}
+
 // What the browser is allowed to know about a user — no salt, no hash.
 function publicUser(u) {
   return {
     id: u.id, email: u.email, name: u.name, role: u.role, accountId: u.accountId,
     disabled: !!u.disabled, createdAt: u.createdAt,
+    activatedAt: u.activatedAt || null,
     // The catalog's default, not a second opinion. These disagreed:
     // publicUser said "professional" and every credit calculation said
     // DEFAULT_PLAN, so an account created without a plan showed Professional
@@ -342,5 +361,6 @@ module.exports = {
   hasAdmin, createUser, setPassword, revokeSessions, setDisabled, setPlan, setStripeCustomer, recordPayment, publicUser,
   startReset, completeReset,
   getUsers, findByEmail,
+  markActivated, noteActivationNudge,
   login, makeToken, readToken, cookieFor, clearCookie, userFromRequest, contextFromRequest,
 };

@@ -43,7 +43,8 @@
     var w = 220, v = (series || []).map(function (x) { return Number(x && typeof x === "object" ? x.value : x) || 0; });
     var box = el("div", "ss-spark");
     box.style.height = h + "px";
-    if (v.length < 2) return box;
+    // no data yet: a flat line, the same as Home's empty graphs
+    if (v.length < 2) v = new Array(30).fill(0);
     var max = Math.max.apply(null, v.concat([1])), step = w / (v.length - 1), bot = h - 2;
     var xy = v.map(function (y, i) { return [i * step, bot - (y / max) * (h - 8)]; });
     var line = HL.smoothD ? HL.smoothD(xy) : "M" + xy.map(function (q) { return q[0] + " " + q[1]; }).join("L");
@@ -52,6 +53,21 @@
       '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient></defs>' +
       '<path class="ar" fill="url(#' + id + ')" d="' + line + "L" + w + " " + bot + "L0 " + bot + 'Z"/>' +
       '<path class="ln" d="' + line + '"/></svg>';
+    // Home's hover: a guide, a dot and the day's number
+    var guide = el("i", "ss-guide"), dot = el("i", "ss-dot"), tip = el("span", "ss-tip");
+    box.appendChild(guide); box.appendChild(dot); box.appendChild(tip);
+    box.addEventListener("mousemove", function (e) {
+      var r = box.getBoundingClientRect();
+      var i = Math.max(0, Math.min(v.length - 1, Math.round(((e.clientX - r.left) / r.width) * (v.length - 1))));
+      var x = (i / (v.length - 1)) * r.width, y = (xy[i][1] / h) * r.height;
+      guide.style.left = dot.style.left = x + "px";
+      dot.style.top = y + "px";
+      var ago = v.length - 1 - i;
+      tip.textContent = fmt(v[i]) + " \u00b7 " + (ago === 0 ? "Today" : ago === 1 ? "Yesterday" : ago + " days ago");
+      tip.style.left = Math.max(40, Math.min(r.width - 40, x)) + "px";
+      box.classList.add("hov");
+    });
+    box.addEventListener("mouseleave", function () { box.classList.remove("hov"); });
     return box;
   }
   // day-by-day sum across platforms, for a total that has no series of its own

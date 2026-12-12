@@ -1,0 +1,199 @@
+/* Dec 12: profile corner, Settings popup, Referrals, Apple switches */
+
+/* ---- profile button (bottom-left) ---- */
+.side-foot .usage-box{display:none!important}
+.pf-btn{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;margin-top:6px;border:0;border-radius:12px;background:none;cursor:pointer;text-align:left;color:inherit;font:inherit;transition:background .15s}
+.pf-btn:hover,.pf-btn.on{background:rgba(0,0,0,.05)}
+.pf-av{flex:none;width:32px;height:32px;border-radius:50%;background:#0071E3;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600;letter-spacing:.02em}
+.pf-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.pf-t b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-plan{font-size:12px;color:#86868B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-chev{color:#86868B;font-size:14px;transform:translateY(-3px)}
+html.dark .pf-btn:hover,html.dark .pf-btn.on{background:rgba(255,255,255,.07)}
+
+.pf-menu{position:fixed;z-index:1200;padding:6px;border-radius:14px;background:#fff;border:1px solid rgba(0,0,0,.08);box-shadow:0 16px 48px rgba(0,0,0,.16);opacity:0;transform:translateY(6px) scale(.98);transform-origin:bottom left;transition:opacity .16s,transform .2s cubic-bezier(.16,1,.3,1)}
+.pf-menu.in{opacity:1;transform:none}
+.pf-mail{padding:8px 10px 6px;font-size:12.5px;color:#86868B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-i{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:none;font:inherit;font-size:14px;color:#1D1D1F;cursor:pointer;text-align:left}
+.pf-i:hover{background:rgba(0,0,0,.05)}
+.pf-ic{display:grid;place-items:center;color:#6E6E73}
+.pf-hr{border:0;border-top:1px solid rgba(0,0,0,.07);margin:5px 4px}
+html.dark .pf-menu{background:#1C1C1E;border-color:rgba(255,255,255,.1)}
+html.dark .pf-i{color:#F5F5F7}
+html.dark .pf-i:hover{background:rgba(255,255,255,.07)}
+html.dark .pf-hr{border-top-color:rgba(255,255,255,.1)}
+
+/* ---- Settings popup, Claude style ---- */
+.sp-veil{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.3);display:grid;place-items:center;padding:28px;opacity:0;transition:opacity .2s}
+.sp-veil.in{opacity:1}
+.sp-box{width:min(1040px,100%);height:min(720px,calc(100vh - 56px));display:flex;flex-direction:column;background:#fff;border-radius:20px;box-shadow:0 30px 90px rgba(0,0,0,.25);overflow:hidden;transform:translateY(10px) scale(.985);transition:transform .26s cubic-bezier(.16,1,.3,1)}
+.sp-veil.in .sp-box{transform:none}
+.sp-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid rgba(0,0,0,.07);font-size:17px}
+.sp-x{width:32px;height:32px;border:0;border-radius:50%;background:rgba(0,0,0,.06);font-size:19px;line-height:1;cursor:pointer;color:#1D1D1F}
+.sp-x:hover{background:rgba(0,0,0,.1)}
+.sp-body{flex:1;min-height:0;display:flex}
+.sp-load{margin:auto;color:#86868B}
+.sp-body>.set-page{flex:1;min-height:0;display:flex;padding:0!important;margin:0!important;max-width:none!important;width:100%}
+.sp-body .set-shell{display:grid!important;grid-template-columns:230px minmax(0,1fr)!important;gap:0!important;max-width:none!important;margin:0!important;width:100%;height:100%;padding:0!important}
+.sp-body .set-nav{position:static!important;display:flex!important;flex-direction:column!important;gap:2px;padding:14px 12px!important;border-right:1px solid rgba(0,0,0,.07);overflow-y:auto;background:#FAFAFB!important;border-radius:0!important;box-shadow:none!important;margin:0!important;height:100%}
+.sp-body .set-nav-h{margin:14px 10px 4px!important;font-size:11.5px!important;font-weight:600;color:#86868B!important;text-transform:none!important;letter-spacing:0!important}
+.sp-body .set-nav-h:first-child{margin-top:2px!important}
+.sp-body .set-nav-i{display:block;width:100%;text-align:left;padding:8px 12px!important;border:0!important;border-radius:9px!important;background:none!important;font-size:14px!important;color:#1D1D1F!important;cursor:pointer;box-shadow:none!important}
+.sp-body .set-nav-i:hover{background:rgba(0,0,0,.05)!important}
+.sp-body .set-nav-i.on{background:rgba(0,113,227,.1)!important;color:#0071E3!important;font-weight:600}
+.sp-body .set-body{overflow-y:auto;padding:26px 34px 40px!important;height:100%;min-width:0}
+.sp-body .set-body>*{max-width:640px;margin-left:auto!important;margin-right:auto!important}
+html.dark .sp-box{background:#1C1C1E;color:#F5F5F7}
+html.dark .sp-head,html.dark .sp-body .set-nav{border-color:rgba(255,255,255,.08)}
+html.dark .sp-body .set-nav{background:#161618!important}
+html.dark .sp-body .set-nav-i{color:#F5F5F7!important}
+html.dark .sp-x{background:rgba(255,255,255,.1);color:#F5F5F7}
+@media (max-width:760px){
+  .sp-veil{padding:0}
+  .sp-box{height:100vh;border-radius:0}
+  .sp-body .set-shell{grid-template-columns:1fr!important;grid-template-rows:auto 1fr}
+  .sp-body .set-nav{flex-direction:row!important;overflow-x:auto;border-right:0;border-bottom:1px solid rgba(0,0,0,.07);height:auto}
+  .sp-body .set-nav-h{display:none}
+  .sp-body .set-nav-i{white-space:nowrap;width:auto}
+}
+
+/* ---- Apple switches: blue on, grey off ---- */
+.switch{position:relative;display:inline-block;width:51px;height:31px;flex:none;cursor:pointer}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.switch .trk{position:absolute;inset:0;border-radius:999px;background:#E9E9EB!important;transition:background .2s}
+.switch .thb{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff!important;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.08);transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.switch input:checked~.trk{background:#0071E3!important}
+.switch input:checked~.thb{transform:translateX(20px)}
+.switch input:focus-visible~.trk{box-shadow:0 0 0 3px rgba(0,113,227,.35)}
+.switch input:disabled~.trk{opacity:.5}
+html.dark .switch .trk{background:#39393D!important}
+
+/* ---- Referrals placeholder ---- */
+.rf-page{max-width:640px;margin:20px auto;text-align:center}
+.rf-page h2{font-size:30px;font-weight:700;letter-spacing:-.02em;margin:0 0 8px}
+.rf-sub{color:#6E6E73;margin:0 0 26px}
+.rf-card{text-align:left;padding:20px;border-radius:18px;background:#fff;border:1px solid rgba(0,0,0,.07)}
+.rf-k{font-size:12.5px;color:#86868B}
+.rf-row{display:flex;gap:10px;margin-top:8px}
+.rf-row .input{flex:1}
+.rf-note{font-size:13px;color:#86868B;margin:12px 0 0}
+.rf-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.rf-stat{padding:18px;border-radius:16px;background:#fff;border:1px solid rgba(0,0,0,.07);display:flex;flex-direction:column;gap:4px}
+.rf-stat b{font-size:24px}
+.rf-stat span{font-size:13px;color:#86868B}
+html.dark .rf-card,html.dark .rf-stat{background:#1C1C1E;border-color:rgba(255,255,255,.08)}
+.sp-body .set-nav-i::before,.sp-body .set-nav-i::after{display:none!important}
+.sp-body .set-pane>.panel,.sp-body .set-pane .panel{border:0!important;background:none!important;box-shadow:none!important;padding:0!important}
+.sp-body .set-pane .panel>.panel-h,.sp-body .set-pane .panel>header{padding:0 0 14px!important;border:0!important;background:none!important}
+body.sp-open .buddy,body.sp-open #buddy,body.sp-open .ai-buddy,body.sp-open .hlb{visibility:hidden}
+body.sp-open .hl-fab{visibility:hidden}
+
+/* ---- Billing, Apple clean ---- */
+.bl-page{max-width:1080px;margin:0 auto;padding:8px 0 40px}
+.bl-head{text-align:center;margin:10px 0 28px}
+.bl-head h2{font-size:32px;font-weight:700;letter-spacing:-.025em;margin:0 0 6px}
+.bl-head p{color:#6E6E73;margin:0;font-size:15px}
+.bl-page .bill-now,.bl-page .bill-hero{border-radius:20px!important;border:1px solid rgba(0,0,0,.07)!important;box-shadow:none!important;background:#fff!important}
+.bl-page .bill-all,.bl-page .sec-intro{text-align:center;max-width:none!important;color:#6E6E73;margin:26px auto 16px!important}
+.bl-page .bill-plans{gap:14px!important}
+.bl-page .bill-plan{border-radius:20px!important;border:1px solid rgba(0,0,0,.08)!important;box-shadow:none!important;background:#fff!important;padding:24px!important;transition:transform .2s,box-shadow .2s}
+.bl-page .bill-plan:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(0,0,0,.07)!important}
+.bl-page .bill-plan.is-current{border:2px solid #0071E3!important}
+.bl-page .bill-badge{display:inline-block;margin-bottom:10px;padding:3px 10px;border-radius:999px;background:rgba(0,113,227,.1)!important;color:#0071E3!important;font-size:12px;font-weight:600;position:static!important}
+.bl-page .bill-plan .btn{width:100%;border-radius:999px!important;background:#0071E3!important;color:#fff!important;border:0!important;font-weight:600;padding:11px 16px!important;margin-top:auto}
+.bl-page .bill-plan .btn.ghost{background:rgba(0,113,227,.08)!important;color:#0071E3!important}
+.bl-page .bill-plan .btn:disabled{background:#F2F2F7!important;color:#86868B!important}
+.bl-page .bill-plan .btn:hover:not(:disabled){filter:brightness(1.06)}
+.bl-page .bill-meter i{background:#0071E3!important}
+.bl-page .cb-more{border-radius:16px!important}
+html.dark .bl-page .bill-plan,html.dark .bl-page .bill-now,html.dark .bl-page .bill-hero{background:#1C1C1E!important;border-color:rgba(255,255,255,.08)!important}
+
+/* AI faces: the same dark sticker outline at every size (the AI Team list
+   look). The edge is drawn in the 64-unit box, so a 22px sidebar icon got a
+   1px edge you couldn't see; a fixed screen-pixel width keeps it visible. */
+.hlc-edge{stroke-width:2.4px}
+.hlc-edge *{vector-effect:non-scaling-stroke}
+
+/* ---- Apple blue for every primary action (light.css made them black) ---- */
+html:not(.dark) body .btn:not(.ghost):not(.danger),
+html:not(.dark) body .btn.primary,html:not(.dark) body button.primary,
+html:not(.dark) body .cr-pill.on,html:not(.dark) body .cr-sty.on,
+html:not(.dark) body .wst-opt.on,html:not(.dark) body .wst-q-ok,html:not(.dark) body .wst-send,
+html:not(.dark) body .au2-ask-go,html:not(.dark) body .au-chip.when,html:not(.dark) body .au2-opt.on .au2-tick,
+html:not(.dark) body .ibx-f .btn,html:not(.dark) body .ibx-chip.on,html:not(.dark) body .ibx-go,
+html:not(.dark) body .pbar-send,html:not(.dark) body .hl-tour-tip .tour-next,
+html:not(.dark) body .hl-apanel .ap-form button[type="submit"],html:not(.dark) body .ap-hnew,
+html:not(.dark) body .sf-tabs .set-nav-i.on{background:#0071E3!important;border-color:#0071E3!important;color:#fff!important}
+html:not(.dark) body .btn:not(.ghost):not(.danger):hover,html:not(.dark) body .btn.primary:hover,
+html:not(.dark) body .pbar-send:hover,html:not(.dark) body .wask-form .btn:hover{background:#0077ED!important;color:#fff!important}
+html:not(.dark) body .btn:not(.ghost):not(.danger):active{background:#006EDB!important}
+html:not(.dark) body .btn{border-radius:999px}
+html:not(.dark) body .cr-pill.on span,html:not(.dark) body .cr-sty.on span{color:rgba(255,255,255,.82)!important}
+
+/* Competition: Study animation */
+.comp-scan{display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 16px;margin-top:12px;border-radius:18px;background:#fff;border:1px solid rgba(0,0,0,.07);animation:csIn .35s cubic-bezier(.16,1,.3,1)}
+.comp-scan p{margin:6px 0 0;font-weight:600;font-size:15px}
+.comp-scan small{color:#86868B}
+.cs-page{position:relative;width:120px;height:84px;border-radius:10px;background:#F5F5F7;padding:12px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.cs-page i{display:block;height:7px;border-radius:4px;background:#E2E2E7}
+.cs-page i:nth-child(2){width:70%}.cs-page i:nth-child(3){width:85%}.cs-page i:nth-child(4){width:50%}
+.cs-beam{position:absolute;left:0;right:0;height:22px;top:-22px;background:linear-gradient(180deg,transparent,rgba(0,113,227,.35),transparent);animation:csBeam 1.4s ease-in-out infinite}
+.cs-dots::after{content:"";animation:csDots 1.2s steps(4) infinite}
+@keyframes csBeam{to{top:100%}}
+@keyframes csDots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@keyframes csIn{from{opacity:0;transform:translateY(8px)}}
+
+/* ---- Appointments, Apple calendar ---- */
+.appt .panel{border-radius:20px!important;border:1px solid rgba(0,0,0,.07)!important;box-shadow:none!important;background:#fff!important}
+.appt .panel-head{border-bottom:0!important;padding-bottom:4px!important}
+.appt .blank-ic{background:none!important;border:0!important;box-shadow:none!important;color:#0071E3}
+.appt .blank{padding:22px 0 26px!important}
+.appt .bigcal-grid{gap:6px!important;border:0!important;background:none!important}
+.appt .bigcal-dow{font-size:12px;color:#86868B;font-weight:500;background:none!important;border:0!important}
+.appt .bigcal-day{border-radius:14px!important;border:1px solid rgba(0,0,0,.06)!important;background:#fff!important;box-shadow:none!important;transition:background .15s,transform .15s,border-color .15s}
+.appt .bigcal-day.wknd{background:#FAFAFB!important}
+.appt .bigcal-day.dim{opacity:.35;border-color:transparent!important}
+.appt .bigcal-day.tap:hover{background:rgba(0,113,227,.05)!important;border-color:rgba(0,113,227,.35)!important;transform:translateY(-1px);cursor:pointer}
+.appt .bigcal-day .dnum{font-weight:600;font-size:13px}
+.appt .bigcal-day.today{border-color:#0071E3!important}
+.appt .bigcal-day.today .dnum{background:#0071E3!important;color:#fff!important;border-radius:999px;min-width:24px;height:24px;display:inline-grid;place-items:center}
+.appt .appt-cal-nav button{border-radius:999px!important}
+.appt .bigcal-ev{border-radius:8px!important}
+
+/* every popup: Cancel + action side by side, Cancel soft grey */
+body .m-foot{display:flex!important;flex-direction:row!important;justify-content:flex-end!important;gap:10px!important}
+body .m-foot .btn{flex:0 0 auto!important;width:auto!important;min-width:110px}
+html:not(.dark) body .m-foot .btn.ghost,html:not(.dark) body .btn.ghost{background:#F2F2F7!important;color:#1D1D1F!important;border-color:transparent!important}
+html:not(.dark) body .btn.ghost:hover{background:#E8E8ED!important}
+.teach-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.teach-chip{padding:7px 13px;border-radius:999px;border:0;background:rgba(0,113,227,.08);color:#0071E3;font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:background .15s}
+.teach-chip:hover{background:rgba(0,113,227,.15)}
+
+/* ---- Activate account ---- */
+.act-veil{position:fixed;inset:0;z-index:1300;display:grid;place-items:center;padding:24px;background:rgba(245,245,247,.82);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);opacity:0;transition:opacity .3s}
+.act-veil.in{opacity:1}
+.act-box{width:min(760px,100%);text-align:center;padding:44px 36px 36px;border-radius:28px;background:#fff;box-shadow:0 30px 90px rgba(0,0,0,.14);transform:translateY(14px) scale(.98);transition:transform .45s cubic-bezier(.16,1,.3,1)}
+.act-veil.in .act-box{transform:none}
+.act-box h2{font-size:32px;font-weight:700;letter-spacing:-.025em;margin:0 0 8px}
+.act-sub{color:#6E6E73;margin:0 0 28px;font-size:16px}
+.act-team{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:22px}
+.act-m{display:flex;flex-direction:column;align-items:center;gap:4px;opacity:0;animation:actPop .55s cubic-bezier(.3,1.5,.5,1) forwards}
+.act-face{width:58px;height:58px;filter:grayscale(1);opacity:.45;transition:filter .4s,opacity .4s,transform .4s cubic-bezier(.3,1.6,.5,1)}
+.act-face svg{width:100%;height:100%;overflow:visible}
+.act-m b{font-size:14px}
+.act-m small{font-size:11.5px;color:#86868B;line-height:1.3}
+.act-m.on .act-face{filter:none;opacity:1;transform:translateY(-6px) scale(1.08)}
+.act-status{min-height:20px;margin:0 0 16px;color:#0071E3;font-weight:600;font-size:14px}
+.act-go{padding:14px 30px;border:0;border-radius:999px;background:#0071E3;color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:transform .15s,filter .15s}
+.act-go:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px)}
+.act-go:disabled{opacity:.7;cursor:default}
+.act-box.done .act-status{color:#1F9D55}
+@keyframes actPop{from{opacity:0;transform:translateY(18px) scale(.8)}to{opacity:1;transform:none}}
+@media (max-width:640px){.act-team{grid-template-columns:repeat(3,1fr)}.act-box h2{font-size:25px}}
+@media (max-width:760px){
+  .sp-box{overflow:hidden}
+  .sp-body{min-height:0;overflow:hidden}
+  .sp-body .set-shell{height:100%;min-height:0;display:flex!important;flex-direction:column}
+  .sp-body .set-nav{flex:none;flex-wrap:nowrap!important;overflow-x:auto;padding:10px 12px!important}
+  .sp-body .set-body{flex:1;min-height:0;padding:18px 16px 40px!important}
+}

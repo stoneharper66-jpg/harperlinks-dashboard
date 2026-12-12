@@ -2096,6 +2096,27 @@ function keepTurn(thread, session, message, out) {
   }
 }
 
+// Activation: the welcome screen's button, and the 3-day follow-up emails.
+app.post("/api/account/activate", (req, res) => {
+  try {
+    const u = auth.userFromRequest(req);
+    if (!u) return res.status(401).json({ error: "Sign in first." });
+    res.json({ ok: true, user: auth.markActivated(u.id) });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.get("/api/account/activation", (req, res) => {
+  const u = auth.userFromRequest(req);
+  const full = u && auth.getUsers().find((x) => x.id === u.id);
+  res.json({ needsActivation: require("./src/activation").needsActivation(full) });
+});
+if (process.env.NODE_ENV !== "test") {
+  setInterval(() => {
+    require("./src/activation").run()
+      .then((out) => { if (out.length) console.log("[activation] nudged", out.map((o) => o.email + (o.sent ? "" : " (" + o.reason + ")")).join(", ")); })
+      .catch((e) => console.error("[activation]", e.message));
+  }, 60 * 60 * 1000).unref();
+}
+
 setInterval(() => {
   const cutoff = Date.now() - SESSION_TTL;
   for (const [k, s] of sessions) if (s.last < cutoff) sessions.delete(k);

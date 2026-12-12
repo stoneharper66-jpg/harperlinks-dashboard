@@ -214,3 +214,15 @@ html.dark .mk-change{border-color:#222}
 html.dark .mk-ch-mid span,html.dark .mk-summary{color:#9A9A9A}
 html.dark .mk-goal input{background:#1A1A1A}
 @media (max-width:720px){ .mk-change{flex-wrap:wrap} .mk-change .mk-btn{margin-left:36px} }
+
+/* Dec 12: Sage is looking */
+.mk-looking{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.mk-scan{position:relative;width:96px;height:96px;display:grid;place-items:center}
+.mk-face{width:56px;height:56px;animation:mkBob 1.6s ease-in-out infinite}
+.mk-face svg{width:100%;height:100%;overflow:visible}
+.mk-ring{position:absolute;inset:0;border-radius:50%;border:2px solid #0071E3;opacity:0;animation:mkRing 2s ease-out infinite}
+.mk-ring.r2{animation-delay:1s}
+.mk-lmsg{font-size:14px;font-weight:600;text-align:center;animation:mkFade 1.05s ease-in-out infinite}
+@keyframes mkRing{0%{transform:scale(.55);opacity:.7}100%{transform:scale(1.25);opacity:0}}
+@keyframes mkBob{50%{transform:translateY(-5px) rotate(-3deg)}}
+@keyframes mkFade{0%,100%{opacity:.55}50%{opacity:1}}
