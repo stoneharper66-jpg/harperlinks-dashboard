@@ -261,6 +261,7 @@ function buildScene(sc, ctx) {
  * Returns { seconds, w, h, frames }.
  */
 async function render(scenes, opts) {
+  const FPS_ = Math.max(15, Math.min(30, Number(opts.fps) || FPS));
   const list = (Array.isArray(scenes) ? scenes : []).filter((s) => s && typeof s === "object").slice(0, 10);
   if (!list.length) throw new Error("The video needs at least one scene.");
   const { w: W, h: H } = FORMATS[opts.format] || FORMATS.story;
@@ -352,7 +353,7 @@ async function render(scenes, opts) {
   if (premium && (look.name === "editorial" || look.name === "playful")) {
     timeline.forEach((sc) => { if (!sc.last && sc.exit === "look") cues.push(look.name === "editorial" ? { t: sc.start + sc.len - 0.3, s: "whoosh", v: 0.75, len: 0.5 } : { t: sc.start + sc.len - 0.2, s: "pop", v: 0.6, p: 0.6 }); });
   }
-  const frames = Math.round(total * FPS);
+  const frames = Math.round(total * FPS_);
 
   // The camera: every scene slowly pushes in and drifts up, so it feels
   // filmed rather than flat. cam(sc, lt) -> { k, dy }.
@@ -431,10 +432,14 @@ async function render(scenes, opts) {
   const mixArgs = song ? ["-filter_complex",
     `[2:a]volume=0.4,afade=t=in:d=0.6,afade=t=out:st=${Math.max(0, total - 1.3).toFixed(2)}:d=1.3[m];[1:a][m]amix=inputs=2:duration=first:normalize=0[a]`,
     "-map", "0:v", "-map", "[a]"] : [];
+  const S = Math.max(0.4, Math.min(1, Number(opts.renderScale) || 1));
+  const RW = Math.round((W * S) / 2) * 2, RH = Math.round((H * S) / 2) * 2;
+  const upscale = RW !== W ? ["-vf", `scale=${W}:${H}:flags=bicubic`] : [];
   const ff = spawn(ffmpegPath, [
-    "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-r", String(FPS), "-i", "-",
+    "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${RW}x${RH}`, "-r", String(FPS_), "-i", "-",
     ...audioArgs, ...songArgs, ...mixArgs,
-    "-shortest", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+    ...upscale,
+    "-shortest", "-c:v", "libx264", "-preset", opts.fast ? "ultrafast" : "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-y", opts.outPath,
   ], { stdio: ["pipe", "ignore", "pipe"] });
   let errTail = "";
@@ -457,28 +462,28 @@ async function render(scenes, opts) {
   // Frames are built in order (cheap), but turning each one into pixels is
   // the slow part, so several are drawn at once on sharp's thread pool and
   // still written to ffmpeg strictly in order.
-  const AHEAD = Math.max(2, Math.min(12, require("os").cpus().length));
+  const AHEAD = opts.ahead || Math.max(2, Math.min(12, require("os").cpus().length));
   const pending = [];
   // Real progress: how many frames are in the file, which scene that is, and
   // now and then a small picture of the frame just made, for the live preview.
   let wrote = 0;
-  const PREVIEW_EVERY = Math.max(6, Math.round((FPS * 1.2) / 6) * 6);
+  const PREVIEW_EVERY = Math.max(6, Math.round((FPS_ * 1.2) / 6) * 6);
   const emit = async (buf) => {
     await write(buf);
     wrote++;
     if (!opts.onProgress || (wrote % 6 && wrote !== frames)) return;
-    const t = (wrote - 1) / FPS;
+    const t = (wrote - 1) / FPS_;
     const si = timeline.findIndex((sc) => t >= sc.start && t <= sc.start + sc.len);
     let preview = false;
     if (opts.previewPath && (wrote % PREVIEW_EVERY === 0 || wrote === 6)) {
-      try { await sharp(buf, { raw: { width: W, height: H, channels: 3 } }).resize({ width: 300 }).png({ compressionLevel: 3 }).toFile(opts.previewPath); preview = true; }
+      try { await sharp(buf, { raw: { width: RW, height: RH, channels: 3 } }).resize({ width: 300 }).png({ compressionLevel: 3 }).toFile(opts.previewPath); preview = true; }
       catch { /* no picture this time */ }
     }
     try { opts.onProgress({ pct: wrote / frames, scene: Math.max(0, si) + 1, scenes: timeline.length, preview }); } catch { /* never stop the render */ }
   };
   try {
     for (let f = 0; f < frames; f++) {
-      const t = f / FPS;
+      const t = f / FPS_;
       const defs = [];
       ctx.defs = defs;   // the premium looks add clip paths from inside their headlines
       let body;
@@ -516,7 +521,7 @@ async function render(scenes, opts) {
             `<rect x="${(x - 26 * ctx.u).toFixed(1)}" y="0" width="${(26 * ctx.u).toFixed(1)}" height="${H}" fill="rgb(17,17,17)"/>`;
         }
       }
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs>${defs.join("")}</defs>${bg}${body}</svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${RW}" height="${RH}" viewBox="0 0 ${W} ${H}"><defs>${defs.join("")}</defs>${bg}${body}</svg>`;
       pending.push(sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer());
       if (pending.length >= AHEAD) await emit(await pending.shift());
     }

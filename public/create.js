@@ -412,7 +412,8 @@
   function build(settings, posts) {
     var st = { gen: 0, step: 0, post: null, extra: [], picked: [], moreMode: "series", busy: false,
       platforms: settings.platforms.slice(), whenMode: "now", whenAt: "", format: settings.format, idea: "",
-      count: 1, song: localStorage.getItem("hl.song") || "upbeat" };
+      count: 1, song: localStorage.getItem("hl.song") || "upbeat",
+      look: localStorage.getItem("hl.look") || "", tone: localStorage.getItem("hl.tone") || "" };
     var root = el("div", "cr");
 
     // ---- header: title + involvement switch -------------------------------
@@ -558,6 +559,31 @@
       });
       row.appendChild(fmts);
 
+      // how it should look and sound: asked before Sage starts
+      var style = el("div", "cr-style");
+      function choice(label, key, list) {
+        var box = el("div", "cr-opt");
+        box.appendChild(el("p", "cr-label", label));
+        var pills = el("div", "cr-pills cr-wrap");
+        list.forEach(function (o) {
+          var b = el("button", "cr-pill cr-sty" + (st[key] === o[0] ? " on" : ""));
+          b.type = "button";
+          b.appendChild(el("b", null, o[1]));
+          if (o[2]) b.appendChild(el("span", null, o[2]));
+          b.addEventListener("click", function () {
+            st[key] = o[0];
+            try { localStorage.setItem("hl." + key, o[0]); } catch (e) { /* private mode */ }
+            Array.prototype.forEach.call(pills.children, function (x) { x.classList.toggle("on", x === b); });
+          });
+          pills.appendChild(b);
+        });
+        box.appendChild(pills);
+        style.appendChild(box);
+      }
+      choice("How should it look?", "look", [["", "Sage picks", "best fit"], ["premium", "Dark", "cinematic"], ["studio", "Clean", "white, calm"], ["editorial", "Bold", "big type"], ["playful", "Fun", "bright, bouncy"]]);
+      choice("What tone?", "tone", [["", "Sage picks"], ["friendly", "Friendly"], ["professional", "Professional"], ["exciting", "Exciting"], ["funny", "Funny"]]);
+      card.appendChild(style);
+
       // how many videos at once (1-5)
       var opts = el("div", "cr-opts");
       var cntBox = el("div", "cr-opt");
@@ -683,7 +709,7 @@
         var holder = el("div");
         card.appendChild(holder);
         holder.appendChild(busy("", ["Sage is reading your idea…"], null, 8));
-        HL.post("/api/studio/create", { idea: idea, format: st.format, count: st.count, song: st.song }).then(function (res) {
+        HL.post("/api/studio/create", { idea: idea, format: st.format, count: st.count, song: st.song, look: st.look, tone: st.tone }).then(function (res) {
           if (g !== st.gen) return refreshList();
           refreshList();
           return watchBatch(res.posts || [], g, function () { st.gen++; st.busy = false; st.idea = ""; paint(); refreshList(); HL.toast("Sage keeps going. They'll show up in Coming up."); });

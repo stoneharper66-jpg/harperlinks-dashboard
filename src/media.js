@@ -275,7 +275,7 @@ async function brandLogo(url) {
  * library), `upload` (a photo the owner dropped into the chat) or `photo`
  * (a description — an AI picture is made for it, if AI pictures are on).
  */
-async function generateMotion({ scenes, format, theme, track, songPath, onProgress }) {
+async function generateMotion({ scenes, format, theme, track, songPath, onProgress, renderScale, fast, fps }) {
   const list_ = Array.isArray(scenes) ? scenes.filter((s) => s && typeof s === "object") : [];
   if (!list_.length) throw new Error("The video needs at least one scene.");
   if (list_.length > 10) throw new Error("Keep it to 10 scenes or fewer.");
@@ -315,7 +315,7 @@ async function generateMotion({ scenes, format, theme, track, songPath, onProgre
     brandColor: brand.color || "",
     logo: ["premium", "studio", "editorial", "playful"].includes(look) ? await brandLogo(brand.logo) : null,
     resolveImage, outPath: path.join(mediaDir(), name),
-    track, songPath,
+    track, songPath, renderScale, fast, fps,
     previewPath: onProgress ? path.join(mediaDir(), stamp.replace(/^vid_/, "img_") + "pv.png") : null,
     onProgress: onProgress ? (info) => onProgress(Object.assign({}, info, { preview: info.preview ? stamp.replace(/^vid_/, "img_") + "pv.png" : null })) : null,
   });

@@ -312,6 +312,13 @@ engine.onDone("studio", async (job, entry, err) => {
 // two at once). A deploy restart puts unfinished ones back on the queue.
 
 const MAX_BATCH = 5;
+// A shared-CPU server draws each frame far slower than a laptop. There the
+// frames are drawn at about half size and 24 a second, and ffmpeg scales them
+// back to full HD: about 4x faster, so a video takes a minute or two, not seven.
+const FAST = !!(process.env.RAILWAY_ENVIRONMENT || process.env.VIDEO_FAST);
+const SPEED = FAST ? { renderScale: 0.55, fps: 24, fast: true } : {};
+const LOOKS = { premium: "dark and cinematic", studio: "clean and white", editorial: "bold and punchy", playful: "fun and bright" };
+const TONES = { friendly: "warm and friendly", professional: "professional and confident", exciting: "high-energy and exciting", funny: "light-hearted and funny" };
 const jobs = [];
 let current = null;
 const writing = new Set();
@@ -357,7 +364,7 @@ async function makeClassic(id) {
     const startedAt = Date.now();
     setProgress(id, { stage: "rendering", pct: 0, scene: 1, scenes: p.studio.scenes.length, startedAt: new Date(startedAt).toISOString() });
     let last = 0, preview = null;
-    const vid = await render({ scenes: p.studio.scenes, theme: p.studio.theme }, p.studio.format, Object.assign({}, songs, {
+    const vid = await render({ scenes: p.studio.scenes, theme: p.studio.theme }, p.studio.format, Object.assign({}, songs, SPEED, {
       onProgress(info) {
         if (info.preview) preview = info.preview;
         if (info.pct < 1 && Date.now() - last < 800) return;
@@ -395,7 +402,8 @@ async function makeClassic(id) {
 function fillPiece(x, piece) {
   x.content = piece.caption || piece.title || x.content;
   x.hashtags = piece.hashtags || x.hashtags;
-  Object.assign(x.studio, { title: piece.title || x.studio.title, scenes: piece.scenes, theme: piece.theme });
+  // the look the owner picked wins over the one Sage would have chosen
+  Object.assign(x.studio, { title: piece.title || x.studio.title, scenes: piece.scenes, theme: LOOKS[x.studio.look] ? x.studio.look : piece.theme });
   x.studio.progress = Object.assign({}, x.studio.progress, { stage: "queued", pct: 0, scenes: piece.scenes.length, at: new Date().toISOString() });
 }
 
@@ -499,21 +507,23 @@ function find(posts, id) {
 }
 
 /** Step 1 → 2: type an idea, get a finished video draft. */
-async function create({ idea, format, count, song }) {
+async function create({ idea, format, count, song, look, tone }) {
+  look = LOOKS[look] ? look : null;
+  tone = TONES[tone] ? tone : null;
   idea = String(idea || "").trim();
   if (idea.length < 3) throw Object.assign(new Error("Say what the post is about."), { status: 400 });
   const fmt = ["story", "square", "wide"].includes(format) ? format : settings().format;
   const n = Math.max(1, Math.min(MAX_BATCH, parseInt(count, 10) || 1));
   const songId = typeof song === "string" ? song.slice(0, 40) : "upbeat";
   // Signature videos carry their own soundtrack, so a chosen song goes through the classic engine
-  if (n > 1 || !useSignature(fmt) || songId !== "upbeat") {
+  if (n > 1 || !useSignature(fmt) || songId !== "upbeat" || look || tone) {
     const c = charge.check("social.video", { units: 17 * n });
     if (c && c.ok === false) throw Object.assign(new Error(c.reason || "Not enough credits to make that many videos."), { needsCredits: true });
     const auto = settings().involvement === "auto";
     const group = store.newId("grp");
     const made = [];
     for (let i = 0; i < n; i++) {
-      made.push(shellPost(idea, fmt, { group, music: songId, batch: { i: i + 1, n },
+      made.push(shellPost(idea, fmt, { group, music: songId, look, tone, batch: { i: i + 1, n },
         role: i ? "series" : undefined, autoPost: auto ? { startDay: i } : undefined }));
     }
     const all = store.getPosts();
@@ -524,9 +534,10 @@ async function create({ idea, format, count, song }) {
     made.forEach((m) => writing.add(m.id));
     (async () => {
       try {
-        const ask = n > 1
+        const style = (look ? ` Use the "${look}" look (${LOOKS[look]}) for every piece.` : "") + (tone ? ` The tone is ${TONES[tone]}, in the words and the caption.` : "");
+        const ask = (n > 1
           ? `Make ${n} DIFFERENT video posts about: ${idea}. They go out one a day over the coming days, so each takes a new angle and none repeat each other.`
-          : `Make a video post about: ${idea}`;
+          : `Make a video post about: ${idea}`) + style;
         let pieces = await write(ask, n, idea);
         if (pieces.length < n) pieces = pieces.concat(fallback(idea, n).slice(pieces.length));
         made.forEach((m, i) => patchPost(m.id, (x) => fillPiece(x, pieces[i])));
