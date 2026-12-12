@@ -84,6 +84,43 @@ function isTurnStart(m) {
   return !m.content.some((b) => b && b.type === "tool_result");
 }
 
+/* Repair a history the API would refuse. Any tool_use not answered by a
+   tool_result in the very next message (a crash or restart mid-tool, an old
+   bug) used to make EVERY later turn on that thread 400, so the teammate
+   looked dead for good. Unanswered calls are dropped, tool_results with no
+   matching call are dropped, and empty messages left behind go too. */
+function repairHistory(history) {
+  const out = [];
+  for (let i = 0; i < history.length; i++) {
+    let m = history[i];
+    if (m && m.role === "assistant" && Array.isArray(m.content)) {
+      const next = history[i + 1];
+      const answered = new Set(next && next.role === "user" && Array.isArray(next.content)
+        ? next.content.filter((b) => b && b.type === "tool_result").map((b) => b.tool_use_id) : []);
+      const content = m.content.filter((b) => !(b && b.type === "tool_use") || answered.has(b.id));
+      if (content.length !== m.content.length) m = Object.assign({}, m, { content });
+    }
+    if (m && m.role === "user" && Array.isArray(m.content)) {
+      const prev = out[out.length - 1];
+      const asked = new Set(prev && prev.role === "assistant" && Array.isArray(prev.content)
+        ? prev.content.filter((b) => b && b.type === "tool_use").map((b) => b.id) : []);
+      const content = m.content.filter((b) => !(b && b.type === "tool_result") || asked.has(b.tool_use_id));
+      if (content.length !== m.content.length) m = Object.assign({}, m, { content });
+    }
+    if (m && Array.isArray(m.content) && !m.content.length) continue;
+    // two messages in a row from the same side are merged so roles still alternate
+    const prev = out[out.length - 1];
+    if (prev && m && prev.role === m.role) {
+      const asBlocks = (c) => (typeof c === "string" ? [{ type: "text", text: c }] : c);
+      out[out.length - 1] = Object.assign({}, prev, { content: asBlocks(prev.content).concat(asBlocks(m.content)) });
+      continue;
+    }
+    out.push(m);
+  }
+  history.splice(0, history.length, ...out);
+  return history;
+}
+
 function trimHistory(history, max = 24) {
   if (history.length <= max) return history;
   let start = history.length - max;
@@ -205,6 +242,7 @@ async function respondTurn(session, userMessage, employeeId, onStep, modelId, ef
      which is what makes a follow-up ("what about the one on the left?")
      work — and is also why trimHistory matters more now than it did: a
      handful of photos is a far bigger context than a handful of sentences. */
+  repairHistory(session.history);
   const imgs = uploads.blocksFor(attachments);
   session.history.push({
     role: "user",
@@ -562,4 +600,4 @@ async function respond(session, userMessage, employeeId, onStep, modelId, effort
   });
 }
 
-module.exports = { respond, mode, MODEL, toolsFor, SHARED };
+module.exports = { repairHistory, respond, mode, MODEL, toolsFor, SHARED };

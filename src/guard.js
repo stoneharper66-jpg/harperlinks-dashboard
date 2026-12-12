@@ -40,11 +40,11 @@ const LEVELS = {
   prepare: [
     "ingest_website", "create_post", "update_post", "add_task", "complete_task",
     "create_lead", "build_website", "edit_website", "generate_image", "generate_photo",
-    "generate_video", "research_competitor", "create_automation",
+    "generate_video", "make_videos", "research_competitor", "create_automation",
     "remember", "forget", "update_lead", "update_business_profile",
   ],
   act: [
-    "schedule_post", "book_appointment", "cancel_appointment",
+    "schedule_post", "post_now", "cancel_posts", "book_appointment", "cancel_appointment",
     // switching an automation on lets it act on real events; deleting one is permanent
     "update_automation", "delete_automation",
   ],

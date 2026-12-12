@@ -51,6 +51,9 @@ const CATALOGUE = {
   generate_image:       { label: "Generate images", group: "Content" },
   generate_photo:       { label: "Make AI pictures", group: "Content" },
   generate_video:       { label: "Generate video", group: "Content" },
+  make_videos:          { label: "Make finished videos", group: "Content" },
+  post_now:             { label: "Post something right now", group: "Content" },
+  cancel_posts:         { label: "Clear out posts in bulk", group: "Content" },
 
   // --- customers ---
   create_lead:          { label: "Add a customer", group: "Customers" },
@@ -96,7 +99,7 @@ const SHARED = [
    default behaviour of every existing account is untouched by this file
    existing. "Reset" means exactly: forget the override, fall back to this. */
 const PRESETS = {
-  social:       ["ingest_website", "create_post", "schedule_post", "list_scheduled_posts", "update_post", "generate_image", "generate_photo", "generate_video", "get_insights"],
+  social:       ["ingest_website", "create_post", "schedule_post", "list_scheduled_posts", "update_post", "generate_image", "generate_photo", "generate_video", "get_insights", "make_videos", "post_now", "cancel_posts"],
   support:      ["create_lead", "list_leads", "update_lead", "list_appointments"],
   receptionist: ["book_appointment", "create_lead", "list_leads", "update_lead", "list_appointments", "cancel_appointment"],
   sales:        ["create_lead", "book_appointment", "list_leads", "update_lead", "list_appointments"],

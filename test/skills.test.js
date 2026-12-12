@@ -79,7 +79,7 @@ test("an untouched account behaves exactly as it did before skills existed", () 
     // the presets are the old engine.EMPLOYEE_TOOLS, verbatim
     assert.deepEqual(skills.forEmployee("social").slice().sort(),
       ["create_post", "generate_image", "generate_photo", "generate_video", "get_insights",
-       "ingest_website", "list_scheduled_posts", "schedule_post", "update_post"].sort());
+       "ingest_website", "list_scheduled_posts", "schedule_post", "update_post", "make_videos", "post_now", "cancel_posts"].sort());
     // support can now look customers up and update them, not just add them
     assert.deepEqual(skills.forEmployee("support"), ["create_lead", "list_leads", "update_lead", "list_appointments"]);
     assert.equal(skills.isCustomised("social"), false);

@@ -122,10 +122,12 @@
         top.appendChild(HL.el("b", null, e.name));
         top.appendChild(HL.el("time", null, shortWhen(lastAt(e))));
         t.appendChild(top);
-        t.appendChild(HL.el("span", "tw-prev", e.enabled ? lastLine(e) : "Switched off"));
-        b.appendChild(t);
+        var prevRow = HL.el("span", "tw-prow");
+        prevRow.appendChild(HL.el("span", "tw-prev", e.enabled ? lastLine(e) : "Switched off"));
         var n = waiting(e);
-        if (n) b.appendChild(HL.el("span", "tw-new", String(n)));
+        if (n) prevRow.appendChild(HL.el("span", "tw-cnt", n > 9 ? "9+" : String(n)));
+        t.appendChild(prevRow);
+        b.appendChild(t);
         b.addEventListener("click", function () { pick(e); });
         bar.appendChild(b);
       });
@@ -222,8 +224,7 @@
     right.appendChild(form);
 
     settings.addEventListener("click", function () {
-      var c = picked && document.querySelector('.hx-card[data-who="' + picked.id + '"]');
-      if (c) c.click();
+      if (picked && HL.teamSettings) HL.teamSettings(picked.id);
     });
 
     function bubble(role, text, at) {

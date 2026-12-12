@@ -123,3 +123,28 @@ html:not(.dark) .tw3 .tw-row.on .tw-new{background:rgba(255,255,255,.22)!importa
 html:not(.dark) .tw3 .tw-card{background:#F7F7F8;border-color:#E5E5EA;color:#1D1D1F}
 html:not(.dark) .tw3 .tw-card p{color:#6E6E73}
 html:not(.dark) .tw3 .tw-card .tw-go{background:#2F7BF6!important;color:#fff!important}
+
+/* ---- Dec 12: chat-only AI Team, settings sheet, clean unread count ---- */
+.tw-prow{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.tw-prow .tw-prev{flex:1;min-width:0}
+.tw-cnt{flex:none;min-width:20px;height:20px;padding:0 6px;margin-top:1px;border-radius:999px;background:#2F7BF6;color:#fff;font-size:11.5px;font-weight:600;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.tw3 .tw-row.on .tw-cnt{background:#fff;color:#2F7BF6}
+.hx-score2,.tw-sub,.tm-grid{display:none!important}
+/* the page fits the window: the chat scrolls inside, the page doesn't */
+.hx-fit{display:flex;flex-direction:column;height:calc(100vh - 150px);min-height:480px;overflow:hidden}
+.hx-fit>.hx-head{flex:none}
+.hx-fit>.tw3,.hx-fit>.tw-win,.hx-fit>:last-child{flex:1;min-height:0}
+.ts-veil{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.28);display:grid;place-items:center;padding:24px;opacity:0;transition:opacity .2s}
+.ts-veil.in{opacity:1}
+.ts-sheet{width:min(560px,100%);max-height:min(78vh,760px);display:flex;flex-direction:column;background:#fff;border-radius:20px;box-shadow:0 24px 80px rgba(0,0,0,.22);transform:translateY(10px) scale(.98);transition:transform .25s cubic-bezier(.16,1,.3,1);overflow:hidden}
+.ts-veil.in .ts-sheet{transform:none}
+.ts-top{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid rgba(0,0,0,.07);font-size:16px}
+.ts-x{width:30px;height:30px;border:0;border-radius:50%;background:rgba(0,0,0,.06);font-size:18px;line-height:1;cursor:pointer;color:#1D1D1F}
+.ts-body{overflow:auto;padding:6px 8px 12px}
+.ts-body .tm-card{border:0!important;box-shadow:none!important;background:none!important;margin:0}
+html.dark .ts-sheet{background:#1C1C1E;color:#F5F5F7}
+html.dark .ts-top{border-bottom-color:rgba(255,255,255,.08)}
+html.dark .ts-x{background:rgba(255,255,255,.1);color:#F5F5F7}
+@media (max-width:700px){.hx-fit{height:calc(100vh - 120px)}}
+.ts-body .tm-opt.on{background:#fff!important;color:#1D1D1F!important;box-shadow:0 1px 3px rgba(0,0,0,.12)!important;font-weight:600}
+html.dark .ts-body .tm-opt.on{background:#3A3A3C!important;color:#F5F5F7!important}

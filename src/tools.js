@@ -248,6 +248,42 @@ const toolSchemas = [
       required: ["postId"],
     },
   },
+  {
+    name: "make_videos",
+    description: "Make 1-5 finished animated videos about an idea, the same way the Social page's 'Make a video' does: you only give the idea, the studio writes the script, animates it with music and renders the MP4s in the background (about a minute or two each). With Auto posting on they are spread one a day at 9am; otherwise they land as drafts. Use this whenever the owner asks for a video or several videos.",
+    input_schema: {
+      type: "object",
+      properties: {
+        idea: { type: "string", description: "What the videos are about, in the owner's words" },
+        count: { type: "integer", description: "How many different videos, 1-5. Default 1." },
+        format: { type: "string", enum: ["story", "square", "wide"], description: "story = 9:16 (default), square = 1:1, wide = 16:9" },
+        look: { type: "string", enum: ["premium", "studio", "editorial", "playful"], description: "premium = dark cinematic, studio = clean white, editorial = bold big type, playful = fun bright. Omit to let the studio pick." },
+        tone: { type: "string", enum: ["friendly", "professional", "exciting", "funny"], description: "Omit to let the studio pick." },
+        song: { type: "string", description: "upbeat, chill, energetic, cinematic, warm or none. Default upbeat." },
+      },
+      required: ["idea"],
+    },
+  },
+  {
+    name: "post_now",
+    description: "Publish a draft or scheduled post right now instead of waiting for its time.",
+    input_schema: {
+      type: "object",
+      properties: { postId: { type: "string", description: "The post id" } },
+      required: ["postId"],
+    },
+  },
+  {
+    name: "cancel_posts",
+    description: "Cancel several posts in one go, e.g. to clear out duplicate or old drafts. Give the ids, or allDrafts: true to cancel every unscheduled draft. Cancelled posts never go out and can still be seen as cancelled.",
+    input_schema: {
+      type: "object",
+      properties: {
+        postIds: { type: "array", items: { type: "string" }, description: "The post ids to cancel" },
+        allDrafts: { type: "boolean", description: "True to cancel every draft that isn't scheduled" },
+      },
+    },
+  },
 
   // ---- building things: automations the owner can watch run ----
   {
@@ -1364,6 +1400,55 @@ function makeHandlers(base = dt.now(), employeeId) {
       store.savePosts(posts);
       store.logActivity("updated", `Updated a ${post.platform} post`, post.id);
       return { ok: true, content: `Updated ${post.id}: ${describePost(post)}`, action: { type: "post", record: post } };
+    },
+
+    async make_videos(input) {
+      const idea = String(input.idea || "").trim();
+      if (!idea) return { ok: false, content: "What should the videos be about?" };
+      const count = Math.max(1, Math.min(5, parseInt(input.count, 10) || 1));
+      try {
+        const out = await require("./studio").create({
+          idea, count, format: input.format || "story", song: input.song || "upbeat",
+          look: input.look || null, tone: input.tone || null,
+        });
+        const made = (out && out.posts) || [];
+        store.logActivity("video", `Started ${made.length} video${made.length === 1 ? "" : "s"}: ${idea.slice(0, 60)}`);
+        return {
+          ok: true,
+          content: `Started ${made.length} video${made.length === 1 ? "" : "s"} (${made.map((p) => p.id).join(", ")}). They render in the background, about a minute or two each, and show live progress on the Social page. ${made.some((p) => p.studio && p.studio.autoPost) ? "Auto posting is on, so each is scheduled one a day at 9am once it's ready." : "They land as drafts for the owner to check."}`,
+          action: { type: "open", href: "#/social" },
+        };
+      } catch (e) {
+        return { ok: false, content: e.message || "Couldn't start the videos." };
+      }
+    },
+
+    post_now(input) {
+      const posts = store.getPosts();
+      const post = findPost(posts, input.postId);
+      if (!post) return { ok: false, content: `No post found with id "${input.postId}".` };
+      if (post.status === "published") return { ok: false, content: `${post.id} is already published.` };
+      if (post.studio && post.studio.rendering) return { ok: false, content: `${post.id} is still being made. Try again once its video is ready.` };
+      post.status = "scheduled";
+      post.scheduledAt = new Date(Date.now() - 1000).toISOString();
+      store.savePosts(posts);
+      store.logActivity("scheduled", `Posting a ${post.platform} post now`, post.id);
+      // the scheduler publishes it on this pass rather than the next tick
+      Promise.resolve().then(() => require("./scheduler").runDue("(posted now from chat)")).catch(() => {});
+      return { ok: true, content: `Posting ${post.id} to ${post.platform} now.`, action: { type: "post", record: post } };
+    },
+
+    cancel_posts(input) {
+      const posts = store.getPosts();
+      let pick = [];
+      if (input.allDrafts) pick = posts.filter((p) => p.status === "draft");
+      else pick = (input.postIds || []).map((id) => findPost(posts, id)).filter(Boolean);
+      pick = pick.filter((p) => p.status !== "published" && p.status !== "cancelled");
+      if (!pick.length) return { ok: false, content: "No matching posts to cancel." };
+      pick.forEach((p) => { p.status = "cancelled"; });
+      store.savePosts(posts);
+      store.logActivity("cancelled", `Cancelled ${pick.length} post${pick.length === 1 ? "" : "s"}`);
+      return { ok: true, content: `Cancelled ${pick.length} post${pick.length === 1 ? "" : "s"}: ${pick.map((p) => p.id).join(", ")}.` };
     },
   };
 }

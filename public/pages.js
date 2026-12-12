@@ -1876,14 +1876,14 @@
         var left = HL.el("div");
         left.appendChild(HL.el("h2", null, "Your AI team"));
         left.appendChild(HL.el("p", null,
-          "Chat with anyone up top. Everything they do is controlled on their card below."));
+          "Ask anyone to do something. They'll do it and tell you what they did."));
         head.appendChild(left);
 
         // The headline is whatever is most worth knowing: if something needs
         // you, that; otherwise how many are actually on.
         var needs = hd ? hd.summary.needsYou : 0;
         var on = emps.filter(function (x) { return x.enabled && x.onDuty !== false; }).length;
-        var score = HL.el("button", "hx-score2" + (needs ? " warn" : ""));
+        var score = HL.el("button", "hx-score2" + (needs ? " warn" : "")); /* kept for repaintHead, not shown */
         score.type = "button";
         var dots = HL.el("span", "hx-dots");
         emps.forEach(function (x) {
@@ -1901,8 +1901,36 @@
           var first = document.querySelector(needs ? '.hx-card[data-state="needs"], .hx-card[data-state="wait"]' : ".hx-card");
           if (first) { first.scrollIntoView({ behavior: "smooth", block: "center" }); first.classList.add("hx-flash"); setTimeout(function () { first.classList.remove("hx-flash"); }, 1200); }
         });
-        head.appendChild(score);
         root.appendChild(head);
+        root.classList.add("hx-fit");
+        // A teammate's settings open as a sheet over the chat (Settings button)
+        HL.teamSettings = function (id) {
+          var e = emps.filter(function (x) { return x.id === id; })[0];
+          if (!e) return;
+          var old = document.querySelector(".ts-veil"); if (old) old.remove();
+          var veil = HL.el("div", "ts-veil");
+          var sheet = HL.el("div", "ts-sheet");
+          sheet.setAttribute("role", "dialog");
+          sheet.setAttribute("aria-label", e.name + " settings");
+          var top = HL.el("div", "ts-top");
+          top.appendChild(HL.el("b", null, e.name));
+          var x = HL.el("button", "ts-x", "\u00d7"); x.type = "button"; x.setAttribute("aria-label", "Close");
+          top.appendChild(x);
+          sheet.appendChild(top);
+          var body = HL.el("div", "ts-body");
+          body.appendChild(buildTeamCard(e));
+          // Message closes the sheet: the chat is right behind it
+          body.addEventListener("click", function (ev) { var t = ev.target.closest("button"); if (t && /^Message /.test(t.textContent)) close(); }, true);
+          sheet.appendChild(body);
+          veil.appendChild(sheet);
+          function close() { veil.classList.remove("in"); setTimeout(function () { veil.remove(); }, 200); document.removeEventListener("keydown", esc); }
+          function esc(ev) { if (ev.key === "Escape") close(); }
+          x.addEventListener("click", close);
+          veil.addEventListener("click", function (ev) { if (ev.target === veil) close(); });
+          document.addEventListener("keydown", esc);
+          document.body.appendChild(veil);
+          requestAnimationFrame(function () { veil.classList.add("in"); });
+        };
         if (HL.teamWindow) {
           root.appendChild(HL.teamWindow(emps));
           var sh = HL.el("div", "tw-sub");
@@ -1926,9 +1954,7 @@
         };
         var grid = HL.el("section", "tm-grid");
         var ORDER = ["social", "support", "receptionist", "sales", "web", "manager"];
-        emps.slice().sort(function (a, b) { return ORDER.indexOf(a.id) - ORDER.indexOf(b.id); })
-          .forEach(function (e) { grid.appendChild(buildTeamCard(e)); });
-        root.appendChild(grid);
+        void grid; void ORDER;
 
         function repaintHead() {
           var onNow = emps.filter(function (x) { return x.enabled && x.onDuty !== false; }).length;
