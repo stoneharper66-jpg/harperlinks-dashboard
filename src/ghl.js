@@ -142,6 +142,9 @@ async function listAllAccounts() {
   const meta = (a) => a.meta || {};
   return accounts.map((a) => ({
     id: a.id,
+    // GHL's own id for the connected profile: the statistics endpoint wants
+    // this one ("Invalid connected account ID" if sent the account id)
+    profileId: a.profileId || a.profile_id || null,
     name: a.name,
     platform: a.platform,
     // the face and handle, so Connections can show WHICH account it is

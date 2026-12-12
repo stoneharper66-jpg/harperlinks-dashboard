@@ -186,6 +186,12 @@
       })();
     });
   }
+  // tick every step and fill the bar for a beat before showing the result
+  function ticked(x) {
+    if (!curBusy || !curBusy.isConnected || !curBusy.finish) return x;
+    curBusy.finish();
+    return new Promise(function (r) { setTimeout(function () { r(x); }, 450); });
+  }
   function readyAll(res) {
     return Promise.all((res.posts || []).map(ready)).then(function (posts) { return Object.assign({}, res, { posts: posts }); });
   }
@@ -220,7 +226,11 @@
 
     var frame = el("div", "cr-lf");
     frame.innerHTML = '<i class="cr-lf-a"></i><i class="cr-lf-b"></i><i class="cr-lf-c"></i><span class="cr-lf-play"></span>';
-    box.appendChild(frame);
+    var row = el("div", "cr-lrow");
+    var side = el("div", "cr-lside");
+    row.appendChild(frame);
+    row.appendChild(side);
+    box.appendChild(row);
 
     var ol = el("ol", "cr-lsteps");
     var rows = list.map(function (txt) {
@@ -230,14 +240,14 @@
       ol.appendChild(li);
       return li;
     });
-    box.appendChild(ol);
+    side.appendChild(ol);
 
     var bar = el("div", "cr-bar");
     var fill = el("span");
     bar.appendChild(fill);
-    box.appendChild(bar);
+    side.appendChild(bar);
     var eta = el("p", "cr-eta");
-    box.appendChild(eta);
+    side.appendChild(eta);
 
     var started = Date.now();
     box.etas = {};
@@ -251,13 +261,14 @@
       rows.forEach(function (li, k) { li.className = k < n ? "done" : k === n ? "now" : ""; });
     }
     step(0);
+    box.finish = function () { clearInterval(tick); fill.style.width = "100%"; step(rows.length); eta.textContent = "Done"; };
     var tick = setInterval(function () {
       if (!box.isConnected) return clearInterval(tick);
       var sec = (Date.now() - started) / 1000;
       var e = est || 30;
       var p = sec <= e ? 94 * sec / e : 94 + 5 * (1 - Math.exp(-(sec - e) / 20));
       fill.style.width = p.toFixed(1) + "%";
-      step(Math.min(rows.length - 1, Math.floor((p / 94) * rows.length)));
+      step(Math.min(rows.length - 1, Math.floor((Math.min(p, 93.9) / 94) * rows.length)));
       var txt = !est ? "" : sec <= e ? leftLabel(e - sec) : "Taking a little longer than usual…";
       if (eta.textContent !== txt) eta.textContent = txt;
     }, 200);
@@ -553,7 +564,7 @@
         card.appendChild(busy("", ["Sage is reading your idea…", "Writing the words…", "Animating the scenes…", "Rendering the video…", "Nearly there…"], null, waitEst("create"),
           function () { st.gen++; st.busy = false; st.idea = idea; paint(); HL.toast("Sage will keep making it. It'll show up in Coming up."); }));
         var t0 = Date.now();
-        HL.post("/api/studio/create", { idea: idea, format: st.format }).then(ready).then(function (p) {
+        HL.post("/api/studio/create", { idea: idea, format: st.format }).then(ready).then(ticked).then(function (p) {
           if (g !== st.gen) return refreshList();
           waitLearn("create", t0);
           st.busy = false; st.post = p; st.extra = []; st.picked = []; st.idea = "";
@@ -680,7 +691,7 @@
         left.appendChild(busy(msg, null, null, waitEst("change"), function () { st.gen++; st.busy = false; paint(); }));
         right.classList.add("cr-dim");
         var t0 = Date.now();
-        promise.then(ready).then(function (np) {
+        promise.then(ready).then(ticked).then(function (np) {
           if (g !== st.gen) { st.post = np; return refreshList(); }
           waitLearn("change", t0);
           st.busy = false; st.post = np; refreshList(); paint();
@@ -799,7 +810,7 @@
         card.appendChild(busy("", ["Sage is writing " + n + " more…", "Animating them…", "Rendering the videos…", "This one takes a minute…", "Nearly there…"], null, waitEst("more", n),
           function () { st.gen++; st.busy = false; paint(); HL.toast("Sage will keep making them. They'll show up in Coming up."); }));
         var t0 = Date.now();
-        HL.post("/api/studio/" + p.id + "/more", { count: n, mode: st.moreMode }).then(readyAll).then(function (res) {
+        HL.post("/api/studio/" + p.id + "/more", { count: n, mode: st.moreMode }).then(readyAll).then(ticked).then(function (res) {
           if (g !== st.gen) return refreshList();
           waitLearn("more", t0, n);
           var made = res.posts || [];

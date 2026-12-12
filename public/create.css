@@ -366,3 +366,13 @@ html.dark .cr-load .cr-bar span{background:#0A84FF}
 html:not(.dark) .cr-load .cr-bar{background:#EBEBEE!important}
 html:not(.dark) .cr-load .cr-bar span{background:#0A84FF!important}
 html:not(.dark) .cr-load .cr-bar span::after{display:none!important}
+
+/* loader layout v2: frame + steps side by side, centred as one group */
+.cr-load{min-height:260px}
+.cr-lrow{display:flex;align-items:center;justify-content:center;gap:36px;width:100%}
+.cr-lside{display:flex;flex-direction:column;gap:14px;width:260px}
+.cr-load .cr-lside .cr-bar{width:100%;margin:2px 0 0}
+.cr-load .cr-lside .cr-eta{margin:-4px 0 0;text-align:left}
+.cr-lsteps{min-width:0}
+.cr-lsteps li{height:22px}
+@media (max-width:560px){.cr-lrow{flex-direction:column;gap:20px}.cr-lside{width:min(260px,100%)}}

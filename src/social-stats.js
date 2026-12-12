@@ -125,11 +125,25 @@ async function fetchGhl(days) {
   const out = { accounts: accounts.map((a) => ({ platform: a.platform, name: a.name, username: a.username || null, avatar: a.avatar || null })), needsScope: [] };
   if (!accounts.length) return out;
   const loc = ghl.locationId();
+  // Statistics want GHL's profileId. Platforms it can't report on make the
+  // whole call fail with "Invalid connected account ID", so on that error each
+  // profile is tried alone and the call is made again with the ones it accepts.
+  const statsFor = (ids) => ghl.apiCall(`/social-media-posting/statistics?locationId=${encodeURIComponent(loc)}`, {
+    method: "POST",
+    body: { profileIds: ids.slice(0, 100), currentRange: range(days, 0), prevRange: range(days, 1) },
+  });
+  const ids = [...new Set(accounts.map((a) => a.profileId || a.id).filter(Boolean))];
   try {
-    const r = await ghl.apiCall(`/social-media-posting/statistics?locationId=${encodeURIComponent(loc)}`, {
-      method: "POST",
-      body: { profileIds: accounts.map((a) => a.id).slice(0, 100), currentRange: range(days, 0), prevRange: range(days, 1) },
-    });
+    let r;
+    try { r = await statsFor(ids); }
+    catch (e) {
+      if (e.status !== 400 || ids.length < 2) throw e;
+      const ok = [];
+      for (const id of ids) { try { await statsFor([id]); ok.push(id); } catch (e2) { if (scopeMissing(e2)) throw e2; } }
+      if (!ok.length) throw e;
+      console.warn(`[social-stats] statistics: ${ids.length - ok.length} of ${ids.length} profiles not supported, showing the rest`);
+      r = await statsFor(ok);
+    }
     out.stats = shapeStats(r);
   } catch (e) {
     if (scopeMissing(e)) { out.needsScope.push("socialplanner/statistics.readonly"); console.warn(`[social-stats] statistics refused: ${e.status} ${String(e.message).slice(0, 160)}`); }
