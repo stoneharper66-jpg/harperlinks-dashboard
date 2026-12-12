@@ -119,6 +119,22 @@ function pin(id, pinned) {
   return m;
 }
 
+/** Change what a remembered fact says (the owner editing their own note). */
+function edit(id, text) {
+  const t = String(text || "").trim().slice(0, MAX_LEN);
+  if (t.length < 3) return { ok: false, reason: "A note needs a few words." };
+  const list = all();
+  const m = list.find((x) => x.id === id);
+  if (!m) return { ok: false, reason: "Not found.", missing: true };
+  const fp = fingerprint(t);
+  if (list.some((x) => x.id !== id && fingerprint(x.text) === fp)) return { ok: false, reason: "Your team already remembers that." };
+  m.text = t;
+  m.editedAt = new Date().toISOString();
+  save(list);
+  store.logActivity("memory", `Edited a note: ${t.slice(0, 90)}`);
+  return { ok: true, record: m };
+}
+
 /** Search, for the recall tool — so a long memory still answers a question. */
 function search(query, limit = 8) {
   const words = String(query || "").toLowerCase().split(/\s+/).filter((w) => w.length > 2);
@@ -160,4 +176,4 @@ function memoryBlock() {
     "  Use these without being asked again. If one is now wrong, call forget on it.\n";
 }
 
-module.exports = { all, remember, forget, pin, search, memoryBlock, CATEGORIES, MAX };
+module.exports = { all, remember, forget, pin, edit, MAX_LEN, search, memoryBlock, CATEGORIES, MAX };

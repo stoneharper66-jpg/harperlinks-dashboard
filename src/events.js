@@ -85,7 +85,7 @@ function ownerEmails() {
     const tenant = require("./tenant");
     const id = tenant.current();
     return require("./auth").getUsers()
-      .filter((u) => u.accountId === id && u.role !== "admin" && u.email)
+      .filter((u) => u.accountId === id && u.role !== "admin" && u.email && !u.ownerId)
       .map((u) => normEmail(u.email));
   } catch { return []; }
 }

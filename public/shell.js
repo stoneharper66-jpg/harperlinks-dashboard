@@ -46,9 +46,17 @@
       setTimeout(function () { veil.remove(); }, 220);
       if (openVeil === veil) openVeil = null;
       document.removeEventListener("keydown", esc);
+      window.removeEventListener("hashchange", onHash);
       if (/^#\/settings/.test(location.hash)) location.hash = "#/overview";
     }
-    function esc(e) { if (e.key === "Escape") close(); }
+    // Anything inside Settings that goes to another page closes Settings first.
+    function onHash() { if (!/^#\/settings/.test(location.hash)) close(); }
+    window.addEventListener("hashchange", onHash);
+    function esc(e) {
+      if (e.key !== "Escape") return;
+      if (document.querySelector(".sh-veil")) return;   // a small box on top closes first
+      close();
+    }
     x.addEventListener("click", close);
     veil.addEventListener("mousedown", function (e) { if (e.target === veil) close(); });
     document.addEventListener("keydown", esc);
@@ -128,13 +136,14 @@
     var av = HL.el("span", "pf-av", initials(user.name || user.email));
     var tx = HL.el("span", "pf-t");
     tx.appendChild(HL.el("b", null, user.name || "Your account"));
-    var plan = HL.el("span", "pf-plan", user.role === "admin" ? "HarperLinks HQ" : "");
+    var ROLE_LABEL = { staff: "Staff", viewer: "View only" };
+    var plan = HL.el("span", "pf-plan", user.role === "admin" ? "HarperLinks HQ" : (ROLE_LABEL[user.teamRole] || ""));
     tx.appendChild(plan);
     btn.appendChild(av);
     btn.appendChild(tx);
     btn.appendChild(HL.el("span", "pf-chev", "⌄"));
     foot.appendChild(btn);
-    if (user.role !== "admin") {
+    if (user.role !== "admin" && !ROLE_LABEL[user.teamRole]) {
       HL.api("/api/credits").then(function (c) {
         plan.textContent = (c && c.plan && c.plan.name) ? c.plan.name + " plan" : "";
       }).catch(function () {});
@@ -166,6 +175,7 @@
       bill: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/></svg>',
       ref: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 20V7M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5zM12 7h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5z"/></svg>',
       help: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg>',
+      key: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>',
       out: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>',
     };
     btn.addEventListener("click", function () {
@@ -175,9 +185,13 @@
       menu.appendChild(HL.el("div", "pf-mail", user.email || user.name || ""));
       menu.appendChild(item("Settings", I.set, function () { HL.openSettings(); }));
       menu.appendChild(item("Your AI team", I.team, function () { location.hash = "#/employees"; }));
-      menu.appendChild(item("Teach your AI", I.help.replace(/<path[^>]*>/, '<path d="M12 7v6M12 16h.01"/>'), function () { HL.openSettings("memory"); }));
-      menu.appendChild(item("Billing and plan", I.bill, function () { location.hash = "#/billing"; }));
-      menu.appendChild(item("Referrals", I.ref, function () { location.hash = "#/referrals"; }));
+      var role = HL.teamRole ? HL.teamRole() : "owner";
+      if (role !== "viewer") menu.appendChild(item("Teach your AI", I.help.replace(/<path[^>]*>/, '<path d="M12 7v6M12 16h.01"/>'), function () { HL.openSettings("memory"); }));
+      if (role === "owner") {
+        menu.appendChild(item("Billing and plan", I.bill, function () { location.hash = "#/billing"; }));
+        menu.appendChild(item("Referrals", I.ref, function () { location.hash = "#/referrals"; }));
+      }
+      if (HL.changePassword) menu.appendChild(item("Change password", I.key, HL.changePassword));
       menu.appendChild(HL.el("hr", "pf-hr"));
       menu.appendChild(item("Help", I.help, function () {
         if (HL.openAssistant) HL.openAssistant("I need help with ");

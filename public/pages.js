@@ -6677,7 +6677,7 @@
         // the first-run setup, again: website, voice, details (public/onboard.js)
         var again = HL.el("button", "btn-link set-again", "Run setup again");
         again.type = "button";
-        again.addEventListener("click", function () { location.hash = "#/setup"; });
+        again.addEventListener("click", function () { HL.guideTo ? HL.guideTo("#/setup") : (location.hash = "#/setup"); });
         var pph = pp.querySelector(".panel-h, .panel-head, header, h3");
         (pph || pp).appendChild(again);
         var ppb = HL.el("div", "panel-body");
@@ -6808,7 +6808,7 @@
         tp.dataset.sec = "people";
         var tb = HL.el("div", "panel-body");
         var tgo = HL.el("button", "btn ghost sm", "Manage my team");
-        tgo.addEventListener("click", function () { location.hash = "#/team"; });
+        tgo.addEventListener("click", function () { if (HL.openTeamBox) HL.openTeamBox(); else location.hash = "#/team"; });
         tb.appendChild(tgo);
         tp.appendChild(tb);
         root.appendChild(tp);
@@ -6826,8 +6826,9 @@
         var bpb = HL.el("div", "panel-body");
         var bpf = HL.el("div", "field");
         bpf.appendChild(HL.el("label", null, "Brand profile"));
-        var bpa = HL.el("a", "btn", "Open brand profile");
-        bpa.href = "#/social?tab=brand";
+        var bpa = HL.el("button", "btn ghost", "Edit brand profile");
+        bpa.type = "button";
+        bpa.addEventListener("click", function () { if (HL.openBrandBox) HL.openBrandBox(); else location.hash = "#/social?tab=brand"; });
         bpf.appendChild(bpa);
         bpf.appendChild(HL.el("div", "fine", "Tone, audience, services and hashtags. Every post Sage makes follows it."));
         bpb.appendChild(bpf);
@@ -6886,7 +6887,7 @@
             est.className = "set-note" + (cfg.configured ? " ok" : " warn");
           }).catch(function () { est.textContent = "Couldn't check email just now."; });
           var ego = HL.el("button", "btn ghost sm", "Set up email");
-          ego.addEventListener("click", function () { location.hash = "#/integrations"; });
+          ego.addEventListener("click", function () { HL.guideTo ? HL.guideTo("#/integrations", "Email") : (location.hash = "#/integrations"); });
           eb.appendChild(ego);
           ep.appendChild(eb);
           root.appendChild(ep);
@@ -7064,78 +7065,7 @@
         mp.appendChild(mb);
         root.appendChild(mp);
 
-        function drawMemory() {
-          mb.innerHTML = "";
-          HL.api("/api/memory").then(function (out) {
-            var items = out.items || [];
-            var addRow = HL.el("div", "frow");
-            addRow.style.marginBottom = items.length ? "14px" : "0";
-            var factIn = HL.input("e.g. We never discount — we add value instead");
-            addRow.appendChild(HL.field("Tell them something to remember", factIn));
-            var addBtn = HL.el("button", "btn sm", "Remember it");
-            addBtn.style.alignSelf = "flex-end";
-            addBtn.addEventListener("click", function () {
-              if (!factIn.value.trim()) return;
-              HL.post("/api/memory", { fact: factIn.value, category: "rule" })
-                .then(function () { HL.toast("Saved — your whole AI team knows it now"); drawMemory(); })
-                .catch(function (e) { HL.toast(e.message, true); });
-            });
-            var bw = HL.el("div", "field");
-            bw.appendChild(HL.el("label", null, " "));
-            bw.appendChild(addBtn);
-            addRow.appendChild(bw);
-            mb.appendChild(addRow);
-            factIn.addEventListener("keydown", function (e) { if (e.key === "Enter") addBtn.click(); });
-            // starting points, so a blank box is not the only way in
-            var starts = HL.el("div", "teach-chips");
-            [["How you talk", "When talking to customers, always "],
-             ["Never do", "Never "],
-             ["Best customers", "Our best customers are "],
-             ["Prices", "Our prices: "],
-             ["About you", "About me, the owner: "],
-             ["Busy times", "Our busiest times are "]].forEach(function (c) {
-              var b = HL.el("button", "teach-chip", c[0]);
-              b.type = "button";
-              b.addEventListener("click", function () { factIn.value = c[1]; factIn.focus(); });
-              starts.appendChild(b);
-            });
-            mb.appendChild(starts);
-
-            if (!items.length) {
-              mb.appendChild(HL.el("p", "sec-intro", "Nothing yet. As you chat, anything you tell them that's worth keeping — how you like things done, standing rules, who's who — gets saved here automatically."));
-              return;
-            }
-
-            var list = HL.el("div", "mem-list");
-            items.forEach(function (m) {
-              var row = HL.el("div", "mem-row" + (m.pinned ? " pinned" : ""));
-              var txt = HL.el("div", "mem-text", m.text);
-              row.appendChild(txt);
-              var meta = HL.el("div", "mem-meta",
-                (m.pinned ? "pinned · " : "") + (m.savedBy === "owner" ? "you added this" : "saved by your AI") +
-                " · " + HL.fmtWhen(m.at));
-              row.appendChild(meta);
-              var acts = HL.el("div", "mem-acts");
-              var pin = HL.el("button", "btn ghost sm", m.pinned ? "Unpin" : "Pin");
-              pin.title = m.pinned ? "Let it age out normally" : "Keep this one forever";
-              pin.addEventListener("click", function () {
-                HL.post("/api/memory/" + m.id, { pinned: !m.pinned }, "PATCH").then(drawMemory);
-              });
-              acts.appendChild(pin);
-              var del = HL.el("button", "btn ghost sm danger", "Forget");
-              del.addEventListener("click", function () {
-                if (!confirm("Forget this? \n\n" + m.text)) return;
-                HL.post("/api/memory/" + m.id, {}, "DELETE")
-                  .then(function () { HL.toast("Forgotten"); drawMemory(); })
-                  .catch(function (e) { HL.toast(e.message, true); });
-              });
-              acts.appendChild(del);
-              row.appendChild(acts);
-              list.appendChild(row);
-            });
-            mb.appendChild(list);
-          });
-        }
+        function drawMemory() { if (HL.drawTeach) HL.drawTeach(mb); }
         drawMemory();
 
         /* ---- put it in the order a person needs it ----
@@ -7190,7 +7120,7 @@
 
         var available = [];
         GROUPS.forEach(function (g) {
-          var mine = g.items.filter(function (i) { return byTag[i.sec]; });
+          var mine = g.items.filter(function (i) { return byTag[i.sec] && (!HL.canSeeSection || HL.canSeeSection(i.sec)); });
           if (!mine.length) return;
           nav.appendChild(HL.el("div", "set-nav-h" + (g.hq ? " hq" : ""), g.label));
           mine.forEach(function (i) {

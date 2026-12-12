@@ -234,6 +234,9 @@ function publicUser(u) {
   return {
     id: u.id, email: u.email, name: u.name, role: u.role, accountId: u.accountId,
     disabled: !!u.disabled, createdAt: u.createdAt,
+    // owner = the account's own login (or HQ); staff / viewer = people they added
+    teamRole: u.ownerId ? (TEAM_ROLES.includes(u.teamRole) ? u.teamRole : "viewer") : "owner",
+    ownerId: u.ownerId || null,
     activatedAt: u.activatedAt || null,
     // The catalog's default, not a second opinion. These disagreed:
     // publicUser said "professional" and every credit calculation said
@@ -338,6 +341,10 @@ function contextFromRequest(req) {
     }
     // target vanished or got disabled mid-session — fall back to plain admin
   }
+  if (u.ownerId) {
+    const m = asMember(u, users);
+    return m ? { user: m, impersonator: null } : null;
+  }
   return { user: u, impersonator: null };
 }
 function userFromRequest(req) {
@@ -351,11 +358,67 @@ function login(email, password) {
   // wrong password take the same time to answer.
   if (!u) { hashPassword(String(password || "x")); return null; }
   if (u.disabled) return null;
+  if (u.ownerId) { const o = getUsers().find((x) => x.id === u.ownerId); if (!o || o.disabled) return null; }
   if (!checkPassword(password, u.salt, u.hash)) return null;
   return u;
 }
 
+// ---- team members: extra logins inside one customer account ---------------
+// A member is an ordinary user with ownerId (the account's own login) and a
+// teamRole. They sign in with their own email + password, work inside the
+// owner's account, and borrow the owner's plan (they never pay themselves).
+const TEAM_ROLES = ["owner", "staff", "viewer"];
+function ownerOf(accountId) {
+  return getUsers().find((u) => u.accountId === accountId && u.role !== "admin" && !u.ownerId) || null;
+}
+function isMember(u) { return !!(u && u.ownerId); }
+function membersOf(accountId) {
+  return getUsers().filter((u) => u.accountId === accountId && u.role !== "admin").map(publicUser);
+}
+function addMember({ accountId, ownerId, name, email, password, teamRole }) {
+  if (!TEAM_ROLES.includes(teamRole)) throw new Error("Pick what they can do: Owner, Staff or View only.");
+  const pub = createUser({ email, name, password, role: "customer", accountId });
+  const users = getUsers();
+  const u = users.find((x) => x.id === pub.id);
+  u.ownerId = ownerId;
+  u.teamRole = teamRole;
+  u.activatedAt = new Date().toISOString();   // members never see the owner's activate screen
+  saveUsers(users);
+  return publicUser(u);
+}
+function memberIn(accountId, id) {
+  const users = getUsers();
+  const u = users.find((x) => x.id === id);
+  if (!u || u.accountId !== accountId || u.role === "admin") throw new Error("That person isn't on this team.");
+  if (!u.ownerId) throw new Error("The account owner can't be changed or removed here.");
+  return { users, u };
+}
+function setTeamRole(accountId, id, teamRole) {
+  if (!TEAM_ROLES.includes(teamRole)) throw new Error("Pick what they can do: Owner, Staff or View only.");
+  const { users, u } = memberIn(accountId, id);
+  u.teamRole = teamRole;
+  u.tokenVersion = (Number(u.tokenVersion) || 0) + 1;   // new rights apply on their next sign-in
+  saveUsers(users);
+  return publicUser(u);
+}
+function removeMember(accountId, id) {
+  const { users, u } = memberIn(accountId, id);
+  saveUsers(users.filter((x) => x.id !== u.id));
+  return { ok: true };
+}
+// What a member works as: themselves, carrying the owner's plan.
+function asMember(u, users) {
+  if (!u || !u.ownerId) return u;
+  const o = (users || getUsers()).find((x) => x.id === u.ownerId);
+  if (!o || o.disabled) return null;
+  return Object.assign({}, u, {
+    plan: o.plan, planStatus: o.planStatus, activatedAt: u.activatedAt || o.activatedAt,
+    stripeCustomerId: undefined,
+  });
+}
+
 module.exports = {
+  TEAM_ROLES, ownerOf, isMember, membersOf, addMember, setTeamRole, removeMember,
   secret,
   COOKIE,
   hasAdmin, createUser, setPassword, revokeSessions, setDisabled, setPlan, setStripeCustomer, recordPayment, publicUser,

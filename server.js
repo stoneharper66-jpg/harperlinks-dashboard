@@ -984,6 +984,24 @@ app.use("/api", (req, res, next) => {
   tenant.run(ctx.user.accountId, next);
 });
 
+// ---- what each team role may do (enforced here, not just hidden in the UI) ----
+// owner: everything. staff: day-to-day work, but not billing, account setup or
+// the team. viewer: can look at everything and change nothing.
+// HQ admins and an admin working inside an account always count as owner.
+const ROLE_ANY = /^\/(auth\/|nudges\/read$|checklist\/dismiss$)/;
+const ROLE_OWNER_ONLY = /^\/(billing|account\/|team(\/|$)|settings\/|credits\/settings|budget|profile|knowledge|niche|ingest|reset|setup|connectors|apps\/|connect\/|stripe\/|website\/domain|onboarding\/|accounts)/;
+function teamRoleOf(req) {
+  if (req.impersonator || (req.user && req.user.role === "admin")) return "owner";
+  return (req.user && req.user.ownerId) ? (req.user.teamRole || "viewer") : "owner";
+}
+app.use("/api", (req, res, next) => {
+  const role = teamRoleOf(req);
+  if (role === "owner" || req.method === "GET" || req.method === "HEAD" || ROLE_ANY.test(req.path)) return next();
+  if (role === "viewer") return res.status(403).json({ error: "You have view-only access. Ask the account owner if you need to change something.", viewOnly: true });
+  if (ROLE_OWNER_ONLY.test(req.path)) return res.status(403).json({ error: "Only the account owner can change that.", ownerOnly: true });
+  next();
+});
+
 // ---- what this business calls things ---------------------------------------
 // Behind the gate on purpose: saving writes into the signed-in account's own
 // folder. Registered in the public section, it wrote every customer's choice
@@ -1169,7 +1187,8 @@ app.get("/api/accounts", adminOnly, (_req, res) => {
   // a yes/no only, never the credentials themselves
   const ledger = require("./src/credits/ledger");
   const catalog = require("./src/credits/catalog");
-  const users = auth.getUsers().map(auth.publicUser);
+  // team members (extra logins inside an account) are not separate customers
+  const users = auth.getUsers().filter((u) => !u.ownerId).map(auth.publicUser);
   users.forEach((u) => {
     if (u.role === "admin") return;
     try {
@@ -1215,7 +1234,7 @@ app.post("/api/accounts/:accountId/manage", adminOnly, (req, res) => {
 });
 
 // ---- Done-for-you service (HQ only): checklist, GitHub site, online/offline ----
-function svcUser(id) { return auth.getUsers().find((u) => u.accountId === id && u.role !== "admin"); }
+function svcUser(id) { return auth.ownerOf(id); }
 app.get("/api/accounts/:accountId/service", adminOnly, (req, res) => {
   const id = req.params.accountId;
   if (!tenant.isValidId(id) || !svcUser(id)) return res.status(404).json({ error: "No such customer." });
@@ -2437,9 +2456,55 @@ app.delete("/api/memory/:id", (req, res) => {
 });
 
 app.patch("/api/memory/:id", (req, res) => {
-  const m = memory.pin(req.params.id, !!(req.body || {}).pinned);
+  const b = req.body || {};
+  if (typeof b.text === "string") {
+    const out = memory.edit(req.params.id, b.text);
+    if (!out.ok) return res.status(out.missing ? 404 : 400).json({ error: out.reason });
+    if (b.pinned === undefined) return res.json({ ok: true, record: out.record });
+  }
+  const m = memory.pin(req.params.id, !!b.pinned);
   if (!m) return res.status(404).json({ error: "Not found." });
   res.json({ ok: true, record: m });
+});
+
+// Teach your AI: whatever the owner gave (typed, spoken, pasted code, photos,
+// PDFs) turned into short notes they check before anything is saved.
+app.post("/api/memory/draft", async (req, res) => {
+  const b = req.body || {};
+  const text = String(b.text || "").trim().slice(0, 12000);
+  const ids = Array.isArray(b.attachments) ? b.attachments.slice(0, uploads.MAX_PER_MESSAGE) : [];
+  if (!text && !ids.length) return res.status(400).json({ error: "Type, say or attach something first." });
+  const clean = (arr) => (Array.isArray(arr) ? arr : [])
+    .map((n) => ({
+      text: String((n && n.text) || n || "").replace(/\s+/g, " ").trim().slice(0, memory.MAX_LEN),
+      category: memory.CATEGORIES.includes(n && n.category) ? n.category : "other",
+    }))
+    .filter((n) => n.text.length >= 3).slice(0, 12);
+  // No AI key (local demo): split what they typed into sentences, honestly.
+  if (!process.env.ANTHROPIC_API_KEY) {
+    const parts = text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter((x) => x.length >= 3);
+    return res.json({ ok: true, notes: clean(parts.length ? parts : [text]), ai: false });
+  }
+  try {
+    const Anthropic = require("@anthropic-ai/sdk");
+    const client = new Anthropic();
+    const models = require("./src/models");
+    const content = uploads.blocksFor(ids).concat([{ type: "text", text: text || "(See the attached file.)" }]);
+    const resp = await client.messages.create({
+      model: models.DEFAULT_ID, max_tokens: 1200,
+      system: `A small-business owner is teaching their AI staff something. Turn what they gave you (their words, a voice transcript, pasted code or text, photos or documents) into short standalone notes the staff should remember. Each note: one clear fact or rule, written plainly in the owner's voice ("We never discount", "Ring Dave for plumbing jobs"), at most ${memory.MAX_LEN} characters. Skip filler and anything not worth remembering. Never invent facts. Reply with JSON only, no prose or code fences: {"notes":[{"text":"","category":"preference|business|person|rule|goal|other"}]}`,
+      messages: [{ role: "user", content }],
+    });
+    try { require("./src/budget").record("claude.message", 1, "teaching the team"); } catch { /* fine */ }
+    const raw = resp.content.filter((x) => x.type === "text").map((x) => x.text).join("").trim();
+    let j = null;
+    try { j = JSON.parse(raw.replace(/^```(?:json)?/m, "").replace(/```\s*$/m, "").trim()); } catch { /* below */ }
+    const notes = clean(j && j.notes);
+    if (!notes.length) return res.json({ ok: true, notes: text ? clean([text]) : [], ai: true, empty: true });
+    res.json({ ok: true, notes, ai: true });
+  } catch (e) {
+    res.status(502).json({ error: "Couldn't read that just now. Try again in a moment." });
+  }
 });
 
 // ---- profile / knowledge ------------------------------------------------------
@@ -3245,7 +3310,7 @@ function badWorkflowRecipient(actions, accountId) {
   const sends = list.filter((a) => a && (a.type === "send_email" || a.type === "send_sms"));
   if (!sends.length) return null;
   const leads = store.getCol("leads") || [];
-  const owners = auth.getUsers().filter((u) => u.accountId === accountId && u.email).map((u) => wfNormEmail(u.email));
+  const owners = auth.getUsers().filter((u) => u.accountId === accountId && u.email && !u.ownerId).map((u) => wfNormEmail(u.email));
   for (const a of sends) {
     const to = String(a.to == null ? "" : a.to).trim();
     if (!to) continue;                                  // empty = the lead the event is about
@@ -3331,27 +3396,55 @@ app.post("/api/workflows/:id/test", async (req, res) => {
   res.json(updated);
 });
 
-// ---- team (local roster — no multi-user login in this build) ------------------------------
+// ---- team: real logins inside this account ------------------------------------
+// Owners add people with an email, a starting password and a role. Members sign
+// in at the normal sign-in page and land in this same account. The old
+// name-only roster ("team" collection) is still shown so nobody's list vanishes.
 
-app.get("/api/team", (_req, res) => res.json(store.getCol("team")));
+app.get("/api/team", (req, res) => {
+  const me = req.user;
+  const members = auth.membersOf(me.accountId)
+    .map((m) => Object.assign({}, m, { isYou: m.id === me.id }))
+    .sort((x, y) => (x.teamRole === "owner" ? -1 : 0) - (y.teamRole === "owner" ? -1 : 0));
+  // HQ's own account has no customer owner: show the admin, offer no adding
+  if (!members.some((m) => m.id === me.id)) members.unshift(Object.assign({}, auth.publicUser(me), { isYou: true, teamRole: "owner" }));
+  res.json({ members, roster: store.getCol("team"), canAdd: !!auth.ownerOf(me.accountId), you: { id: me.id, teamRole: teamRoleOf(req) } });
+});
 app.post("/api/team", (req, res) => {
   const b = req.body || {};
-  if (!b.name) return res.status(400).json({ error: "Name required." });
-  const team = store.getCol("team");
-  const record = {
-    id: store.newId("tm"),
-    name: b.name, email: b.email || "", role: b.role || "member",
-    permissions: Array.isArray(b.permissions) ? b.permissions : [],
-    addedAt: new Date().toISOString(),
-  };
-  team.push(record);
-  store.saveCol("team", team);
-  res.json(record);
+  const owner = auth.ownerOf(req.user.accountId);
+  if (!owner) return res.status(400).json({ error: "This account has no owner login to add people under." });
+  try {
+    const m = auth.addMember({
+      accountId: req.user.accountId, ownerId: owner.id,
+      name: String(b.name || "").trim(), email: b.email, password: b.password,
+      teamRole: String(b.role || ""),
+    });
+    store.logActivity("team", `Added ${m.name} (${m.email}) as ${m.teamRole === "viewer" ? "view only" : m.teamRole}`);
+    res.json({ ok: true, member: m });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.patch("/api/team/:id", (req, res) => {
+  try {
+    const m = auth.setTeamRole(req.user.accountId, req.params.id, String((req.body || {}).role || ""));
+    store.logActivity("team", `${m.name} is now ${m.teamRole === "viewer" ? "view only" : m.teamRole}`);
+    res.json({ ok: true, member: m });
+  } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.delete("/api/team/:id", (req, res) => {
-  const team = store.getCol("team").filter((t) => t.id !== req.params.id);
-  store.saveCol("team", team);
-  res.json({ ok: true });
+  const id = req.params.id;
+  // old name-only roster rows
+  const roster = store.getCol("team");
+  if (roster.some((t) => t.id === id)) {
+    store.saveCol("team", roster.filter((t) => t.id !== id));
+    return res.json({ ok: true });
+  }
+  if (id === req.user.id) return res.status(400).json({ error: "You can't remove yourself." });
+  try {
+    auth.removeMember(req.user.accountId, id);
+    store.logActivity("team", "Removed a team member");
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
 // ---- integrations (honest status only) ------------------------------------------------------

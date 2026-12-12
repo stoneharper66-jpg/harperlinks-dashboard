@@ -17,7 +17,7 @@ function planFor(accountId) {
     const auth = require("./../auth");
     const tenant = require("./../tenant");
     const id = accountId || tenant.current();
-    const user = auth.getUsers().find((u) => u.accountId === id && u.role !== "admin");
+    const user = auth.ownerOf(id);
     return (user && user.plan) || catalog.DEFAULT_PLAN;
   } catch {
     return catalog.DEFAULT_PLAN;

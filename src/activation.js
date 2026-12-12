@@ -9,7 +9,7 @@ const MAX = 3;
 // they never see the Activate screen and never get these emails.
 const SINCE = Date.parse("2026-12-12T00:00:00Z");
 function needsActivation(u) {
-  return !!u && u.role !== "admin" && !u.disabled && !u.activatedAt && Date.parse(u.createdAt || 0) >= SINCE;
+  return !!u && u.role !== "admin" && !u.ownerId && !u.disabled && !u.activatedAt && Date.parse(u.createdAt || 0) >= SINCE;
 }
 
 function due(now = Date.now()) {

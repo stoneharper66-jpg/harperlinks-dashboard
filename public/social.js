@@ -1393,6 +1393,7 @@
   }
 
   /* ---- BRAND PROFILE — real, and saved ---- */
+  HL.buildBrand = function (p, k) { return buildBrand(p, k); };
   function buildBrand(profile, knowledge) {
     var root = HL.el("div", "soc-pane");
     root.appendChild(HL.el("p", "fine",

@@ -1,0 +1,252 @@
+/* Settings scenes: real UI on a 360x120 stage, one 6s loop each (Dec 12, round 3).
+   Timeline per loop: cursor arrives ~15%, acts, result ~45-65%, holds,
+   then everything eases back by 100% so the loop restarts cleanly. */
+
+.hs{font-family:-apple-system,system-ui,sans-serif!important;color:#1D1D1F}
+.hs *{font-family:inherit!important;box-sizing:border-box}
+.hs .u-win{position:absolute;background:#fff;border-radius:12px;box-shadow:0 10px 28px rgba(20,35,70,.10),0 0 0 1px rgba(0,0,0,.05);animation:none}
+.hs .u-lab{position:absolute;font-size:8.5px;font-weight:600;color:#86868B;letter-spacing:.01em;animation:none}
+.hs .u-field{position:absolute;height:24px;border-radius:7px;border:1px solid #E3E6EC;background:#fff;display:flex;align-items:center;padding:0 8px;font-size:10.5px;font-weight:500;white-space:nowrap;overflow:hidden}
+.hs .u-ph{position:absolute;left:8px;color:#AEB3BD;font-weight:400}
+.hs .u-t{display:inline-block;overflow:hidden;white-space:nowrap;max-width:0;vertical-align:bottom}
+.hs .u-caret{display:inline-block;width:1.2px;height:12px;background:#0071E3;margin-left:1px;opacity:0}
+.hs .u-btn{position:absolute;height:24px;border-radius:7px;background:#0071E3;color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center;padding:0 10px;white-space:nowrap}
+.hs .u-btn>span{grid-area:1/1;display:flex;align-items:center;gap:3px}
+.hs .u-chip{position:absolute;height:20px;padding:0 9px;border-radius:999px;background:#fff;box-shadow:0 2px 8px rgba(20,35,70,.12),0 0 0 1px rgba(0,0,0,.05);font-size:9.5px;font-weight:600;display:grid;place-items:center;opacity:0}
+.hs .u-toast{position:absolute;height:22px;padding:0 10px;border-radius:999px;background:#1D1D1F;color:#fff;font-size:9.5px;font-weight:600;display:flex;align-items:center;gap:4px;opacity:0}
+.hs .u-tick{width:11px;height:11px}
+.hs .u-tick path{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.hs .u-cur{position:absolute;left:0;top:0;width:14px;height:18px;z-index:9;overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3));transform-origin:2px 2px}
+.hs .u-cur path{fill:#1D1D1F;stroke:#fff;stroke-width:1.3;stroke-linejoin:round}
+.hs .ha-face{width:34px;height:34px}
+@keyframes uBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
+
+/* ---------- profile: type the business name, save ---------- */
+.sc-profile .w{left:62px;top:12px;width:228px;height:96px}
+.sc-profile .u-lab{left:12px;top:11px}
+.sc-profile .f{left:12px;top:24px;width:204px;animation:pFocus 6s infinite}
+.sc-profile .u-ph{animation:pPh 6s infinite}
+.sc-profile .u-t{--w:calc(var(--n) * 1ch);animation:pType 6s steps(15) infinite}
+.sc-profile .u-caret{animation:pCaret 6s infinite}
+.sc-profile .b{right:12px;bottom:12px;min-width:66px;animation:pBtn 6s infinite}
+.sc-profile .b .s1{animation:sOut 6s infinite}.sc-profile .b .s2{opacity:0;animation:sIn 6s infinite}
+.sc-profile .face{left:306px;top:44px;animation:pFace 6s infinite}
+.sc-profile .u-cur{animation:pCur 6s infinite}
+@keyframes pCur{0%{transform:translate(330px,112px);opacity:0}8%{transform:translate(330px,112px);opacity:1}16%{transform:translate(140px,42px) scale(1)}18%{transform:translate(140px,42px) scale(.82)}20%,44%{transform:translate(140px,42px) scale(1)}54%{transform:translate(254px,90px) scale(1)}57%{transform:translate(254px,90px) scale(.82)}59%,78%{transform:translate(254px,90px) scale(1);opacity:1}88%,100%{transform:translate(330px,112px);opacity:0}}
+@keyframes pFocus{0%,17%{border-color:#E3E6EC;box-shadow:none}19%,52%{border-color:#0071E3;box-shadow:0 0 0 3px rgba(0,113,227,.14)}56%,100%{border-color:#E3E6EC;box-shadow:none}}
+@keyframes pPh{0%,19%{opacity:1}20%,94%{opacity:0}97%,100%{opacity:1}}
+@keyframes pType{0%,20%{max-width:0}44%,92%{max-width:15ch}96%,100%{max-width:0}}
+@keyframes pCaret{0%,18%{opacity:0}19%,52%{opacity:1}53%,100%{opacity:0}}
+@keyframes pBtn{0%,56%{transform:none;background:#0071E3}58%{transform:scale(.93);background:#0071E3}61%,90%{transform:none;background:#34C759}96%,100%{background:#0071E3}}
+@keyframes sOut{0%,60%{opacity:1}61%,92%{opacity:0}96%,100%{opacity:1}}
+@keyframes sIn{0%,60%{opacity:0}61%,92%{opacity:1}96%,100%{opacity:0}}
+@keyframes pFace{0%,62%{transform:none}67%{transform:translateY(-8px) rotate(-6deg) scale(1.08)}73%{transform:translateY(0) rotate(3deg)}78%,100%{transform:none}}
+
+/* ---------- knowledge: read the website, facts go to the team ---------- */
+.sc-know .w{left:22px;top:14px;width:218px;height:40px}
+.sc-know .f{left:8px;top:7px;width:150px;animation:pFocus 6s infinite}
+.sc-know .u-ph{animation:kPh 6s infinite}
+.sc-know .u-t{animation:kType 6s steps(20) infinite}
+.sc-know .u-caret{animation:kCaret 6s infinite}
+.sc-know .b{left:164px;top:7px;width:46px;animation:kBtn 6s infinite}
+.sc-know .bar{position:absolute;left:10px;bottom:-1px;height:2px;border-radius:2px;background:#0071E3;width:0;animation:kBar 6s infinite}
+.sc-know .u-chip.c1{left:30px;top:74px;animation:kC1 6s infinite}
+.sc-know .u-chip.c2{left:88px;top:74px;animation:kC2 6s infinite}
+.sc-know .u-chip.c3{left:144px;top:74px;animation:kC3 6s infinite}
+.sc-know .fa{top:66px}
+.sc-know .f1{left:244px;animation:kF 6s infinite;animation-delay:0s}
+.sc-know .f2{left:282px;animation:kF2 6s infinite}
+.sc-know .f3{left:320px;animation:kF3 6s infinite}
+.sc-know .u-cur{animation:kCur 6s infinite}
+@keyframes kCur{0%{transform:translate(200px,112px);opacity:0}6%{opacity:1}14%{transform:translate(96px,32px) scale(1)}16%{transform:translate(96px,32px) scale(.82)}18%,36%{transform:translate(96px,32px) scale(1)}44%{transform:translate(206px,34px) scale(1)}47%{transform:translate(206px,34px) scale(.82)}49%,62%{transform:translate(206px,34px) scale(1);opacity:1}72%,100%{transform:translate(230px,108px);opacity:0}}
+@keyframes kPh{0%,17%{opacity:1}18%,94%{opacity:0}97%,100%{opacity:1}}
+@keyframes kType{0%,18%{max-width:0}38%,92%{max-width:20ch}96%,100%{max-width:0}}
+@keyframes kCaret{0%,16%{opacity:0}17%,44%{opacity:1}45%,100%{opacity:0}}
+@keyframes kBtn{0%,46%{transform:none}48%{transform:scale(.92)}51%,100%{transform:none}}
+@keyframes kBar{0%,48%{width:0;opacity:1}58%{width:198px;opacity:1}62%,100%{width:198px;opacity:0}}
+@keyframes kC1{0%,56%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1)}68%{opacity:1;transform:none}76%{opacity:0;transform:translate(214px,-1px) scale(.4)}100%{opacity:0}}
+@keyframes kC2{0%,59%{opacity:0;transform:scale(.6)}63%{opacity:1;transform:scale(1)}70%{opacity:1;transform:none}78%{opacity:0;transform:translate(196px,-1px) scale(.4)}100%{opacity:0}}
+@keyframes kC3{0%,62%{opacity:0;transform:scale(.6)}66%{opacity:1;transform:scale(1)}72%{opacity:1;transform:none}80%{opacity:0;transform:translate(178px,-1px) scale(.4)}100%{opacity:0}}
+@keyframes kF{0%,75%{transform:none}79%{transform:translateY(-7px) scale(1.1)}84%,100%{transform:none}}
+@keyframes kF2{0%,77%{transform:none}81%{transform:translateY(-7px) scale(1.1)}86%,100%{transform:none}}
+@keyframes kF3{0%,79%{transform:none}83%{transform:translateY(-7px) scale(1.1)}88%,100%{transform:none}}
+
+/* ---------- trade: pick a business type, the sidebar renames itself ---------- */
+.sc-trade .w{left:24px;top:8px;width:152px;height:104px}
+.sc-trade .u-lab{left:11px;top:10px}
+.sc-trade .sel{left:11px;top:22px;width:130px;display:grid;animation:tSel 6s infinite}
+.sc-trade .sel>span{grid-area:1/1}
+.sc-trade .sel .o1{color:#AEB3BD;font-weight:400;animation:sOut2 6s infinite}
+.sc-trade .sel .o2{opacity:0;animation:sIn2 6s infinite}
+.sc-trade .chev{position:absolute;right:8px;top:8px;width:6px;height:6px;border-right:1.5px solid #86868B;border-bottom:1.5px solid #86868B;transform:rotate(45deg)}
+.sc-trade .list{position:absolute;left:11px;top:50px;width:130px;padding:3px;border-radius:8px;background:#fff;box-shadow:0 8px 22px rgba(20,35,70,.16),0 0 0 1px rgba(0,0,0,.06);opacity:0;transform-origin:top;animation:tList 6s infinite}
+.sc-trade .list i{display:block;font-style:normal;font-size:10px;font-weight:500;padding:3px 7px;border-radius:5px}
+.sc-trade .list .hit{animation:tHit 6s infinite}
+.sc-trade .side{left:196px;top:8px;width:140px;height:104px;padding:10px 8px}
+.sc-trade .nv{display:flex;align-items:center;gap:7px;font-style:normal;font-size:10px;font-weight:500;color:#3A3A3C;height:21px;padding:0 6px;border-radius:6px}
+.sc-trade .nv b{width:9px;height:9px;border-radius:3px;background:#D5DAE3;flex:none}
+.sc-trade .rn{position:relative;display:grid;grid-template-columns:9px 1fr;animation:tRn 6s infinite}
+.sc-trade .rn>span{grid-area:1/2}
+.sc-trade .rn .o1{animation:sOut3 6s infinite}.sc-trade .rn .o2{opacity:0;animation:sIn3 6s infinite}
+.sc-trade .u-cur{animation:tCur 6s infinite}
+@keyframes tCur{0%{transform:translate(180px,112px);opacity:0}6%{opacity:1}14%{transform:translate(100px,38px) scale(1)}16%{transform:translate(100px,38px) scale(.82)}18%{transform:translate(100px,38px) scale(1)}28%{transform:translate(80px,79px) scale(1)}31%{transform:translate(80px,79px) scale(.82)}33%,46%{transform:translate(80px,79px) scale(1);opacity:1}58%,100%{transform:translate(150px,114px);opacity:0}}
+@keyframes tSel{0%,15%,36%,100%{border-color:#E3E6EC;box-shadow:none}17%,34%{border-color:#0071E3;box-shadow:0 0 0 3px rgba(0,113,227,.14)}}
+@keyframes tList{0%,16%{opacity:0;transform:scaleY(.85) translateY(-4px)}19%,32%{opacity:1;transform:none}36%,100%{opacity:0;transform:scaleY(.85) translateY(-4px)}}
+@keyframes tHit{0%,24%{background:transparent;color:inherit}27%,34%{background:#0071E3;color:#fff}36%,100%{background:transparent;color:inherit}}
+@keyframes sOut2{0%,34%{opacity:1}35%,92%{opacity:0}96%,100%{opacity:1}}
+@keyframes sIn2{0%,34%{opacity:0}35%,92%{opacity:1}96%,100%{opacity:0}}
+@keyframes sOut3{0%,42%{opacity:1;transform:none}46%,92%{opacity:0;transform:translateY(-5px)}96%,100%{opacity:1;transform:none}}
+@keyframes sIn3{0%,42%{opacity:0;transform:translateY(5px)}46%,92%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(5px)}}
+@keyframes tRn{0%,40%{background:transparent;color:#3A3A3C}46%,72%{background:rgba(0,113,227,.1);color:#0071E3}84%,100%{background:transparent;color:#3A3A3C}}
+
+/* ---------- appearance: click Serif, the screen changes font ---------- */
+.sc-look .w{left:60px;top:8px;width:240px;height:104px}
+.sc-look .dots{position:absolute;left:10px;top:9px;display:flex;gap:4px}
+.sc-look .dots i{width:6px;height:6px;border-radius:50%;background:#E3E6EC}
+.sc-look .aa{position:absolute;left:18px;top:24px;width:60px;height:40px;display:grid}
+.sc-look .aa b{grid-area:1/1;font-size:32px;font-weight:600;line-height:1}
+.sc-look .aa .sans{animation:aSans 6s infinite}
+.sc-look .aa .serif{font-family:"New York","Iowan Old Style",Georgia,serif!important;font-weight:500;opacity:0;animation:aSerif 6s infinite}
+.sc-look .ln{position:absolute;left:18px;height:5px;border-radius:3px;background:#E8EBF1}
+.sc-look .l1{top:72px;width:70px}.sc-look .l2{top:84px;width:48px}
+.sc-look .card{position:absolute;top:30px;width:56px;height:56px;border-radius:10px;border:1.5px solid #E3E6EC;display:grid;place-items:end center;padding-bottom:6px;font-size:9px;font-weight:600;color:#86868B}
+.sc-look .card::before{content:"Aa";position:absolute;top:9px;left:0;right:0;text-align:center;font-size:18px;color:#1D1D1F}
+.sc-look .cd{left:104px;animation:aCd 6s infinite}
+.sc-look .cs{left:168px;animation:aCs 6s infinite}
+.sc-look .cs::before{font-family:"New York","Iowan Old Style",Georgia,serif!important}
+.sc-look .u-cur{animation:aCur 6s infinite}
+@keyframes aCur{0%{transform:translate(330px,112px);opacity:0}6%{opacity:1}18%{transform:translate(258px,70px) scale(1)}21%{transform:translate(258px,70px) scale(.82)}23%,52%{transform:translate(258px,70px) scale(1)}64%{transform:translate(194px,70px) scale(1)}67%{transform:translate(194px,70px) scale(.82)}69%,80%{transform:translate(194px,70px) scale(1);opacity:1}92%,100%{transform:translate(330px,112px);opacity:0}}
+@keyframes aSans{0%,22%{opacity:1;transform:none}26%,66%{opacity:0;transform:translateY(-4px)}70%,100%{opacity:1;transform:none}}
+@keyframes aSerif{0%,22%{opacity:0;transform:translateY(4px)}26%,66%{opacity:1;transform:none}70%,100%{opacity:0;transform:translateY(4px)}}
+@keyframes aCd{0%,22%,68%,100%{border-color:#0071E3;box-shadow:0 0 0 3px rgba(0,113,227,.14)}24%,66%{border-color:#E3E6EC;box-shadow:none}}
+@keyframes aCs{0%,22%,68%,100%{border-color:#E3E6EC;box-shadow:none;transform:none}21%{transform:scale(.95)}24%,66%{border-color:#0071E3;box-shadow:0 0 0 3px rgba(0,113,227,.14)}}
+
+/* ---------- brand: type the voice, pick a colour, the post updates ---------- */
+.sc-brand .w{left:18px;top:8px;width:184px;height:104px}
+.sc-brand .u-lab{left:11px;top:10px}.sc-brand .u-lab.l2{top:58px}
+.sc-brand .f{left:11px;top:22px;width:162px;animation:pFocus 6s infinite}
+.sc-brand .u-ph{animation:pPh 6s infinite}
+.sc-brand .u-t{animation:bType 6s steps(17) infinite}
+.sc-brand .u-caret{animation:pCaret 6s infinite}
+.sc-brand .sw{position:absolute;left:11px;top:72px;display:flex;gap:8px}
+.sc-brand .sw i{width:18px;height:18px;border-radius:50%;background:var(--c)}
+.sc-brand .ring{position:absolute;left:-3px;top:-3px;width:24px;height:24px;border-radius:50%;border:2px solid #0071E3;animation:bRing 6s infinite}
+.sc-brand .post{left:220px;top:12px;width:110px;height:96px;overflow:hidden}
+.sc-brand .post .hd{display:block;height:28px;animation:bHd 6s infinite}
+.sc-brand .post .ln{display:block;margin:9px 10px 0;height:5px;border-radius:3px;background:#E8EBF1}.sc-brand .post .ln.s{width:50%}
+.sc-brand .post .pb{position:absolute;left:10px;bottom:10px;width:44px;height:14px;border-radius:999px;animation:bHd 6s infinite}
+.sc-brand .face{left:316px;top:74px;animation:pFace2 6s infinite}
+.sc-brand .u-cur{animation:bCur 6s infinite}
+@keyframes bCur{0%{transform:translate(200px,114px);opacity:0}6%{opacity:1}14%{transform:translate(110px,32px) scale(1)}16%{transform:translate(110px,32px) scale(.82)}18%,40%{transform:translate(110px,32px) scale(1)}50%{transform:translate(75px,82px) scale(1)}53%{transform:translate(75px,82px) scale(.82)}55%,74%{transform:translate(75px,82px) scale(1);opacity:1}86%,100%{transform:translate(200px,114px);opacity:0}}
+@keyframes bType{0%,18%{max-width:0}40%,92%{max-width:17ch}96%,100%{max-width:0}}
+@keyframes bRing{0%,52%{transform:none}57%,92%{transform:translateX(52px)}97%,100%{transform:none}}
+@keyframes bHd{0%,53%{background:#0071E3}58%,92%{background:#34C759}97%,100%{background:#0071E3}}
+@keyframes pFace2{0%,58%{transform:none}63%{transform:translateY(-8px) rotate(6deg) scale(1.08)}69%{transform:translateY(0) rotate(-3deg)}74%,100%{transform:none}}
+
+/* ---------- teach: type a rule, send it, every teammate takes it ---------- */
+.sc-teach .comp{left:48px;top:8px;width:264px;height:34px;border-radius:17px;display:flex;align-items:center;padding:0 40px 0 14px;font-size:10.5px;font-weight:500;animation:pFocus 6s infinite}
+.sc-teach .u-ph{left:14px;top:10px;font-size:10.5px;animation:tePh 6s infinite}
+.sc-teach .u-t{animation:teType 6s steps(17) infinite}
+.sc-teach .u-caret{animation:teCaret 6s infinite}
+.sc-teach .send{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;background:#C7CCD5;display:grid;place-items:center;animation:teSend 6s infinite}
+.sc-teach .send svg{width:12px;height:12px}.sc-teach .send path{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.sc-teach .note{position:absolute;left:50%;top:46px;transform:translateX(-50%);height:20px;padding:0 10px;border-radius:999px;background:#0071E3;color:#fff;font-size:9.5px;font-weight:600;display:grid;place-items:center;white-space:nowrap;opacity:0;animation:teNote 6s infinite}
+.sc-teach .dot{position:absolute;left:177px;top:60px;width:6px;height:6px;border-radius:50%;background:#0071E3;opacity:0;--dx:calc(var(--i) * 42px - 105px);animation:teDot 6s infinite;animation-delay:calc(var(--i) * 40ms)}
+.sc-teach .tf{top:78px;left:calc(58px + var(--i) * 42px);width:30px;height:30px;animation:teFace 6s infinite;animation-delay:calc(var(--i) * 70ms)}
+.sc-teach .ok{position:absolute;top:74px;left:calc(82px + var(--i) * 42px);width:13px;height:13px;border-radius:50%;background:#34C759;color:#fff;display:grid;place-items:center;box-shadow:0 0 0 2px #fff;transform:scale(0);animation:teOk 6s infinite;animation-delay:calc(var(--i) * 70ms)}
+.sc-teach .ok .u-tick{width:9px;height:9px}
+.sc-teach .u-cur{animation:teCur 6s infinite}
+@keyframes teCur{0%{transform:translate(220px,112px);opacity:0}6%{opacity:1}12%{transform:translate(130px,24px) scale(1)}14%{transform:translate(130px,24px) scale(.82)}16%,36%{transform:translate(130px,24px) scale(1)}44%{transform:translate(292px,28px) scale(1)}47%{transform:translate(292px,28px) scale(.82)}49%,56%{transform:translate(292px,28px) scale(1);opacity:1}66%,100%{transform:translate(330px,60px);opacity:0}}
+@keyframes tePh{0%,15%{opacity:1}16%,94%{opacity:0}97%,100%{opacity:1}}
+@keyframes teType{0%,16%{max-width:0}38%,47%{max-width:17ch;opacity:1}48%,100%{max-width:0;opacity:0}}
+@keyframes teCaret{0%,14%{opacity:0}15%,47%{opacity:1}48%,100%{opacity:0}}
+@keyframes teSend{0%,30%{background:#C7CCD5;transform:none}34%,46%{background:#1D1D1F;transform:none}48%{transform:scale(.85);background:#1D1D1F}51%,100%{background:#C7CCD5;transform:none}}
+@keyframes teNote{0%,48%{opacity:0;transform:translateX(-50%) translateY(-10px) scale(.8)}52%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}58%{opacity:1;transform:translateX(-50%) scale(1)}62%,100%{opacity:0;transform:translateX(-50%) scale(.6)}}
+@keyframes teDot{0%,58%{opacity:0;transform:none}60%{opacity:1;transform:none}68%{opacity:1;transform:translate(var(--dx),26px)}70%,100%{opacity:0;transform:translate(var(--dx),26px)}}
+@keyframes teFace{0%,68%{transform:none}72%{transform:translateY(-7px) scale(1.1)}77%,100%{transform:none}}
+@keyframes teOk{0%,69%{transform:scale(0)}73%{transform:scale(1.2)}76%,90%{transform:scale(1)}95%,100%{transform:scale(0)}}
+
+/* ---------- team: add a person, they appear with a role ---------- */
+.sc-team .w{left:66px;top:6px;width:228px;height:104px;padding:10px}
+.sc-team .row{position:absolute;left:10px;right:10px;height:26px;display:flex;align-items:center;gap:7px;font-size:10.5px}
+.sc-team .r1{top:10px}
+.sc-team .r2{top:40px;opacity:0;animation:tmRow 6s infinite}
+.sc-team .av{width:20px;height:20px;border-radius:50%;color:#fff;font-style:normal;font-size:9px;font-weight:700;display:grid;place-items:center;flex:none}
+.sc-team .row b{flex:1;font-weight:600}
+.sc-team .pill{font-size:8.5px;font-weight:600;padding:2px 7px;border-radius:999px;background:#F2F2F7;color:#3A3A3C}
+.sc-team .pill.own{background:rgba(0,113,227,.1);color:#0071E3}
+.sc-team .add{position:absolute;left:10px;right:10px;top:40px;height:28px;border-radius:8px;border:1.5px dashed rgba(0,113,227,.4);display:grid;place-items:center start;padding:0 10px;font-size:10px;font-weight:600;color:#0071E3;animation:tmAdd 6s infinite}
+.sc-team .add>span{grid-area:1/1}
+.sc-team .add .lbl{animation:tmLbl 6s infinite}
+.sc-team .add .em{color:#1D1D1F;font-weight:500;opacity:0;animation:tmEm 6s infinite}
+.sc-team .u-t{animation:tmType 6s steps(14) infinite}
+.sc-team .u-caret{animation:tmCaret 6s infinite}
+.sc-team .u-toast{left:50%;top:80px;transform:translateX(-50%);animation:tmToast 6s infinite}
+.sc-team .u-toast .u-tick{color:#34C759}
+.sc-team .u-cur{animation:tmCur 6s infinite}
+@keyframes tmCur{0%{transform:translate(320px,112px);opacity:0}6%{opacity:1}14%{transform:translate(150px,58px) scale(1)}16%{transform:translate(150px,58px) scale(.82)}18%,44%{transform:translate(150px,58px) scale(1);opacity:1}54%,100%{transform:translate(320px,112px);opacity:0}}
+@keyframes tmAdd{0%,15%{transform:none;border-style:dashed;background:transparent}17%,44%{transform:none;border-style:solid;border-color:#0071E3;background:#fff;box-shadow:0 0 0 3px rgba(0,113,227,.14)}48%{transform:translateY(32px);opacity:1;border-style:dashed;border-color:rgba(0,113,227,.4);box-shadow:none}54%,90%{transform:translateY(32px);opacity:0}96%,100%{transform:none;opacity:1}}
+@keyframes tmLbl{0%,16%{opacity:1}17%,46%{opacity:0}49%,100%{opacity:1}}
+@keyframes tmEm{0%,16%{opacity:0}17%,45%{opacity:1}46%,100%{opacity:0}}
+@keyframes tmType{0%,19%{max-width:0}40%,45%{max-width:14ch}46%,100%{max-width:0}}
+@keyframes tmCaret{0%,17%{opacity:0}18%,44%{opacity:1}45%,100%{opacity:0}}
+@keyframes tmRow{0%,46%{opacity:0;transform:translateY(-6px)}52%,92%{opacity:1;transform:none}97%,100%{opacity:0}}
+@keyframes tmToast{0%,54%{opacity:0;transform:translateX(-50%) translateY(6px)}58%,84%{opacity:1;transform:translateX(-50%)}90%,100%{opacity:0;transform:translateX(-50%) translateY(6px)}}
+
+/* ---------- HQ email: write, send, it lands ---------- */
+.sc-mail .w{left:30px;top:8px;width:206px;height:104px}
+.sc-mail .to{position:absolute;left:11px;right:11px;top:10px;height:22px;border-bottom:1px solid #EEF0F4;display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:500}
+.sc-mail .to .u-lab{position:static}
+.sc-mail .u-t{animation:mType 6s steps(14) infinite}
+.sc-mail .u-caret{animation:pCaret 6s infinite}
+.sc-mail .ln{position:absolute;left:11px;top:44px;width:150px;height:5px;border-radius:3px;background:#E8EBF1}.sc-mail .ln.s{top:56px;width:96px}
+.sc-mail .b{right:11px;bottom:11px;animation:kBtn2 6s infinite}
+.sc-mail .env{position:absolute;left:188px;top:84px;width:22px;height:16px;border-radius:3px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18),inset 0 0 0 1px rgba(0,0,0,.08);opacity:0;animation:mEnv 6s infinite}
+.sc-mail .env::after{content:"";position:absolute;left:3px;right:3px;top:2px;height:8px;border-left:1.5px solid #0071E3;border-bottom:1.5px solid #0071E3;transform:skewY(-28deg) rotate(-12deg);transform-origin:left;border-radius:0}
+.sc-mail .tray{position:absolute;left:278px;top:40px;width:46px;height:40px;border-radius:12px;background:#fff;box-shadow:0 8px 20px rgba(20,35,70,.1),0 0 0 1px rgba(0,0,0,.05);display:grid;place-items:center;animation:mTray 6s infinite}
+.sc-mail .tray svg{width:22px;height:22px}.sc-mail .tray path{fill:none;stroke:#1D1D1F;stroke-width:1.8;stroke-linejoin:round}
+.sc-mail .tray b{position:absolute;right:-5px;top:-5px;width:16px;height:16px;border-radius:50%;background:#FF3B30;color:#fff;font-size:9px;display:grid;place-items:center;transform:scale(0);animation:mBadge 6s infinite}
+.sc-mail .u-cur{animation:mCur 6s infinite}
+@keyframes mCur{0%{transform:translate(150px,114px);opacity:0}6%{opacity:1}14%{transform:translate(110px,22px) scale(1)}16%{transform:translate(110px,22px) scale(.82)}18%,40%{transform:translate(110px,22px) scale(1)}48%{transform:translate(206px,96px) scale(1)}51%{transform:translate(206px,96px) scale(.82)}53%,62%{transform:translate(206px,96px) scale(1);opacity:1}72%,100%{transform:translate(150px,114px);opacity:0}}
+@keyframes mType{0%,18%{max-width:0}40%,92%{max-width:14ch}96%,100%{max-width:0}}
+@keyframes kBtn2{0%,50%{transform:none}52%{transform:scale(.92)}55%,100%{transform:none}}
+@keyframes mEnv{0%,53%{opacity:0;transform:none}56%{opacity:1;transform:translate(0,-6px)}68%{opacity:1;transform:translate(100px,-36px) rotate(8deg)}72%,100%{opacity:0;transform:translate(104px,-36px) scale(.5)}}
+@keyframes mTray{0%,70%{transform:none}74%{transform:translateY(3px) scale(1.06)}80%,100%{transform:none}}
+@keyframes mBadge{0%,71%{transform:scale(0)}76%{transform:scale(1.25)}80%,90%{transform:scale(1)}95%,100%{transform:scale(0)}}
+
+/* ---------- HQ spend: bars fill, drag the cap up ---------- */
+.sc-spend .w{left:40px;top:8px;width:280px;height:104px}
+.sc-spend .u-lab{left:12px;top:10px}
+.sc-spend .big{position:absolute;left:12px;top:22px;font-size:17px;font-weight:700;letter-spacing:-.02em}
+.sc-spend .bars{position:absolute;left:96px;right:14px;bottom:12px;height:78px;display:flex;align-items:flex-end;gap:10px}
+.sc-spend .bars i{flex:1;height:var(--h);border-radius:4px 4px 2px 2px;background:linear-gradient(#4DA3FF,#0071E3);transform-origin:bottom;transform:scaleY(0);animation:sBar 6s infinite;animation-delay:calc(var(--i) * 70ms)}
+.sc-spend .cap{position:absolute;left:96px;right:14px;top:34px;height:0;border-top:1.5px dashed #FF9F0A;animation:sCap 6s infinite}
+.sc-spend .cap>span{position:absolute;right:12px;top:-16px;font-size:9px;font-weight:600;color:#C77700;white-space:nowrap}
+.sc-spend .cap .o2{opacity:0;animation:sIn4 6s infinite}.sc-spend .cap .o1{animation:sOut4 6s infinite}
+.sc-spend .knob{position:absolute;right:-6px;top:-7px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25),0 0 0 1.5px #FF9F0A}
+.sc-spend .u-cur{animation:sCur 6s infinite}
+@keyframes sBar{0%,4%{transform:scaleY(0)}24%,90%{transform:scaleY(1)}97%,100%{transform:scaleY(0)}}
+@keyframes sCap{0%,46%{transform:none}60%,90%{transform:translateY(-14px)}97%,100%{transform:none}}
+@keyframes sCur{0%{transform:translate(340px,110px);opacity:0}28%{transform:translate(340px,110px);opacity:0}32%{opacity:1}42%{transform:translate(307px,42px) scale(1)}45%{transform:translate(307px,42px) scale(.85)}60%{transform:translate(307px,28px) scale(.85)}63%,70%{transform:translate(307px,28px) scale(1);opacity:1}80%,100%{transform:translate(340px,110px);opacity:0}}
+@keyframes sOut4{0%,56%{opacity:1}58%,92%{opacity:0}97%,100%{opacity:1}}
+@keyframes sIn4{0%,56%{opacity:0}58%,92%{opacity:1}97%,100%{opacity:0}}
+
+/* ---------- referrals: copy your link, a friend joins, you both earn ---------- */
+.sc-ref .w{left:18px;top:14px;width:214px;height:40px}
+.sc-ref .f{left:8px;top:7px;width:144px;font-size:9.5px;color:#3A3A3C}
+.sc-ref .b{left:158px;top:7px;width:48px;padding:0;animation:kBtn 6s infinite}
+.sc-ref .b .s1{animation:rOut 6s infinite}.sc-ref .b .s2{opacity:0;animation:rIn 6s infinite}
+.sc-ref .me{left:250px;top:18px;animation:rMe2 6s infinite}
+.sc-ref .fr{left:312px;top:18px;opacity:.35;animation:rFr 6s infinite}
+.sc-ref .lk{left:240px;top:62px;animation:rLk 6s infinite}
+.sc-ref .coin{position:absolute;left:280px;top:72px;width:28px;height:28px;border-radius:50%;background:linear-gradient(#FFD36B,#FF9F0A);color:#fff;font-size:9.5px;font-weight:800;display:grid;place-items:center;box-shadow:0 4px 10px rgba(255,159,10,.35);opacity:0;animation:rCoin 6s infinite}
+.sc-ref .spark{position:absolute;left:272px;top:64px;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,159,10,.5);opacity:0;animation:rSpark2 6s infinite}
+.sc-ref .u-cur{animation:rCur 6s infinite}
+@keyframes rCur{0%{transform:translate(120px,112px);opacity:0}6%{opacity:1}18%{transform:translate(198px,32px) scale(1)}21%{transform:translate(198px,32px) scale(.82)}23%,32%{transform:translate(198px,32px) scale(1);opacity:1}44%,100%{transform:translate(120px,112px);opacity:0}}
+@keyframes rOut{0%,22%{opacity:1}23%,90%{opacity:0}95%,100%{opacity:1}}
+@keyframes rIn{0%,22%{opacity:0}23%,90%{opacity:1}95%,100%{opacity:0}}
+@keyframes rLk{0%,30%{opacity:0;transform:scale(.7)}34%{opacity:1;transform:none}42%{opacity:1;transform:none}52%{opacity:0;transform:translate(70px,-20px) scale(.5)}100%{opacity:0}}
+@keyframes rFr{0%,50%{opacity:.35;transform:none}55%{opacity:1;transform:translateY(-8px) scale(1.1)}60%,90%{opacity:1;transform:none}96%,100%{opacity:.35}}
+@keyframes rMe2{0%,62%{transform:none}67%{transform:translateY(-8px) scale(1.1)}72%,100%{transform:none}}
+@keyframes rCoin{0%,60%{opacity:0;transform:translateY(10px) scale(.6)}66%{opacity:1;transform:translateY(-6px) scale(1.1)}72%,88%{opacity:1;transform:none}94%,100%{opacity:0}}
+@keyframes rSpark2{0%,62%{opacity:0;transform:scale(.6)}66%{opacity:1}78%,100%{opacity:0;transform:scale(1.5)}}

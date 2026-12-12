@@ -87,7 +87,9 @@ body:has(.hl-apanel.open) .hl-fab{opacity:0;pointer-events:none;transition:opaci
 .sp-font span{font-size:12.5px;color:#86868B}
 .sp-font.on{border-color:#0071E3;box-shadow:0 0 0 3px rgba(0,113,227,.14)}
 .sp-font.serif b{font-family:"Tiempos Text","Iowan Old Style","Charter",Georgia,ui-serif,serif}
-html.font-serif body,html.font-serif .input,html.font-serif textarea,html.font-serif button{font-family:"Tiempos Text","Iowan Old Style","Charter",Georgia,ui-serif,serif!important}
+html.font-serif:not(.dark){--serif:"New York","Iowan Old Style",Charter,Georgia,ui-serif,serif}
+html.font-serif:not(.dark) .sp-font.default b{font-family:-apple-system,system-ui,sans-serif!important}
+.sp-font.serif b{font-family:"New York","Iowan Old Style",Charter,Georgia,ui-serif,serif!important}
 
 /* settings, dark */
 
@@ -100,141 +102,7 @@ html.font-serif body,html.font-serif .input,html.font-serif textarea,html.font-s
 .hs *{animation-duration:6s;animation-iteration-count:infinite;animation-timing-function:var(--e)}
 .ha-face{position:absolute;display:block;width:36px;height:36px}
 .ha-face svg{width:100%;height:100%;display:block;overflow:visible}
-.sp-hero svg path{fill:none}
+.t-lines path,.r-path path,.p-ok path,.pp-pop path,.r-ok path,.e-box path{fill:none}
 .rf-page .sp-hero{max-width:640px;margin:0 auto 18px;border-radius:16px}
 @media (prefers-reduced-motion:reduce){.sp-hero *{animation:none!important}}
 
-/* profile */
-.p-card{position:absolute;left:70px;top:14px;width:220px;height:92px;border-radius:16px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.06),0 12px 32px rgba(0,0,0,.08);animation-name:pIn}
-.p-av{position:absolute;left:18px;top:22px;width:48px;height:48px;border-radius:50%;background:linear-gradient(160deg,#5AA9FF,#0071E3);color:#fff;font:600 19px/48px -apple-system,system-ui;text-align:center;animation-name:pAv}
-.p-l{position:absolute;left:82px;height:9px;border-radius:5px;background:var(--line);transform-origin:left;animation-name:pType}
-.p-l.l1{top:26px;width:110px}.p-l.l2{top:42px;width:78px;animation-delay:.25s}.p-l.l3{top:58px;width:94px;animation-delay:.5s}
-.p-ok{position:absolute;right:-12px;top:-12px;width:30px;height:30px;border-radius:50%;background:#34C759;display:grid;place-items:center;box-shadow:0 4px 12px rgba(52,199,89,.4);animation-name:pPop}
-.p-ok svg{width:18px;height:18px}.p-ok path{stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22;animation:pDraw 6s var(--e) infinite}
-@keyframes pIn{0%{transform:translateY(10px);opacity:0}8%,92%{transform:none;opacity:1}100%{transform:translateY(-6px);opacity:0}}
-@keyframes pAv{0%,10%{transform:scale(.6);opacity:0}18%,90%{transform:none;opacity:1}}
-@keyframes pType{0%,16%{transform:scaleX(0)}34%,92%{transform:scaleX(1)}100%{transform:scaleX(1)}}
-@keyframes pPop{0%,44%{transform:scale(0)}52%{transform:scale(1.18)}58%,90%{transform:scale(1)}100%{transform:scale(0)}}
-@keyframes pDraw{0%,50%{stroke-dashoffset:22}62%,100%{stroke-dashoffset:0}}
-
-/* knowledge */
-.k-doc{position:absolute;left:34px;top:14px;width:74px;height:92px;border-radius:12px;background:var(--card);box-shadow:0 10px 26px rgba(0,0,0,.08);padding:16px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
-.k-doc i{height:6px;border-radius:3px;background:var(--line)}.k-doc i:nth-child(2){width:72%}.k-doc i:nth-child(4){width:58%}.k-doc i:nth-child(5){width:80%}
-.k-scan{position:absolute;left:0;right:0;top:0;height:26px;background:linear-gradient(180deg,transparent,rgba(0,113,227,.18),transparent);animation-name:kScan}
-.k-chip{position:absolute;left:96px;top:50px;padding:5px 11px;border-radius:999px;background:var(--b);color:#fff;font:600 11.5px/1.2 -apple-system,system-ui;opacity:0;box-shadow:0 6px 14px rgba(0,113,227,.3);animation-name:kFly}
-.k-chip.c2{animation-delay:.45s}.k-chip.c3{animation-delay:.9s}
-.k-team{position:absolute;right:26px;top:40px;width:100px;height:40px}
-.k-team .ha-face{top:0;animation-name:kGet}
-.k-team .f1{left:0;animation-delay:0s}.k-team .f2{left:32px;animation-delay:.45s}.k-team .f3{left:64px;animation-delay:.9s}
-@keyframes kScan{0%{transform:translateY(-30px)}30%{transform:translateY(96px)}100%{transform:translateY(96px)}}
-@keyframes kFly{0%,24%{transform:translate(0,0) scale(.7);opacity:0}30%{transform:translate(20px,-14px) scale(1);opacity:1}42%{transform:translate(90px,-34px)}54%{transform:translate(160px,-6px) scale(.9);opacity:1}60%,100%{transform:translate(170px,0) scale(.4);opacity:0}}
-@keyframes kGet{0%,54%{transform:none}60%{transform:translateY(-8px) scale(1.08)}68%,100%{transform:none}}
-
-/* trade */
-.t-lines{position:absolute;inset:0;width:100%;height:100%}
-.t-lines path{stroke:var(--b);stroke-width:1.5;stroke-dasharray:130;stroke-dashoffset:130;opacity:.45;animation:tLine 6s var(--e) infinite}
-.t-lines path:nth-child(2){animation-delay:.2s}.t-lines path:nth-child(3){animation-delay:.4s}.t-lines path:nth-child(4){animation-delay:.6s}
-.t-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:999px;background:var(--b);color:#fff;font:600 13px/1 -apple-system,system-ui;box-shadow:0 0 0 0 rgba(0,113,227,.35),0 8px 20px rgba(0,113,227,.3);animation-name:tHub;z-index:1}
-.t-tag{position:absolute;padding:6px 12px;border-radius:999px;background:var(--card);color:var(--ink);font:500 12px/1 -apple-system,system-ui;box-shadow:0 6px 16px rgba(0,0,0,.09);transform:translate(-50%,-50%) scale(.5);opacity:0;animation-name:tTag}
-.t-tag.g1{left:70px;top:24px;animation-delay:.3s}.t-tag.g2{left:290px;top:24px;animation-delay:.5s}.t-tag.g3{left:80px;top:98px;animation-delay:.7s}.t-tag.g4{left:282px;top:98px;animation-delay:.9s}
-@keyframes tLine{0%,8%{stroke-dashoffset:130}28%,86%{stroke-dashoffset:0;opacity:.45}100%{stroke-dashoffset:0;opacity:0}}
-@keyframes tHub{0%,100%{box-shadow:0 0 0 0 rgba(0,113,227,.35),0 8px 20px rgba(0,113,227,.3)}20%{box-shadow:0 0 0 14px rgba(0,113,227,0),0 8px 20px rgba(0,113,227,.3)}}
-@keyframes tTag{0%,18%{transform:translate(-50%,-50%) scale(.5);opacity:0}28%{transform:translate(-50%,-50%) scale(1.06);opacity:1}34%,86%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(.9);opacity:0}}
-
-/* appearance: a whole mini dashboard flips light -> dark */
-.a-win{position:absolute;left:70px;top:10px;width:220px;height:100px;border-radius:12px;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,.12);animation-name:aBg;background:#fff}
-.a-top{position:absolute;left:0;right:0;top:0;height:18px;display:flex;align-items:center;gap:4px;padding-left:8px;border-bottom:1px solid rgba(0,0,0,.06);animation-name:aLine}
-.a-top>i{width:6px;height:6px;border-radius:50%;background:#D1D1D6}
-.a-sw{position:absolute;right:8px;top:4px;width:20px;height:11px;border-radius:6px;background:#D1D1D6;animation-name:aSw}
-.a-sw b{position:absolute;left:1.5px;top:1.5px;width:8px;height:8px;border-radius:50%;background:#fff;animation-name:aKnob}
-.a-side{position:absolute;left:0;top:18px;bottom:0;width:48px;padding:10px 8px;display:flex;flex-direction:column;gap:7px;border-right:1px solid rgba(0,0,0,.06);animation-name:aLine}
-.a-side i,.a-main i{height:5px;border-radius:3px;background:#E5E5EA;animation-name:aBar}
-.a-main{position:absolute;left:58px;right:10px;top:28px;display:flex;flex-direction:column;gap:8px}
-.a-main .w2{width:70%}.a-main .w3{width:50%}
-.a-aa{position:absolute;right:0;top:20px;font-size:22px;color:#1D1D1F;animation-name:aInk;width:40px;height:28px}
-.a-aa b{position:absolute;right:0;top:0;font-weight:500}.a-aa .sans{font-family:-apple-system,system-ui;animation-name:aSans}.a-aa .serif{font-family:"Iowan Old Style",Charter,Georgia,serif;opacity:0;animation-name:aSerif}
-@keyframes aBg{0%,38%{background:#fff}50%,88%{background:#1C1C1E}100%{background:#fff}}
-@keyframes aLine{0%,38%{border-color:rgba(0,0,0,.06)}50%,88%{border-color:rgba(255,255,255,.08)}100%{border-color:rgba(0,0,0,.06)}}
-@keyframes aSw{0%,38%{background:#D1D1D6}50%,88%{background:#0A84FF}100%{background:#D1D1D6}}
-@keyframes aKnob{0%,38%{transform:none}50%,88%{transform:translateX(9px)}100%{transform:none}}
-@keyframes aBar{0%,38%{background:#E5E5EA}50%,88%{background:#3A3A3C}100%{background:#E5E5EA}}
-@keyframes aInk{0%,38%{color:#1D1D1F}50%,88%{color:#F5F5F7}100%{color:#1D1D1F}}
-@keyframes aSans{0%,18%{opacity:1}24%,66%{opacity:0}72%,100%{opacity:1}}
-@keyframes aSerif{0%,18%{opacity:0}24%,66%{opacity:1}72%,100%{opacity:0}}
-
-/* brand */
-.b-sw{position:absolute;left:70px;top:22px;width:40px;height:76px;display:flex;flex-direction:column;gap:6px;align-items:center}
-.b-sw i{width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 2px 6px rgba(0,0,0,.15)}
-.b-ring{position:absolute;left:9px;top:-3px;width:22px;height:22px;border-radius:50%;border:2px solid var(--b);animation-name:bRing}
-.b-post{position:absolute;left:140px;top:12px;width:150px;height:96px;border-radius:14px;background:var(--card);box-shadow:0 12px 28px rgba(0,0,0,.09);overflow:hidden;padding:44px 14px 0}
-.b-head{position:absolute;left:0;right:0;top:0;height:34px;animation-name:bCol}
-.b-post>i{display:block;height:6px;border-radius:3px;background:var(--line);margin-bottom:7px}.b-post>i+i{width:60%}
-.b-btn{position:absolute;left:14px;bottom:12px;width:54px;height:16px;border-radius:8px;animation-name:bCol}
-@keyframes bRing{0%,20%{transform:translateY(0)}25%,45%{transform:translateY(20px)}50%,70%{transform:translateY(40px)}75%,95%{transform:translateY(60px)}100%{transform:translateY(0)}}
-@keyframes bCol{0%,20%{background:#0071E3}25%,45%{background:#1D1D1F}50%,70%{background:#34C759}75%,95%{background:#FF9F0A}100%{background:#0071E3}}
-
-/* teach your AI: one note reaches all six */
-.m-note{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:7px 13px;border-radius:10px;background:var(--card);color:var(--ink);font:500 12.5px/1.2 -apple-system,system-ui;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.1);animation-name:mNote;z-index:1}
-.m-dot{position:absolute;left:177px;top:32px;width:7px;height:7px;border-radius:50%;background:var(--b);opacity:0;animation-name:mDot;animation-delay:calc(var(--i)*.06s)}
-.m-team{position:absolute;left:0;right:0;top:72px;height:40px}
-.m-team .ha-face{top:0;left:calc(57px + var(--i)*42px);width:34px;height:34px;animation-name:mGet;animation-delay:calc(var(--i)*.06s)}
-@keyframes mNote{0%{transform:translate(-50%,-8px);opacity:0}10%,40%{transform:translate(-50%,0);opacity:1}48%{transform:translate(-50%,0) scale(.96)}56%,90%{transform:translate(-50%,0);opacity:1}100%{opacity:0}}
-@keyframes mDot{0%,34%{transform:none;opacity:0}38%{opacity:1}52%{transform:translate(var(--dx),44px);opacity:1}56%,100%{transform:translate(var(--dx),44px);opacity:0}}
-@keyframes mGet{0%,50%{transform:none}56%{transform:translateY(-9px) scale(1.1)}64%,100%{transform:none}}
-
-/* team */
-.pp-row{position:absolute;left:50%;top:44px;transform:translateX(-50%);display:flex;align-items:center}
-.pp-row i{width:46px;height:46px;border-radius:50%;border:3px solid var(--card);margin-left:-12px;display:grid;place-items:center;color:#fff;font:600 16px/1 -apple-system,system-ui;font-style:normal;background:linear-gradient(160deg,#5AA9FF,#0071E3);opacity:0;animation-name:ppIn;animation-delay:calc(var(--i)*.3s)}
-.pp-row i:first-child{margin-left:0}.pp-row i:nth-child(2){background:linear-gradient(160deg,#7BE495,#34C759)}.pp-row i:nth-child(3){background:linear-gradient(160deg,#FFC870,#FF9F0A)}
-.pp-row b{margin-left:12px;width:38px;height:38px;border-radius:50%;border:2px dashed var(--b);color:var(--b);display:grid;place-items:center;font:400 20px/1 -apple-system,system-ui;animation-name:ppPlus}
-.pp-pop{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;background:var(--card);color:var(--ink);font:500 12px/1 -apple-system,system-ui;box-shadow:0 6px 16px rgba(0,0,0,.1);opacity:0;animation-name:ppPop;white-space:nowrap}
-.pp-pop svg{width:14px;height:14px}.pp-pop path{stroke:#34C759;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-@keyframes ppIn{0%,6%{transform:translateX(-16px) scale(.8);opacity:0}16%,90%{transform:none;opacity:1}100%{opacity:0}}
-@keyframes ppPlus{0%,40%,100%{transform:none}48%{transform:scale(.88)}56%{transform:scale(1.08)}62%{transform:none}}
-@keyframes ppPop{0%,52%{transform:translate(-50%,8px);opacity:0}60%,88%{transform:translate(-50%,0);opacity:1}100%{opacity:0}}
-
-/* email */
-.e-env{position:absolute;left:60px;top:44px;width:58px;height:40px;border-radius:7px;background:var(--card);box-shadow:0 8px 20px rgba(0,0,0,.12);animation-name:eFly;z-index:2}
-.e-flap{position:absolute;left:0;right:0;top:0;height:22px;background:linear-gradient(180deg,rgba(0,113,227,.2),rgba(0,113,227,.08));clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;animation-name:eFlap}
-.e-letter{position:absolute;left:8px;right:8px;top:6px;height:26px;border-radius:3px;background:repeating-linear-gradient(180deg,var(--line) 0 3px,transparent 3px 7px) 6px 6px/70% 60% no-repeat,var(--card);border:1px solid var(--line);animation-name:eLetter}
-.e-trail{position:absolute;top:62px;width:5px;height:5px;border-radius:50%;background:var(--b);opacity:0;animation-name:eTrail}
-.e-trail.t1{left:140px}.e-trail.t2{left:176px;animation-delay:.12s}.e-trail.t3{left:212px;animation-delay:.24s}
-.e-box{position:absolute;left:250px;top:36px;width:52px;height:52px;border-radius:50%;background:var(--card);box-shadow:0 8px 20px rgba(0,0,0,.08);display:grid;place-items:center;animation-name:eBox}
-.e-box svg{width:26px;height:26px}.e-box path{stroke:var(--b);stroke-width:1.7;stroke-linejoin:round}
-.e-box b{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px;border-radius:10px;background:#FF3B30;color:#fff;font:700 11px/20px -apple-system,system-ui;text-align:center;transform:scale(0);animation-name:eBadge}
-@keyframes eFlap{0%,10%{transform:rotateX(0)}20%,30%{transform:rotateX(180deg)}38%,100%{transform:rotateX(0)}}
-@keyframes eLetter{0%,12%{transform:none}22%,28%{transform:translateY(-16px)}36%,100%{transform:none}}
-@keyframes eFly{0%{transform:translateY(6px);opacity:0}8%,36%{transform:none;opacity:1}46%{transform:translate(100px,-18px) scale(.85)}56%{transform:translate(196px,0) scale(.35);opacity:1}60%,100%{transform:translate(196px,0) scale(.3);opacity:0}}
-@keyframes eTrail{0%,40%{opacity:0}46%{opacity:.8}60%,100%{opacity:0}}
-@keyframes eBox{0%,54%,100%{transform:none}60%{transform:scale(1.1)}68%{transform:none}}
-@keyframes eBadge{0%,58%{transform:scale(0)}64%{transform:scale(1.2)}70%,92%{transform:scale(1)}100%{transform:scale(0)}}
-
-/* AI spend */
-.s-cap{position:absolute;left:84px;right:84px;top:22px;border-top:1.5px dashed #FF9F0A;transform-origin:left;animation-name:sCap}
-.s-cap span{position:absolute;right:0;top:-18px;font:600 10.5px/1 -apple-system,system-ui;color:#FF9F0A;letter-spacing:.02em}
-.s-bars{position:absolute;left:96px;right:96px;bottom:14px;top:26px;display:flex;align-items:flex-end;gap:10px}
-.s-bars i{flex:1;height:var(--h);border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#5AA9FF,var(--b));transform-origin:bottom;transform:scaleY(0);animation-name:sBar;animation-delay:calc(var(--i)*.12s)}
-@keyframes sCap{0%,4%{transform:scaleX(0)}16%,90%{transform:scaleX(1);opacity:1}100%{opacity:0}}
-@keyframes sBar{0%,10%{transform:scaleY(0)}30%,88%{transform:scaleY(1)}100%{transform:scaleY(0)}}
-
-/* referrals: link out to a friend, reward back */
-.r-path{position:absolute;inset:0;width:100%;height:100%}
-.r-path path{stroke:var(--line);stroke-width:1.6;stroke-dasharray:4 5}
-.r-me,.r-fr{top:42px;width:40px!important;height:40px!important}
-.r-me{left:32px;animation-name:rMe}.r-fr{left:288px;animation-name:rFr}
-.r-link{position:absolute;left:62px;top:40px;padding:5px 10px;border-radius:999px;background:var(--b);color:#fff;font:600 11px/1 -apple-system,system-ui;white-space:nowrap;box-shadow:0 6px 14px rgba(0,113,227,.3);opacity:0;animation-name:rLink}
-.r-ok{position:absolute;left:314px;top:34px;width:20px;height:20px;border-radius:50%;background:#34C759;display:grid;place-items:center;transform:scale(0);animation-name:rOk}
-.r-ok svg{width:13px;height:13px}.r-ok path{stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.r-coin{position:absolute;left:270px;top:84px;width:30px;height:30px;border-radius:50%;background:linear-gradient(160deg,#FFD66B,#F5A623);color:#7A4B00;font:800 10.5px/30px -apple-system,system-ui;text-align:center;box-shadow:0 4px 12px rgba(245,166,35,.4);opacity:0;animation-name:rCoin}
-.r-spark{position:absolute;left:30px;top:30px;width:44px;height:44px;border-radius:50%;border:2px solid #F5A623;opacity:0;animation-name:rSpark}
-@keyframes rLink{0%,6%{transform:translate(0,0) scale(.7);opacity:0}10%{opacity:1;transform:translate(10px,-8px)}22%{transform:translate(90px,-36px)}34%{transform:translate(180px,-12px) scale(.9);opacity:1}38%,100%{transform:translate(196px,0) scale(.5);opacity:0}}
-@keyframes rFr{0%,34%,100%{transform:none}40%{transform:translateY(-7px) scale(1.08)}48%{transform:none}}
-@keyframes rOk{0%,38%{transform:scale(0)}44%{transform:scale(1.2)}50%,90%{transform:scale(1)}100%{transform:scale(0)}}
-@keyframes rCoin{0%,50%{transform:none;opacity:0}54%{opacity:1}64%{transform:translate(-110px,20px) rotate(-180deg)}76%{transform:translate(-224px,-24px) rotate(-360deg) scale(.8);opacity:1}80%,100%{transform:translate(-230px,-30px) scale(.4);opacity:0}}
-@keyframes rMe{0%,76%,100%{transform:none}82%{transform:translateY(-7px) scale(1.1)}90%{transform:none}}
-@keyframes rSpark{0%,78%{transform:scale(.8);opacity:0}82%{opacity:.9}96%,100%{transform:scale(1.6);opacity:0}}
-
-/* appearance art: font only now (no dark flip) */
-.a-win,.a-top,.a-side,.a-sw,.a-sw b,.a-side i,.a-main i,.a-aa{animation:none!important}
-.a-sw{display:none}
-.a-aa{font-size:30px;top:14px;width:52px;height:38px}

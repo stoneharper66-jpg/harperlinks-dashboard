@@ -89,6 +89,13 @@
       return r.json().then(function (d) {
         // session expired or signed out elsewhere → back to the door
         if (r.status === 401 && d.authRequired) { location.href = "/login.html"; throw new Error("Please sign in."); }
+        // a team member without the rights for this: say so plainly, once
+        if (r.status === 403 && (d.viewOnly || d.ownerOnly)) {
+          if (HL.toast) HL.toast(d.error, true);
+          var denied = new Error(d.error);
+          denied.denied = true;
+          throw denied;
+        }
         if (!r.ok) {
           // Railway answers for us when the server is restarting (a deploy)
           // or didn't reply: {"status":"error","message":"Application failed to respond"}
@@ -334,7 +341,12 @@
     return { finish: finish, el: el };
   };
 
+  var lastToast = { msg: "", at: 0 };
   HL.toast = function (msg, isErr) {
+    // the same message twice in a row (a page and its caller both reporting
+    // one refusal) shows once
+    if (msg === lastToast.msg && Date.now() - lastToast.at < 2500) return;
+    lastToast = { msg: msg, at: Date.now() };
     var wrap = HL.$("toastWrap");
     var el = HL.el("div", "toast" + (isErr ? " err" : " ok"), msg);
     wrap.appendChild(el);

@@ -204,7 +204,7 @@ async function run(deps) {
     const ledger = require("./credits/ledger");
     const employees = require("./employees");
     const tenant = require("./tenant");
-    for (const u of auth.getUsers().filter((x) => x.role !== "admin")) {
+    for (const u of auth.getUsers().filter((x) => x.role !== "admin" && !x.ownerId)) {
       const a = await tenant.run(u.accountId, async () => ({
         credits: ledger.balance(),
         granted: ledger.hasEverBeenGranted(),

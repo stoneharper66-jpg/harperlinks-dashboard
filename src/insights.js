@@ -85,7 +85,7 @@ function computeInsights() {
 function startOf() {
   try {
     const id = require("./tenant").current();
-    const u = require("./auth").getUsers().find((x) => x.accountId === id && x.role !== "admin");
+    const u = require("./auth").ownerOf(id);
     return Date.parse((u && (u.activatedAt || u.createdAt)) || 0) || null;
   } catch { return null; }
 }
