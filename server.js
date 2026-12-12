@@ -3690,6 +3690,7 @@ if (process.env.HL_DEV_PAY === "1" && !process.env.RAILWAY_ENVIRONMENT) {
     res.redirect("/#/website?paid=1");
   });
 }
+app.post("/api/site-request/confirm", async (req, res) => res.json(await require("./src/site-requests").confirm(req.user.accountId)));
 app.get("/api/hq/site-requests", adminOnly, (_req, res) => res.json({ items: require("./src/site-requests").hqList() }));
 app.post("/api/hq/site-requests/:id", adminOnly, (req, res) => {
   const out = require("./src/site-requests").hqUpdate(req.params.id, req.body);

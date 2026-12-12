@@ -76,6 +76,52 @@ function botFor(accountId, origin) {
   };
 }
 
+/* Everything else HarperLinks already knows about the account: the business
+   profile it learned from their site, the knowledge base the bots use (services
+   and prices, hours, FAQs, staff, policies), brand colour and logo, photos and
+   linked social accounts. Read at order time and again when paid. */
+function accountSnapshot(accountId) {
+  const out = {};
+  try {
+    tenant.run(accountId, () => {
+      const p = store.getProfile() || {};
+      const k = store.getKnowledge() || {};
+      out.profile = {
+        name: clip(p.name, 120), type: clip(p.businessType, 120), tagline: clip(p.tagline, 200),
+        site: clip(p.sourceUrl, 300), location: clip(p.location, 200), audience: clip(p.audience, 400), tone: clip(p.tone, 200),
+        email: clip(p.email, 160), phone: clip(p.phone, 40),
+        services: list(p.services, 20, 200), keywords: list(p.keywords, 20, 60),
+        photos: list(p.photos, 12, 400), logo: clip(p.brand && p.brand.logo, 400), colour: clip(p.brand && p.brand.color, 20),
+      };
+      out.kb = {
+        description: clip(k.description, 2000), policies: clip(k.policies, 1500), locations: clip(k.locations, 600), voice: clip(k.brandVoice, 600),
+        services: (Array.isArray(k.services) ? k.services : []).slice(0, 30).map((x) => typeof x === "string" ? clip(x, 160) : [clip(x.name, 120), clip(x.price, 40)].filter(Boolean).join(": ")).filter(Boolean),
+        hours: Object.entries(k.hours && typeof k.hours === "object" ? k.hours : {}).slice(0, 10).map(([d, h]) => clip(d, 40) + ": " + clip(h, 80)),
+        faqs: (Array.isArray(k.faqs) ? k.faqs : []).slice(0, 15).map((x) => ({ q: clip(x && x.q, 200), a: clip(x && x.a, 600) })).filter((x) => x.q && x.a),
+        staff: (Array.isArray(k.staff) ? k.staff : []).slice(0, 15).map((x) => [clip(x && x.name, 80), clip(x && x.role, 80)].filter(Boolean).join(", ")).filter(Boolean),
+      };
+      const linked = store.getCol("linked-accounts", {}) || {};
+      out.social = (linked.accounts || []).slice(0, 10).map((a) => [clip(a.platform, 30), clip(a.name || a.username || a.handle, 80)].filter(Boolean).join(": ")).filter(Boolean);
+    });
+  } catch { /* a brand-new account has nothing yet */ }
+  return out;
+}
+
+function accountSection(a) {
+  if (!a || !a.profile) return "";
+  const p = a.profile, k = a.kb || {};
+  const line = (n, v) => (v && (!Array.isArray(v) || v.length) ? `- ${n}: ${Array.isArray(v) ? v.join("; ") : v}\n` : "");
+  let t = line("Business type", p.type) + line("Tagline", p.tagline) + line("Website we learned from", p.site) + line("Location", p.location) +
+    line("Customers", p.audience) + line("Tone of voice", k.voice || p.tone) + line("Email on file", p.email) + line("Phone on file", p.phone) +
+    line("Brand colour", p.colour) + line("Logo (download and use it)", p.logo) + line("Services", k.services && k.services.length ? k.services : p.services) +
+    line("Opening hours", k.hours) + line("Staff", k.staff) + line("Locations", k.locations) + line("Keywords for SEO", p.keywords) + line("Social accounts (link them in the footer)", a.social);
+  if (k.description) t += `- About them: ${k.description}\n`;
+  if (k.policies) t += `- Policies: ${k.policies}\n`;
+  if (p.photos && p.photos.length) t += `- Their photos (use these, not stock): ${p.photos.join(" , ")}\n`;
+  if (k.faqs && k.faqs.length) t += "- FAQs (make an FAQ section from these):\n" + k.faqs.map((x) => `  - Q: ${x.q}\n    A: ${x.a}`).join("\n") + "\n";
+  return t ? `\n## Everything else on their HarperLinks account (use it; the order form above wins if they differ)\n${t}` : "";
+}
+
 /* The build prompt: written out from everything they gave, for Stone to paste
    into Claude inside the new repo. Plain template on purpose: free, instant,
    and it can never leave a field out or invent one. */
@@ -87,6 +133,7 @@ function buildPrompt(r) {
 
 ## The business
 ${line("Name", b.name)}${line("What they do", b.what)}${line("Who they sell to", b.audience)}${line("Location / area served", b.location)}${line("Phone", b.phone)}${line("Email", b.email)}${line("Address", b.address)}${line("Opening hours", b.hours)}${line("Their current website (read it for content, photos and tone)", b.currentSite)}${line("Domain they want", b.domain)}
+${accountSection(r.account)}
 ## Pages (one each, linked in the top navigation)
 ${f.pages.map((p) => `- ${p}`).join("\n")}
 
@@ -120,7 +167,7 @@ Test every page at phone and desktop widths, check every link and the form, conf
 /** What a customer may see of a request: everything except the prompt. */
 function forCustomer(r) {
   if (!r) return null;
-  const { buildPrompt: _hidden, stripeSessionId: _s, ...rest } = r;
+  const { buildPrompt: _hidden, stripeSessionId: _s, account: _a, ...rest } = r;
   return rest;
 }
 
@@ -149,7 +196,7 @@ async function create({ user, body, origin }) {
     id: "site_" + crypto.randomBytes(6).toString("hex"),
     accountId, email: user.email || form.business.email || "",
     status: "awaiting_payment", createdAt: now, updatedAt: now,
-    form, quote: q, bot: botFor(accountId, origin),
+    form, quote: q, bot: botFor(accountId, origin), account: accountSnapshot(accountId),
     repoUrl: "", liveUrl: "", notes: "",
   };
   r.buildPrompt = buildPrompt(r);
@@ -205,7 +252,8 @@ function markPaid(id, info) {
   const r = all().find((x) => x.id === id);
   if (!r) return { ok: false, reason: "no such request" };
   if (r.status !== "awaiting_payment") return { ok: true, already: true };
-  update(id, { status: "paid", paidAt: new Date().toISOString(), paidAUD: (info && info.paidAUD) || r.quote.totalAUD });
+  const fresh = Object.assign({}, r, { account: accountSnapshot(r.accountId) });
+  update(id, { status: "paid", paidAt: new Date().toISOString(), paidAUD: (info && info.paidAUD) || r.quote.totalAUD, account: fresh.account, buildPrompt: buildPrompt(fresh) });
   try { tenant.run(r.accountId, () => store.saveCol("siteDraft", null)); } catch { /* draft is only a convenience */ }
   const name = r.form.business.name || r.accountId;
   asMain(() => store.logActivity("system", `New website order: ${name}, A$${r.quote.totalAUD}. The build prompt is in HQ → Website orders.`));
@@ -222,6 +270,22 @@ function fromStripe(session) {
   if (!id) return null;
   if (session.payment_status && session.payment_status !== "paid") return { ok: false, reason: "not paid yet" };
   return markPaid(id, { paidAUD: (session.amount_total || 0) / 100 });
+}
+
+/* Back from Stripe: ask Stripe directly whether their latest order is paid,
+   so the order reaches HQ even if the webhook is late or not set up. */
+async function confirm(accountId) {
+  const r = all().filter((x) => x.accountId === accountId && x.status === "awaiting_payment" && x.stripeSessionId)
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+  if (!r) return { ok: true, nothing: true };
+  try {
+    const s = await require("./stripe").call("/checkout/sessions/" + encodeURIComponent(r.stripeSessionId), { method: "GET" });
+    if (s && s.payment_status === "paid") return markPaid(r.id, { paidAUD: (s.amount_total || 0) / 100 });
+    return { ok: false, reason: "not paid yet" };
+  } catch (e) {
+    console.warn(`[site-requests] confirm: ${e.message}`);
+    return { ok: false, reason: "couldn't reach Stripe" };
+  }
 }
 
 /* ---- HQ ---- */
@@ -258,4 +322,4 @@ function hqUpdate(id, b) {
   return { ok: true, request: r };
 }
 
-module.exports = { create, mine, markPaid, fromStripe, hqList, hqUpdate, buildPrompt, cleanForm, forCustomer, STATUSES };
+module.exports = { create, confirm, accountSnapshot, mine, markPaid, fromStripe, hqList, hqUpdate, buildPrompt, cleanForm, forCustomer, STATUSES };

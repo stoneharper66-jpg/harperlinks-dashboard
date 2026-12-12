@@ -39,6 +39,11 @@ let avgSeconds = LOW_MEM ? 150 : 45;
    marker. Without it Studio quietly uses the classic engine instead. */
 function available() {
   if (starved) return false;
+  // The live server is small: the browser-based Signature render gets killed
+  // for memory (FFmpeg SIGKILL), sometimes taking the whole app down with it,
+  // and then retries after every restart. There it stays off until the server
+  // has the room and VIDEO_SIGNATURE=1 is set; the light classic engine runs.
+  if (process.env.RAILWAY_ENVIRONMENT && process.env.VIDEO_SIGNATURE !== "1") return false;
   if (!fs.existsSync(path.join(VIDEO_DIR, "render.mjs")) || !fs.existsSync(path.join(VIDEO_DIR, "node_modules", "@remotion", "renderer"))) return false;
   if (process.env.RAILWAY_ENVIRONMENT && !fs.existsSync(path.join(VIDEO_DIR, ".bundle-cache", "READY"))) return false;
   return true;
@@ -174,4 +179,10 @@ function accounts() {
 
 const FORMAT = { story: "9x16", wide: "16x9", square: "1x1" };
 
-module.exports = { available, enqueue, onDone, status, accounts, FORMAT, SECONDS, _queue: queue };
+/** Is this ref still queued or rendering (in this account)? */
+function has(ref) {
+  const id = tenant.current();
+  return !!((running && running.accountId === id && running.ref === ref) || queue.some((q) => q.accountId === id && q.ref === ref));
+}
+
+module.exports = { _handler: (k) => handlers[k], has, available, enqueue, onDone, status, accounts, FORMAT, SECONDS, _queue: queue };

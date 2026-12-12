@@ -91,13 +91,16 @@
     title: "Website",
     render: function () {
       var root = el("div", "so so-c");
-      return Promise.all([HL.api("/api/site-offer"), HL.api("/api/site-request"), HL.api("/api/site-draft").catch(function () { return {}; }), HL.api("/api/profile").catch(function () { return {}; })]).then(function (x) {
+      // back from Stripe: confirm the payment with Stripe first, so the order
+      // moves to "paid" (and into HQ) straight away, webhook or not
+      var back = /paid=1/.test(location.hash) ? HL.post("/api/site-request/confirm", {}).catch(function () {}) : Promise.resolve();
+      return back.then(function () { return Promise.all([HL.api("/api/site-offer"), HL.api("/api/site-request"), HL.api("/api/site-draft").catch(function () { return {}; }), HL.api("/api/profile").catch(function () { return {}; })]).then(function (x) {
         var offer = x[0], req = x[1] && x[1].request;
         if (req && req.status !== "awaiting_payment") { try { localStorage.removeItem(DRAFT); } catch (e) {} tracker(root, req); return root; }
         if (/paid=1/.test(location.hash)) HL.toast("Payment received. We're on it.");
         wizard(root, offer, req, x[2] && x[2].draft, x[3] || {});
         return root;
-      });
+      }); });
     },
   };
 

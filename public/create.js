@@ -145,270 +145,6 @@
     return wrap;
   }
 
-  /* The wait while Sage makes something. Sage herself morphs into an object
-     for each step (a thought cloud while she reads, a pen while she writes,
-     a play button while she animates, a sparkle while it renders) and back.
-     The morph is real shape interpolation: every outline is resampled to the
-     same number of points, lined up with the last one, and tweened, so it
-     flows rather than cross-fading. Her eyes and smile ride along on top. */
-  var MORPH = {
-    sage:   { d: "M50 29.7 A32.8 32.8 0 1 1 49.99 29.7 Z", c: [34, 197, 94] },
-    think:  { d: "M30 72 C16 72 12 56 23 50 C19 35 36 27 44 34 C48 21 69 21 72 35 C87 33 91 52 80 58 C87 69 76 78 67 73 C61 81 45 81 41 73 C36 78 28 77 30 72 Z", c: [96, 150, 255] },
-    pen:    { d: "M68 16 C71 13 76 13 79 16 L84 21 C87 24 87 29 84 32 L42 74 L22 80 C20 80.6 19.4 80 20 78 L26 58 Z", c: [245, 158, 11] },
-    play:   { d: "M38 26 C34 24 30 26 30 31 L30 69 C30 74 34 76 38 74 L74 54 C78 52 78 48 74 46 Z", c: [236, 72, 153] },
-    spark:  { d: "M50 14 C53 38 62 47 86 50 C62 53 53 62 50 86 C47 62 38 53 14 50 C38 47 47 38 50 14 Z", c: [168, 85, 247] },
-  };
-  var MORPH_N = 140;
-  var morphCache = {};
-  function samplePts(d) {
-    if (morphCache[d]) return morphCache[d];
-    var NS = "http://www.w3.org/2000/svg";
-    var svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("style", "position:absolute;width:0;height:0;visibility:hidden");
-    var p = document.createElementNS(NS, "path");
-    p.setAttribute("d", d);
-    svg.appendChild(p);
-    document.body.appendChild(svg);
-    var len = p.getTotalLength(), pts = [];
-    for (var i = 0; i < MORPH_N; i++) { var q = p.getPointAtLength(len * i / MORPH_N); pts.push([q.x, q.y]); }
-    svg.remove();
-    var area = 0;   // same winding for every shape, or the tween turns inside out
-    for (var j = 0; j < MORPH_N; j++) { var u = pts[j], v = pts[(j + 1) % MORPH_N]; area += u[0] * v[1] - v[0] * u[1]; }
-    if (area < 0) pts.reverse();
-    return (morphCache[d] = pts);
-  }
-  function alignTo(from, to) {   // rotate `to` so its points sit nearest `from`'s
-    var best = 0, bestD = Infinity;
-    for (var off = 0; off < MORPH_N; off++) {
-      var dsum = 0;
-      for (var i = 0; i < MORPH_N; i += 2) {
-        var a = from[i], b = to[(i + off) % MORPH_N];
-        dsum += (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]);
-      }
-      if (dsum < bestD) { bestD = dsum; best = off; }
-    }
-    return to.slice(best).concat(to.slice(0, best));
-  }
-  function ptsToD(pts) {   // smooth closed curve through the points
-    var n = pts.length, d = "M" + pts[0][0].toFixed(2) + " " + pts[0][1].toFixed(2);
-    for (var i = 0; i < n; i++) {
-      var p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
-      d += "C" + (p1[0] + (p2[0] - p0[0]) / 6).toFixed(2) + " " + (p1[1] + (p2[1] - p0[1]) / 6).toFixed(2) + " " +
-        (p2[0] - (p3[0] - p1[0]) / 6).toFixed(2) + " " + (p2[1] - (p3[1] - p1[1]) / 6).toFixed(2) + " " +
-        p2[0].toFixed(2) + " " + p2[1].toFixed(2);
-    }
-    return d + "Z";
-  }
-  function area(pts) {
-    var a = 0;
-    for (var j = 0; j < pts.length; j++) { var u = pts[j], v = pts[(j + 1) % pts.length]; a += u[0] * v[1] - v[0] * u[1]; }
-    return Math.abs(a / 2);
-  }
-  function centroid(pts) {
-    var x = 0, y = 0;
-    pts.forEach(function (p) { x += p[0]; y += p[1]; });
-    return [x / pts.length, y / pts.length];
-  }
-  var REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  /* Each shape has its own size and its own little act while it holds:
-     the cloud floats and puffs thought bubbles, the pen writes across and
-     leaves an ink trail, the play button dashes with speed lines, the
-     sparkle spins and throws off tiny sparkles. Sage just bobs. */
-  var SIZE = { sage: 1, think: 1.08, pen: .78, play: .66, spark: .9 };
-  function shapePts(name) {
-    var k = SIZE[name] || 1;
-    return samplePts(MORPH[name].d).map(function (p) { return [50 + (p[0] - 50) * k, 50 + (p[1] - 50) * k]; });
-  }
-  function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
-  // morph timing: quick start, a whisper of overshoot, soft landing, so the
-  // shape settles like something liquid instead of stopping dead
-  function morphEase(t) { var c1 = 1.1, c3 = c1 + 1; return t >= 1 ? 1 : 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
-  function smoothOpen(pts) {   // smooth curve through an open run of points (the ink trail)
-    var n = pts.length;
-    if (n < 2) return "";
-    var d = "M" + pts[0][0].toFixed(2) + " " + pts[0][1].toFixed(2);
-    for (var i = 0; i < n - 1; i++) {
-      var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
-      d += "C" + (p1[0] + (p2[0] - p0[0]) / 6).toFixed(2) + " " + (p1[1] + (p2[1] - p0[1]) / 6).toFixed(2) + " " +
-        (p2[0] - (p3[0] - p1[0]) / 6).toFixed(2) + " " + (p2[1] - (p3[1] - p1[1]) / 6).toFixed(2) + " " +
-        p2[0].toFixed(2) + " " + p2[1].toFixed(2);
-    }
-    return d;
-  }
-  function rgb(c, a) { return "rgba(" + c.map(Math.round).join(",") + "," + (a == null ? 1 : a) + ")"; }
-
-  function morpher() {
-    var NS = "http://www.w3.org/2000/svg";
-    var wrap = el("div", "cr-morph");
-    wrap.innerHTML =
-      '<svg viewBox="-60 -18 220 136" aria-hidden="true">' +
-        '<g class="cr-m-fx"></g>' +
-        '<g class="cr-m-act">' +
-        // Sage exactly as she's drawn everywhere else (HLChars "sprout"), scaled
-        // from its 64 box to this 100 box: leaf, round body, white dot eyes, smile.
-        '<path class="cr-m-leaf" d="M50 34.4 Q46.9 15.6 62.5 6.25 Q68.75 21.9 53.1 34.4Z"/>' +
-        '<path class="cr-m-body"/>' +
-        '<g class="cr-m-face"><circle cx="-8.75" cy="-4.4" r="6.56"/><circle cx="8.75" cy="-4.4" r="6.56"/>' +
-        '<path class="cr-m-smile" d="M-6.56 9.1 Q0 16.3 6.56 9.1"/></g>' +
-        "</g>" +
-      "</svg>";
-    var body = wrap.querySelector(".cr-m-body"), face = wrap.querySelector(".cr-m-face"), leaf = wrap.querySelector(".cr-m-leaf");
-    var actG = wrap.querySelector(".cr-m-act"), fx = wrap.querySelector(".cr-m-fx");
-    function mk(tag, attrs) {
-      var n = document.createElementNS(NS, tag);
-      for (var k in attrs) n.setAttribute(k, attrs[k]);
-      fx.appendChild(n);
-      return n;
-    }
-    // effect layers, made once and shown only for their shape
-    var bubbles = [0, 1, 2].map(function () { return mk("circle", { r: 0 }); });
-    var trail = mk("path", { fill: "none", "stroke-width": 3.2, "stroke-linecap": "round", "stroke-linejoin": "round" });
-    var speed = [0, 1, 2].map(function () { return mk("line", { "stroke-width": 3.2, "stroke-linecap": "round" }); });
-    var twinkles = [0, 1, 2, 3].map(function () { return mk("path", { d: "M0 -6 C.7 -1.4 1.4 -.7 6 0 C1.4 .7 .7 1.4 0 6 C-.7 1.4 -1.4 .7 -6 0 C-1.4 -.7 -.7 -1.4 0 -6Z" }); });
-
-    var cur = shapePts("sage").map(function (p) { return p.slice(); });
-    var col = MORPH.sage.c.slice(), name = "sage";
-    var morph = null, actName = "sage", actT0 = performance.now(), off = { x: 0, y: 0, r: 0 }, offFrom = null;
-    var trailPts = [], trailCycle = -1, nib = [26, 73.6];
-
-    function drawBody(leafOn, squish) {
-      body.setAttribute("d", ptsToD(cur));
-      body.setAttribute("fill", rgb(col));
-      var ce = centroid(cur);
-      var fs = Math.min(1, Math.sqrt(area(cur) / 3380)) * (1 - squish * .15);   // face shrinks on smaller shapes
-      face.setAttribute("transform", "translate(" + ce[0].toFixed(2) + " " + ce[1].toFixed(2) + ") scale(" + fs.toFixed(3) + ")");
-      leaf.style.opacity = leafOn;
-      leaf.setAttribute("transform", "translate(0 " + ((1 - leafOn) * 8).toFixed(2) + ")");
-    }
-
-    // where the shape should be (x, y, rotate) at time t into its act, plus its effects
-    function act(n, t, amp) {
-      var o = { x: 0, y: 0, r: 0, sx: 1, sy: 1 };
-      bubbles.forEach(function (b) { b.setAttribute("r", 0); });
-      speed.forEach(function (l) { l.setAttribute("stroke-opacity", 0); });
-      twinkles.forEach(function (p) { p.setAttribute("opacity", 0); });
-      if (n !== "pen") trail.setAttribute("stroke-opacity", Math.max(0, (+trail.getAttribute("stroke-opacity") || 0) - .04));
-      var TAU = Math.PI * 2;
-      if (n === "sage") {
-        // slow breathe: rises a little and stretches, settles and squashes
-        var b1 = Math.sin(t * 2.4);
-        o.y = b1 * 3; o.sx = 1 - b1 * .02; o.sy = 1 + b1 * .025;
-      } else if (n === "think") {
-        o.y = Math.sin(t * 1.6) * 3.5; o.r = Math.sin(t * 1.1) * 3;
-        var br = Math.sin(t * 3.2); o.sx = 1 + br * .025; o.sy = 1 - br * .02;
-        bubbles.forEach(function (b, i) {
-          var u = ((t / 2.2) + i / 3) % 1, e = Math.sin(u * Math.PI);
-          b.setAttribute("cx", (82 + u * 16 + Math.sin(u * 5 + i * 2) * 2.5).toFixed(2));
-          b.setAttribute("cy", (26 - u * 34).toFixed(2));
-          b.setAttribute("r", ((1.5 + u * 4.5) * amp).toFixed(2));
-          b.setAttribute("fill", rgb(col, e * .75));
-        });
-      } else if (n === "pen") {
-        // joined-up handwriting: little loops (like "eeee") moving to the right,
-        // then the pen lifts and swings back for the next line
-        var P = 3.3, cyc = Math.floor(t / P), ph = (t % P) / P, W = .7;
-        if (cyc !== trailCycle) { trailCycle = cyc; trailPts = []; }
-        if (ph < W) {
-          var u = ph / W, k = 6, ang = TAU * k * u;
-          o.x = -44 + 88 * u - 5.5 * Math.sin(ang);
-          o.y = -5.5 * Math.cos(ang) + 2;
-          o.r = Math.sin(ang) * 4;
-        } else {
-          var u2 = ease((ph - W) / (1 - W));
-          o.x = 44 - 88 * u2 + 5.5 * Math.sin(TAU * 6) * 0;
-          o.y = -3.5 - 12 * Math.sin(Math.PI * u2);
-          o.r = 9 * Math.sin(Math.PI * u2);
-        }
-        o.x *= amp; o.y *= amp; o.r *= amp;
-        var rad = o.r * Math.PI / 180, dx = nib[0] - 50, dy = nib[1] - 50;
-        var tip = [50 + dx * Math.cos(rad) - dy * Math.sin(rad) + o.x, 50 + dx * Math.sin(rad) + dy * Math.cos(rad) + o.y];
-        if (ph < W && amp >= 1) {
-          var last = trailPts[trailPts.length - 1];
-          if (!last || Math.abs(last[0] - tip[0]) + Math.abs(last[1] - tip[1]) > .6) trailPts.push(tip);
-        }
-        var fade = ph < W ? 1 : 1 - ease((ph - W) / (1 - W));
-        trail.setAttribute("stroke", rgb(col));
-        trail.setAttribute("stroke-opacity", (.6 * fade).toFixed(3));
-        trail.setAttribute("d", smoothOpen(trailPts));
-        return o;
-      } else if (n === "play") {
-        // glides side to side, leaning and stretching into the move, speed lines behind
-        var w = 2.1, sn = Math.sin(t * w), cs = Math.cos(t * w);
-        o.x = sn * 30 * amp;
-        var vx = cs * amp, dir = vx > 0 ? 1 : -1, sp = Math.abs(vx);
-        o.sx = 1 + sp * .1; o.sy = 1 - sp * .07; o.r = vx * 6;
-        var len = sp * 26;
-        speed.forEach(function (l, i) {
-          var y = 39 + i * 11, back = 50 + o.x - dir * (19 + (i === 1 ? 0 : 5));
-          l.setAttribute("x1", back.toFixed(2)); l.setAttribute("x2", (back - dir * len * (i === 1 ? 1 : .65)).toFixed(2));
-          l.setAttribute("y1", y); l.setAttribute("y2", y);
-          l.setAttribute("stroke", rgb(col)); l.setAttribute("stroke-opacity", (Math.max(0, sp - .15) * .7).toFixed(3));
-        });
-        return o;
-      } else if (n === "spark") {
-        // twinkles: a soft wobble and pulse, with little sparkles blooming around it
-        o.r = Math.sin(t * 1.8) * 12; o.y = Math.sin(t * 1.4) * 3;
-        var pu = Math.sin(t * 3.6); o.sx = o.sy = 1 + pu * .05;
-        twinkles.forEach(function (p, i) {
-          var u = ((t / 1.8) + i / 4) % 1, ang = i * Math.PI / 2 + Math.PI / 4 + t * .35, rr = 36 + u * 14;
-          var sc = Math.pow(Math.sin(u * Math.PI), 1.5) * amp;
-          p.setAttribute("transform", "translate(" + (50 + Math.cos(ang) * rr).toFixed(2) + " " + (50 + o.y * amp + Math.sin(ang) * rr).toFixed(2) + ") rotate(" + (u * 90).toFixed(1) + ") scale(" + sc.toFixed(3) + ")");
-          p.setAttribute("fill", rgb(col)); p.setAttribute("opacity", (.9 * sc).toFixed(3));
-        });
-      }
-      o.x *= amp; o.y *= amp; o.r *= amp;
-      o.sx = 1 + (o.sx - 1) * amp; o.sy = 1 + (o.sy - 1) * amp;
-      return o;
-    }
-
-    function setAct(o) {
-      off = o;
-      var sx = o.sx || 1, sy = o.sy || 1;
-      actG.setAttribute("transform", "translate(" + (50 + o.x).toFixed(3) + " " + (50 + o.y).toFixed(3) + ") rotate(" + o.r.toFixed(3) + ") scale(" + sx.toFixed(4) + " " + sy.toFixed(4) + ") translate(-50 -50)");
-    }
-
-    drawBody(1, 0);
-    function frame(now) {
-      if (!wrap.isConnected) return;
-      if (morph) {
-        var t = Math.min(1, (now - morph.t0) / morph.dur), e = morphEase(t);
-        for (var i = 0; i < MORPH_N; i++) {
-          cur[i][0] = morph.from[i][0] + (morph.target[i][0] - morph.from[i][0]) * e;
-          cur[i][1] = morph.from[i][1] + (morph.target[i][1] - morph.from[i][1]) * e;
-        }
-        var ec = Math.min(1, Math.max(0, e));
-        for (var k = 0; k < 3; k++) col[k] = morph.c0[k] + (morph.c1[k] - morph.c0[k]) * ec;
-        drawBody(morph.toSage ? ec : morph.wasSage ? 1 - ec : 0, Math.sin(Math.PI * t));
-        // glide home from wherever the last act left the shape, with a soft
-        // liquid squeeze in the middle of the change
-        act(name, 0, 0);
-        var g = 1 - ease(Math.min(1, t * 1.25)), q = Math.sin(Math.PI * t) * .06;
-        setAct({ x: offFrom.x * g, y: offFrom.y * g, r: offFrom.r * g,
-          sx: (1 + (offFrom.sx - 1) * g) * (1 + q), sy: (1 + (offFrom.sy - 1) * g) * (1 - q) });
-        if (t >= 1) { morph = null; actT0 = now; }
-      } else if (!REDUCED) {
-        var at = (now - actT0) / 1000;
-        // ease the act in so nothing jumps when a shape starts moving
-        setAct(act(name, at, ease(Math.min(1, at / .7))));
-      }
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-
-    function to(next) {
-      if (!MORPH[next] || next === name) return;
-      var target = alignTo(cur, shapePts(next));
-      var wasSage = name === "sage";
-      if (REDUCED) { cur = target; col = MORPH[next].c.slice(); name = next; drawBody(next === "sage" ? 1 : 0, 0); return; }
-      morph = { from: cur.map(function (p) { return p.slice(); }), target: target, c0: col.slice(), c1: MORPH[next].c,
-        t0: performance.now(), dur: 620, wasSage: wasSage, toSage: next === "sage" };
-      offFrom = { x: off.x, y: off.y, r: off.r, sx: off.sx || 1, sy: off.sy || 1 };
-      trailPts = [];
-      name = next;
-    }
-    return { el: wrap, to: to };
-  }
 
   /* Wait estimates. Start from a sensible guess, then learn from how long
      this browser's own jobs really took (blended, so one slow run doesn't
@@ -438,7 +174,10 @@
       (function tick() {
         setTimeout(function () {
           HL.api("/api/studio/" + p.id).then(function (np) {
-            if (np.studio && np.studio.rendering && ++tries < 240) { followEta(np); return tick(); }
+            if (np.studio && np.studio.rendering) {
+              if (++tries < 200) { followEta(np); return tick(); }
+              return reject(new Error("Sage is taking too long on this one. Try again."));
+            }
             if (curBusy) delete curBusy.etas[np.id];
             if (np.studio && np.studio.renderError) return reject(Object.assign(new Error(np.studio.renderError), { needsCredits: !!np.studio.needsCredits }));
             resolve(np);
@@ -471,57 +210,57 @@
     return "About " + m + " min" + (r ? " " + r + " sec" : "") + " left";
   }
 
+  /* The wait, kept calm: a video frame being drawn, the steps Sage is on
+     (done ones ticked, the current one with a quiet spinner), a thin bar and
+     an honest time left. Steps follow the estimate, not a fixed clock. */
   function busy(msg, steps, shapes, est, onBack) {
-    var box = el("div", "cr-busy");
+    var box = el("div", "cr-busy cr-load");
     if (onBack) box.appendChild(backBtn(onBack));
-    var m = morpher();
-    box.appendChild(m.el);
-    var t = el("p", "cr-busy-t", msg);
-    box.appendChild(t);
+    var list = steps && steps.length ? steps.filter(function (x) { return !/nearly there/i.test(x); }) : [msg || "Working on it…"];
+
+    var frame = el("div", "cr-lf");
+    frame.innerHTML = '<i class="cr-lf-a"></i><i class="cr-lf-b"></i><i class="cr-lf-c"></i><span class="cr-lf-play"></span>';
+    box.appendChild(frame);
+
+    var ol = el("ol", "cr-lsteps");
+    var rows = list.map(function (txt) {
+      var li = el("li", null);
+      li.appendChild(el("span", "cr-st-i"));
+      li.appendChild(el("span", "cr-st-t", txt.replace(/…$/, "")));
+      ol.appendChild(li);
+      return li;
+    });
+    box.appendChild(ol);
+
     var bar = el("div", "cr-bar");
     var fill = el("span");
     bar.appendChild(fill);
     box.appendChild(bar);
-    var started = Date.now();
     var eta = el("p", "cr-eta");
-    if (est) box.appendChild(eta);
+    box.appendChild(eta);
+
+    var started = Date.now();
     box.etas = {};
-    // the server's "this many seconds to go": re-aim the bar and the label at it
-    box.setLeft = function (left) {
-      est = Math.max(4, (Date.now() - started) / 1000 + left);
-      if (!eta.isConnected) box.appendChild(eta);
-    };
+    box.setLeft = function (left) { est = Math.max(4, (Date.now() - started) / 1000 + left); };
     curBusy = box;
 
-    var order = shapes || ["think", "pen", "play", "spark", "sage"];
+    var at = -1;
+    function step(n) {
+      if (n === at) return;
+      at = n;
+      rows.forEach(function (li, k) { li.className = k < n ? "done" : k === n ? "now" : ""; });
+    }
+    step(0);
     var tick = setInterval(function () {
       if (!box.isConnected) return clearInterval(tick);
       var sec = (Date.now() - started) / 1000;
-      if (est) {
-        // follows the estimate, then creeps on slowly if it runs over
-        var p = sec <= est ? 94 * sec / est : 94 + 5 * (1 - Math.exp(-(sec - est) / 20));
-        fill.style.width = p.toFixed(1) + "%";
-        var txt = sec <= est ? leftLabel(est - sec) : "Taking a little longer than usual…";
-        if (eta.textContent !== txt) eta.textContent = txt;
-      } else fill.style.width = (92 * (1 - Math.exp(-sec / 14))).toFixed(1) + "%";
+      var e = est || 30;
+      var p = sec <= e ? 94 * sec / e : 94 + 5 * (1 - Math.exp(-(sec - e) / 20));
+      fill.style.width = p.toFixed(1) + "%";
+      step(Math.min(rows.length - 1, Math.floor((p / 94) * rows.length)));
+      var txt = !est ? "" : sec <= e ? leftLabel(e - sec) : "Taking a little longer than usual…";
+      if (eta.textContent !== txt) eta.textContent = txt;
     }, 200);
-    function say(text) {
-      t.classList.remove("in");
-      void t.offsetWidth;
-      t.textContent = text;
-      t.classList.add("in");
-    }
-    var i = 0;
-    var list = steps && steps.length ? steps : [msg];
-    say(list[0]);
-    // first morph a beat after it appears, so you see Sage before she changes
-    setTimeout(function () { if (box.isConnected) m.to(order[0]); }, 700);
-    var timer = setInterval(function () {
-      if (!box.isConnected) return clearInterval(timer);
-      i++;
-      if (i < list.length) say(list[i]);
-      m.to(order[i % order.length]);
-    }, 3600);
     return box;
   }
 

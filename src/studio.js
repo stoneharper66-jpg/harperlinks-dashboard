@@ -218,6 +218,7 @@ function checkCredits() {
 }
 
 function queueRender(post) {
+  post.studio.renderStartedAt = new Date().toISOString();
   post.studio.rendering = true;
   post.studio.renderError = null;
   engine.enqueue({ kind: "studio", ref: post.id, spec: post.studio.spec, format: engine.FORMAT[post.studio.format] || "9x16" });
@@ -305,8 +306,26 @@ engine.onDone("studio", async (job, entry, err) => {
 });
 
 /** One piece, as the page polls it while it renders. */
+/* A video "rendering" that nothing is working on any more (a restart dropped
+   it and it can't be re-queued) or that has run far too long is called off
+   with a plain error, so the page stops waiting and offers Try again. */
+const STUCK_MS = 12 * 60 * 1000;
+function unstick(post, posts) {
+  const st = post && post.studio;
+  if (!st || !st.rendering) return false;
+  const since = Date.parse(st.renderStartedAt || post.createdAt || 0) || 0;
+  const lost = isSig(post) && !engine.has(post.id) && Date.now() - since > 90 * 1000;
+  if (!lost && Date.now() - since < STUCK_MS) return false;
+  st.rendering = false;
+  st.renderError = "Sage got interrupted making that one. Try again.";
+  store.savePosts(posts);
+  return true;
+}
+
 function get(id) {
-  const post = find(store.getPosts(), id);
+  const posts = store.getPosts();
+  const post = find(posts, id);
+  unstick(post, posts);
   return Object.assign({}, post, { render: post.studio.rendering ? engine.status(post.id) || { state: "finishing", eta: 25 } : null });
 }
 
@@ -316,8 +335,16 @@ if (!process.env.NODE_TEST_CONTEXT) {
     for (const id of engine.accounts()) {
       tenant.run(id, () => {
         try {
-          store.getPosts().filter((p) => isSig(p) && p.studio.rendering && p.studio.spec)
-            .forEach((p) => engine.enqueue({ kind: "studio", ref: p.id, spec: p.studio.spec, format: engine.FORMAT[p.studio.format] || "9x16" }));
+          const posts = store.getPosts();
+          const half = posts.filter((p) => isSig(p) && p.studio.rendering && p.studio.spec);
+          if (half.length && !engine.available()) {
+            // Signature can't run here (any more): hand each to the classic fallback
+            const h = engine._handler("studio");
+            half.forEach((p) => { if (h) h({ ref: p.id }, null, new Error("signature unavailable")).catch(() => {}); });
+          } else if (half.length) {
+            half.forEach((p) => { p.studio.renderStartedAt = new Date().toISOString(); engine.enqueue({ kind: "studio", ref: p.id, spec: p.studio.spec, format: engine.FORMAT[p.studio.format] || "9x16" }); });
+            store.savePosts(posts);
+          }
         } catch { /* that account's data isn't readable; skip it */ }
       });
     }
