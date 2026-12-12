@@ -206,6 +206,7 @@ function markPaid(id, info) {
   if (!r) return { ok: false, reason: "no such request" };
   if (r.status !== "awaiting_payment") return { ok: true, already: true };
   update(id, { status: "paid", paidAt: new Date().toISOString(), paidAUD: (info && info.paidAUD) || r.quote.totalAUD });
+  try { tenant.run(r.accountId, () => store.saveCol("siteDraft", null)); } catch { /* draft is only a convenience */ }
   const name = r.form.business.name || r.accountId;
   asMain(() => store.logActivity("system", `New website order: ${name}, A$${r.quote.totalAUD}. The build prompt is in HQ → Website orders.`));
   try {

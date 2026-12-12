@@ -7412,8 +7412,8 @@
     function change() {
       push();
       var v = val(), dirty = !saved || ["character","name","color","greeting","svg"].some(function (k) { return (v[k] || "") !== (saved[k] || ""); });
-      if (dirty) HL.unsaved.set("look", { el: card, save: function () {
-        return HL.post("/api/chat-look", val(), "PUT").then(function (l) { saved = l; HL.unsaved.clear("look"); HL.toast("Saved — it's live on your website"); });
+      if (dirty) HL.unsaved.set("look", { el: card, save: function (opts) {
+        return HL.post("/api/chat-look", val(), "PUT").then(function (l) { saved = l; HL.unsaved.clear("look"); if (!(opts && opts.quiet)) HL.toast("Saved — it's live on your website"); });
       }, cancel: function () { fill(saved); HL.unsaved.clear("look"); } });
       else HL.unsaved.clear("look");
     }

@@ -1628,7 +1628,7 @@
     set: function (key, entry) { reg[key] = entry; paint(); },
     clear: function (key) { delete reg[key]; paint(); },
     // Save one pending change now (resolves when done; no-op if nothing pending).
-    save: function (key) { return Promise.resolve(reg[key] ? reg[key].save() : null); },
+    save: function (key, opts) { return Promise.resolve(reg[key] ? reg[key].save(opts) : null); },
   };
   window.addEventListener("hashchange", function () { setTimeout(paint, 50); });
 })();

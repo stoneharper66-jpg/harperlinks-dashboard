@@ -11,13 +11,28 @@
 (function () {
   if (!window.HL) return;
   var el = HL.el;
+  var REDUCE = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var DRAFT = "hl-site-order";
   var VIBES = ["Clean & modern", "Bold & bright", "Warm & friendly", "Luxury", "Classic & trusted", "Fun & playful"];
   var STEPS = ["Your business", "Pages & look", "Add-ons", "Chat bot", "Pay"];
 
   function money(n) { return "A$" + Number(n || 0).toLocaleString("en-AU", { maximumFractionDigits: 0 }); }
   function loadDraft() { try { return JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch (e) { return null; } }
-  function saveDraft(d) { try { localStorage.setItem(DRAFT, JSON.stringify(d)); } catch (e) {} }
+  var draftTimer = null;
+  function saveDraft(d) {
+    try { localStorage.setItem(DRAFT, JSON.stringify(d)); } catch (e) {}
+    // and on the account, so a refresh, another device or a trip to Stripe keeps it
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(function () { HL.post("/api/site-draft", d, "PUT").catch(function () {}); }, 500);
+  }
+  // The page scrolls inside the content area, not the window.
+  function scroller(n) {
+    for (var p = n && n.parentElement; p; p = p.parentElement) {
+      var o = getComputedStyle(p).overflowY;
+      if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
   function sec(title, note) {
     var h = el("div", "h3-sec so-sec");
     h.appendChild(el("h2", null, title));
@@ -35,7 +50,13 @@
     var i = el(multi ? "textarea" : "input", "so-in");
     if (!multi) i.type = "text";
     i.value = val || ""; i.placeholder = ph || "";
-    i.addEventListener("input", function () { onChange(i.value); });
+    i.addEventListener("input", function () {
+      onChange(i.value);
+      var f = i.closest(".so-f.err");
+      if (f) { f.classList.remove("err"); var b = i.closest(".so-body"); if (b && !b.querySelector(".so-f.err")) { var m = b.querySelector(".so-err"); if (m) m.remove(); } }
+    });
+    // Enter moves on (a new line in the bigger boxes)
+    if (!multi) i.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); var n = document.querySelector(".so-next"); if (n) n.click(); } });
     return i;
   }
   function backBtn(fn) {
@@ -70,11 +91,11 @@
     title: "Website",
     render: function () {
       var root = el("div", "so so-c");
-      return Promise.all([HL.api("/api/site-offer"), HL.api("/api/site-request")]).then(function (x) {
+      return Promise.all([HL.api("/api/site-offer"), HL.api("/api/site-request"), HL.api("/api/site-draft").catch(function () { return {}; }), HL.api("/api/profile").catch(function () { return {}; })]).then(function (x) {
         var offer = x[0], req = x[1] && x[1].request;
-        if (req && req.status !== "awaiting_payment") { tracker(root, req); return root; }
+        if (req && req.status !== "awaiting_payment") { try { localStorage.removeItem(DRAFT); } catch (e) {} tracker(root, req); return root; }
         if (/paid=1/.test(location.hash)) HL.toast("Payment received. We're on it.");
-        wizard(root, offer, req);
+        wizard(root, offer, req, x[2] && x[2].draft, x[3] || {});
         return root;
       });
     },
@@ -142,12 +163,23 @@
     ["Choose your chat bot", "It sits on every page, answers visitors and sends you the leads."],
     ["Check and pay", "One-off price. GST included."],
   ];
-  function wizard(root, offer, unpaid) {
-    var d = loadDraft() || (unpaid && unpaid.form) || {};
+  function wizard(root, offer, unpaid, serverDraft, profile) {
+    var local = loadDraft();
+    // newest of: this browser, the account, the last unpaid order
+    var d = (local && serverDraft ? ((local.savedAt || 0) >= (serverDraft.savedAt || 0) ? local : serverDraft) : local || serverDraft) || (unpaid && unpaid.form) || {};
+    if (unpaid && /paid=0/.test(location.hash) && d.step == null) d.step = 4;
     d.business = d.business || {}; d.style = d.style || {};
     d.pages = d.pages || ["Home", "About", "Services", "Contact"];
     d.addons = d.addons || [];
     var step = Math.min(d.step || 0, 4);
+    // fill the basics from their profile the first time
+    var P = profile || {};
+    if (!d.business.name && P.name) d.business.name = P.name;
+    if (!d.business.phone && P.phone) d.business.phone = P.phone;
+    if (!d.business.email && P.email) d.business.email = P.email;
+    if (!d.business.what && (P.description || P.about)) d.business.what = String(P.description || P.about).slice(0, 1200);
+    if (!d.business.location && (P.location || P.city)) d.business.location = P.location || P.city;
+    if (!d.business.currentSite && P.website) d.business.currentSite = P.website;
 
     var prog = el("div", "so-prog");
     var segs = STEPS.map(function () { var s = el("i"); prog.appendChild(s); return s; });
@@ -159,12 +191,30 @@
     root.appendChild(kicker); root.appendChild(h1); root.appendChild(lead);
     root.appendChild(body);
 
+    // Solid bar pinned to the bottom of the content area; the page keeps room for it.
     var dock = el("div", "so-dock");
+    var dockIn = el("div", "so-dock-in");
     var back = el("button", "so-back", "Back"); back.type = "button";
     var tot = el("div", "so-tot");
-    var next = el("button", "cr-btn primary so-next"); next.type = "button";
-    dock.appendChild(back); dock.appendChild(tot); dock.appendChild(next);
-    root.appendChild(dock);
+    var next = el("button", "so-next"); next.type = "button";
+    dockIn.appendChild(back); dockIn.appendChild(tot); dockIn.appendChild(next);
+    dock.appendChild(dockIn);
+    // lives on <body>: the page fades in with a transform, which would trap a fixed bar
+    document.querySelectorAll("body > .so-dock").forEach(function (x) { x.remove(); });
+    dock.classList.add("so-c");
+    document.body.appendChild(dock);
+    function dropDock() { if (!root.isConnected) { dock.remove(); window.removeEventListener("hashchange", later); window.removeEventListener("resize", placeDock); } }
+    function later() { setTimeout(dropDock, 50); }
+    window.addEventListener("hashchange", later);
+    function placeDock() {
+      if (!root.isConnected) { dropDock(); return; }
+      var host = root.parentElement || root;
+      var r = host.getBoundingClientRect();
+      dock.style.left = Math.max(0, r.left) + "px";
+      dock.style.width = r.width + "px";
+    }
+    window.addEventListener("resize", placeDock);
+    requestAnimationFrame(placeDock); setTimeout(placeDock, 300);
 
     function quote() {
       var lines = [{ name: "Your website", priceAUD: offer.base.priceAUD }];
@@ -183,27 +233,59 @@
       back.style.visibility = step ? "visible" : "hidden";
       next.textContent = step === 4 ? "Pay " + money(q.total) : "Continue";
     }
-    function save() { d.step = step; saveDraft(d); paintDock(); }
+    function save() { d.step = step; d.savedAt = Date.now(); saveDraft(d); paintDock(); }
     function valid(i) {
       if (i === 0) {
         var miss = [];
         if (!d.business.name) miss.push("your business name");
         if (!d.business.what || d.business.what.length < 10) miss.push("what you do");
         if (!d.business.phone && !d.business.email) miss.push("a phone or email");
-        if (miss.length) { HL.toast("Please add " + miss.join(", ") + ".", true); return false; }
+        if (miss.length) {
+          var keys = [];
+          if (!d.business.name) keys.push("name");
+          if (!d.business.what || d.business.what.length < 10) keys.push("what");
+          if (!d.business.phone && !d.business.email) keys.push("phone", "email");
+          var first = null;
+          keys.forEach(function (k) {
+            var f = body.querySelector("[data-f=" + k + "]");
+            if (!f) return;
+            f.classList.add("err");
+            f.animate([{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "translateX(0)" }], { duration: 300 });
+            if (!first) first = f;
+          });
+          var msg = body.querySelector(".so-err");
+          if (!msg) { msg = el("p", "so-err"); body.insertBefore(msg, body.firstChild); }
+          msg.textContent = "Please add " + miss.join(", ") + ".";
+          if (first) { var i0 = first.querySelector("input,textarea"); if (i0) i0.focus(); }
+          return false;
+        }
       }
       return true;
     }
+    // old step slides out, page jumps to the top while it's hidden, new step slides in
+    var moving = false;
     function go(i, dir) {
-      step = i; save(); paint(dir || 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (moving) return;
+      dir = dir || 1;
+      var parts = [kicker, h1, lead, body].filter(function (n) { return !n.hidden; });
+      var outs = REDUCE ? [] : parts.map(function (n) {
+        return n.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(" + -20 * dir + "px)" }], { duration: 170, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" });
+      });
+      moving = true;
+      Promise.all(outs.map(function (a) { return a.finished; })).then(function () {
+        var sc = scroller(root);
+        if (sc.scrollTop > 0) sc.scrollTo({ top: 0, behavior: "instant" });
+        step = i; save(); paint(dir);
+        outs.forEach(function (a) { a.cancel(); });
+        moving = false;
+      });
     }
     back.addEventListener("click", function () { if (step) go(step - 1, -1); });
     next.addEventListener("click", function () {
       if (step === 3) {
         // the picker saves through the unsaved-changes bar; save it for them
         next.disabled = true;
-        return (HL.unsaved && HL.unsaved.save ? HL.unsaved.save("look") : Promise.resolve())
+        return (HL.unsaved && HL.unsaved.save ? HL.unsaved.save("look", { quiet: true }) : Promise.resolve())
           .then(function () { next.disabled = false; go(4); }, function () { next.disabled = false; HL.toast("Couldn’t save your chat bot. Try again.", true); });
       }
       if (step === 4) return pay();
@@ -214,7 +296,7 @@
       var q = quote();
       next.disabled = true; next.textContent = "Opening payment…";
       HL.post("/api/site-request", { business: d.business, pages: d.pages, style: d.style, addons: d.addons, requests: d.requests })
-        .then(function (out) { try { localStorage.removeItem(DRAFT); } catch (e) {} location.href = out.url; })
+        .then(function (out) { location.href = out.url; })
         .catch(function (e) { HL.toast(e.message, true); next.disabled = false; next.textContent = "Pay " + money(q.total); });
     }
 
@@ -239,14 +321,17 @@
       body.className = "so-body s" + step;
       var B = d.business;
       if (step === 0) {
-        body.appendChild(field("Business name", inp(B.name, "e.g. Perth Mobile Mechanics", function (v) { B.name = v; save(); })));
-        body.appendChild(field("What you do", inp(B.what, "What you offer and what makes you different", function (v) { B.what = v; save(); }, true)));
+        var fN = body.appendChild(field("Business name", inp(B.name, "e.g. Perth Mobile Mechanics", function (v) { B.name = v; save(); })));
+        fN.dataset.f = "name";
+        body.appendChild(field("What you do", inp(B.what, "What you offer and what makes you different", function (v) { B.what = v; save(); }, true))).dataset.f = "what";
         var g = el("div", "so-two");
-        g.appendChild(field("Phone", inp(B.phone, "04xx xxx xxx", function (v) { B.phone = v; save(); })));
-        g.appendChild(field("Email", inp(B.email, "hello@yourbusiness.com.au", function (v) { B.email = v; save(); })));
+        g.appendChild(field("Phone", inp(B.phone, "04xx xxx xxx", function (v) { B.phone = v; save(); }))).dataset.f = "phone";
+        g.appendChild(field("Email", inp(B.email, "hello@yourbusiness.com.au", function (v) { B.email = v; save(); }))).dataset.f = "email";
+        setTimeout(function () { var e = [].filter.call(body.querySelectorAll(".so-in"), function (x) { return !x.value; })[0]; if (e && step === 0) e.focus({ preventScroll: true }); }, 380);
         body.appendChild(g);
         var more = el("details", "so-more");
-        if (B.location || B.audience || B.currentSite || B.domain || B.address || B.hours) more.open = true;
+        if (d.moreOpen) more.open = true;
+        more.addEventListener("toggle", function () { d.moreOpen = more.open; save(); });
         more.appendChild(el("summary", null, "More details (optional)"));
         var g2 = el("div", "so-two");
         g2.appendChild(field("Where you work", inp(B.location, "e.g. Perth, WA", function (v) { B.location = v; save(); })));
@@ -292,16 +377,28 @@
             toggle();
             get.animate([{ transform: "scale(.9)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 320, easing: "cubic-bezier(.2,.9,.25,1)" });
           });
-          demo.addEventListener("click", function () {
-            HL.siteDemo.open(a, card, { biz: d.business.name, icon: icon(a.id), color: (ICON[a.id] || ICON.copy)[0], isOn: on, toggle: toggle });
+          // the whole card opens the demo; only the Add button adds
+          card.addEventListener("click", function (e) {
+            if (e.target.closest(".so-get")) return;
+            HL.siteDemo.open(a, card, { biz: d.business.name, icon: icon(a.id), color: (ICON[a.id] || ICON.copy)[0], isOn: on, toggle: function () { toggle(); paintDock(); } });
           });
           card.appendChild(ic); card.appendChild(t); card.appendChild(side);
           store.appendChild(card);
         });
         body.appendChild(store);
-        body.appendChild(field("Anything else?", inp(d.requests, "In your own words, e.g. a page for each suburb we cover, or a quote form with photo upload", function (v) { d.requests = v; save(); }, true), "We read every word, and it's all included in your build."));
+        // one clear thing per screen: the free-text box waits behind a toggle
+        var more3 = el("details", "so-more");
+        if (d.requests) more3.open = true;
+        more3.appendChild(el("summary", null, "Need something else? (optional)"));
+        more3.appendChild(field("Tell us in your own words", inp(d.requests, "e.g. a page for each suburb we cover, or a quote form with photo upload", function (v) { d.requests = v; save(); }, true)));
+        body.appendChild(more3);
       } else if (step === 3) {
         if (HL.lookCard && HL.user) body.appendChild(HL.lookCard(HL.user.accountId));
+        // save picks as they happen, so leaving mid-step never loses them
+        var lt = null;
+        var autosave = function () { clearTimeout(lt); lt = setTimeout(function () { if (HL.unsaved && HL.unsaved.save) HL.unsaved.save("look", { quiet: true }).catch(function () {}); }, 700); };
+        body.addEventListener("input", autosave);
+        body.addEventListener("click", autosave);
       } else {
         var q = quote();
         var sum = el("section", "so-sum");
@@ -313,9 +410,12 @@
         q.lines.forEach(function (l) { var r = el("div", "so-line"); r.appendChild(el("span", null, l.name)); r.appendChild(el("b", null, money(l.priceAUD))); sum.appendChild(r); });
         var t2 = el("div", "so-line tot"); t2.appendChild(el("span", null, "Total")); t2.appendChild(el("b", null, money(q.total))); sum.appendChild(t2);
         body.appendChild(sum);
-        body.appendChild(el("p", "so-fine", "You'll pay securely on Stripe. Includes " + offer.base.includes.join(", ").toLowerCase() + "."));
+        body.appendChild(el("p", "so-fine", "Secure payment with Stripe."));
       }
-      if (dir) body.animate([{ opacity: 0, transform: "translateX(" + 18 * dir + "px)" }, { opacity: 1, transform: "none" }], { duration: 360, easing: "cubic-bezier(.2,.9,.25,1)" });
+      if (dir && !REDUCE) [kicker, h1, lead, body].forEach(function (n, k) {
+        if (n.hidden) return;
+        n.animate([{ opacity: 0, transform: "translateX(" + 28 * dir + "px)" }, { opacity: 1, transform: "none" }], { duration: 520, delay: k * 35, easing: "cubic-bezier(.32,.72,0,1)", fill: "backwards" });
+      });
     }
     paintDock();
     paint(0);

@@ -80,3 +80,15 @@ test("unpaid Stripe sessions don't mark an order paid", async () => {
   assert.strictEqual(r.ok, false);
   assert.strictEqual(sr.mine("acct_test2").status, "awaiting_payment");
 });
+
+test("paying clears the half-filled order form saved on the account", async () => {
+  const store = require("../src/store");
+  const tenant = require("../src/tenant");
+  const who = { id: "u2", accountId: "draft-co", email: "draft@example.com" };
+  tenant.run(who.accountId, () => store.saveCol("siteDraft", { step: 3, business: { name: "Draft Co" } }));
+  const out = await sr.create({ user: who, body, origin: "http://localhost:4799" });
+  assert.ok(out.ok, out.error);
+  assert.ok(tenant.run(who.accountId, () => store.getCol("siteDraft", null)), "draft kept until paid");
+  sr.markPaid(out.id, {});
+  assert.strictEqual(tenant.run(who.accountId, () => store.getCol("siteDraft", null)), null);
+});

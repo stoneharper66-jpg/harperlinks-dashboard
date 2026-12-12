@@ -3652,6 +3652,15 @@ app.get("/api/site-offer", (_req, res) => {
   const o = require("./src/site-offer");
   res.json({ base: o.BASE, pages: o.PAGES, addons: o.ADDONS, includedPages: o.INCLUDED_PAGES, extraPageAUD: o.EXTRA_PAGE_AUD });
 });
+// The half-filled order form, kept on the account so it survives a refresh,
+// another device, or a trip to Stripe and back. Cleared once the order is paid.
+app.get("/api/site-draft", (_req, res) => res.json({ draft: store.getCol("siteDraft", null) }));
+app.put("/api/site-draft", (req, res) => {
+  const raw = JSON.stringify(req.body || {});
+  if (raw.length > 20000) return res.status(413).json({ error: "That's too long to save." });
+  store.saveCol("siteDraft", req.body || null);
+  res.json({ ok: true });
+});
 app.get("/api/site-request", (req, res) => res.json({ request: require("./src/site-requests").mine(req.user.accountId) }));
 app.post("/api/site-request", async (req, res) => {
   const origin = process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get("host")}`;
