@@ -20,6 +20,7 @@
     if (!settingsRender) return;
     if (openVeil) openVeil.remove();
     var veil = HL.el("div", "sp-veil");
+    veil.id = "spVeil";
     var box = HL.el("div", "sp-box");
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-label", "Settings");

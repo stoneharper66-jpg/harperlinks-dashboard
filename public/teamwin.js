@@ -103,11 +103,23 @@
       if (now - d < 6 * 864e5) return d.toLocaleDateString([], { weekday: "long" });
       return d.toLocaleDateString([], { day: "numeric", month: "numeric", year: "numeric" });
     }
+    /* Opening a chat reads it: the action cards waiting there stop counting
+       until a NEW one turns up (remembered per teammate in this browser). */
+    var seen = {};
+    try { seen = JSON.parse(localStorage.getItem("hl-tw-seen") || "{}"); } catch (x) { seen = {}; }
+    function cardKeys(e) { return cardsFor(e, stats, chats).map(function (c) { return String(c.title || c.text || c.id || ""); }); }
     function waiting(e) {
-      return cardsFor(e, stats, chats).length + (unread[e.id] || 0);
+      var s0 = seen[e.id] || [];
+      var fresh = cardKeys(e).filter(function (k) { return s0.indexOf(k) < 0; }).length;
+      return fresh + (unread[e.id] || 0);
+    }
+    function markSeen(e) {
+      seen[e.id] = cardKeys(e);
+      try { localStorage.setItem("hl-tw-seen", JSON.stringify(seen)); } catch (x) {}
     }
 
     function drawSide() {
+      if (picked) markSeen(picked);   // the open chat is being read
       bar.innerHTML = "";
       var q = (find.value || "").trim().toLowerCase();
       emps.slice().sort(function (a, b) { return weight(a) - weight(b); }).filter(function (e) {
@@ -269,6 +281,7 @@
 
     function pick(e, ask) {
       picked = e;
+      markSeen(e);
       if (unread[e.id]) { delete unread[e.id]; HL.post("/api/nudges/read", { employee: e.id }).catch(function () {}); if (HL.nudgeBadge) HL.nudgeBadge(); }
       drawSide();
       who.innerHTML = "";

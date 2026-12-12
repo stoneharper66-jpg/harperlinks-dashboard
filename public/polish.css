@@ -1,0 +1,215 @@
+/* Dec 12 (round 2): AI Team restyle, dark mode for the new parts,
+   flush message boxes. Loaded last so it wins. */
+
+/* ---------- AI Team: list ---------- */
+.tw3 .tw-row{border-radius:12px!important;transition:background .15s}
+.tw3 .tw-row.on{background:rgba(0,0,0,.055)!important;color:inherit!important;box-shadow:none!important}
+.tw3 .tw-row.on b,.tw3 .tw-row.on time,.tw3 .tw-row.on .tw-prev{color:inherit!important}
+.tw3 .tw-row.on time,.tw3 .tw-row.on .tw-prev{opacity:.62}
+.tw3 .tw-row.on .tw-cnt{background:#0071E3!important;color:#fff!important}
+.tw3 .tw-row+.tw-row::before{opacity:.5}
+.tw3 .tw-row.on::before,.tw3 .tw-row.on+.tw-row::before{opacity:0!important}
+.tw-cnt{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#0071E3!important;color:#fff!important;font-size:11.5px;font-weight:600;display:inline-grid;place-items:center}
+html.dark .tw3 .tw-row.on{background:rgba(255,255,255,.08)!important}
+html.dark .tw3 .tw-row:hover{background:rgba(255,255,255,.05)!important}
+
+/* ---------- AI Team: compact header ---------- */
+.tw-who{flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;padding:14px 20px!important;text-align:left!important}
+.tw-who .tw-face{width:34px!important;height:34px!important;margin:0!important}
+.tw-wt{display:flex!important;flex-direction:column!important;align-items:flex-start!important;line-height:1.25}
+.tw-wt b{font-size:15.5px!important}
+.tw-wt span{font-size:12.5px!important;opacity:.6}
+
+/* ---------- AI Team: bubbles, iMessage-like ---------- */
+.tw-msg{border-radius:20px!important;padding:10px 15px!important;line-height:1.45!important;max-width:min(560px,78%)!important;box-shadow:none!important;border:0!important}
+.tw-msg.them{background:#E9E9EB!important;color:#1D1D1F!important;border-bottom-left-radius:6px!important}
+.tw-msg.me{background:#0071E3!important;color:#fff!important;border-bottom-right-radius:6px!important}
+.tw-when{font-size:11.5px!important;opacity:.55;font-weight:500}
+.tw3 .tw-card{border-radius:18px!important;border:1px solid rgba(0,0,0,.08)!important;background:#fff!important;box-shadow:none!important}
+html.dark .tw-msg.them{background:#26262A!important;color:#F5F5F7!important}
+html.dark .tw3 .tw-card{background:#1C1C1F!important;border-color:rgba(255,255,255,.08)!important}
+html.dark .tw3 .tw-card p{color:#A1A1A6!important}
+
+/* ---------- flush message boxes (AI Team + Help chat) ---------- */
+.tw3 .tw-compose{margin:0 16px 16px!important;border-radius:24px!important;box-shadow:none!important;border:1px solid rgba(0,0,0,.1)!important;background:#fff!important;transform:none!important}
+.tw3 .tw-compose:focus-within{border-color:rgba(0,113,227,.55)!important;box-shadow:0 0 0 3px rgba(0,113,227,.12)!important}
+.tw3 .tw-send,.tw-send{background:#0071E3!important;color:#fff!important}
+html.dark .tw3 .tw-compose{background:#1C1C1F!important;border-color:rgba(255,255,255,.1)!important}
+html.dark .tw3 .tw-compose input{color:#F5F5F7!important}
+.hl-apanel .ap-form{margin:0!important;padding:8px 12px 12px!important;border-top:0!important}
+.hl-apanel{margin-bottom:14px!important}
+body:has(.hl-apanel.open) .hl-fab{opacity:0;pointer-events:none;transition:opacity .15s}
+
+/* ---------- dark mode for the new parts ---------- */
+html.dark .appt .panel,html.dark .appt .bigcal-day{background:#1C1C1F!important;border-color:rgba(255,255,255,.07)!important;color:#F5F5F7!important}
+html.dark .appt .bigcal-day.wknd{background:#18181B!important}
+html.dark .appt .bigcal-day.dim{background:transparent!important}
+html.dark .appt .bigcal-day .dnum{color:#F5F5F7!important}
+html.dark .appt .bigcal-day.tap:hover{background:rgba(0,113,227,.12)!important}
+html.dark .rf-card,html.dark .rf-stat,html.dark .comp-scan,html.dark .act-box{background:#1C1C1F!important;border-color:rgba(255,255,255,.08)!important;color:#F5F5F7}
+html.dark .rf-sub,html.dark .bl-head p{color:#A1A1A6}
+html.dark .act-veil{background:rgba(0,0,0,.6)}
+html.dark .cs-page{background:#2C2C2E} html.dark .cs-page i{background:#3A3A3C}
+html.dark .bl-page .bill-plan .btn:disabled{background:#2C2C2E!important;color:#8E8E93!important}
+html.dark .teach-chip{background:rgba(10,132,255,.15);color:#4DA3FF}
+html.dark body .btn.ghost{background:#2C2C2E!important;color:#F5F5F7!important}
+
+/* ================= Settings, Claude-clean ================= */
+.sp-veil{background:rgba(0,0,0,.28)}
+.sp-box{border-radius:18px!important;border:1px solid rgba(0,0,0,.08);box-shadow:0 24px 80px rgba(0,0,0,.22)!important}
+.sp-head{padding:14px 18px 14px 22px!important;font-size:16px!important}
+.sp-x{background:none!important;width:30px!important;height:30px!important;border-radius:8px!important;color:#6E6E73!important}
+.sp-x:hover{background:rgba(0,0,0,.06)!important}
+#spVeil .sp-body .set-shell{grid-template-columns:224px minmax(0,1fr)!important}
+#spVeil .sp-body .set-nav{background:transparent!important;border-right:1px solid rgba(0,0,0,.07)!important;padding:12px 10px!important}
+#spVeil .sp-body .set-nav-h{margin:16px 10px 6px!important;font-size:11.5px!important;color:#A1A1A6!important;font-weight:500!important}
+#spVeil .sp-body .set-nav-i{display:flex!important;align-items:center;gap:10px;padding:8px 10px!important;border-radius:8px!important;font-size:14px!important;font-weight:400!important;color:#3A3A3C!important}
+#spVeil .sp-body .set-nav-i .sn-ic{display:grid;place-items:center;width:18px;color:#6E6E73;flex:none}
+#spVeil .sp-body .set-nav-i.on{background:rgba(0,0,0,.06)!important;color:#1D1D1F!important;font-weight:500!important}
+#spVeil .sp-body .set-nav-i.on .sn-ic{color:#1D1D1F}
+#spVeil .sp-body .set-body{padding:22px 34px 48px!important}
+#spVeil .sp-body .set-body>*{max-width:680px}
+
+/* no boxes inside: section title, then hairline rows */
+.sp-body .set-pane .panel{border:0!important;background:none!important;box-shadow:none!important;padding:0!important;border-radius:0!important}
+#spVeil .sp-body .panel-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:0 0 6px!important;border:0!important;background:none!important}
+#spVeil .sp-body .panel-head h2{font-size:17px!important;font-weight:600!important;margin:0!important;letter-spacing:-.01em}
+#spVeil .sp-body .panel-head .hint{flex-basis:100%;order:3;font-size:13.5px!important;color:#86868B!important;margin:0!important}
+#spVeil .sp-body .panel-head .set-again{margin-left:auto}
+#spVeil .sp-body .panel-body{padding:4px 0 0!important;background:none!important;border:0!important}
+#spVeil .sp-body .sf-card{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0 0 8px!important;overflow:visible!important}
+#spVeil .sp-body .sf-row{padding:15px 0!important;border:0!important;border-bottom:1px solid rgba(0,0,0,.07)!important;background:none!important;gap:24px!important;align-items:center!important}
+#spVeil .sp-body .sf-row:last-child{border-bottom:0!important}
+#spVeil .sp-body .sf-t{font-size:14px!important;font-weight:500!important}
+#spVeil .sp-body .sf-l p{font-size:13px!important;color:#86868B!important;margin:2px 0 0!important}
+#spVeil .sp-body .input,#spVeil .sp-body textarea,#spVeil .sp-body select{border-radius:8px!important;border:1px solid rgba(0,0,0,.12)!important;background:#fff!important;box-shadow:none!important;font-size:14px!important;padding:8px 11px!important;min-height:0!important}
+#spVeil .sp-body .input:focus,#spVeil .sp-body textarea:focus,#spVeil .sp-body select:focus{border-color:#0071E3!important;box-shadow:0 0 0 3px rgba(0,113,227,.14)!important}
+#spVeil .sp-body .sf-bar{position:sticky;bottom:-48px;display:flex;align-items:center;gap:10px;justify-content:flex-end;margin:14px 0 0;padding:14px 0 0;border-top:1px solid rgba(0,0,0,.07);background:transparent!important;box-shadow:none!important;border-radius:0!important}
+#spVeil .sp-body .sf-bar .btn{border-radius:8px!important;padding:8px 16px!important;font-size:13.5px!important;min-width:0!important}
+#spVeil .sp-body .btn{border-radius:8px!important}
+#spVeil .sp-body .set-pane>*+*{margin-top:28px}
+#spVeil .sp-body .mem-row{border-radius:0!important;border:0!important;border-bottom:1px solid rgba(0,0,0,.07)!important;background:none!important;padding:12px 0!important}
+#spVeil .sp-body .bill-meter,#spVeil .sp-body [class*="meter"]{border-radius:999px!important}
+
+/* animated header */
+.sp-hero{position:relative;height:132px;margin:0 0 22px;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#F5F7FB,#EEF2F9);display:grid;place-items:center;animation:spHeroIn .5s cubic-bezier(.16,1,.3,1)}
+@keyframes spHeroIn{from{opacity:0;transform:translateY(6px)}}
+.sp-hero *{box-sizing:border-box}
+
+/* font choice */
+.sp-fonts{display:flex;gap:10px}
+.sp-font{display:flex;flex-direction:column;align-items:center;gap:6px;width:112px;padding:12px 8px;border:1px solid rgba(0,0,0,.1);border-radius:12px;background:none;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s}
+.sp-font b{font-size:26px;font-weight:500;line-height:1}
+.sp-font span{font-size:12.5px;color:#86868B}
+.sp-font.on{border-color:#0071E3;box-shadow:0 0 0 3px rgba(0,113,227,.14)}
+.sp-font.serif b{font-family:"Tiempos Text","Iowan Old Style","Charter",Georgia,ui-serif,serif}
+html.font-serif body,html.font-serif .input,html.font-serif textarea,html.font-serif button{font-family:"Tiempos Text","Iowan Old Style","Charter",Georgia,ui-serif,serif!important}
+
+/* settings, dark */
+html.dark .sp-box{background:#1C1C1E!important;border-color:rgba(255,255,255,.08)}
+html.dark .sp-head,html.dark #spVeil .sp-body .set-nav,html.dark #spVeil .sp-body .sf-row,html.dark #spVeil .sp-body .sf-bar,html.dark #spVeil .sp-body .mem-row{border-color:rgba(255,255,255,.08)!important}
+html.dark #spVeil .sp-body .set-nav{background:transparent!important}
+html.dark #spVeil .sp-body .set-nav-i{color:#D1D1D6!important}
+html.dark #spVeil .sp-body .set-nav-i.on{background:rgba(255,255,255,.08)!important;color:#fff!important}
+html.dark #spVeil .sp-body .set-nav-i .sn-ic{color:#8E8E93}
+html.dark #spVeil .sp-body .input,html.dark #spVeil .sp-body textarea,html.dark #spVeil .sp-body select{background:#2C2C2E!important;border-color:rgba(255,255,255,.1)!important;color:#F5F5F7!important}
+html.dark .sp-x{color:#A1A1A6!important}
+html.dark .sp-x:hover{background:rgba(255,255,255,.08)!important}
+html.dark .sp-hero{background:linear-gradient(180deg,#232327,#1E1E22)}
+html.dark .sp-font{border-color:rgba(255,255,255,.12)}
+
+/* ---------- section animations ---------- */
+.sp-hero{--b:#0071E3;--ink:#1D1D1F;--card:#fff;--line:#E3E6EC}
+html.dark .sp-hero{--ink:#F5F5F7;--card:#2C2C2E;--line:#3A3A3C}
+.ha-face{display:block;width:34px;height:34px}
+.ha-face svg{width:100%;height:100%;overflow:visible}
+
+/* profile: a card fills itself in */
+.ha-card{position:relative;width:220px;height:84px;border-radius:14px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.08);padding:16px}
+.ha-av{position:absolute;left:16px;top:20px;width:42px;height:42px;border-radius:50%;background:var(--b);opacity:.9}
+.ha-l{position:absolute;left:72px;height:8px;border-radius:4px;background:var(--line);width:0;animation:haType 3.6s ease-in-out infinite}
+.ha-l.l1{top:22px;--w:110px}.ha-l.l2{top:38px;--w:80px;animation-delay:.3s}.ha-l.l3{top:54px;--w:96px;animation-delay:.6s}
+.ha-tick{position:absolute;right:-10px;top:-10px;width:26px;height:26px;border-radius:50%;background:#34C759;color:#fff;font-size:14px;display:grid;place-items:center;transform:scale(0);animation:haPop 3.6s ease-in-out infinite}
+@keyframes haType{0%,8%{width:0}40%,85%{width:var(--w)}100%{width:0}}
+@keyframes haPop{0%,45%{transform:scale(0)}55%{transform:scale(1.15)}60%,88%{transform:scale(1)}100%{transform:scale(0)}}
+
+/* knowledge: a document's lines travel to the team */
+.ha-knowledge{grid-template-columns:auto 120px auto;display:grid;gap:14px;align-items:center;justify-content:center}
+.ha-doc{width:62px;height:78px;border-radius:10px;background:var(--card);box-shadow:0 6px 18px rgba(0,0,0,.08);padding:12px 10px;display:flex;flex-direction:column;gap:7px}
+.ha-doc i{height:6px;border-radius:3px;background:var(--line)}.ha-doc i:nth-child(2){width:70%}.ha-doc i:nth-child(4){width:55%}
+.ha-path{position:relative;height:4px}
+.ha-path i{position:absolute;top:0;left:0;width:8px;height:8px;margin-top:-2px;border-radius:50%;background:var(--b);opacity:0;animation:haRun 2.4s linear infinite}
+.ha-path i:nth-child(2){animation-delay:.8s}.ha-path i:nth-child(3){animation-delay:1.6s}
+@keyframes haRun{0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:112px;opacity:0}}
+.ha-faces{display:flex;gap:6px}
+.ha-faces .ha-face{animation:haBob 2.4s ease-in-out infinite;animation-delay:calc(var(--i)*.2s)}
+@keyframes haBob{0%,60%,100%{transform:none}75%{transform:translateY(-6px)}}
+
+/* trade: tags pop around the hub */
+.ha-trade{position:relative}
+.ha-hub{padding:10px 18px;border-radius:999px;background:var(--b);color:#fff;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,113,227,.3)}
+.ha-tag{position:absolute;padding:5px 11px;border-radius:999px;background:var(--card);color:var(--ink);font-size:12px;font-weight:500;box-shadow:0 4px 12px rgba(0,0,0,.08);opacity:0;animation:haTag 4s ease-in-out infinite}
+.ha-tag.t1{left:calc(50% - 150px);top:22px}.ha-tag.t2{right:calc(50% - 150px);top:22px;animation-delay:.4s}
+.ha-tag.t3{left:calc(50% - 130px);bottom:20px;animation-delay:.8s}.ha-tag.t4{right:calc(50% - 130px);bottom:20px;animation-delay:1.2s}
+@keyframes haTag{0%{opacity:0;transform:scale(.6)}12%,80%{opacity:1;transform:none}100%{opacity:0;transform:scale(.9)}}
+
+/* appearance: light / dark wipe */
+.ha-win{position:relative;width:200px;height:86px;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.1);display:flex}
+.ha-half{flex:1;display:grid;place-items:center;font-size:24px}
+.ha-half.lt{background:#fff;color:#1D1D1F}.ha-half.dk{background:#1C1C1E;color:#fff}
+.ha-wipe{position:absolute;top:0;bottom:0;width:2px;left:50%;background:var(--b);animation:haWipe 4s ease-in-out infinite}
+.ha-win .ha-half.lt{animation:haGrowL 4s ease-in-out infinite}
+@keyframes haWipe{0%,100%{left:25%}50%{left:75%}}
+@keyframes haGrowL{0%,100%{flex:.5}50%{flex:1.5}}
+
+/* brand: swatches bounce, then a line draws */
+.ha-brand{grid-auto-flow:row;gap:14px;align-content:center}
+.ha-sw{display:flex;gap:12px}
+.ha-sw i{width:30px;height:30px;border-radius:50%;background:var(--c);box-shadow:0 4px 10px rgba(0,0,0,.12);animation:haBounce 2.4s ease-in-out infinite;animation-delay:calc(var(--i)*.15s)}
+@keyframes haBounce{0%,55%,100%{transform:none}30%{transform:translateY(-10px)}}
+.ha-brandline{height:4px;border-radius:2px;background:linear-gradient(90deg,#0071E3,#34C759,#FF9F0A);width:0;animation:haLine 2.4s ease-in-out infinite;justify-self:center}
+@keyframes haLine{0%{width:0}50%,80%{width:156px}100%{width:0}}
+
+/* teach your AI: a note flies to all six */
+.ha-memory{grid-auto-flow:row;gap:16px;align-content:center}
+.ha-note{justify-self:center;padding:7px 13px;border-radius:10px;background:var(--card);color:var(--ink);font-size:13px;box-shadow:0 6px 16px rgba(0,0,0,.1);animation:haFly 3s ease-in-out infinite}
+@keyframes haFly{0%{transform:translateY(-6px);opacity:0}15%,45%{transform:none;opacity:1}70%{transform:translateY(26px) scale(.6);opacity:0}100%{opacity:0}}
+.ha-faces.six .ha-face{animation:haGlow 3s ease-in-out infinite;animation-delay:calc(1.6s + var(--i)*.08s)}
+@keyframes haGlow{0%,100%{transform:none}10%{transform:translateY(-7px) scale(1.08)}22%{transform:none}}
+
+/* team: people join */
+.ha-ppl{display:flex;align-items:center}
+.ha-ppl i{width:44px;height:44px;border-radius:50%;border:3px solid var(--card);margin-left:-10px;background:linear-gradient(180deg,#7AB6FF,#0071E3);animation:haJoin 3.2s ease-in-out infinite;animation-delay:calc(var(--i)*.25s)}
+.ha-ppl i:nth-child(2){background:linear-gradient(180deg,#8FE3A5,#34C759)}.ha-ppl i:nth-child(3){background:linear-gradient(180deg,#FFD08A,#FF9F0A)}
+.ha-ppl b{margin-left:10px;width:34px;height:34px;border-radius:50%;border:2px dashed var(--b);color:var(--b);display:grid;place-items:center;font-size:18px;animation:haPulse 1.6s ease-in-out infinite}
+@keyframes haJoin{0%{transform:translateX(-18px);opacity:0}20%,80%{transform:none;opacity:1}100%{opacity:0}}
+@keyframes haPulse{50%{transform:scale(1.12)}}
+
+/* email: an envelope flies into the inbox */
+.ha-hq-email{position:relative}
+.ha-mail{position:absolute;left:calc(50% - 120px);top:46px;width:50px;height:36px;border-radius:6px;background:var(--card);box-shadow:0 6px 16px rgba(0,0,0,.12);animation:haMail 3s ease-in-out infinite}
+.ha-flap{position:absolute;left:0;right:0;top:0;height:20px;border-bottom:2px solid var(--b);clip-path:polygon(0 0,100% 0,50% 100%);background:rgba(0,113,227,.15)}
+.ha-inbox{position:absolute;left:calc(50% + 80px);top:40px;width:48px;height:48px;border-radius:50%;border:3px solid var(--b);animation:haPulse 3s ease-in-out infinite}
+.ha-trail{display:none}
+@keyframes haMail{0%{transform:translateX(0);opacity:0}15%{opacity:1}70%{transform:translateX(196px) scale(.6);opacity:1}80%,100%{transform:translateX(196px) scale(.4);opacity:0}}
+
+/* spend: a meter fills, coins drop */
+.ha-hq-spend{grid-auto-flow:row;gap:14px;align-content:center;justify-items:center}
+.ha-meter{width:220px;height:12px;border-radius:999px;background:var(--line);overflow:hidden}
+.ha-meter i{display:block;height:100%;border-radius:999px;background:var(--b);animation:haFill 3.6s ease-in-out infinite}
+@keyframes haFill{0%{width:4%}60%,85%{width:62%}100%{width:4%}}
+.ha-coins{display:flex;gap:10px}
+.ha-coins i{width:20px;height:20px;border-radius:50%;background:#FFCC4D;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12);animation:haDrop 1.8s ease-in infinite;animation-delay:calc(var(--i)*.3s)}
+@keyframes haDrop{0%{transform:translateY(-14px);opacity:0}30%{opacity:1}60%,100%{transform:none;opacity:1}}
+
+/* referrals: a link goes to a friend, a reward comes back */
+.ha-ref{position:relative;width:340px;height:70px;display:flex;align-items:center;justify-content:space-between}
+.ha-ref .ha-face{width:46px;height:46px}
+.ha-link{position:absolute;left:52px;top:8px;padding:5px 10px;border-radius:999px;background:var(--b);color:#fff;font-size:11.5px;font-weight:600;white-space:nowrap;animation:haGo 4s ease-in-out infinite}
+.ha-gift{position:absolute;right:52px;bottom:6px;padding:5px 10px;border-radius:999px;background:#34C759;color:#fff;font-size:12px;font-weight:700;opacity:0;animation:haBack 4s ease-in-out infinite}
+@keyframes haGo{0%{transform:translateX(0);opacity:0}10%{opacity:1}45%{transform:translateX(90px);opacity:1}55%,100%{transform:translateX(90px);opacity:0}}
+@keyframes haBack{0%,50%{transform:translateX(0);opacity:0}58%{opacity:1}90%{transform:translateX(-190px);opacity:1}100%{transform:translateX(-190px);opacity:0}}
+.rf-page .sp-hero{max-width:640px;margin:0 auto 18px;height:120px}
+@media (prefers-reduced-motion:reduce){.sp-hero *{animation:none!important}}
+html.dark body .btn:not(.ghost):not(.danger),html.dark body .btn.primary,html.dark body button.primary,html.dark body .cr-btn:not(.ghost){background:#0A84FF!important;border-color:#0A84FF!important;color:#fff!important;box-shadow:none!important}
+html.dark body .btn:not(.ghost):not(.danger):hover{background:#2491FF!important}
