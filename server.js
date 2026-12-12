@@ -2813,6 +2813,22 @@ app.post("/api/studio/:id/more", studioRoute((req) => studio.more(req.params.id,
 app.post("/api/studio/:id/discard", studioRoute((req) => studio.discard(req.params.id)));
 app.post("/api/studio/publish", studioRoute((req) => studio.publish(req.body || {})));
 
+// Songs for Sage's videos: built-in (no copyright) plus the owner's own uploads.
+const music = require("./src/music");
+app.get("/api/music", (_req, res) => res.json(music.list()));
+app.post("/api/music",
+  express.raw({ type: ["audio/*", "application/octet-stream"], limit: music.MAX_BYTES }),
+  studioRoute((req) => music.add(req.body, req.query.name, req.query.rights === "1")));
+app.delete("/api/music/:id", studioRoute((req) => music.remove(req.params.id)));
+app.get("/api/music/:id/play", (req, res) => {
+  const got = music.play(req.params.id);
+  if (!got) return res.status(404).json({ error: "No such song." });
+  res.setHeader("Content-Type", got.type);
+  res.setHeader("Cache-Control", "private, max-age=3600");
+  if (got.buf) return res.send(got.buf);
+  res.sendFile(got.path);
+});
+
 // ---- CRM / leads ----------------------------------------------------------------
 
 const LEAD_STATUSES = ["new", "contacted", "qualified", "proposal", "negotiation", "won", "lost"];

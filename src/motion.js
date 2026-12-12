@@ -419,15 +419,21 @@ async function render(scenes, opts) {
   if (opts.sound !== false) {
     try {
       const firstLen = timeline[0] ? timeline[0].len : 0;
-      const wav = require("./soundtrack").render({ seconds: total, cues, voice, beatFrom: beatFrom != null ? beatFrom : Math.min(firstLen, 2.4) });
+      const wav = require("./soundtrack").render({ seconds: total, cues, voice, beatFrom: beatFrom != null ? beatFrom : Math.min(firstLen, 2.4), track: opts.songPath ? "none" : opts.track });
       fs.writeFileSync(wavPath, wav);
       audioArgs = ["-i", wavPath];
     } catch { /* silent video rather than no video */ }
   }
 
+  // the owner's own song: looped under the effects, quieter, fading out at the end
+  const song = opts.songPath && fs.existsSync(opts.songPath) && audioArgs[0] === "-i";
+  const songArgs = song ? ["-stream_loop", "-1", "-i", opts.songPath] : [];
+  const mixArgs = song ? ["-filter_complex",
+    `[2:a]volume=0.4,afade=t=in:d=0.6,afade=t=out:st=${Math.max(0, total - 1.3).toFixed(2)}:d=1.3[m];[1:a][m]amix=inputs=2:duration=first:normalize=0[a]`,
+    "-map", "0:v", "-map", "[a]"] : [];
   const ff = spawn(ffmpegPath, [
     "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-r", String(FPS), "-i", "-",
-    ...audioArgs,
+    ...audioArgs, ...songArgs, ...mixArgs,
     "-shortest", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-y", opts.outPath,
   ], { stdio: ["pipe", "ignore", "pipe"] });
@@ -453,6 +459,23 @@ async function render(scenes, opts) {
   // still written to ffmpeg strictly in order.
   const AHEAD = Math.max(2, Math.min(12, require("os").cpus().length));
   const pending = [];
+  // Real progress: how many frames are in the file, which scene that is, and
+  // now and then a small picture of the frame just made, for the live preview.
+  let wrote = 0;
+  const PREVIEW_EVERY = Math.max(6, Math.round((FPS * 1.2) / 6) * 6);
+  const emit = async (buf) => {
+    await write(buf);
+    wrote++;
+    if (!opts.onProgress || (wrote % 6 && wrote !== frames)) return;
+    const t = (wrote - 1) / FPS;
+    const si = timeline.findIndex((sc) => t >= sc.start && t <= sc.start + sc.len);
+    let preview = false;
+    if (opts.previewPath && (wrote % PREVIEW_EVERY === 0 || wrote === 6)) {
+      try { await sharp(buf, { raw: { width: W, height: H, channels: 3 } }).resize({ width: 300 }).png({ compressionLevel: 3 }).toFile(opts.previewPath); preview = true; }
+      catch { /* no picture this time */ }
+    }
+    try { opts.onProgress({ pct: wrote / frames, scene: Math.max(0, si) + 1, scenes: timeline.length, preview }); } catch { /* never stop the render */ }
+  };
   try {
     for (let f = 0; f < frames; f++) {
       const t = f / FPS;
@@ -495,9 +518,9 @@ async function render(scenes, opts) {
       }
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs>${defs.join("")}</defs>${bg}${body}</svg>`;
       pending.push(sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer());
-      if (pending.length >= AHEAD) await write(await pending.shift());
+      if (pending.length >= AHEAD) await emit(await pending.shift());
     }
-    while (pending.length) await write(await pending.shift());
+    while (pending.length) await emit(await pending.shift());
   } finally {
     pending.forEach((p) => p.catch(() => {}));
     ff.stdin.end();

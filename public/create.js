@@ -411,7 +411,8 @@
 
   function build(settings, posts) {
     var st = { gen: 0, step: 0, post: null, extra: [], picked: [], moreMode: "series", busy: false,
-      platforms: settings.platforms.slice(), whenMode: "now", whenAt: "", format: settings.format, idea: "" };
+      platforms: settings.platforms.slice(), whenMode: "now", whenAt: "", format: settings.format, idea: "",
+      count: 1, song: localStorage.getItem("hl.song") || "upbeat" };
     var root = el("div", "cr");
 
     // ---- header: title + involvement switch -------------------------------
@@ -556,23 +557,139 @@
         fmts.appendChild(b);
       });
       row.appendChild(fmts);
-      var mk = el("button", "cr-btn", "Make it");
+
+      // how many videos at once (1-5)
+      var opts = el("div", "cr-opts");
+      var cntBox = el("div", "cr-opt");
+      cntBox.appendChild(el("p", "cr-label", "How many"));
+      var cnt = el("div", "cr-pills cr-count");
+      [1, 2, 3, 4, 5].forEach(function (k) {
+        var b = el("button", "cr-pill" + (st.count === k ? " on" : ""), String(k));
+        b.type = "button";
+        b.addEventListener("click", function () {
+          st.count = k;
+          Array.prototype.forEach.call(cnt.children, function (x) { x.classList.toggle("on", x === b); });
+          mk.textContent = k > 1 ? "Make " + k + " videos" : "Make it";
+          cntHint.textContent = countHint(k);
+        });
+        cnt.appendChild(b);
+      });
+      cntBox.appendChild(cnt);
+      var cntHint = el("p", "cr-hint", countHint(st.count));
+      cntBox.appendChild(cntHint);
+      opts.appendChild(cntBox);
+      function countHint(k) {
+        if (k === 1) return "One video.";
+        return settings.involvement === "auto" ? k + " different videos. Sage posts one a day, starting tomorrow." : k + " different videos, saved as drafts for you to check.";
+      }
+
+      // the song
+      var songBox = el("div", "cr-opt cr-songs");
+      songBox.appendChild(el("p", "cr-label", "Song"));
+      var songList = el("div", "cr-pills cr-songlist");
+      songBox.appendChild(songList);
+      songBox.appendChild(el("p", "cr-hint", "All copyright-free. Tap ▶ to listen."));
+      opts.appendChild(songBox);
+      card.appendChild(opts);
+      var player = null;
+      function playSong(id, btn) {
+        if (player) { player.pause(); var was = player._id; player = null; songList.querySelectorAll(".cr-play.on").forEach(function (x) { x.classList.remove("on"); x.textContent = "▶"; }); if (was === id) return; }
+        player = new Audio("/api/music/" + encodeURIComponent(id) + "/play");
+        player._id = id;
+        btn.classList.add("on"); btn.textContent = "❚❚";
+        player.play().catch(function () {});
+        player.addEventListener("ended", function () { btn.classList.remove("on"); btn.textContent = "▶"; player = null; });
+      }
+      function paintSongs(lib) {
+        songList.innerHTML = "";
+        (lib.builtin || []).concat(lib.uploads || []).forEach(function (sg) {
+          var b = el("div", "cr-song" + (st.song === sg.id ? " on" : ""));
+          b.tabIndex = 0; b.setAttribute("role", "button");
+          var tx = el("span", "cr-song-t");
+          tx.appendChild(el("b", null, sg.name));
+          tx.appendChild(el("i", null, sg.mood));
+          b.appendChild(tx);
+          if (sg.id !== "none") {
+            var pl = el("button", "cr-play", "▶");
+            pl.type = "button"; pl.title = "Listen";
+            pl.addEventListener("click", function (e) { e.stopPropagation(); playSong(sg.id, pl); });
+            b.appendChild(pl);
+          }
+          if (/^song_/.test(sg.id)) {
+            var rm = el("button", "cr-play cr-song-x", "×");
+            rm.type = "button"; rm.title = "Remove this song";
+            rm.addEventListener("click", function (e) {
+              e.stopPropagation();
+              HL.api("/api/music/" + encodeURIComponent(sg.id), { method: "DELETE" }).then(function () {
+                if (st.song === sg.id) { st.song = "upbeat"; localStorage.setItem("hl.song", "upbeat"); }
+                return HL.api("/api/music");
+              }).then(paintSongs).catch(function (e2) { HL.toast(e2.message, true); });
+            });
+            b.appendChild(rm);
+          }
+          function pick() {
+            st.song = sg.id;
+            try { localStorage.setItem("hl.song", sg.id); } catch (e) { /* private mode */ }
+            Array.prototype.forEach.call(songList.children, function (x) { x.classList.toggle("on", x === b); });
+          }
+          b.addEventListener("click", pick);
+          b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+          songList.appendChild(b);
+        });
+        // upload your own
+        var up = el("label", "cr-song cr-song-up");
+        up.appendChild(el("span", "cr-song-t", "+ Add your own"));
+        var fi = el("input"); fi.type = "file"; fi.accept = "audio/*,.mp3,.wav,.m4a,.ogg"; fi.hidden = true;
+        up.appendChild(fi);
+        fi.addEventListener("change", function () {
+          var f = fi.files && fi.files[0];
+          fi.value = "";
+          if (!f) return;
+          var bx = el("div", "cr-rights");
+          var lab = el("label");
+          var ck = el("input"); ck.type = "checkbox";
+          lab.appendChild(ck);
+          lab.appendChild(document.createTextNode(" I own \"" + f.name + "\" or it's royalty-free, and can use it on social media."));
+          bx.appendChild(lab);
+          var go2 = el("button", "cr-mini", "Add song"); go2.type = "button"; go2.disabled = true;
+          var no = el("button", "cr-mini", "Cancel"); no.type = "button";
+          ck.addEventListener("change", function () { go2.disabled = !ck.checked; });
+          no.addEventListener("click", function () { bx.remove(); });
+          go2.addEventListener("click", function () {
+            go2.disabled = true; go2.textContent = "Adding…";
+            fetch("/api/music?rights=1&name=" + encodeURIComponent(f.name), { method: "POST", body: f, headers: { "Content-Type": f.type || "application/octet-stream" }, credentials: "same-origin" })
+              .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Couldn't add that song."); return j; }); })
+              .then(function (sg) { st.song = sg.id; localStorage.setItem("hl.song", sg.id); bx.remove(); return HL.api("/api/music"); })
+              .then(paintSongs)
+              .catch(function (e) { HL.toast(e.message, true); go2.disabled = false; go2.textContent = "Add song"; });
+          });
+          bx.appendChild(go2); bx.appendChild(no);
+          songBox.appendChild(bx);
+        });
+        songList.appendChild(up);
+      }
+      HL.api("/api/music").then(paintSongs).catch(function () { paintSongs({ builtin: [{ id: "upbeat", name: "Bright Morning", mood: "Upbeat" }] }); });
+
+      var mk = el("button", "cr-btn", st.count > 1 ? "Make " + st.count + " videos" : "Make it");
       mk.type = "button";
       mk.disabled = st.idea.trim().length < 3;
       mk.addEventListener("click", function () {
         var idea = ta.value.trim();
         if (idea.length < 3) return;
+        if (player) { player.pause(); player = null; }
         st.busy = true; paint();
         card.innerHTML = "";
         var g = ++st.gen;
-        // Back: stop waiting here. Sage keeps going; the video lands in Coming up as a draft.
-        card.appendChild(busy("", ["Sage is reading your idea…", "Writing the words…", "Animating the scenes…", "Rendering the video…", "Nearly there…"], null, waitEst("create"),
-          function () { st.gen++; st.busy = false; st.idea = idea; paint(); HL.toast("Sage will keep making it. It'll show up in Coming up."); }));
-        var t0 = Date.now();
-        HL.post("/api/studio/create", { idea: idea, format: st.format }).then(ready).then(ticked).then(function (p) {
+        var holder = el("div");
+        card.appendChild(holder);
+        holder.appendChild(busy("", ["Sage is reading your idea…"], null, 8));
+        HL.post("/api/studio/create", { idea: idea, format: st.format, count: st.count, song: st.song }).then(function (res) {
           if (g !== st.gen) return refreshList();
-          waitLearn("create", t0);
-          st.busy = false; st.post = p; st.extra = []; st.picked = []; st.idea = "";
+          refreshList();
+          return watchBatch(res.posts || [], g, function () { st.gen++; st.busy = false; st.idea = ""; paint(); refreshList(); HL.toast("Sage keeps going. They'll show up in Coming up."); });
+        }).then(function (ok) {
+          if (!ok || g !== st.gen) return;
+          st.busy = false; st.post = ok[0]; st.extra = ok.slice(1); st.picked = []; st.idea = "";
           refreshList();
           go(1);
         }).catch(function (e) {
@@ -584,6 +701,120 @@
       row.appendChild(mk);
       card.appendChild(row);
       setTimeout(function () { ta.focus(); }, 30);
+    }
+
+    /* ---- the live view while Sage works ------------------------------------
+       One row per video: the frame she's drawing right now, what she's doing
+       (writing, waiting its turn, animating scene 3 of 6), a real percentage
+       from the renderer and time left worked out from how fast it's going. */
+    function watchBatch(posts, g, onLeave) {
+      return new Promise(function (resolve, reject) {
+        card.innerHTML = "";
+        var box = el("div", "cr-batch");
+        box.appendChild(backBtn(function () { stop = true; onLeave(); }));
+        var head = el("div", "cr-bh");
+        var htitle = el("h3", "cr-q", posts.length > 1 ? "Sage is making " + posts.length + " videos" : "Sage is making your video");
+        var hsub = el("p", "cr-bsub", "");
+        head.appendChild(htitle); head.appendChild(hsub);
+        var all = el("div", "cr-bbar"); var allFill = el("i"); all.appendChild(allFill);
+        head.appendChild(all);
+        box.appendChild(head);
+        var rows = {};
+        posts.forEach(function (p) {
+          var r = el("div", "cr-bi");
+          var pv = el("div", "cr-bpv " + (st.format || "story"));
+          pv.appendChild(el("i", "cr-bpv-sh"));
+          var img = el("img"); img.alt = ""; pv.appendChild(img);
+          var vid = null;
+          r.appendChild(pv);
+          var mid = el("div", "cr-bm");
+          var t = el("b", "cr-bt", p.studio && p.studio.title || "Video");
+          var stg = el("span", "cr-bs", "");
+          var bar = el("div", "cr-bbar sm"); var fill = el("i"); bar.appendChild(fill);
+          var meta = el("span", "cr-bmeta", "");
+          mid.appendChild(t); mid.appendChild(stg); mid.appendChild(bar); mid.appendChild(meta);
+          r.appendChild(mid);
+          var pc = el("b", "cr-bpc", "0%");
+          r.appendChild(pc);
+          box.appendChild(r);
+          rows[p.id] = { r: r, img: img, pv: pv, t: t, stg: stg, fill: fill, meta: meta, pc: pc, p: p, vid: vid, done: false, secs: null };
+        });
+        card.appendChild(box);
+        var stop = false, tries = 0;
+        function left(sec) { return sec == null ? "" : leftLabel(Math.max(1, sec)); }
+        function paintRow(o, p) {
+          o.p = p;
+          var st2 = p.studio || {}, pr = (p.render) || st2.progress || {};
+          var stage = st2.rendering ? pr.state || pr.stage || "queued" : st2.renderError ? "failed" : "done";
+          var pct = stage === "done" ? 100 : stage === "rendering" ? Math.max(1, pr.pct || 0) : stage === "writing" ? 3 : 0;
+          o.t.textContent = st2.title || "Video";
+          o.fill.style.width = pct + "%";
+          o.pc.textContent = stage === "failed" ? "" : pct + "%";
+          o.r.className = "cr-bi " + stage;
+          var lbl = { writing: "Writing the script and picking the scenes", queued: "Script ready, waiting its turn", rendering: "Animating scene " + (pr.scene || 1) + " of " + (pr.scenes || "…"),
+            finishing: "Finishing up", done: st2.autoPost === undefined && p.status === "scheduled" ? "Ready and scheduled" : "Ready", failed: st2.renderError || "Didn't finish" }[stage] || "Working…";
+          if (stage === "queued" && pr.waiting) lbl = "Script ready · " + pr.waiting + " ahead of it";
+          o.stg.textContent = lbl;
+          // time left from the real speed of this render
+          o.secs = null;
+          if (stage === "rendering" && pr.startedAt && pct > 3) {
+            var spent = (Date.now() - Date.parse(pr.startedAt)) / 1000;
+            o.total = spent / (pct / 100);
+            o.secs = o.total - spent;
+          }
+          o.meta.textContent = stage === "rendering" ? left(o.secs) : stage === "queued" && pr.scenes ? pr.scenes + " scenes" : "";
+          if (pr.preview && stage === "rendering") {
+            o.img.src = "/api/media/file/" + encodeURIComponent(pr.preview) + "?t=" + Date.parse(pr.at || 0);
+            o.pv.classList.add("has");
+          }
+          if (stage === "done" && p.mediaFile && !o.vid) {
+            var v = el("video"); v.src = vidSrc(p); v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+            o.pv.innerHTML = ""; o.pv.appendChild(v); o.pv.classList.add("has"); o.vid = v;
+            v.play().catch(function () {});
+          }
+          o.done = stage === "done" || stage === "failed";
+        }
+        function paintAll() {
+          var ids = Object.keys(rows), done = 0, sum = 0, finished = [], current = null, queued = 0;
+          ids.forEach(function (id) {
+            var o = rows[id], pr = o.p.render || (o.p.studio || {}).progress || {};
+            var stg = o.r.classList;
+            if (o.done) done++;
+            sum += stg.contains("done") || stg.contains("failed") ? 100 : stg.contains("rendering") ? (pr.pct || 0) : 0;
+            if (stg.contains("done") && o.total) finished.push(o.total);
+            if (stg.contains("rendering")) current = o;
+            if (stg.contains("queued") || stg.contains("writing")) queued++;
+          });
+          var pct = Math.round(sum / ids.length);
+          allFill.style.width = Math.max(2, pct) + "%";
+          var per = finished.length ? finished.reduce(function (a, b) { return a + b; }, 0) / finished.length : current && current.total ? current.total : null;
+          var secs = current && current.secs != null ? current.secs + queued * (per || 0) : per ? queued * per : null;
+          hsub.textContent = (ids.length > 1 ? done + " of " + ids.length + " ready · " : "") + pct + "%" + (secs && per ? " · " + left(secs).replace(/^About /, "about ") : "");
+          return done === ids.length;
+        }
+        function tick() {
+          if (stop || g !== st.gen || !card.contains(box)) return;
+          Promise.all(Object.keys(rows).map(function (id) {
+            return HL.api("/api/studio/" + id).then(function (np) { paintRow(rows[id], np); return np; }).catch(function () { return rows[id].p; });
+          })).then(function (list) {
+            if (stop || g !== st.gen) return;
+            if (paintAll()) {
+              var ok = list.filter(function (p) { return p && p.mediaFile && !(p.studio || {}).renderError; });
+              if (!ok.length) {
+                var e = list[0] && list[0].studio && list[0].studio.renderError;
+                return reject(Object.assign(new Error(e || "Sage couldn't finish those. Try again."), { needsCredits: !!(list[0] && list[0].studio && list[0].studio.needsCredits) }));
+              }
+              hsub.textContent = ok.length === list.length ? "All done" : ok.length + " of " + list.length + " made";
+              return setTimeout(function () { resolve(ok); }, 700);
+            }
+            if (++tries > 1200) return reject(new Error("Sage is taking too long on these. They'll keep going in Coming up."));
+            setTimeout(tick, 1500);
+          });
+        }
+        posts.forEach(function (p) { paintRow(rows[p.id], p); });
+        paintAll();
+        setTimeout(tick, 800);
+      });
     }
 
     // ---- step 2: review & change -----------------------------------------

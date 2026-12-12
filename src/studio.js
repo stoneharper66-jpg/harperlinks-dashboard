@@ -170,10 +170,10 @@ async function write(userText, n, idea) {
 
 // ---- rendering --------------------------------------------------------------
 
-async function render(piece, format) {
+async function render(piece, format, extra) {
   const seconds = piece.scenes.length * 2.8;
   const billed = await charge.run("social.video", { units: Math.ceil(seconds) }, () =>
-    media.generateMotion({ scenes: piece.scenes, format, theme: piece.theme }));
+    media.generateMotion(Object.assign({ scenes: piece.scenes, format, theme: piece.theme }, extra || {})));
   if (!billed.ok) {
     const e = new Error(billed.reason || "Not enough credits to make a video.");
     e.needsCredits = !!billed.needsTopup;
@@ -305,6 +305,112 @@ engine.onDone("studio", async (job, entry, err) => {
   }
 });
 
+// ---- background making (classic engine) ------------------------------------
+// The page never waits on a request: posts exist straight away with
+// studio.rendering = true and studio.progress = { stage, pct, scene, scenes,
+// preview }, and one video at a time is made here (a small server can't do
+// two at once). A deploy restart puts unfinished ones back on the queue.
+
+const MAX_BATCH = 5;
+const jobs = [];
+let current = null;
+const writing = new Set();
+
+function classicBusy(id) { return writing.has(id) || (current && current.id === id) || jobs.some((j) => j.id === id); }
+
+function enqueueClassic(acct, id) {
+  if (classicBusy(id)) return;
+  jobs.push({ acct, id });
+  pump();
+}
+function pump() {
+  if (current || !jobs.length) return;
+  current = jobs.shift();
+  const job = current;
+  Promise.resolve(tenant.run(job.acct, () => makeClassic(job.id)))
+    .catch((e) => console.warn(`[studio] making ${job.id} failed: ${e.message}`))
+    .then(() => { current = null; setImmediate(pump); });
+}
+
+function patchPost(id, fn) {
+  const posts = store.getPosts();
+  const p = posts.find((x) => x.id === id);
+  if (!p || !p.studio) return null;
+  fn(p);
+  store.savePosts(posts);
+  return p;
+}
+function setProgress(id, prog) {
+  return patchPost(id, (p) => { p.studio.progress = Object.assign({}, p.studio.progress, prog, { at: new Date().toISOString() }); });
+}
+
+async function makeClassic(id) {
+  let p = store.getPosts().find((x) => x.id === id);
+  if (!p || !p.studio || !p.studio.rendering) return;
+  try {
+    if (!(p.studio.scenes || []).length) {
+      setProgress(id, { stage: "writing", pct: 0 });
+      const [piece] = await write(`Make a video post about: ${p.studio.idea || p.content}`, 1, p.studio.idea || p.content);
+      p = patchPost(id, (x) => fillPiece(x, piece));
+    }
+    const songs = require("./music").resolve(p.studio.music);
+    const startedAt = Date.now();
+    setProgress(id, { stage: "rendering", pct: 0, scene: 1, scenes: p.studio.scenes.length, startedAt: new Date(startedAt).toISOString() });
+    let last = 0, preview = null;
+    const vid = await render({ scenes: p.studio.scenes, theme: p.studio.theme }, p.studio.format, Object.assign({}, songs, {
+      onProgress(info) {
+        if (info.preview) preview = info.preview;
+        if (info.pct < 1 && Date.now() - last < 800) return;
+        last = Date.now();
+        setProgress(id, { stage: "rendering", pct: Math.min(99, Math.round(info.pct * 100)), scene: info.scene, scenes: info.scenes, preview });
+      },
+    }));
+    const done = patchPost(id, (x) => {
+      applyVideo(x, vid);
+      x.studio.rendering = false;
+      x.studio.renderError = null;
+      x.studio.progress = { stage: "done", pct: 100, at: new Date().toISOString() };
+    });
+    if (!done) return;
+    store.logActivity("created", `Sage made a video post: "${done.studio.title}"`, done.id);
+    const auto = done.studio.autoPost;
+    if (auto) {
+      patchPost(id, (x) => { delete x.studio.autoPost; });
+      if (done.status === "draft" && settings().involvement === "auto") {
+        try { await publish({ ids: [id], platforms: settings().platforms, when: nextSlot(auto.startDay || 0).toISOString() }); }
+        catch (e) { console.warn(`[studio] auto-post failed: ${e.message}`); }
+      }
+    }
+  } catch (e) {
+    patchPost(id, (x) => {
+      x.studio.rendering = false;
+      x.studio.renderError = e.message;
+      x.studio.needsCredits = !!e.needsCredits;
+      x.studio.progress = { stage: "failed", pct: 0, at: new Date().toISOString() };
+    });
+    store.logActivity("error", `Sage couldn't finish a video: ${e.message}`, id);
+  }
+}
+
+function fillPiece(x, piece) {
+  x.content = piece.caption || piece.title || x.content;
+  x.hashtags = piece.hashtags || x.hashtags;
+  Object.assign(x.studio, { title: piece.title || x.studio.title, scenes: piece.scenes, theme: piece.theme });
+  x.studio.progress = Object.assign({}, x.studio.progress, { stage: "queued", pct: 0, scenes: piece.scenes.length, at: new Date().toISOString() });
+}
+
+function shellPost(idea, format, extra) {
+  const s = settings();
+  const now = new Date().toISOString();
+  return {
+    id: store.newPostId(), platform: s.platforms[0],
+    content: idea, hashtags: [], status: "draft", scheduledAt: null,
+    createdAt: now, publishedAt: null, simulated: true, createdBy: "studio", kind: "video", isVideo: true, mediaFile: null,
+    studio: Object.assign({ title: idea.slice(0, 60), idea, scenes: [], theme: "premium", format, history: [],
+      rendering: true, renderStartedAt: now, renderError: null, progress: { stage: "writing", pct: 0, at: now } }, extra || {}),
+  };
+}
+
 /** One piece, as the page polls it while it renders. */
 /* A video "rendering" that nothing is working on any more (a restart dropped
    it and it can't be re-queued) or that has run far too long is called off
@@ -314,7 +420,9 @@ function unstick(post, posts) {
   const st = post && post.studio;
   if (!st || !st.rendering) return false;
   const since = Date.parse(st.renderStartedAt || post.createdAt || 0) || 0;
-  const lost = isSig(post) && !engine.has(post.id) && Date.now() - since > 90 * 1000;
+  const lastSeen = Math.max(since, Date.parse((st.progress && st.progress.at) || 0) || 0);
+  const lost = isSig(post) ? !engine.has(post.id) && Date.now() - since > 90 * 1000
+    : !classicBusy(post.id) && Date.now() - lastSeen > 90 * 1000;
   if (!lost && Date.now() - since < STUCK_MS) return false;
   st.rendering = false;
   st.renderError = "Sage got interrupted making that one. Try again.";
@@ -326,7 +434,16 @@ function get(id) {
   const posts = store.getPosts();
   const post = find(posts, id);
   unstick(post, posts);
-  return Object.assign({}, post, { render: post.studio.rendering ? engine.status(post.id) || { state: "finishing", eta: 25 } : null });
+  let r = null;
+  if (post.studio.rendering) {
+    if (isSig(post)) r = engine.status(post.id) || { state: "finishing", eta: 25 };
+    else {
+      const pr = post.studio.progress || {};
+      const ahead = jobs.findIndex((j) => j.id === post.id);
+      r = Object.assign({ state: pr.stage || "queued" }, pr, ahead >= 0 ? { waiting: ahead + (current ? 1 : 0) } : {});
+    }
+  }
+  return Object.assign({}, post, { render: r });
 }
 
 // A deploy restart drops the in-memory queue: put every half-made video back on it.
@@ -336,6 +453,7 @@ if (!process.env.NODE_TEST_CONTEXT) {
       tenant.run(id, () => {
         try {
           const posts = store.getPosts();
+          posts.filter((p) => p.studio && !isSig(p) && p.studio.rendering).forEach((p) => enqueueClassic(id, p.id));
           const half = posts.filter((p) => isSig(p) && p.studio.rendering && p.studio.spec);
           if (half.length && !engine.available()) {
             // Signature can't run here (any more): hand each to the classic fallback
@@ -381,11 +499,46 @@ function find(posts, id) {
 }
 
 /** Step 1 → 2: type an idea, get a finished video draft. */
-async function create({ idea, format }) {
+async function create({ idea, format, count, song }) {
   idea = String(idea || "").trim();
   if (idea.length < 3) throw Object.assign(new Error("Say what the post is about."), { status: 400 });
   const fmt = ["story", "square", "wide"].includes(format) ? format : settings().format;
-  if (useSignature(fmt)) {
+  const n = Math.max(1, Math.min(MAX_BATCH, parseInt(count, 10) || 1));
+  const songId = typeof song === "string" ? song.slice(0, 40) : "upbeat";
+  // Signature videos carry their own soundtrack, so a chosen song goes through the classic engine
+  if (n > 1 || !useSignature(fmt) || songId !== "upbeat") {
+    const c = charge.check("social.video", { units: 17 * n });
+    if (c && c.ok === false) throw Object.assign(new Error(c.reason || "Not enough credits to make that many videos."), { needsCredits: true });
+    const auto = settings().involvement === "auto";
+    const group = store.newId("grp");
+    const made = [];
+    for (let i = 0; i < n; i++) {
+      made.push(shellPost(idea, fmt, { group, music: songId, batch: { i: i + 1, n },
+        role: i ? "series" : undefined, autoPost: auto ? { startDay: i } : undefined }));
+    }
+    const all = store.getPosts();
+    all.push(...made);
+    store.savePosts(all);
+    store.logActivity("created", n > 1 ? `Sage is making ${n} videos about "${idea.slice(0, 60)}"` : `Sage is making a video: "${idea.slice(0, 60)}"`, made[0].id);
+    const acct = tenant.current();
+    made.forEach((m) => writing.add(m.id));
+    (async () => {
+      try {
+        const ask = n > 1
+          ? `Make ${n} DIFFERENT video posts about: ${idea}. They go out one a day over the coming days, so each takes a new angle and none repeat each other.`
+          : `Make a video post about: ${idea}`;
+        let pieces = await write(ask, n, idea);
+        if (pieces.length < n) pieces = pieces.concat(fallback(idea, n).slice(pieces.length));
+        made.forEach((m, i) => patchPost(m.id, (x) => fillPiece(x, pieces[i])));
+      } catch (e) {
+        console.warn(`[studio] writing failed, each will be written alone: ${e.message}`);
+      } finally {
+        made.forEach((m) => { writing.delete(m.id); enqueueClassic(acct, m.id); });
+      }
+    })();
+    return { posts: made.map((m) => get(m.id)) };
+  }
+  {
     checkCredits();
     const w = await videospec.write({ ask: `Make a video post about: ${idea}`, details: brief(), idea });
     const post = signaturePost(w, fmt, { idea, group: store.newId("grp"), autoPost: settings().involvement === "auto" ? { startDay: 0 } : undefined });
@@ -394,20 +547,8 @@ async function create({ idea, format }) {
     posts.push(post);
     store.savePosts(posts);
     store.logActivity("created", `Sage is making a Signature video: "${post.studio.title}"`, post.id);
-    return get(post.id);
+    return { posts: [get(post.id)] };
   }
-  const [piece] = await write(`Make a video post about: ${idea}`, 1, idea);
-  const vid = await render(piece, fmt);
-  const post = newPost(piece, vid, { idea, group: store.newId("grp") });
-  const posts = store.getPosts();
-  posts.push(post);
-  store.savePosts(posts);
-  store.logActivity("created", `Sage made a video post: "${piece.title}"`, post.id);
-  if (settings().involvement === "auto") {
-    const [sched] = await publish({ ids: [post.id], platforms: settings().platforms, when: nextSlot(0).toISOString() });
-    return sched;
-  }
-  return post;
 }
 
 /** Step 2: change it in plain words. */
@@ -601,4 +742,4 @@ function discard(id) {
   return { ok: true };
 }
 
-module.exports = { settings, saveSettings, get, create, revise, edit, undo, more, publish, discard, PLATFORMS, LEVELS, MAX_MORE };
+module.exports = { settings, saveSettings, get, create, revise, edit, undo, more, publish, discard, PLATFORMS, LEVELS, MAX_MORE, MAX_BATCH, _queue: { jobs, classicBusy } };

@@ -146,7 +146,24 @@ const CHORDS = [
 ];
 const ROOTS = ["F1", "A1", "D2", "Bb1"];
 
-function music(L, R, seconds, beatFrom, bpm) {
+/* The built-in songs. All synthesised here: nobody owns them, so they can go
+   on any post. drums: "full" kick+hats+clap, "soft" kick+hats, "drive" full
+   with sixteenth hats, "none" pad and bass only. */
+const TRACKS = {
+  upbeat: { bpm: 120, chords: CHORDS, roots: ROOTS, drums: "full", pad: 1 },
+  chill: { bpm: 88, drums: "soft", pad: 1.15,
+    chords: [["C3", "E3", "G3", "B3"], ["A2", "C3", "E3", "G3"], ["F2", "A2", "C3", "E3"], ["G2", "B2", "D3", "F3"]], roots: ["C2", "A1", "F1", "G1"] },
+  energetic: { bpm: 128, drums: "drive", pad: 0.9,
+    chords: [["A3", "C4", "E4", "G4"], ["F3", "A3", "C4", "E4"], ["G3", "B3", "D4", "F4"], ["E3", "G3", "B3", "D4"]], roots: ["A1", "F1", "G1", "E1"] },
+  cinematic: { bpm: 72, drums: "none", pad: 1.5,
+    chords: [["D3", "F3", "A3", "C4"], ["Bb2", "D3", "F3", "A3"], ["G2", "Bb2", "D3", "F3"], ["A2", "C#3", "E3", "G3"]], roots: ["D1", "Bb0", "G1", "A1"] },
+  warm: { bpm: 100, drums: "soft", pad: 1.1,
+    chords: [["G3", "B3", "D4", "F#4"], ["E3", "G3", "B3", "D4"], ["C3", "E3", "G3", "B3"], ["D3", "F#3", "A3", "C4"]], roots: ["G1", "E1", "C2", "D2"] },
+};
+
+function music(L, R, seconds, beatFrom, bpm, trk) {
+  trk = trk || TRACKS.upbeat;
+  const chords = trk.chords, roots = trk.roots;
   const beat = 60 / bpm, bar = beat * 4, N = L.length;
   const fadeOut = Math.max(0, seconds - 1.3);
   let lpL = 0, lpR = 0;
@@ -157,7 +174,7 @@ function music(L, R, seconds, beatFrom, bpm) {
     // pad: detuned soft saw-ish (a few harmonics), slow swell per chord
     let pl = 0, pr = 0;
     const sw = Math.min(1, inBar * 6) * (0.85 + 0.15 * Math.cos(TAU * inBar));
-    for (const n of CHORDS[ci]) {
+    for (const n of chords[ci]) {
       const f = hz(n);
       for (let h = 1; h <= 3; h++) {
         pl += Math.sin(TAU * f * h * 0.998 * x) / (h * h);
@@ -167,7 +184,7 @@ function music(L, R, seconds, beatFrom, bpm) {
     lpL += (pl - lpL) * 0.08; lpR += (pr - lpR) * 0.08;
     // before the beat drops the bed is just the pad, quieter
     const pre = x < beatFrom;
-    let amp = pre ? 0.022 : 0.03;
+    let amp = (pre ? 0.022 : 0.03) * (trk.pad || 1);
     if (x < 0.6) amp *= x / 0.6;
     const out = x > fadeOut ? Math.max(0, 1 - (x - fadeOut) / 1.3) : 1;
     // sidechain duck on each beat once the drums are in
@@ -178,10 +195,12 @@ function music(L, R, seconds, beatFrom, bpm) {
     if (pre) continue;
     // sub bass: round sine on the root, eighth-note pulse
     const e8 = ((x - beatFrom) / (beat / 2)) % 1;
-    const sub = Math.sin(TAU * hz(ROOTS[ci]) * 2 * x) * Math.exp(-e8 * 3) * 0.16 * out;
+    const sub = Math.sin(TAU * hz(roots[ci]) * 2 * x) * Math.exp(-e8 * 3) * 0.16 * out;
     L[i] += sub; R[i] += sub;
   }
   // drums from the drop
+  if (trk.drums === "none") return;
+  const kickG = trk.drums === "soft" ? 0.3 : 0.42;
   for (let bt = beatFrom; bt < seconds - 0.2; bt += beat) {
     const k = Math.round((bt - beatFrom) / beat);
     const out = bt > fadeOut ? Math.max(0, 1 - (bt - fadeOut) / 1.3) : 1;
@@ -191,12 +210,13 @@ function music(L, R, seconds, beatFrom, bpm) {
     for (let j = 0; j < n; j++) {
       const y = j / SR;
       ph += TAU * (48 + 110 * Math.exp(-y * 30)) / SR;
-      const s = Math.sin(ph) * Math.exp(-y * 9) * 0.42 * out;
+      const s = Math.sin(ph) * Math.exp(-y * 9) * kickG * out;
       add(L, R, i0 + j, s, s);
     }
     // closed hats on the off-beats, a light clap on 2 and 4
-    hat(L, R, bt + beat / 2, 0.5 * out);
-    if (k % 2 === 1) clap(L, R, bt, 0.5 * out);
+    hat(L, R, bt + beat / 2, (trk.drums === "soft" ? 0.35 : 0.5) * out);
+    if (trk.drums === "drive") { hat(L, R, bt + beat / 4, 0.3 * out); hat(L, R, bt + beat * 3 / 4, 0.3 * out); }
+    if (k % 2 === 1 && trk.drums !== "soft") clap(L, R, bt, 0.5 * out);
   }
 }
 function hat(L, R, t, v) {
@@ -241,7 +261,9 @@ function room(L, R, mix) {
 /* ---------------- render ---------------- */
 // voice: [{ t, pcm: Float32Array mono at SR }] — the narrator, mixed in the
 // middle, with the music (and a little of the effects) ducking under her
-function render({ seconds, cues = [], beatFrom = 0, bpm = 120, voice = [] }) {
+function render({ seconds, cues = [], beatFrom = 0, bpm, voice = [], track }) {
+  const trk = TRACKS[track] || TRACKS.upbeat;
+  bpm = bpm || trk.bpm;
   const N = Math.ceil((seconds + 0.05) * SR);
   const L = new Float32Array(N), R = new Float32Array(N);
   // effects first, through the room
@@ -252,7 +274,7 @@ function render({ seconds, cues = [], beatFrom = 0, bpm = 120, voice = [] }) {
     fn(fxL, fxR, c.t, c.v == null ? 1 : c.v, c.len != null ? c.len : c.p);
   }
   room(fxL, fxR, 0.8);
-  music(L, R, seconds, Math.max(0, Math.min(seconds, beatFrom)), bpm);
+  if (track !== "none") music(L, R, seconds, Math.max(0, Math.min(seconds, beatFrom)), bpm, trk);
   // the narrator: placed, levelled, and a ducking envelope from her loudness
   const V = new Float32Array(N);
   for (const v of voice) {
@@ -287,4 +309,4 @@ function render({ seconds, cues = [], beatFrom = 0, bpm = 120, voice = [] }) {
   return Buffer.concat([head, pcm]);
 }
 
-module.exports = { render, SFX: Object.keys(SFX) };
+module.exports = { render, SFX: Object.keys(SFX), TRACKS: Object.keys(TRACKS) };
