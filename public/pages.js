@@ -7883,6 +7883,15 @@
         var root = HL.el("div", "ph");
         var line = d && d.line, calls = (d && d.calls) || [];
 
+        if (d && d.notOnPlan) {
+          var up = panel("Your AI receptionist", "Professional and up");
+          up.body.appendChild(HL.el("p", "ph-lead", "Harper answers your business calls 24/7: answering questions, booking appointments, taking messages, and putting callers through to you."));
+          up.body.appendChild(HL.el("p", "ph-note", "The phone receptionist comes with the Professional, Business and Enterprise plans. Calls use 50 credits a minute."));
+          var go = HL.el("a", "cr-btn primary", "See plans"); go.href = "#/billing";
+          up.body.appendChild(go);
+          root.appendChild(up.el || up);
+          return root;
+        }
         var top = panel("Your AI receptionist", line ? (line.enabled ? "Answering calls" : "Paused") : "Not set up yet");
         if (!line) {
           top.body.appendChild(HL.el("p", "ph-lead", "Harper will answer your business calls 24/7: answering questions, booking appointments into your calendar, taking messages, and putting callers through to you when they need a person."));

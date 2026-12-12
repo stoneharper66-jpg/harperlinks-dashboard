@@ -148,7 +148,9 @@ function estimate(kind, units = 1, modelId, effortId) {
   if (unit === undefined) return 0;
   if (kind === "claude.message" && (modelId || effortId)) {
     const models = require("./models");
-    const m = models.resolve(modelId);
+    // The id was already resolved against the plan by the engine; look it up
+    // directly so a Sonnet/Opus turn is priced as one.
+    const m = models.MODELS.find((x) => x.id === modelId) || models.resolve(modelId);
     if (m && typeof m.price === "number") unit = m.price;
     // Effort moves token spend a long way — an Ultracode turn is several
     // times a Low one. Without this the monthly cap would mean nothing at

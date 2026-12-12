@@ -1621,11 +1621,14 @@ app.get("/api/phone", (req, res) => {
   const voice = require("./src/voice");
   const accountId = tenant.current();
   const line = voice.lineOf(accountId);
+  const planOk = voice.planAllows(accountId);
+  if (!planOk) return res.json({ ok: true, notOnPlan: true, line: null, calls: [] });
   res.json({ ok: true, line: line ? { number: line.number, forwardTo: line.forwardTo, greeting: line.greeting, enabled: line.enabled } : null, calls: voice.listCalls(50) });
 });
 app.put("/api/phone", express.json(), (req, res) => {
   try {
     const b = req.body || {};
+    if (!require("./src/voice").planAllows(tenant.current())) throw Object.assign(new Error("The phone receptionist comes with Professional and up. Move up a plan in Billing to switch it on."), { status: 403 });
     const line = require("./src/voice").updateMine(tenant.current(), {
       forwardTo: b.forwardTo !== undefined ? String(b.forwardTo) : undefined,
       greeting: b.greeting !== undefined ? String(b.greeting) : undefined,
@@ -1639,6 +1642,7 @@ app.post("/api/hq/phone-line", adminOnly, express.json(), (req, res) => {
   try {
     const b = req.body || {};
     if (!tenant.isValidId(String(b.accountId || ""))) throw Object.assign(new Error("Which account?"), { status: 400 });
+    if (!require("./src/voice").planAllows(b.accountId)) throw Object.assign(new Error("This account's plan doesn't include the phone receptionist (Professional and up)."), { status: 400 });
     res.json({ ok: true, line: require("./src/voice").setLine(b.accountId, { number: b.number, forwardTo: b.forwardTo, greeting: b.greeting }) });
   } catch (e) { res.status(e.status || 400).json({ ok: false, error: e.message }); }
 });
@@ -2167,7 +2171,7 @@ function pickEmployee(body, text) {
 
 // The models a customer may choose between, and which one is the default.
 app.get("/api/models", (_req, res) => res.json({
-  models: aiModels.list(),
+  models: aiModels.list(require("./src/credits/charge").planFor()),
   efforts: aiModels.listEfforts(),
   live: engine.mode() === "live",
 }));
@@ -3408,12 +3412,19 @@ app.get("/api/team", (req, res) => {
     .sort((x, y) => (x.teamRole === "owner" ? -1 : 0) - (y.teamRole === "owner" ? -1 : 0));
   // HQ's own account has no customer owner: show the admin, offer no adding
   if (!members.some((m) => m.id === me.id)) members.unshift(Object.assign({}, auth.publicUser(me), { isYou: true, teamRole: "owner" }));
-  res.json({ members, roster: store.getCol("team"), canAdd: !!auth.ownerOf(me.accountId), you: { id: me.id, teamRole: teamRoleOf(req) } });
+  const ownerU = auth.ownerOf(me.accountId);
+  const seats = ownerU ? require("./src/credits/catalog").rulesFor(ownerU.plan).seats : null;
+  res.json({ members, roster: store.getCol("team"), canAdd: !!ownerU, seats, seatsUsed: ownerU ? auth.membersOf(me.accountId).length : null, you: { id: me.id, teamRole: teamRoleOf(req) } });
 });
 app.post("/api/team", (req, res) => {
   const b = req.body || {};
   const owner = auth.ownerOf(req.user.accountId);
   if (!owner) return res.status(400).json({ error: "This account has no owner login to add people under." });
+  const rules = require("./src/credits/catalog").rulesFor(owner.plan);
+  const used = auth.membersOf(req.user.accountId).length;
+  if (used >= rules.seats) {
+    return res.status(400).json({ error: `Your ${rules.name} plan includes ${rules.seats} seat${rules.seats > 1 ? "s" : ""}, and ${used === 1 ? "it's" : "they're all"} in use. Move up a plan in Billing to add more people.`, seatsFull: true });
+  }
   try {
     const m = auth.addMember({
       accountId: req.user.accountId, ownerId: owner.id,
@@ -3794,9 +3805,13 @@ app.delete("/api/competitors", (req, res) => {
 
 // ---- website orders: HarperLinks builds the customer's site (Dec 12) ----------
 // Prices come from src/site-offer.js; the browser never sends an amount.
-app.get("/api/site-offer", (_req, res) => {
+app.get("/api/site-offer", (req, res) => {
   const o = require("./src/site-offer");
-  res.json({ base: o.BASE, pages: o.PAGES, addons: o.ADDONS, includedPages: o.INCLUDED_PAGES, extraPageAUD: o.EXTRA_PAGE_AUD });
+  const wf = require("./src/site-requests").websiteFree(req.user && req.user.accountId, req.user);
+  const planId = wf.planId;
+  const base = Object.assign({}, o.BASE, { priceAUD: o.basePrice(planId, wf.free), includedWithPlan: wf.free, freeFrom: wf.freeFrom || null });
+  const plans = require("./src/credits/catalog").PLANS;
+  res.json({ deliveryDays: o.DELIVERY_DAYS, planName: (plans[planId] && plans[planId].name) || "", base, pages: o.PAGES, addons: o.ADDONS, includedPages: o.INCLUDED_PAGES, extraPageAUD: o.EXTRA_PAGE_AUD });
 });
 // The half-filled order form, kept on the account so it survives a refresh,
 // another device, or a trip to Stripe and back. Cleared once the order is paid.

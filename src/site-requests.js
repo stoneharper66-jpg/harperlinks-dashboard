@@ -161,13 +161,14 @@ ${r.bot.embed}
 ## When you're done
 Test every page at phone and desktop widths, check every link and the form, confirm the chat bot loads on every page, then commit everything to this repo.
 
-(Order ${r.id} · ${q.lines.map((l) => l.name).join(", ")} · A$${q.totalAUD} paid)`;
+(Order ${r.id} · ${r.planName ? r.planName + " plan · " : ""}${q.lines.map((l) => l.name).join(", ")} · ${r.includedWithPlan && !q.totalAUD ? "website included with their plan" : `A${q.totalAUD} paid`}${r.dueAt ? ` · must be live by ${dueText(r.dueAt)}` : ""})`;
 }
 
 /** What a customer may see of a request: everything except the prompt. */
 function forCustomer(r) {
   if (!r) return null;
-  const { buildPrompt: _hidden, stripeSessionId: _s, account: _a, ...rest } = r;
+  r = withDue(r);
+  const { buildPrompt: _hidden, stripeSessionId: _s, account: _a, notes: _n, ...rest } = r;
   return rest;
 }
 
@@ -182,13 +183,57 @@ function mine(accountId) {
  * Checkout link for the server-worked-out total. In a local dev run without
  * real payments (HL_DEV_PAY=1, never on Railway), a dev pay link stands in.
  */
+function planName(id) {
+  try { const p = require("./credits/catalog").PLANS[id]; return (p && p.name) || id; } catch { return id; }
+}
+
+/** When it must be live: DELIVERY_DAYS after it was paid (or sent, when the plan covers it). */
+function dueAt(r) {
+  const from = Date.parse(r.paidAt || "");
+  return isNaN(from) ? null : new Date(from + offer.DELIVERY_DAYS * 864e5).toISOString();
+}
+function withDue(r) { return r && Object.assign({}, r, { dueAt: r.dueAt || dueAt(r), deliveryDays: offer.DELIVERY_DAYS }); }
+function dueText(iso) {
+  return iso ? new Date(iso).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "Australia/Perth" }) : "";
+}
+
+/** The plan that pays: the account owner's, or the signed-in user's. */
+function planFor(accountId, user) {
+  let owner = null;
+  try { owner = require("./auth").ownerOf(accountId); } catch { /* no owner (HQ) */ }
+  return (owner && owner.plan) || (user && user.plan) || require("./credits/catalog").DEFAULT_PLAN;
+}
+
+/**
+ * Is this account's website free right now? Business and Enterprise include it,
+ * except for launch-discount members (50% / 30% off for life), who get it once
+ * they've had 3 paid months (the 7-day trial comes first). The guide showed
+ * the discounted plans can't carry a free build up front at 3x.
+ */
+function websiteFree(accountId, user) {
+  const planId = planFor(accountId, user);
+  if (!offer.FREE_SITE_PLANS.includes(planId)) return { free: false, planId };
+  let owner = null;
+  try { owner = require("./auth").ownerOf(accountId); } catch { /* HQ */ }
+  const who = owner || user || {};
+  let member = null;
+  try { member = require("./launch-offer").memberOf({ customerId: who.stripeCustomerId, email: who.email }); } catch { /* no offer data */ }
+  if (!member) return { free: true, planId };
+  const since = Date.parse(member.paidAt || member.at || who.activatedAt || "");
+  const freeFrom = isNaN(since) ? null : since + (3 * 30 + 7) * 864e5;
+  if (freeFrom && Date.now() >= freeFrom) return { free: true, planId };
+  return { free: false, planId, launchMember: true, freeFrom: freeFrom ? new Date(freeFrom).toISOString() : null };
+}
+
 async function create({ user, body, origin }) {
   const form = cleanForm(body);
   const gaps = missing(form);
   if (gaps.length) return { ok: false, error: `Please add ${gaps.join(", ")}.` };
 
   const accountId = user.accountId;
-  const q = offer.quote(form.pages, form.addons);
+  const wf = websiteFree(accountId, user);
+  const planId = wf.planId;
+  const q = offer.quote(form.pages, form.addons, planId, wf.free);
   const now = new Date().toISOString();
   // one open request at a time: a fresh send replaces an unpaid one
   const rows = all().filter((r) => !(r.accountId === accountId && r.status === "awaiting_payment"));
@@ -197,6 +242,7 @@ async function create({ user, body, origin }) {
     accountId, email: user.email || form.business.email || "",
     status: "awaiting_payment", createdAt: now, updatedAt: now,
     form, quote: q, bot: botFor(accountId, origin), account: accountSnapshot(accountId),
+    plan: planId, planName: planName(planId), includedWithPlan: wf.free,
     repoUrl: "", liveUrl: "", notes: "",
   };
   r.buildPrompt = buildPrompt(r);
@@ -204,6 +250,10 @@ async function create({ user, body, origin }) {
   saveAll(rows);
 
   const base = (origin || "").replace(/\/+$/, "");
+  if (q.totalAUD <= 0) {
+    markPaid(r.id, { paidAUD: 0 });
+    return { ok: true, id: r.id, url: `${base}/#/website?paid=1`, totalAUD: 0, free: true };
+  }
   if (process.env.HL_DEV_PAY === "1" && !process.env.RAILWAY_ENVIRONMENT) {
     return { ok: true, id: r.id, url: `${base}/api/dev/site-pay/${r.id}`, totalAUD: q.totalAUD, dev: true };
   }
@@ -217,7 +267,7 @@ async function create({ user, body, origin }) {
     success_url: `${base}/#/website?paid=1`,
     cancel_url: `${base}/#/website?paid=0`,
   };
-  q.lines.forEach((l, i) => {
+  q.lines.filter((l) => l.priceAUD > 0).forEach((l, i) => {
     body2[`line_items[${i}][quantity]`] = "1";
     body2[`line_items[${i}][price_data][currency]`] = "aud";
     body2[`line_items[${i}][price_data][unit_amount]`] = String(Math.round(l.priceAUD * 100));
@@ -253,14 +303,19 @@ function markPaid(id, info) {
   if (!r) return { ok: false, reason: "no such request" };
   if (r.status !== "awaiting_payment") return { ok: true, already: true };
   const fresh = Object.assign({}, r, { account: accountSnapshot(r.accountId) });
-  update(id, { status: "paid", paidAt: new Date().toISOString(), paidAUD: (info && info.paidAUD) || r.quote.totalAUD, account: fresh.account, buildPrompt: buildPrompt(fresh) });
+  const paidAt = new Date().toISOString();
+  const due = new Date(Date.parse(paidAt) + offer.DELIVERY_DAYS * 864e5).toISOString();
+  update(id, { status: "paid", paidAt, dueAt: due, paidAUD: (info && info.paidAUD) || r.quote.totalAUD, account: fresh.account, buildPrompt: buildPrompt(Object.assign(fresh, { paidAt, dueAt: due })) });
   try { tenant.run(r.accountId, () => store.saveCol("siteDraft", null)); } catch { /* draft is only a convenience */ }
   const name = r.form.business.name || r.accountId;
-  asMain(() => store.logActivity("system", `New website order: ${name}, A$${r.quote.totalAUD}. The build prompt is in HQ → Website orders.`));
+  const how = r.includedWithPlan && !r.quote.totalAUD ? `free with ${r.planName || "their plan"}` : `A${r.quote.totalAUD} paid`;
+  asMain(() => store.logActivity("system", `New website order: ${name} (${how}). Due live by ${dueText(due)}. The build prompt is in HQ → Website orders.`));
   try {
     require("./notify").sendToTeam(`New website order: ${name}`,
-      `${name} paid A$${r.quote.totalAUD} for a website.\n\nOpen HarperLinks HQ → Website orders to copy the build prompt.`).catch(() => {});
+      `${name} ordered a website (${how}).\n\nIt must be built and live by ${dueText(due)} (${offer.DELIVERY_DAYS} days).\n\nOpen HarperLinks HQ → Website orders to copy the build prompt.`).catch(() => {});
   } catch { /* email is a nicety */ }
+  tellCustomer(r, "We've got your website order",
+    `Thanks! We've got everything we need for ${name}'s website.\n\nOur team builds it and launches it by ${dueText(due)} (${offer.DELIVERY_DAYS} days). You can watch the countdown on the Website page of your HarperLinks dashboard.`);
   return { ok: true };
 }
 
@@ -294,8 +349,15 @@ function hqList() {
     .map((r) => {
       let accountName = "";
       try { accountName = tenant.run(r.accountId, () => (store.getProfile() || {}).name) || ""; } catch { /* unnamed */ }
-      return Object.assign({}, r, { accountName });
+      return Object.assign(withDue(r), { accountName });
     });
+}
+
+/** A short email to the customer. Never blocks the order if mail isn't set up. */
+function tellCustomer(r, subject, text) {
+  const to = (r.form && r.form.business && r.form.business.email) || r.email;
+  if (!to) return;
+  try { require("./notify").sendTo(to, subject, text).catch(() => {}); } catch { /* email is a nicety */ }
 }
 
 function hqUpdate(id, b) {
@@ -309,17 +371,26 @@ function hqUpdate(id, b) {
     patch[k] = v;
   }
   if (b.notes != null) patch.notes = clip(b.notes, 2000);
+  const before = all().find((x) => x.id === id) || {};
+  if (patch.status === "building" && before.status !== "building") patch.buildingAt = new Date().toISOString();
   if (patch.status === "delivered") {
-    const cur = all().find((x) => x.id === id) || {};
+    const cur = before;
     if (!(patch.liveUrl || cur.liveUrl)) return { ok: false, error: "Add the live link before marking it delivered." };
     patch.deliveredAt = new Date().toISOString();
   }
   const r = update(id, patch);
   if (!r) return { ok: false, error: "No such order." };
-  if (patch.status === "delivered") {
+  const biz = (r.form && r.form.business && r.form.business.name) || "your business";
+  if (patch.status === "building" && before.status !== "building") {
+    try { tenant.run(r.accountId, () => store.logActivity("website", "We've started building your website.")); } catch { /* shown on the page anyway */ }
+    tellCustomer(r, "We've started building your website",
+      `Good news: our team has started building the website for ${biz}.\n\nIt'll be live by ${dueText(withDue(r).dueAt)}. You can watch the countdown on the Website page of your HarperLinks dashboard.`);
+  }
+  if (patch.status === "delivered" && before.status !== "delivered") {
     try { tenant.run(r.accountId, () => store.logActivity("website", `Your new website is live: ${r.liveUrl}`)); } catch { /* the page shows it anyway */ }
+    tellCustomer(r, "Your new website is live", `The website for ${biz} is live:\n\n${r.liveUrl}\n\nYour chat bot is on every page and new leads land in your HarperLinks dashboard.`);
   }
   return { ok: true, request: r };
 }
 
-module.exports = { create, confirm, accountSnapshot, mine, markPaid, fromStripe, hqList, hqUpdate, buildPrompt, cleanForm, forCustomer, STATUSES };
+module.exports = { websiteFree, planFor, create, confirm, accountSnapshot, mine, markPaid, fromStripe, hqList, hqUpdate, buildPrompt, cleanForm, forCustomer, STATUSES };

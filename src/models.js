@@ -28,14 +28,37 @@
 // data retention (a zero-retention account gets a 400 on every request), and
 // needs refusal-fallback handling none of this code has. Adding it is a
 // product decision with a bill attached, not a dropdown entry.
+// Dec 12: Sonnet and Opus are back, but ONLY for the plans that include them
+// (catalog RULES: Business gets Sonnet, Enterprise Sonnet + Opus). The credit
+// meter bills each turn's real cost, so a better model can't break the 3x
+// margin; it just uses the customer's credits faster. Background jobs still
+// run on Haiku (DEFAULT_ID / LIGHT_ID).
+//   Sonnet 5.5  US$2/M in, US$10/M out → ~US$0.011 a turn → A$0.02
+//   Opus 5.5    US$4/M in, US$20/M out → ~US$0.022 a turn → A$0.04
 const MODELS = [
   {
     id: "claude-haiku-5-5",
     name: "Haiku 5.5",
-    tag: "Cheapest",
-    blurb: "Anthropic's cheapest model. Fast and good for everyday jobs.",
+    tag: "Fast",
+    blurb: "Fast and good for everyday jobs.",
     effort: true,
     price: 0.001,
+  },
+  {
+    id: "claude-sonnet-5-5",
+    name: "Sonnet 5.5",
+    tag: "Smarter",
+    blurb: "Sharper writing and planning. Uses credits faster.",
+    effort: true,
+    price: 0.02,
+  },
+  {
+    id: "claude-opus-5-5",
+    name: "Opus 5.5",
+    tag: "Best",
+    blurb: "The best for key work. Uses credits fastest.",
+    effort: true,
+    price: 0.04,
   },
 ];
 
@@ -118,16 +141,27 @@ function effortParam(modelId, effortApi) {
   return effortApi ? { output_config: { effort: effortApi } } : {};
 }
 
-/** The chosen model, or the default. Never returns an unvetted id: the value
- *  arrives from the request body, so anything unrecognised falls back. */
-function resolve(id) {
-  if (id && BY_ID[id]) return BY_ID[id];
-  if (BY_ID[DEFAULT_ID]) return BY_ID[DEFAULT_ID];
-  return MODELS[0];
+/** The models a plan may use, and its default. No plan given = Haiku only. */
+function planModels(planId) {
+  let r = null;
+  try { r = planId ? require("./credits/catalog").rulesFor(planId) : null; } catch { /* no catalog */ }
+  const ids = (r && r.models && r.models.length) ? r.models : [DEFAULT_ID];
+  return { ids, def: (r && ids.includes(r.defaultModel)) ? r.defaultModel : ids[0] };
 }
 
-function list() {
-  return MODELS.map((m) => Object.assign({}, m, { default: m.id === DEFAULT_ID }));
+/** The chosen model, or the plan's default. Never returns an unvetted id: the
+ *  value arrives from the request body, so anything unrecognised, or a model
+ *  the plan doesn't include, falls back. */
+function resolve(id, planId) {
+  const { ids, def } = planModels(planId);
+  if (id && BY_ID[id] && ids.includes(id)) return BY_ID[id];
+  if (BY_ID[def]) return BY_ID[def];
+  return BY_ID[DEFAULT_ID] || MODELS[0];
+}
+
+function list(planId) {
+  const { ids, def } = planModels(planId);
+  return MODELS.filter((m) => ids.includes(m.id)).map((m) => Object.assign({}, m, { default: m.id === def }));
 }
 
 module.exports = {

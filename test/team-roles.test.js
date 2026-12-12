@@ -32,7 +32,8 @@ async function login(email, password) {
 }
 
 test.before(async () => {
-  auth.createUser({ email: "owner@shop.com", name: "Olive", password: "owner-pass-123", role: "customer", accountId: "olives" });
+  const olive = auth.createUser({ email: "owner@shop.com", name: "Olive", password: "owner-pass-123", role: "customer", accountId: "olives" });
+  auth.setPlan(olive.id, { plan: "business" });   // 5 seats (catalog RULES)
   auth.createUser({ email: "other@else.com", name: "Otto", password: "other-pass-123", role: "customer", accountId: "ottos" });
   srv = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
     env: Object.assign({}, process.env, { PORT: String(PORT), NODE_ENV: "test", HARPERLINKS_DATA_DIR: DIR }),

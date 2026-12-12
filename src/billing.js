@@ -153,6 +153,7 @@ function catalogFor(planId) {
       report: p.report, support: p.support, popular: !!p.popular,
       launchPackIncluded: !!p.launchPackIncluded, blurb: p.blurb,
       service: p.service || "", serviceIncludes: p.serviceIncludes || [],
+      minTermMonths: p.minTermMonths, seats: p.seats, phone: p.phone, videoMaxSeconds: p.videoMaxSeconds,
     };
   });
   return { plan: plan && plan.id, discount: (plan && plan.topupDiscount) || 0, plans, topups, packs, addons };
@@ -223,6 +224,8 @@ async function checkoutPlan({ planId, origin, email }) {
     // the right plan when there is no amount to map.
     "metadata[plan]": planId,
     "subscription_data[metadata][plan]": planId,
+    "subscription_data[metadata][min_term_months]": String(plan.minTermMonths || 1),
+    ...(plan.minTermMonths > 1 ? { "custom_text[submit][message]": `${plan.name} has a ${plan.minTermMonths}-month minimum term (your 7 free days come first). After that you can cancel any time.` } : {}),
     success_url: successUrl(base),
     cancel_url: `${base}/#pricing`,
   };

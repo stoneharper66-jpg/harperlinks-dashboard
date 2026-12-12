@@ -18,7 +18,7 @@ function plans() {
     const p = catalog.PLANS[id];
     const roll = p.rolloverMonths ? `unused credits roll over ${p.rolloverMonths} month${p.rolloverMonths > 1 ? "s" : ""}` : "credits reset each month";
     const disc = p.topupDiscount ? `, ${Math.round(p.topupDiscount * 100)}% off top-ups` : "";
-    return `- ${p.name} ${money(p.priceAUD)}/month${p.popular ? " (most popular)" : ""}: ${num(p.monthlyCredits)} credits, ${roll}, ${p.report} AI report, ${p.support} support${disc}. ${p.service}`;
+    return `- ${p.name} ${money(p.priceAUD)}/month${p.popular ? " (most popular)" : ""}: ${num(p.monthlyCredits)} credits, ${roll}, ${p.report} AI report, ${p.support} support${disc}, ${p.seats} team seat${p.seats > 1 ? "s" : ""}, ${p.minTermMonths > 1 ? p.minTermMonths + "-month minimum" : "month to month"}. ${p.service}`;
   }).join("\n");
 }
 

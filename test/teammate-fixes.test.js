@@ -30,6 +30,9 @@ test("an account nobody has set up has the whole team on, in Supervised", () => 
 
 test("a paused Harper doesn't answer the phone", () => {
   const store = require("../src/store");
+  const auth = require("../src/auth");
+  const o = auth.createUser({ email: "owner@fixc.test", name: "Fix C", password: "fixc-pass-123", role: "customer", accountId: "fix-c" });
+  auth.setPlan(o.id, { plan: "business" });   // the receptionist needs Professional and up
   const line = { accountId: "fix-c", number: "+61400000001", forwardTo: "" };
   tenant.run(tenant.MAIN, () => store.saveCol("phone-lines", [line]));
   const on = voice.incomingTwiml({ base: "https://x.test", to: line.number, callSid: "CA1" });

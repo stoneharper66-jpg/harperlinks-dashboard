@@ -2,10 +2,12 @@
 // lives here and nowhere else, so tuning the economics is a one-file edit and
 // never a hunt through the codebase.
 //
-// Nothing in here is a feature gate. Every plan unlocks every employee and
-// every feature — plans differ only by how many credits they include, how long
-// unused credits last, how often the report runs, the support level, and the
-// discount on top-ups.
+// Every plan unlocks every employee. Since Dec 12 (the plans and profit guide)
+// plans also differ in: which AI models they can use, how long a video can be,
+// team seats, the phone receptionist, the minimum term, and how much of our
+// own time is included. See RULES below. The guide's whole point: every
+// customer must bring in at least 3x what they cost us, and our time, not the
+// AI, is what breaks that, so the hands-on work is budgeted per plan.
 
 // ---- plans ------------------------------------------------------------------
 
@@ -18,9 +20,9 @@ const PLANS = {
     rolloverMonths: 0,          // Starter resets each cycle
     topupDiscount: 0,
     report: "weekly",
-    support: "Riley + email",
+    support: "Riley (AI) + email",
     blurb: "For a one-person business getting started.",
-    service: "Do it yourself: your AI team builds and runs it all, no hands-on setup from us.",
+    service: "Do it yourself: your AI team builds and runs it all, no hands-on setup from us. Want a website? We build it for A$99, live in 7 days.",
     serviceIncludes: [],
   },
   professional: {
@@ -31,10 +33,10 @@ const PLANS = {
     rolloverMonths: 1,
     topupDiscount: 0,
     report: "daily",
-    support: "Email",
+    support: "Email (about 30 min a month)",
     blurb: "For solo operators who want content and leads handled.",
-    service: "Done for you: we build your website and set up your dashboard within 7 days.",
-    serviceIncludes: ["Website built for you", "Dashboard set up for you", "Ready in 7 days"],
+    service: "Done with you: we set up your dashboard for you. Your website is built for A$99 and live in 7 days. 3-month minimum.",
+    serviceIncludes: ["Dashboard set up for you", "Website built for A$99, live in 7 days", "Phone receptionist", "2 team seats"],
   },
   business: {
     id: "business",
@@ -44,11 +46,11 @@ const PLANS = {
     rolloverMonths: 1,
     topupDiscount: 0.10,
     report: "daily",
-    support: "Priority",
+    support: "Priority (about 1 hour a month)",
     popular: true,
     blurb: "For teams that want the whole front office automated.",
-    service: "Everything in Professional, plus 3 automations set up and your AI buddy trained on your FAQs.",
-    serviceIncludes: ["Website + dashboard done in 7 days", "3 automations set up", "AI buddy trained on your FAQs"],
+    service: "Done for you: your website built free and live in 7 days, your dashboard set up, 3 automations and your AI buddy trained on your FAQs. 4-month minimum.",
+    serviceIncludes: ["Website built free, live in 7 days", "Dashboard + 3 automations set up", "AI buddy trained on your FAQs", "Smarter AI (Sonnet)", "5 team seats"],
   },
   enterprise: {
     id: "enterprise",
@@ -58,17 +60,37 @@ const PLANS = {
     rolloverMonths: 2,
     topupDiscount: 0.20,
     report: "daily",
-    support: "Direct line",
+    support: "Direct line (about 3 hours a month, website changes included)",
     launchPackIncluded: true,
     extras: ["Custom workflows", "Signed webhooks", "Launch Pack included"],
     blurb: "For established businesses that want the lot, set up hands-on.",
-    service: "Everything in Business, plus we make your website changes for you every month.",
-    serviceIncludes: ["Everything in Business", "Monthly website changes done for you"],
+    service: "Everything in Business, plus custom workflows and up to 1 hour of website changes done for you each month. 12-month plan.",
+    serviceIncludes: ["Everything in Business", "Up to 1 hour of website changes a month", "Best AI (Opus) for key work", "15 team seats"],
   },
 };
 
 const PLAN_IDS = Object.keys(PLANS);
 const DEFAULT_PLAN = "starter";
+
+// ---- what each plan gets beyond credits (Dec 12) -----------------------------
+// From the plans and profit guide. Everything here is enforced in code:
+//   minTermMonths   shown at checkout; Business's free website pays back in 4
+//   seats           people who can sign in (owner included)
+//   phone           the AI phone receptionist (calls cost Twilio fees)
+//   videoMaxSeconds longest video the AI team will make
+//   models          which Claude models the team may use; the meter bills the
+//                   real cost, so a better model only uses credits faster
+const HAIKU = "claude-haiku-5-5", SONNET = "claude-sonnet-5-5", OPUS = "claude-opus-5-5";
+const RULES = {
+  starter:      { minTermMonths: 1,  seats: 1,  phone: false, videoMaxSeconds: 15, models: [HAIKU],                 defaultModel: HAIKU },
+  professional: { minTermMonths: 3,  seats: 2,  phone: true,  videoMaxSeconds: 30, models: [HAIKU],                 defaultModel: HAIKU },
+  business:     { minTermMonths: 4,  seats: 5,  phone: true,  videoMaxSeconds: 60, models: [HAIKU, SONNET],         defaultModel: SONNET },
+  enterprise:   { minTermMonths: 12, seats: 15, phone: true,  videoMaxSeconds: 90, models: [HAIKU, SONNET, OPUS],   defaultModel: SONNET },
+};
+PLAN_IDS.forEach((id) => Object.assign(PLANS[id], RULES[id]));
+
+/** The plan's rules; an unknown plan gets the smallest. */
+function rulesFor(planId) { return PLANS[planId] || PLANS[DEFAULT_PLAN]; }
 
 // ---- what an action costs ---------------------------------------------------
 //
@@ -117,7 +139,9 @@ const ACTIONS = {
 
   // Harper on the phone. `flag` names the feature flag that must be true
   // before this can be charged.
-  "phone.minute":           { credits: 40,   employee: "receptionist",      label: "Phone receptionist", unit: "per minute",
+  // 50, not 40 (Dec 12): Twilio's ~US$0.08 a minute isn't in the AI meter,
+  // and at 40 the cheapest top-up credit only just covered it.
+  "phone.minute":           { credits: 50,   employee: "receptionist",      label: "Phone receptionist", unit: "per minute",
                               flag: "phoneReceptionist" },
 };
 
@@ -284,6 +308,7 @@ function publicCatalog() {
         report: p.report, support: p.support, popular: !!p.popular, blurb: p.blurb,
         launchPackIncluded: !!p.launchPackIncluded,
         service: p.service || "", serviceIncludes: p.serviceIncludes || [],
+        minTermMonths: p.minTermMonths, seats: p.seats, phone: p.phone, videoMaxSeconds: p.videoMaxSeconds,
       };
     }),
     actions: Object.entries(ACTIONS)
@@ -301,5 +326,5 @@ module.exports = {
   PLANS, PLAN_IDS, DEFAULT_PLAN,
   ACTIONS, RESERVE_THRESHOLD, OVERDRAFT_FRACTION,
   TOPUP_PACKS, LAUNCH_PACKS, ADDONS, FLAGS,
-  plan, action, cost, isEssential, overdraftFor, topupPriceAUD, publicCatalog,
+  plan, action, cost, isEssential, overdraftFor, topupPriceAUD, publicCatalog, rulesFor, RULES,
 };

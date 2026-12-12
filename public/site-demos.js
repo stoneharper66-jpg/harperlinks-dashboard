@@ -319,6 +319,15 @@
     var x = HL.el("button", "dm-x"); x.type = "button"; x.setAttribute("aria-label", "Close");
     x.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     panel.appendChild(x);
+    if (window.HLChars) {
+      var six = HL.el("div", "dm-six");
+      six.setAttribute("aria-hidden", "true");
+      [["bubble", "#EF4444"], ["bean", "#3E7BEA"], ["flame", "#F59E0B"], ["sprout", "#22C55E"], ["star", "#E84393"], ["gem", "#8B5CF6"]].forEach(function (c) {
+        var f = HL.el("span"); f.innerHTML = HLChars.svg(c[0], c[1]); six.appendChild(f);
+      });
+      six.appendChild(HL.el("b", null, "Built by your AI team"));
+      panel.appendChild(six);
+    }
     var stage = HL.el("div", "dm-stage2");
 
     // device switcher at the top of the box

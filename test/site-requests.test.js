@@ -92,3 +92,48 @@ test("paying clears the half-filled order form saved on the account", async () =
   sr.markPaid(out.id, {});
   assert.strictEqual(tenant.run(who.accountId, () => store.getCol("siteDraft", null)), null);
 });
+
+test("the website is free on Business and Enterprise, A$99 on the rest", () => {
+  assert.strictEqual(offer.quote(["Home"], [], "business").totalAUD, 0);
+  assert.strictEqual(offer.quote(["Home"], [], "enterprise").totalAUD, 0);
+  assert.strictEqual(offer.quote(["Home"], [], "starter").totalAUD, 99);
+  assert.strictEqual(offer.quote(["Home"], [], "professional").totalAUD, 99);
+  // add-ons still cost the same on a free plan
+  assert.strictEqual(offer.quote(["Home"], ["booking"], "business").totalAUD, offer.addon("booking").priceAUD);
+});
+
+test("Business plan: the order skips payment, lands in HQ, due in 7 days", async () => {
+  const u = { id: "u2", accountId: "acct_biz", email: "biz@example.com", plan: "business" };
+  const out = await sr.create({ user: u, body: { business: body.business, pages: ["Home", "About"], addons: [] }, origin: "http://x" });
+  assert.ok(out.ok && out.free, "no payment needed");
+  const hq = sr.hqList().find((r) => r.id === out.id);
+  assert.strictEqual(hq.status, "paid");
+  assert.ok(hq.includedWithPlan);
+  assert.strictEqual(Math.round((Date.parse(hq.dueAt) - Date.parse(hq.paidAt)) / 864e5), 7);
+  assert.match(hq.buildPrompt, /included with their plan/);
+  assert.match(hq.buildPrompt, /must be live by/);
+  assert.ok(!("buildPrompt" in sr.mine("acct_biz")), "customer never sees the prompt");
+  assert.ok(sr.mine("acct_biz").dueAt, "customer sees the date");
+});
+
+test("Starter plan: the order waits for payment, and gets its 7 days once paid", async () => {
+  const u = { id: "u3", accountId: "acct_start", email: "s@example.com", plan: "starter" };
+  const out = await sr.create({ user: u, body: { business: body.business, pages: ["Home"], addons: [] }, origin: "http://x" });
+  assert.ok(out.ok && !out.free);
+  assert.strictEqual(out.totalAUD, 99);
+  assert.strictEqual(sr.mine("acct_start").status, "awaiting_payment");
+  sr.markPaid(out.id, {});
+  const m = sr.mine("acct_start");
+  assert.strictEqual(m.status, "paid");
+  assert.strictEqual(Math.round((Date.parse(m.dueAt) - Date.parse(m.paidAt)) / 864e5), 7);
+});
+
+test("team notes never reach the customer; starting a build is timestamped", async () => {
+  const u = { id: "u4", accountId: "acct_notes", email: "n@example.com", plan: "enterprise" };
+  const out = await sr.create({ user: u, body: { business: body.business, pages: ["Home"], addons: [] }, origin: "http://x" });
+  assert.ok(sr.hqUpdate(out.id, { status: "building", notes: "waiting on their logo" }).ok);
+  const hq = sr.hqList().find((r) => r.id === out.id);
+  assert.strictEqual(hq.notes, "waiting on their logo");
+  assert.ok(hq.buildingAt);
+  assert.ok(!("notes" in sr.mine("acct_notes")));
+});

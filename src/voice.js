@@ -135,10 +135,24 @@ function withNotice(custom, name) {
   return `${NOTICE.replace(/^I'm/, "Just so you know, I'm")} ${own}`;
 }
 
+/** Whether the account's plan includes the phone receptionist (Professional and up). */
+function planAllows(accountId) {
+  try {
+    const catalog = require("./credits/catalog");
+    return !!catalog.rulesFor(require("./credits/charge").planFor(accountId)).phone;
+  } catch { return false; }
+}
+
 function incomingTwiml({ base, to, callSid }) {
   const line = lineFor(to);
   if (!line) {
     return `<?xml version="1.0" encoding="UTF-8"?><Response><Say language="en-AU">Sorry, this number isn't set up yet. Please try again later.</Say><Hangup/></Response>`;
+  }
+  // Moved down to a plan without the receptionist: put callers straight
+  // through to the owner (or apologise) so no AI minutes are spent.
+  if (!planAllows(line.accountId)) {
+    if (line.forwardTo) return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial callerId="${xml(line.number)}" timeout="25">${xml(line.forwardTo)}</Dial><Hangup/></Response>`;
+    return `<?xml version="1.0" encoding="UTF-8"?><Response><Say language="en-AU">Thanks for calling. Nobody can take your call right now. Please try again later.</Say><Hangup/></Response>`;
   }
   // Harper paused, or outside the hours the owner set: put the caller
   // through to the owner if there's a number, otherwise apologise.
@@ -470,4 +484,4 @@ function attach(server) {
   });
 }
 
-module.exports = { withNotice, NOTICE, routes, attach, setLine, updateMine, lineOf, lineFor, listCalls, incomingTwiml, afterTwiml, relayKey, validSignature, TOOLS, runTool, finish };
+module.exports = { planAllows, withNotice, NOTICE, routes, attach, setLine, updateMine, lineOf, lineFor, listCalls, incomingTwiml, afterTwiml, relayKey, validSignature, TOOLS, runTool, finish };

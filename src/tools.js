@@ -1204,6 +1204,14 @@ function makeHandlers(base = dt.now(), employeeId) {
       // Older callers sent slides {headline, sub}; they become title scenes.
       let scenes = Array.isArray(input.scenes) ? input.scenes : null;
       if (!scenes && Array.isArray(input.slides)) scenes = input.slides.map((s) => ({ type: "title", text: s.headline, sub: s.sub }));
+      // Longest video the plan includes (catalog RULES): drop scenes past it.
+      let maxSec = 15;
+      try { const cat = require("./credits/catalog"); maxSec = cat.rulesFor(charge.planFor()).videoMaxSeconds || 15; } catch { /* smallest */ }
+      if (scenes) {
+        let t = 0;
+        scenes = scenes.filter((s) => { t += Number(s && s.seconds) || 2.8; return t <= maxSec + 0.01; });
+        if (!scenes.length) scenes = (Array.isArray(input.scenes) ? input.scenes : input.slides || []).slice(0, 1);
+      }
       const guess = (scenes || []).reduce((a, s) => a + (Number(s && s.seconds) || 2.8), 0) || 15;
       const billed = await charge.run("social.video", { refId: input.attach_to, units: Math.ceil(guess) }, async () => {
         try {

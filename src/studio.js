@@ -171,6 +171,12 @@ async function write(userText, n, idea) {
 // ---- rendering --------------------------------------------------------------
 
 async function render(piece, format, extra) {
+  // Longest video the plan includes (catalog RULES).
+  try {
+    const max = require("./credits/catalog").rulesFor(charge.planFor()).videoMaxSeconds || 15;
+    const keep = Math.max(1, Math.floor(max / 2.8));
+    if (piece.scenes.length > keep) piece = Object.assign({}, piece, { scenes: piece.scenes.slice(0, keep) });
+  } catch { /* leave it */ }
   const seconds = piece.scenes.length * 2.8;
   const billed = await charge.run("social.video", { units: Math.ceil(seconds) }, () =>
     media.generateMotion(Object.assign({ scenes: piece.scenes, format, theme: piece.theme }, extra || {})));

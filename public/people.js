@@ -199,7 +199,15 @@
         (out.roster || []).forEach(function (t) { listEl.appendChild(rosterRow(t, owner)); });
         if (addArea.querySelector(".tb-done, .tb-form")) return;   // keep what they're doing
         addArea.innerHTML = "";
-        if (owner && out.canAdd !== false) addArea.appendChild(addButton());
+        if (owner && out.canAdd !== false && out.seats) {
+          addArea.appendChild(HL.el("p", "tb-note", out.seatsUsed + " of " + out.seats + " seat" + (out.seats > 1 ? "s" : "") + " used on your plan."));
+        }
+        if (owner && out.canAdd !== false && out.seats && out.seatsUsed >= out.seats) {
+          var full = HL.el("p", "tb-note", "Your plan's seats are all in use. ");
+          var up = HL.el("a", null, "Move up a plan to add more people"); up.href = "#/billing";
+          full.appendChild(up);
+          addArea.appendChild(full);
+        } else if (owner && out.canAdd !== false) addArea.appendChild(addButton());
         else if (owner) addArea.appendChild(HL.el("p", "tb-note", "Team logins belong to customer accounts. Open a customer's account from HQ to add people there."));
         else addArea.appendChild(HL.el("p", "tb-note", "Only the account owner can add people or change what they can do."));
       }).catch(function (e) {

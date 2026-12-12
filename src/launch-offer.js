@@ -170,6 +170,15 @@ function claim(session) {
   return entry;
 }
 
+/** The launch-discount claim this customer holds, if any (matched on Stripe customer or email). */
+function memberOf({ customerId, email } = {}) {
+  const em = String(email || "").toLowerCase();
+  if (!customerId && !em) return null;
+  const d = read();
+  return (d.claims || []).find((c) => !c.released &&
+    ((customerId && c.customerId === customerId) || (em && String(c.email || "").toLowerCase() === em))) || null;
+}
+
 /** A real payment landed: this spot is kept for good. */
 function markPaid(customerId) {
   if (!customerId) return;
@@ -318,4 +327,4 @@ function addDetails(token, details) {
 }
 
 module.exports = {
-  spotByKey, getApplicant, reserve, addDetails, applicants, updateApplicant, removeApplicant, NEEDS, STATUSES, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };
+  memberOf, spotByKey, getApplicant, reserve, addDetails, applicants, updateApplicant, removeApplicant, NEEDS, STATUSES, TIERS, offerPrice, couponFor, current, publicStatus, withOffer, claim, markPaid, releaseIfUnpaid, ensureCoupon };

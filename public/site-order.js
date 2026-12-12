@@ -12,15 +12,18 @@
   if (!window.HL) return;
   var el = HL.el;
   var REDUCE = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var DRAFT = "hl-site-order";
+  // One draft per account, so a shared computer never shows one business another one's answers.
+  var DRAFT_BASE = "hl-site-order";
+  function draftKey() { return DRAFT_BASE + ":" + ((HL.user && (HL.user.accountId || HL.user.id)) || "anon"); }
+  try { localStorage.removeItem(DRAFT_BASE); } catch (e) {}
   var VIBES = ["Clean & modern", "Bold & bright", "Warm & friendly", "Luxury", "Classic & trusted", "Fun & playful"];
   var STEPS = ["Your business", "Pages & look", "Add-ons", "Chat bot", "Pay"];
 
   function money(n) { return "A$" + Number(n || 0).toLocaleString("en-AU", { maximumFractionDigits: 0 }); }
-  function loadDraft() { try { return JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch (e) { return null; } }
+  function loadDraft() { try { return JSON.parse(localStorage.getItem(draftKey()) || "null"); } catch (e) { return null; } }
   var draftTimer = null;
   function saveDraft(d) {
-    try { localStorage.setItem(DRAFT, JSON.stringify(d)); } catch (e) {}
+    try { localStorage.setItem(draftKey(), JSON.stringify(d)); } catch (e) {}
     // and on the account, so a refresh, another device or a trip to Stripe keeps it
     clearTimeout(draftTimer);
     draftTimer = setTimeout(function () { HL.post("/api/site-draft", d, "PUT").catch(function () {}); }, 500);
@@ -82,6 +85,26 @@
     reviews: ["#FFCC00", '<path d="M12 4l2.3 4.8 5.2.7-3.8 3.6.9 5.2L12 15.8 7.4 18.3l.9-5.2-3.8-3.6 5.2-.7z"/>'],
     domain: ["#64D2FF", '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.3 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.3-3.5-8.5s1-6 3.5-8.5z"/>'],
   };
+  // A small picture for each page, so a new owner can see what it is.
+  var PAGE_IC = {
+    "Home": '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+    "About": '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.8 3.6-5.5 7-5.5s6.2 1.7 7 5.5"/>',
+    "Services": '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3L15 12l-3-3z"/>',
+    "Contact": '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 7l8 6 8-6"/>',
+    "Gallery": '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8"/>',
+    "Pricing": '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.4"/>',
+    "FAQ": '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.7"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/>',
+    "Reviews": '<path d="M12 4l2.3 4.8 5.2.7-3.8 3.6.9 5.2L12 15.8 7.4 18.3l.9-5.2-3.8-3.6 5.2-.7z"/>',
+    "Team": '<circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.6-3.2 2.8-4.8 5.5-4.8s4.9 1.6 5.5 4.8M15 14.6c2.6-.3 4.6 1.1 5.2 4.4"/>',
+    "Book online": '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 14.5l2 2 4-4"/>',
+    "Shop": '<path d="M5 8h14l-1.2 11a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+    "Blog": '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  };
+  var PAGE_COL = { "Home": "#0A84FF", "About": "#AF52DE", "Services": "#FF9F0A", "Contact": "#34C759", "Gallery": "#30B0C7", "Pricing": "#FF2D55",
+    "FAQ": "#5856D6", "Reviews": "#FFB800", "Team": "#FF6B3D", "Book online": "#0A84FF", "Shop": "#FF9F0A", "Blog": "#AF52DE" };
+  var PAGE_TIP = { "Home": "The front page", "About": "Your story", "Services": "What you offer", "Contact": "Phone, email, map",
+    "Gallery": "Photos of your work", "Pricing": "Your prices", "FAQ": "Common questions", "Reviews": "What customers say",
+    "Team": "The people", "Book online": "Customers book a time", "Shop": "Sell products", "Blog": "News and posts" };
   function icon(id) {
     var c = ICON[id] || ICON.copy;
     return '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + c[1] + "</svg>";
@@ -96,7 +119,7 @@
       var back = /paid=1/.test(location.hash) ? HL.post("/api/site-request/confirm", {}).catch(function () {}) : Promise.resolve();
       return back.then(function () { return Promise.all([HL.api("/api/site-offer"), HL.api("/api/site-request"), HL.api("/api/site-draft").catch(function () { return {}; }), HL.api("/api/profile").catch(function () { return {}; })]).then(function (x) {
         var offer = x[0], req = x[1] && x[1].request;
-        if (req && req.status !== "awaiting_payment") { try { localStorage.removeItem(DRAFT); } catch (e) {} tracker(root, req); return root; }
+        if (req && req.status !== "awaiting_payment") { try { localStorage.removeItem(draftKey()); } catch (e) {} tracker(root, req); return root; }
         if (/paid=1/.test(location.hash)) HL.toast("Payment received. We're on it.");
         wizard(root, offer, req, x[2] && x[2].draft, x[3] || {});
         return root;
@@ -126,19 +149,57 @@
     }
     hero.appendChild(el("p", "so-eyebrow", "Order received"));
     hero.appendChild(el("h1", null, r.status === "building" ? "We're building your site" : "Thanks, we've got everything"));
-    hero.appendChild(el("p", "so-lead", r.status === "building"
-      ? "It'll show up right here when it's live. We'll email you too."
-      : "We'll start shortly and email you when it's live."));
+    var left = r.dueAt ? daysLeft(r.dueAt) : null;
+    hero.appendChild(el("p", "so-lead", (r.dueAt ? "It'll be live by " + liveBy(r.dueAt) + ". " : "") +
+      (r.status === "building" ? "It'll show up right here when it's live. We'll email you too." : "Our team starts on it now and emails you when it's live.")));
     var bar = el("ol", "so-steps");
-    [["Sent", true], ["Paid", true], ["Building", r.status === "building"], ["Live", false]].forEach(function (s, i) {
+    [["Sent", true], [r.includedWithPlan && !(r.quote && r.quote.totalAUD) ? "Included" : "Paid", true], ["Building", r.status === "building"], ["Live", false]].forEach(function (s, i) {
       var li = el("li", s[1] ? "done" : (i === 2 ? "now" : ""));
       li.appendChild(el("i"));
       li.appendChild(el("span", null, s[0]));
       bar.appendChild(li);
     });
     hero.appendChild(bar);
+    if (r.dueAt) hero.insertBefore(countdown(r), hero.querySelector(".so-lead"));
     root.appendChild(hero);
     root.appendChild(summary(r, "Your order"));
+  }
+
+  function liveBy(iso, days) {
+    var t = iso ? Date.parse(iso) : Date.now() + (days || 7) * 864e5;
+    return new Date(t).toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
+  }
+  function daysLeft(iso) { return Math.ceil((Date.parse(iso) - Date.now()) / 864e5); }
+
+  /* The countdown: a ring that empties as the days pass, with the days left in
+     the middle. It works the numbers out from the due date every minute, so
+     it ticks 7 → 6 → 5 on its own without a reload. */
+  function countdown(r, small) {
+    var total = (r.deliveryDays || 7) * 864e5;
+    var due = Date.parse(r.dueAt), start = due - total;
+    var w = el("div", "so-cd" + (small ? " sm" : ""));
+    var R = 52, C = 2 * Math.PI * R;
+    w.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="' + R + '"/><circle class="arc" cx="60" cy="60" r="' + R + '" stroke-dasharray="' + C.toFixed(1) + '"/></svg>';
+    var mid = el("div", "so-cd-mid"), num = el("b"), unit = el("span");
+    mid.appendChild(num); mid.appendChild(unit); w.appendChild(mid);
+    var dots = el("div", "so-cd-dots");
+    for (var i = 0; i < (r.deliveryDays || 7); i++) dots.appendChild(el("i"));
+    if (!small) w.appendChild(dots);
+    function tick() {
+      if (!w.isConnected && w._t) { clearInterval(w._t); return; }
+      var left = due - Date.now(), frac = Math.max(0, Math.min(1, left / total));
+      w.querySelector(".arc").style.strokeDashoffset = (C * (1 - frac)).toFixed(1);
+      var d = Math.ceil(left / 864e5), h = Math.ceil(left / 36e5);
+      if (left <= 0) { num.textContent = "0"; unit.textContent = small ? "overdue" : "any moment now"; w.classList.add("late"); }
+      else if (h < 24) { num.textContent = String(h); unit.textContent = small ? "hrs" : h === 1 ? "hour left" : "hours left"; }
+      else { num.textContent = String(d); unit.textContent = small ? (d === 1 ? "day" : "days") : d === 1 ? "day to go" : "days to go"; }
+      w.classList.toggle("soon", left > 0 && d <= 2);
+      var gone = Math.floor((Date.now() - start) / 864e5);
+      [].forEach.call(dots.children, function (x, k) { x.className = k < gone ? "done" : k === gone ? "now" : ""; });
+    }
+    tick();
+    w._t = setInterval(tick, 60000);
+    return w;
   }
 
   function summary(r, title) {
@@ -151,9 +212,9 @@
       var d = el("div", "so-kv"); d.appendChild(el("span", null, x[0])); d.appendChild(el("p", null, x[1])); box.appendChild(d);
     });
     (r.quote && r.quote.lines || []).forEach(function (l) {
-      var d = el("div", "so-line"); d.appendChild(el("span", null, l.name)); d.appendChild(el("b", null, money(l.priceAUD))); box.appendChild(d);
+      var d = el("div", "so-line"); d.appendChild(el("span", null, l.name)); d.appendChild(el("b", null, r.includedWithPlan && !l.priceAUD ? "Included" : money(l.priceAUD))); box.appendChild(d);
     });
-    var tot = el("div", "so-line tot"); tot.appendChild(el("span", null, r.paidAt ? "Paid" : "Total")); tot.appendChild(el("b", null, money(r.quote && r.quote.totalAUD))); box.appendChild(tot);
+    var tot = el("div", "so-line tot"); tot.appendChild(el("span", null, r.includedWithPlan && !(r.quote && r.quote.totalAUD) ? "Total" : r.paidAt ? "Paid" : "Total")); tot.appendChild(el("b", null, r.quote && r.quote.totalAUD ? money(r.quote.totalAUD) : "Free")); box.appendChild(tot);
     return box;
   }
 
@@ -167,6 +228,16 @@
     ["Check and pay", "One-off price. GST included."],
   ];
   function wizard(root, offer, unpaid, serverDraft, profile) {
+    var DAYS = offer.deliveryDays || 7;
+    var FREE = !!(offer.base && offer.base.includedWithPlan);
+    if (!FREE && offer.base && offer.base.freeFrom) {
+      TITLES[0][1] = "As a launch member your website is free from " + liveBy(offer.base.freeFrom) + ". Order now for A$" + offer.base.priceAUD + ", or wait until then.";
+    } else TITLES[0][1] = FREE
+      ? "Your website is included with your " + (offer.planName || "") + " plan. Design it here and we build it for you, free."
+      : "Just the basics. We build it and launch it within " + DAYS + " days.";
+    TITLES[4] = FREE
+      ? ["Check and send", "Included with your " + (offer.planName || "") + " plan. We build it and launch it within " + DAYS + " days."]
+      : ["Check and pay", "One-off price, GST included. We build it and launch it within " + DAYS + " days of payment."];
     var local = loadDraft();
     // newest of: this browser, the account, the last unpaid order
     var d = (local && serverDraft ? ((local.savedAt || 0) >= (serverDraft.savedAt || 0) ? local : serverDraft) : local || serverDraft) || (unpaid && unpaid.form) || {};
@@ -209,13 +280,11 @@
     // fixed bar). It only appears once this page is actually on screen, already
     // in place, and leaves the moment you head to another page.
     document.querySelectorAll("body > .so-dock").forEach(function (x) { x.remove(); });
-    dock.classList.add("so-c");
+    dock.classList.add("so-c", "inl");
     function onWebsite() { return /^#\/website(\?|$)/.test(location.hash || ""); }
     function placeDock() {
       if (!root.isConnected) return;
-      var r = (root.parentElement || root).getBoundingClientRect();
-      dock.style.left = Math.max(0, r.left) + "px";
-      dock.style.width = r.width + "px";
+      // in the page flow now: nothing to position
     }
     var tries = 0;
     function showDock() {
@@ -224,8 +293,8 @@
       tries = 0;
       document.querySelectorAll("body > .so-dock").forEach(function (x) { if (x !== dock) x.remove(); });
       placeDock();
-      if (!dock.isConnected) {
-        document.body.appendChild(dock);
+      if (!dock.isConnected || dock.parentNode !== root) {
+        root.appendChild(dock);
         if (!REDUCE) dock.animate([{ transform: "translateY(24px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.32,.72,0,1)" });
       }
     }
@@ -249,11 +318,11 @@
     function paintDock() {
       var q = quote();
       var was = tot.dataset.v;
-      tot.innerHTML = "<b>" + money(q.total) + "</b><span>" + (d.addons.length ? d.addons.length + " add-on" + (d.addons.length === 1 ? "" : "s") + " · GST incl." : "One-off · GST incl.") + "</span>";
+      tot.innerHTML = "<b>" + (q.total ? money(q.total) : "Free") + "</b><span>" + (offer.base.includedWithPlan && !d.addons.length ? "Included with your plan" : d.addons.length ? d.addons.length + " add-on" + (d.addons.length === 1 ? "" : "s") + " · GST incl." : "One-off · GST incl.") + "</span>";
       if (was && was !== String(q.total)) tot.firstChild.animate([{ transform: "translateY(6px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "ease-out" });
       tot.dataset.v = q.total;
       back.style.visibility = step ? "visible" : "hidden";
-      if (!next.disabled) next.innerHTML = step === 4 ? "Pay " + money(q.total) : "Continue<svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h13M13 6l6 6-6 6\"/></svg>";
+      if (!next.disabled) next.innerHTML = step === 4 ? (q.total ? "Pay " + money(q.total) : "Send my order") : "Continue<svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h13M13 6l6 6-6 6\"/></svg>";
     }
     function save() { d.step = step; d.savedAt = Date.now(); saveDraft(d); paintDock(); }
     function valid(i) {
@@ -316,7 +385,7 @@
 
     function pay() {
       var q = quote();
-      next.disabled = true; next.textContent = "Opening payment…";
+      next.disabled = true; next.textContent = q.total ? "Opening payment…" : "Sending…";
       HL.post("/api/site-request", { business: d.business, pages: d.pages, style: d.style, addons: d.addons, requests: d.requests })
         .then(function (out) { location.href = out.url; })
         .catch(function (e) { HL.toast(e.message, true); next.disabled = false; next.textContent = "Pay " + money(q.total); });
@@ -366,6 +435,9 @@
         else sw.classList.add(name === "Logo" ? "logo" : "rainbow");
         b.appendChild(sw);
         b.appendChild(el("span", "cp-name", label || name));
+        var tk = el("em", "pick-tick");
+        tk.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+        b.appendChild(tk);
         b.addEventListener("click", function () { pick(name); });
         grid.appendChild(b);
       }
@@ -446,7 +518,14 @@
           var b = el("button", "pg-tile");
           b.type = "button";
           b.innerHTML = '<i class="pg-tick"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>';
-          b.appendChild(el("span", null, p));
+          var pic = el("span", "pg-ic");
+          pic.style.setProperty("--pc", PAGE_COL[p] || "#0A84FF");
+          pic.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (PAGE_IC[p] || PAGE_IC.Home) + "</svg>";
+          b.appendChild(pic);
+          var tx = el("span", "pg-tx");
+          tx.appendChild(el("b", null, p));
+          tx.appendChild(el("small", null, PAGE_TIP[p] || ""));
+          b.appendChild(tx);
           function paintTile() { b.classList.toggle("on", d.pages.indexOf(p) >= 0); b.setAttribute("aria-pressed", d.pages.indexOf(p) >= 0 ? "true" : "false"); }
           paintTile();
           b.addEventListener("click", function () { var i = d.pages.indexOf(p); if (i >= 0) d.pages.splice(i, 1); else d.pages.push(p); paintTile(); paintCount(); save(); });
@@ -461,7 +540,7 @@
         VIBES.forEach(function (v, i) {
           var b = el("button", "st-card s" + i);
           b.type = "button";
-          b.innerHTML = '<span class="st-prev"><b>Aa</b><i></i><i></i></span>';
+          b.innerHTML = '<span class="st-prev"><b>Aa</b><i></i><i></i></span><em class="pick-tick"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></em>';
           b.appendChild(el("span", "st-name", v));
           function paintSt() { b.classList.toggle("on", d.style.vibe === v); }
           paintSt();
@@ -536,16 +615,25 @@
         body.addEventListener("click", autosave);
       } else {
         var q = quote();
+        var eta = el("div", "so-eta");
+        eta.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+        var etaT = el("div");
+        etaT.appendChild(el("b", null, "Live by " + liveBy(null, DAYS)));
+        etaT.appendChild(el("span", null, FREE
+          ? "Your " + (offer.planName || "") + " plan covers the website. Send it and our team builds and launches it for you."
+          : "Our team builds and launches it within " + DAYS + " days of payment. We'll email you when it's live."));
+        eta.appendChild(etaT);
+        body.appendChild(eta);
         var sum = el("section", "so-sum");
         [["Business", B.name], ["Contact", [B.phone, B.email].filter(Boolean).join(" · ")], ["Pages", d.pages.join(", ")],
           ["Style", [d.style.vibe, d.style.colours].filter(Boolean).join(" · ")], ["Your requests", d.requests]].forEach(function (x) {
           if (!x[1]) return;
           var r = el("div", "so-kv"); r.appendChild(el("span", null, x[0])); r.appendChild(el("p", null, x[1])); sum.appendChild(r);
         });
-        q.lines.forEach(function (l) { var r = el("div", "so-line"); r.appendChild(el("span", null, l.name)); r.appendChild(el("b", null, money(l.priceAUD))); sum.appendChild(r); });
-        var t2 = el("div", "so-line tot"); t2.appendChild(el("span", null, "Total")); t2.appendChild(el("b", null, money(q.total))); sum.appendChild(t2);
+        q.lines.forEach(function (l) { var r = el("div", "so-line"); r.appendChild(el("span", null, l.name)); r.appendChild(el("b", null, FREE && !l.priceAUD ? "Included" : money(l.priceAUD))); sum.appendChild(r); });
+        var t2 = el("div", "so-line tot"); t2.appendChild(el("span", null, "Total")); t2.appendChild(el("b", null, q.total ? money(q.total) : "Free")); sum.appendChild(t2);
         body.appendChild(sum);
-        body.appendChild(el("p", "so-fine", "Secure payment with Stripe."));
+        body.appendChild(el("p", "so-fine", q.total ? "Secure payment with Stripe." : "Nothing to pay. We'll email you when it's live."));
       }
       if (dir && !REDUCE) [kicker, h1, lead, body].forEach(function (n, k) {
         if (n.hidden) return;
@@ -563,17 +651,41 @@
     render: function () {
       var root = el("div", "so so-hq");
       return HL.api("/api/hq/site-requests").then(function (out) {
+        var OPEN = { paid: 1, building: 1 };
         var items = (out.items || []).sort(function (a, b) {
-          var rank = { paid: 0, building: 1, awaiting_payment: 2, delivered: 3, cancelled: 4 };
-          return (rank[a.status] - rank[b.status]) || (a.createdAt < b.createdAt ? 1 : -1);
+          var oa = OPEN[a.status] ? 0 : 1, ob = OPEN[b.status] ? 0 : 1;
+          if (oa !== ob) return oa - ob;
+          if (!oa) return Date.parse(a.dueAt || 0) - Date.parse(b.dueAt || 0); // most urgent first
+          return a.createdAt < b.createdAt ? 1 : -1;
         });
+        var open = items.filter(function (r) { return OPEN[r.status]; });
+        var late = open.filter(function (r) { return r.dueAt && Date.parse(r.dueAt) < Date.now(); }).length;
+        var soon = open.filter(function (r) { var d = r.dueAt ? daysLeft(r.dueAt) : 9; return d >= 0 && d <= 2 && Date.parse(r.dueAt) >= Date.now(); }).length;
         var head = el("div", "so-head");
         head.appendChild(el("h1", "h3-date", "Website orders"));
-        head.appendChild(el("p", "so-sub", "Copy the build prompt, make the repo, paste it into Claude, deploy, then add the links here and mark it live."));
+        head.appendChild(el("p", "so-sub", "Press Start building (it copies the prompt and tells the customer), make the repo, paste the prompt into Claude, deploy, then add the live link and mark it delivered. Most urgent is at the top."));
         root.appendChild(head);
-        root.appendChild(sec("Orders", items.filter(function (r) { return r.status === "paid"; }).length + " new"));
-        if (!items.length) { var e = el("section", "h3-panel"); e.appendChild(el("p", "ss-empty", "No website orders yet.")); root.appendChild(e); }
-        items.forEach(function (r) { root.appendChild(order(r)); });
+        var strip = el("div", "so-stats");
+        [["To start", items.filter(function (r) { return r.status === "paid"; }).length, ""],
+         ["Building", items.filter(function (r) { return r.status === "building"; }).length, ""],
+         ["Due in 2 days", soon, soon ? "soon" : ""],
+         ["Overdue", late, late ? "late" : ""],
+         ["Live", items.filter(function (r) { return r.status === "delivered"; }).length, "ok"]].forEach(function (x) {
+          var c = el("div", "so-stat " + x[2]); c.appendChild(el("b", null, String(x[1]))); c.appendChild(el("span", null, x[0])); strip.appendChild(c);
+        });
+        root.appendChild(strip);
+        var tabs = el("div", "so-tabs"), list = el("div");
+        var view = HL._soTab || "open";
+        [["open", "To do (" + open.length + ")"], ["live", "Live"], ["all", "All"]].forEach(function (t) {
+          var b = el("button", "so-tab" + (view === t[0] ? " on" : ""), t[1]); b.type = "button";
+          b.addEventListener("click", function () { HL._soTab = t[0]; HL.navigate(); });
+          tabs.appendChild(b);
+        });
+        root.appendChild(tabs);
+        var shown = items.filter(function (r) { return view === "all" ? true : view === "live" ? r.status === "delivered" : OPEN[r.status]; });
+        if (!shown.length) { var e = el("section", "h3-panel"); e.appendChild(el("p", "ss-empty", view === "open" ? "Nothing to build right now. Nice." : "No website orders here yet.")); list.appendChild(e); }
+        shown.forEach(function (r) { list.appendChild(order(r)); });
+        root.appendChild(list);
         return root;
       });
     },
@@ -587,9 +699,17 @@
     nm.appendChild(el("b", null, b.name || r.accountName || r.accountId));
     nm.appendChild(el("span", null, (r.accountName && r.accountName !== b.name ? r.accountName + " · " : "") + (r.email || "") + " · " + new Date(r.createdAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })));
     top.appendChild(nm);
-    top.appendChild(el("em", "so-pillst " + r.status, LABEL[r.status] || r.status));
-    top.appendChild(el("strong", null, money(r.quote && r.quote.totalAUD)));
+    top.appendChild(el("em", "so-pillst " + r.status, r.status === "paid" && r.includedWithPlan && !(r.quote && r.quote.totalAUD) ? "New, free with plan" : (LABEL[r.status] || r.status)));
+    top.appendChild(el("strong", null, r.includedWithPlan && !(r.quote && r.quote.totalAUD) ? "Free" : money(r.quote && r.quote.totalAUD)));
     card.appendChild(top);
+    if (r.dueAt && (r.status === "paid" || r.status === "building")) top.insertBefore(countdown(r, true), top.firstChild);
+    if (r.dueAt && r.status !== "delivered" && r.status !== "awaiting_payment") {
+      var dl = daysLeft(r.dueAt);
+      var due = el("p", "so-due" + (dl < 0 ? " late" : dl <= 2 ? " soon" : ""),
+        (dl < 0 ? "Overdue: was due " : "Due live by ") + liveBy(r.dueAt) + (dl >= 0 ? " · " + dl + " day" + (dl === 1 ? "" : "s") + " left" : ""));
+      card.appendChild(due);
+    }
+    if (r.planName) card.appendChild(el("p", "so-muted", r.planName + " plan" + (r.includedWithPlan ? " · website included free" : " · paid order")));
     var meta = el("p", "so-muted", (f.pages || []).join(", ") + (f.addons && f.addons.length ? " · add-ons: " + f.addons.join(", ") : "") + " · bot: " + ((r.bot && r.bot.name) || "Riley"));
     card.appendChild(meta);
 
@@ -608,7 +728,28 @@
     view.addEventListener("click", function () { pre.hidden = !pre.hidden; view.textContent = pre.hidden ? "Show prompt" : "Hide prompt"; });
     var gh = el("a", "so-ghost", "New GitHub repo ↗");
     gh.href = "https://github.com/new"; gh.target = "_blank"; gh.rel = "noopener";
-    acts.appendChild(copy); acts.appendChild(view); acts.appendChild(gh);
+    var who = el("button", "so-ghost", "Copy contact");
+    who.type = "button";
+    who.addEventListener("click", function () {
+      var t = [b.name, b.phone, b.email || r.email, b.address].filter(Boolean).join("\n");
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { HL.toast("Contact details copied."); })
+        .catch(function () { HL.toast(t); });
+    });
+    if (r.status === "paid") {
+      var go = el("button", "cr-btn primary so-go", "Start building");
+      go.type = "button";
+      go.addEventListener("click", function () {
+        go.disabled = true;
+        (navigator.clipboard ? navigator.clipboard.writeText(r.buildPrompt) : Promise.reject()).catch(function () {});
+        HL.post("/api/hq/site-requests/" + r.id, { status: "building" }).then(function () {
+          HL.toast("Started. Build prompt copied, and the customer now sees \"Building\".");
+          HL.navigate();
+        }).catch(function (e) { go.disabled = false; HL.toast(e.message, true); });
+      });
+      acts.appendChild(go);
+      copy.className = "so-ghost";
+    }
+    acts.appendChild(copy); acts.appendChild(view); acts.appendChild(gh); acts.appendChild(who);
     card.appendChild(acts);
     card.appendChild(pre);
 
@@ -623,6 +764,9 @@
     form.appendChild(field("Live link", live));
     form.appendChild(field("Status", st));
     card.appendChild(form);
+    var notes = el("textarea", "so-in so-notes"); notes.rows = 2; notes.value = r.notes || "";
+    notes.placeholder = "Team notes, e.g. waiting on their logo. Only HarperLinks sees these.";
+    card.appendChild(field("Notes", notes));
     var save = el("div", "so-row");
     function send(patch, msg) {
       return HL.post("/api/hq/site-requests/" + r.id, patch).then(function () { HL.toast(msg); HL.navigate(); })
@@ -630,10 +774,10 @@
     }
     var sv = el("button", "so-ghost", "Save");
     sv.type = "button";
-    sv.addEventListener("click", function () { send({ repoUrl: repo.value.trim(), liveUrl: live.value.trim(), status: st.value }, "Saved"); });
+    sv.addEventListener("click", function () { send({ repoUrl: repo.value.trim(), liveUrl: live.value.trim(), status: st.value, notes: notes.value }, "Saved"); });
     var dl = el("button", "cr-btn primary", r.status === "delivered" ? "Update live link" : "Mark delivered");
     dl.type = "button";
-    dl.addEventListener("click", function () { send({ repoUrl: repo.value.trim(), liveUrl: live.value.trim(), status: "delivered" }, "Delivered. It now shows on their Website page."); });
+    dl.addEventListener("click", function () { send({ repoUrl: repo.value.trim(), liveUrl: live.value.trim(), status: "delivered", notes: notes.value }, "Delivered. The customer sees it live and gets an email."); });
     save.appendChild(sv); save.appendChild(dl);
     if (r.liveUrl) { var lv = el("a", "comp3-link", r.liveUrl.replace(/^https?:\/\//, "") + " ↗"); lv.href = r.liveUrl; lv.target = "_blank"; lv.rel = "noopener"; save.appendChild(lv); }
     card.appendChild(save);

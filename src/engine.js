@@ -213,7 +213,9 @@ function turnGate(employeeId) {
 
 async function respondTurn(session, userMessage, employeeId, onStep, modelId, effortId, attachments) {
   const emit = typeof onStep === "function" ? onStep : () => {};
-  const model = models.resolve(modelId);
+  let planId = null;
+  try { planId = require("./credits/charge").planFor(); } catch { /* no plan: Haiku */ }
+  const model = models.resolve(modelId, planId);
   // A model that rejects output_config has no effort to speak of, so the
   // level is pinned to the default and never sent.
   const effort = model.effort ? models.resolveEffort(effortId) : null;

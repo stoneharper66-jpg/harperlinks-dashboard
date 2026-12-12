@@ -95,3 +95,77 @@
 @keyframes fBlink{0%,33%{transform:scaleY(1)}34.5%{transform:scaleY(.1)}36%,100%{transform:scaleY(1)}}
 /* offset each teammate so faces change one after another */
 
+
+
+/* ---- Light sign-in (restored Dec 12): the card + six moving teammates
+   lost their only rules when dark mode was removed. ---- */
+.gate{background:#F5F5F7}
+.gate-card{width:min(420px,100%);background:#FFFFFF!important;border:1px solid #E5E5EA!important;border-radius:22px;
+  padding:56px 32px 30px;box-shadow:0 30px 80px -30px rgba(14,17,22,.22)!important;overflow:visible}
+.gate-team{position:absolute;left:0;right:0;top:-38px;display:flex;justify-content:center;gap:4px;pointer-events:none}
+.gate-team span svg{transform-origin:50% 90%;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.gate-team span{pointer-events:none}
+.gate-team .face-normal{display:none}
+.gate-team .face-happy{display:inline!important}
+.gate-team span:nth-child(1) svg{animation:hbWave 1.6s ease-in-out infinite}            /* Riley: waves hello */
+.gate-team span:nth-child(2) svg{animation:hbBounce 1.1s ease-in-out .2s infinite}      /* Harper: excited bounce */
+.gate-team span:nth-child(3) svg{animation:hbFlare .9s ease-in-out .1s infinite}        /* Flynn: flares up */
+.gate-team span:nth-child(4) svg{animation:hbNod 1.4s ease-in-out .4s infinite}         /* Sage: happy nod */
+.gate-team span:nth-child(5) svg{animation:hbSpin 2.4s cubic-bezier(.5,0,.3,1) infinite} /* Indi: twirls, then rests */
+.gate-team span:nth-child(6) svg{animation:hbHop 1.5s ease-in-out .3s infinite}         /* Darcy: hops and floats */
+@media (prefers-reduced-motion:reduce){.gate-team span svg{animation:none!important}}
+.gate-team span{width:50px;height:50px;filter:drop-shadow(0 8px 10px rgba(14,17,22,.16))}
+.gate-team span svg{width:100%;height:100%;display:block;overflow:visible}
+.gate-team .face-hurt{display:none}
+.gate-brand .logo-word{font-size:24px;color:#1D1D1F}
+.gate-sub{color:#6E6E73!important;font-size:15px}
+.gate-field label{color:#6E6E73!important;font-weight:500;font-size:13px}
+.gate-field input{background:#FFFFFF!important;border:1px solid #D2D2D7!important;color:#1D1D1F!important;border-radius:12px;padding:13px 14px;font-size:15px}
+.gate-field input:focus{border-color:#3E7BEA!important;box-shadow:0 0 0 3px rgba(62,123,234,.2)!important}
+.gate-btn{background:#3E7BEA!important;color:#fff!important;border-radius:12px;font-weight:600;font-size:16px}
+.gate-btn:hover{background:#2F6BDB!important;opacity:1}
+#forgot{color:#2F6BDB!important}
+#backToLogin{color:#6E6E73!important}
+.gate-note{color:#8E8E93!important;font-size:13px}
+.gate-note a{color:#2F6BDB}
+.gate-err{background:rgba(255,107,107,.08)!important;border-color:rgba(255,107,107,.4)!important;color:#D70015!important}
+.gate-ok{background:rgba(62,123,234,.1)!important;border-color:rgba(62,123,234,.4)!important;color:#2A5DC8!important}
+@media (max-width:400px){.gate-team span{width:42px;height:42px}}
+.gate-field input:disabled{background:#F5F5F7!important;color:#6E6E73!important}
+.plan-strip{background:rgba(62,123,234,.08)!important;border-color:rgba(62,123,234,.3)!important}
+.plan-strip .tick{background:#3E7BEA}
+.plan-strip b{color:#1D1D1F!important}
+.plan-strip span{color:#6E6E73!important}
+.gate-foot{color:#6E6E73!important}
+.gate-foot a,.gate-card a{color:#2F6BDB!important}
+#loading{color:#6E6E73!important}
+.gate-team span{filter:none;will-change:transform;transform:translateZ(0)}
+.gate-team span svg{animation:none!important;transition:none}
+.gate-team span::after{content:"";position:absolute;left:18%;right:18%;bottom:-6px;height:6px;border-radius:50%;
+  background:rgba(14,17,22,.16);animation:hlShadow 1.4s ease-in-out infinite;animation-delay:inherit}
+.gate-team span{position:relative;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
+.gate-team span:nth-child(1){animation-name:hbWave;animation-duration:1.6s;transform-origin:50% 90%}
+.gate-team span:nth-child(2){animation-name:hbBounce;animation-duration:1.1s;animation-delay:.2s;transform-origin:50% 100%}
+.gate-team span:nth-child(3){animation-name:hbFlare;animation-duration:.9s;animation-delay:.1s;transform-origin:50% 100%}
+.gate-team span:nth-child(4){animation-name:hbNod;animation-duration:1.4s;animation-delay:.4s;transform-origin:50% 90%}
+.gate-team span:nth-child(5){animation-name:hbSpin;animation-duration:2.4s;animation-timing-function:cubic-bezier(.5,0,.3,1)}
+.gate-team span:nth-child(6){animation-name:hbHop;animation-duration:1.5s;animation-delay:.3s;transform-origin:50% 100%}
+.gate-team .face-normal,.gate-team .face-happy,
+.gate-team .face-wink,.gate-team .face-wow{display:inline!important;opacity:0;
+  animation-duration:8s;animation-iteration-count:infinite;animation-timing-function:linear}
+.gate-team .face-happy{animation-name:fHappy}
+.gate-team .face-normal{animation-name:fNormal}
+.gate-team .face-wink{animation-name:fWink}
+.gate-team .face-wow{animation-name:fWow}
+.gate-team .face-normal .hlr-eye{transform-box:fill-box;transform-origin:center;animation:fBlink 8s linear infinite}
+.gate-team span:nth-child(1) g, .gate-team span:nth-child(1) .hlr-eye{animation-delay:0s}
+.gate-team span:nth-child(2) g, .gate-team span:nth-child(2) .hlr-eye{animation-delay:-1.3s}
+.gate-team span:nth-child(3) g, .gate-team span:nth-child(3) .hlr-eye{animation-delay:-2.7s}
+.gate-team span:nth-child(4) g, .gate-team span:nth-child(4) .hlr-eye{animation-delay:-4s}
+.gate-team span:nth-child(5) g, .gate-team span:nth-child(5) .hlr-eye{animation-delay:-5.3s}
+.gate-team span:nth-child(6) g, .gate-team span:nth-child(6) .hlr-eye{animation-delay:-6.6s}
+@media (prefers-reduced-motion:reduce){
+  .gate-team span,.gate-team span::after{animation:none!important}
+  .gate-team g,.gate-team .hlr-eye{animation:none!important}
+  .gate-team .face-happy{opacity:1}
+}

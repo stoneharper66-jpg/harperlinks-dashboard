@@ -41,6 +41,22 @@
     mb.appendChild(root);
 
     /* ---------- the composer ---------- */
+    /* how it works, in three plain steps */
+    var how = HL.el("div", "tc-how");
+    [["#3E7BEA", "Tell it", "Type, paste, attach a photo or PDF, or tap the mic."],
+     ["#8B5CF6", "Check the notes", "Your AI writes short notes. Fix or untick any."],
+     ["#22C55E", "Press Remember", "All six teammates use them from then on."]].forEach(function (s, i) {
+      var st = HL.el("div", "tc-hs");
+      st.style.setProperty("--c", s[0]);
+      st.appendChild(HL.el("em", null, String(i + 1)));
+      var tx = HL.el("div");
+      tx.appendChild(HL.el("b", null, s[1]));
+      tx.appendChild(HL.el("span", null, s[2]));
+      st.appendChild(tx);
+      how.appendChild(st);
+    });
+    root.appendChild(how);
+
     var compWrap = HL.el("div", "tc-comp");
     var bar = HL.promptBar({
       className: "tc-bar",
@@ -58,10 +74,11 @@
     compWrap.appendChild(bar);
     var help = HL.el("div", "tc-help");
     help.innerHTML = ICON.spark;
-    help.appendChild(HL.el("span", null, "Type, paste code or notes, attach a photo or PDF, or talk. Your AI turns it into short notes you check before anything is saved."));
+    help.appendChild(HL.el("span", null, "Nothing is saved until you press Remember."));
     compWrap.appendChild(help);
     root.appendChild(compWrap);
 
+    root.appendChild(HL.el("div", "tc-chl", "Not sure what to say? Tap one to start:"));
     var chips = HL.el("div", "tc-chips");
     STARTS.forEach(function (c) {
       var b = HL.el("button", "tc-chip", c[0]);

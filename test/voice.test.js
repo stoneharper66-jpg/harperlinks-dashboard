@@ -9,6 +9,19 @@ delete process.env.ANTHROPIC_API_KEY;
 const store = require("../src/store");
 const tenant = require("../src/tenant");
 const voice = require("../src/voice");
+const auth = require("../src/auth");
+// The receptionist comes with Professional and up (catalog RULES).
+const acmeOwner = auth.createUser({ email: "owner@acme.test", name: "Acme", password: "acme-pass-123", role: "customer", accountId: "acme" });
+auth.setPlan(acmeOwner.id, { plan: "professional" });
+
+test("a Starter account never reaches the receptionist; callers are put through", () => {
+  const o = auth.createUser({ email: "owner@small.test", name: "Small", password: "small-pass-123", role: "customer", accountId: "smallco" });
+  auth.setPlan(o.id, { plan: "starter" });
+  voice.setLine("smallco", { number: "+61 8 6000 0099", forwardTo: "+61 400 000 099" });
+  const x = voice.incomingTwiml({ base: "https://app.example", to: "+61860000099", callSid: "CA5" });
+  assert.doesNotMatch(x, /ConversationRelay/);
+  assert.match(x, /<Dial/);
+});
 
 test("Twilio's published signature example validates", () => {
   process.env.TWILIO_AUTH_TOKEN = "12345";

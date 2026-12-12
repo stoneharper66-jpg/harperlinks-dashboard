@@ -188,3 +188,19 @@ html body .tc-confirm .btn.danger.sm:hover,html body .tb-confirm .btn.danger.sm:
 .tb-grid>*{min-width:0}
 .tb-form .field{margin:0}
 .owner-only{padding:60px 0;text-align:center}.owner-only h2{margin:0 0 8px}.owner-only p{color:#86868B;margin:0 0 18px}
+
+/* ---- Dec 12 round 4 ---- */
+/* Box keeps its round corners all the way round (the save bar was square) */
+.sh-box{overflow:hidden}
+.sh-brand .brand-bar{border-radius:0 0 18px 18px}
+/* Teach: how-it-works steps */
+#spVeil .tc-how,.tc-how{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 16px}
+.tc-hs{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+.tc-hs em{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 12px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;font-style:normal;color:#fff;background:var(--c)}
+.tc-hs b{display:block;font-size:13.5px;color:#1D1D1F;margin-bottom:2px}
+.tc-hs span{display:block;font-size:12.5px;line-height:1.4;color:#6E6E73}
+.tc-chl{font-size:13px;color:#86868B;margin:14px 0 8px}
+/* chips: the old font shorthand was invalid, so they fell back to the browser's own and looked cramped */
+html body .tc-chips{gap:8px;margin-top:0}
+html body .tc-chip{font-family:inherit;font-size:13.5px;font-weight:500;line-height:1.25;padding:8px 16px;border-radius:999px;min-height:36px}
+@media (max-width:720px){.tc-how{grid-template-columns:1fr}}
