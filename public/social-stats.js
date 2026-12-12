@@ -132,7 +132,23 @@
     return null;
   }
 
-  function fetchStats(days) { return HL.api("/api/social/stats?days=" + days); }
+  /* Dec 12: answers are kept per range, so switching 7/30/90 days redraws at
+     once from what we already have, then quietly refreshes. */
+  var CACHE = {};
+  function fetchStats(days) {
+    return HL.api("/api/social/stats?days=" + days).then(function (d) { CACHE[days] = { at: Date.now(), d: d }; return d; });
+  }
+  function countUp(b) {
+    var txt = b.textContent, m = /^([\d.]+)(K|M)?$/.exec(txt);
+    if (!m || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var end = parseFloat(m[1]), dec = (m[1].split(".")[1] || "").length, t0 = performance.now();
+    function f(now) {
+      var p = Math.min(1, (now - t0) / 650), e = 1 - Math.pow(1 - p, 3);
+      b.textContent = (end * e).toFixed(dec) + (m[2] || "");
+      if (p < 1) requestAnimationFrame(f); else b.textContent = txt;
+    }
+    requestAnimationFrame(f);
+  }
 
   /* ---- full view (Analytics) ---- */
   function full(root, opts) {
@@ -146,10 +162,21 @@
       var sk = el("div", "ss-totals");
       for (var i = 0; i < 5; i++) sk.appendChild(el("section", "h3-panel sk ss-total"));
       root.appendChild(sk);
-      fetchStats(days).then(draw).catch(function () { draw({ connected: false, posts: [], drafts: [], platforms: [] }); });
+      var hit = CACHE[days];
+      if (hit) { draw(hit.d, true); if (Date.now() - hit.at < 20000) return; }
+      fetchStats(days).then(function (d) { if (root.isConnected) draw(d, !!hit); }).catch(function () { if (!hit) draw({ connected: false, posts: [], drafts: [], platforms: [] }); });
+      // the other ranges, ready before you click them
+      if (!(opts && opts.noSwitch)) setTimeout(function () { [7, 30, 90, 365].forEach(function (x) { if (x !== days && !CACHE[x]) fetchStats(x).catch(function () {}); }); }, 1200);
     }
-    function draw(d) {
+    // live: refresh every minute while this page is open and visible
+    var live = setInterval(function () {
+      if (!root.isConnected) { clearInterval(live); return; }
+      if (document.hidden) return;
+      fetchStats(days).then(function (d) { if (root.isConnected) draw(d, true); }).catch(function () {});
+    }, 60000);
+    function draw(d, quiet) {
       while (root.children.length > 1) root.removeChild(root.lastChild);
+      root.classList.toggle("ss-quiet", !!quiet);
       var n = notice(d);
       if (n) root.appendChild(n);
 
@@ -171,6 +198,7 @@
           tot.appendChild(c);
         });
       root.appendChild(tot);
+      if (!quiet) [].forEach.call(tot.querySelectorAll(".ss-v"), countUp);
 
       // per platform
       if ((d.platforms || []).length || (d.accounts || []).length) {

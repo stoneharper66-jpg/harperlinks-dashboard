@@ -168,7 +168,14 @@
           go.addEventListener("click", function () {
             if (c.go.href) location.hash = c.go.href;
             else if (c.go.settings) { var cc = document.querySelector('.hx-card[data-who="' + e.id + '"]'); if (cc) cc.click(); }
-            else if (c.go.ask) { box.remove(); pick(e, c.go.ask); }
+            else if (c.go.ask) {
+              // stays put with a status instead of vanishing
+              var row0 = box.querySelector(".tw-acts"), st0 = HL.el("div", "tw-st");
+              st0.innerHTML = "<i class=\"tw-ok\">\u2713</i><span>Sent to " + HL.esc(e.name) + ". They\u2019re on it in the chat.</span>";
+              if (row0) row0.replaceWith(st0);
+              box.classList.add("done");
+              pick(e, c.go.ask);
+            }
           });
           row.appendChild(go);
           if (c.alt) {
@@ -232,7 +239,27 @@
     right.classList.add("tw-dropzone");
     right.appendChild(head);
     right.appendChild(thread);
+    // Dec 12: one-tap starters for whoever is open, so it is obvious what
+    // each teammate can actually do. Tapping one sends it.
+    var starters = HL.el("div", "tw-starters");
+    var STARTERS = {
+      social: ["Make a video post for this week", "Plan my posts for the next 7 days", "What did best on social this month?"],
+      sales: ["Follow up my quiet customers", "Who should I call today?", "Write a reply to my newest enquiry"],
+      support: ["Show me today\u2019s website chats", "What are people asking most?", "Update my FAQ answers"],
+      receptionist: ["What\u2019s booked this week?", "Find me a free slot tomorrow", "Remind tomorrow\u2019s bookings"],
+      web: ["Check my website for problems", "What should I change on my site?", "Write a new page about my services"],
+      manager: ["What\u2019s working this month?", "Where am I losing money?", "Give me today\u2019s summary"],
+    };
+    function paintStarters(e) {
+      starters.innerHTML = "";
+      (STARTERS[e && e.id] || []).forEach(function (t) {
+        var b = HL.el("button", "tw-starter", t); b.type = "button";
+        b.addEventListener("click", function () { input.value = t; if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true })); });
+        starters.appendChild(b);
+      });
+    }
     right.appendChild(twStrip);
+    right.appendChild(starters);
     right.appendChild(form);
 
     settings.addEventListener("click", function () {
@@ -254,6 +281,24 @@
       return m;
     }
 
+    /* Dec 12: a card you act on stays where it is and shows the job
+       running, then done. It used to be removed on click, so the teammate
+       looked like they had vanished. */
+    function working(box, p) {
+      var row = box.querySelector(".tw-acts");
+      var st = HL.el("div", "tw-st");
+      st.innerHTML = "<i class=\"tw-spin\"></i><span>Working on it\u2026</span>";
+      if (row) row.replaceWith(st); else box.appendChild(st);
+      box.classList.add("busy");
+      Promise.resolve(p).then(function () {
+        box.classList.remove("busy"); box.classList.add("done");
+        st.innerHTML = "<i class=\"tw-ok\">\u2713</i><span>Done. The reply is in the chat.</span>";
+      }, function () {
+        box.classList.remove("busy");
+        st.innerHTML = "<span>That didn\u2019t go through. Try again in the chat.</span>";
+      });
+    }
+    HL.teamWorking = working;
     function card(c) {
       var box = HL.el("div", "tw-card");
       box.appendChild(HL.el("b", null, c.title));
@@ -264,14 +309,14 @@
       go.addEventListener("click", function () {
         if (c.go.href) location.hash = c.go.href;
         else if (c.go.settings) settings.click();
-        else if (c.go.ask) { box.remove(); talk(c.go.ask); }
+        else if (c.go.ask) { working(box, talk(c.go.ask)); }
       });
       row.appendChild(go);
       if (c.alt) {
         var alt = HL.el("button", "tw-ghost", c.alt.label);
         alt.type = "button";
         alt.addEventListener("click", function () {
-          if (c.alt.href) location.hash = c.alt.href; else box.remove();
+          if (c.alt.href) location.hash = c.alt.href; else { box.classList.add("dismissed"); setTimeout(function () { box.remove(); }, 220); }
         });
         row.appendChild(alt);
       }
@@ -291,6 +336,7 @@
       wt.appendChild(HL.el("span", null, e.role));
       who.appendChild(wt);
       input.placeholder = "Message " + e.name + "…";
+      paintStarters(e);
       thread.innerHTML = "";
       HL.api("/api/chat/history?employee=" + encodeURIComponent(e.id)).catch(function () { return {}; }).then(function (h) {
         if (picked !== e) return;
@@ -332,7 +378,7 @@
       wait.innerHTML = "<i></i><i></i><i></i>";
       thread.appendChild(wait);
       thread.scrollTop = thread.scrollHeight;
-      HL.post("/api/chat", { employee: e.id, message: text, attachments: files }).then(function (r) {
+      return HL.post("/api/chat", { employee: e.id, message: text, attachments: files }).then(function (r) {
         wait.remove();
         if (picked === e) bubble("bot", (r && r.reply) || "Done.");
         thread.scrollTop = thread.scrollHeight;
@@ -386,16 +432,28 @@
   HL.nudgeBadge = function () {
     var a = document.querySelector('#sideNav a[data-page="employees"]');
     if (!a) return;
-    var b = a.querySelector(".nbadge.nudge");
+    var b = a.querySelector(".nstack");
+    var old = a.querySelector(".nbadge.nudge"); if (old) old.remove();
     if (!count) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement("span"); b.className = "nbadge nudge"; a.appendChild(b); }
-    b.textContent = String(count);
+    /* Dec 12: who messaged you, as their faces stacked up (newest in front),
+       with the count beside them, instead of a bare number. */
+    var key = whoFrom.join(",") + ":" + count;
+    if (b && b.dataset.k === key) return;
+    if (!b) { b = document.createElement("span"); b.className = "nstack"; a.appendChild(b); }
+    b.dataset.k = key;
+    var faces = whoFrom.slice(0, 3);
+    b.innerHTML = faces.map(function (id, i) { return '<span class="nstack-f" style="z-index:' + (10 - i) + ';animation-delay:' + (i * 0.35) + 's">' + (HL.botFace ? HL.botFace(id) : "") + "</span>"; }).join("") +
+      '<span class="nstack-n">' + count + "</span>";
+    b.title = count + " new message" + (count > 1 ? "s" : "");
   };
+  var whoFrom = [];
   function check() {
     if (document.hidden) return;
     HL.api("/api/nudges").then(function (r) {
       if (!r) return;
       count = (r.unread || []).length;
+      whoFrom = [];
+      (r.unread || []).slice().reverse().forEach(function (n) { if (n.employee && whoFrom.indexOf(n.employee) < 0) whoFrom.push(n.employee); });
       HL.nudgeBadge();
       (r.fresh || []).slice(0, 2).forEach(function (n) {
         var nm = { support: "Riley", receptionist: "Harper", sales: "Flynn", social: "Sage", web: "Indi", manager: "Darcy" }[n.employee];

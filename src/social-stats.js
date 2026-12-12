@@ -169,6 +169,13 @@ async function get(days) {
   const local = localPosts();
   const base = { days, connected: false, needsScope: [], accounts: [], totals: null, change: {}, labels: [], series: {}, platforms: [], drafts: local.drafts };
 
+  // Local demo account only (src/demo.js): made-up numbers to test the pages with.
+  const demo = require("./demo");
+  if (demo.on()) {
+    const s = demo.socialStats(days);
+    return Object.assign(base, { connected: true, accounts: s.platforms.map((p) => ({ platform: p.platform, name: "Demo " + p.platform })), totals: s.totals, change: s.change, labels: s.labels, series: s.series, platforms: s.platforms, posts: demo.socialPosts(days) });
+  }
+
   let remote = null;
   if (ghl.isConfigured()) {
     const key = `${tenant.current()}:${days}`;

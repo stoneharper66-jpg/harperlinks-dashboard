@@ -186,3 +186,50 @@ html:not(.dark) body .btn.ghost:hover{background:#E8E8ED!important}
   .sp-body .set-nav{flex:none;flex-wrap:nowrap!important;overflow-x:auto;padding:10px 12px!important}
   .sp-body .set-body{flex:1;min-height:0;padding:18px 16px 40px!important}
 }
+
+/* Help popup (Dec 12) */
+.hp-wrap{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:rgba(15,18,25,0);transition:background .18s ease;padding:16px}
+.hp-wrap.in{background:rgba(15,18,25,.28)}
+.hp-wrap.out{background:rgba(15,18,25,0)}
+.hp{width:min(560px,100%);max-height:min(720px,calc(100vh - 32px));display:flex;flex-direction:column;background:#fff;border-radius:22px;box-shadow:0 24px 70px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.04);overflow:hidden;transform:scale(.94);opacity:0;transition:transform .26s cubic-bezier(.2,.9,.3,1.15),opacity .18s ease}
+.hp-wrap.in .hp{transform:none;opacity:1}
+.hp-wrap.out .hp{transform:scale(.97);opacity:0}
+.hp-head{display:flex;align-items:center;gap:10px;padding:20px 22px 8px}
+.hp-head h2{flex:1;margin:0;font-size:20px;font-weight:650;letter-spacing:-.01em;color:#1D1D1F}
+.hp-back{border:0;background:none;color:#2F6BFF;font:600 13.5px var(--ui,inherit);cursor:pointer;padding:4px 6px 4px 0}
+.hp-x{width:32px;height:32px;border-radius:50%;border:0;background:#F2F2F4;color:#6E6E73;font-size:20px;line-height:1;cursor:pointer}
+.hp-x:hover{background:#E8E8ED;color:#1D1D1F}
+.hp-body{overflow:auto;padding:10px 22px 22px}
+.hp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hp-opt{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid #E5E5EA;background:#fff;border-radius:16px;padding:14px;cursor:pointer;transition:background-color .12s,border-color .12s}
+.hp-opt:hover{background:#F5F8FE;border-color:#CFDCF8}
+.hp-ic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#EEF3FE;color:#2F6BFF}
+.hp-ic svg{width:19px;height:19px}
+.hp-opt-t{display:flex;flex-direction:column;gap:3px}
+.hp-opt-t b{font-size:14.5px;font-weight:600;color:#1D1D1F}
+.hp-opt-t span{font-size:12.5px;line-height:1.45;color:#6E6E73}
+.hp-sub{margin:22px 0 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E8E93}
+.hp-faq details{border-bottom:1px solid #EDEDF0}
+.hp-faq summary{list-style:none;cursor:pointer;padding:13px 0;font-size:14.5px;font-weight:500;color:#1D1D1F;display:flex;justify-content:space-between;gap:10px}
+.hp-faq summary::-webkit-details-marker{display:none}
+.hp-faq summary::after{content:"+";color:#8E8E93;font-size:18px;line-height:1;transition:transform .2s}
+.hp-faq details[open] summary::after{transform:rotate(45deg)}
+.hp-faq p{margin:0 0 14px;font-size:13.5px;line-height:1.55;color:#515154}
+.hp-foot{margin:18px 0 0;font-size:13px;color:#6E6E73}
+.hp-foot a{color:#2F6BFF;text-decoration:none}
+.hp-kinds{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.hp-kind{border:1px solid #D2D2D7;background:#fff;border-radius:999px;padding:7px 13px;font:500 13px var(--ui,inherit);color:#1D1D1F;cursor:pointer}
+.hp-kind.on{border-color:#2F6BFF;background:#EEF3FE;color:#2F6BFF}
+.hp-form textarea{width:100%;box-sizing:border-box;border:1px solid #D2D2D7;border-radius:14px;padding:12px 14px;font:400 14.5px/1.5 var(--ui,inherit);resize:vertical;outline:0}
+.hp-form textarea:focus{border-color:#2F6BFF;box-shadow:0 0 0 3px rgba(47,107,255,.12)}
+.hp-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.hp-note{font-size:12.5px;color:#8E8E93}
+.hp-send{border:0;border-radius:999px;background:#2F6BFF;color:#fff;font:600 14px var(--ui,inherit);padding:10px 20px;cursor:pointer}
+.hp-send:hover{filter:brightness(.93)}
+.hp-send:disabled{opacity:.6}
+.hp-done{text-align:center;padding:18px 0 6px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.hp-done h3{margin:4px 0 0;font-size:18px;color:#1D1D1F}
+.hp-done p{margin:0 0 10px;color:#6E6E73;font-size:14px;max-width:360px;line-height:1.5}
+.hp-tick{width:48px;height:48px;border-radius:50%;background:#34C759;color:#fff;display:grid;place-items:center;font-size:22px;animation:hpPop .4s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes hpPop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:560px){.hp-grid{grid-template-columns:1fr}}

@@ -25,4 +25,4 @@ html:not(.dark) .h3-dot{background:#4C6FE7!important}
 html:not(.dark) .h3-up,html:not(.dark) .h3-num .up,html:not(.dark) .delta.up,html:not(.dark) .trend-up{color:#2FA36B!important}
 /* Pop-up Cancel: solid black at rest, not only on hover */
 .modal .m-foot .btn.ghost{background:#1D1D1F!important;color:#FFFFFF!important;border-color:#1D1D1F!important}
-.modal .m-foot .btn.ghost:hover{background:#000000!important;border-color:#000000!important}
+.modal .m-foot .btn.ghost:hover{background:#F2F2F4!important;border-color:#D2D2D7!important;color:#1D1D1F!important}

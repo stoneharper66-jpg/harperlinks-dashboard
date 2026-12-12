@@ -23,7 +23,7 @@
       tag.title = who;
       tag.setAttribute("aria-label", who);
       tag.style.setProperty("--wc", COL[w.employee] || "#0A84FF");
-      tag.innerHTML = '<i class="nwork-ring"></i><span class="nwork-face">' + (HL.botFace ? HL.botFace(w.employee) : "") + "</span>";
+      tag.innerHTML = '<span class="nwork-face">' + (HL.botFace ? HL.botFace(w.employee) : "") + "</span>";
       a.appendChild(tag);
     });
   }

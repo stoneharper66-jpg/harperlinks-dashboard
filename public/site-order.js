@@ -331,11 +331,13 @@
         if (!d.business.name) miss.push("your business name");
         if (!d.business.what || d.business.what.length < 10) miss.push("what you do");
         if (!d.business.phone && !d.business.email) miss.push("a phone or email");
+        if (d.business.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.business.email)) miss.push("an email that looks right");
         if (miss.length) {
           var keys = [];
           if (!d.business.name) keys.push("name");
           if (!d.business.what || d.business.what.length < 10) keys.push("what");
           if (!d.business.phone && !d.business.email) keys.push("phone", "email");
+          else if (d.business.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.business.email)) keys.push("email");
           var first = null;
           keys.forEach(function (k) {
             var f = body.querySelector("[data-f=" + k + "]");
@@ -480,14 +482,68 @@
       body.className = "so-body s" + step;
       var B = d.business;
       if (step === 0) {
-        var fN = body.appendChild(field("Business name", inp(B.name, "e.g. Perth Mobile Mechanics", function (v) { B.name = v; save(); })));
+        /* Dec 12: fill it in from a website you already have, pick what kind
+           of business it is, and see a tick as each answer is good. */
+        var fill = el("form", "so-fill");
+        fill.innerHTML = '<span class="so-fill-ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>';
+        var fIn = el("input", "so-fill-in"); fIn.type = "url"; fIn.placeholder = "Have a website already? Paste it to fill this in";
+        fIn.value = B.currentSite || "";
+        var fGo = el("button", "so-fill-go", "Fill it in"); fGo.type = "submit";
+        fill.appendChild(fIn); fill.appendChild(fGo);
+        fill.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var url = fIn.value.trim();
+          if (!/\.[a-z]{2,}/i.test(url)) { fIn.focus(); HL.toast("Paste your website address, like yourbusiness.com.au", true); return; }
+          fGo.disabled = true; fGo.textContent = "Reading\u2026"; fill.classList.add("busy");
+          HL.post("/api/ingest", { url: url, wait: true }).then(function (out) {
+            var p = (out && out.profile) || {};
+            B.currentSite = url;
+            if (p.name) B.name = B.name || p.name;
+            var about = p.description || p.about || p.summary;
+            if (about && (!B.what || B.what.length < 10)) B.what = String(about).slice(0, 1200);
+            if (p.phone && !B.phone) B.phone = p.phone;
+            if (p.email && !B.email) B.email = p.email;
+            if ((p.location || p.city) && !B.location) B.location = p.location || p.city;
+            save(); paint(0);
+            HL.toast("Filled in from " + url.replace(/^https?:\/\//, "") + ". Check it over.");
+          }).catch(function (err) {
+            fGo.disabled = false; fGo.textContent = "Fill it in"; fill.classList.remove("busy");
+            HL.toast(err.message || "Couldn't read that site. Fill it in below instead.", true);
+          });
+        });
+        body.appendChild(fill);
+
+        var card = el("div", "so-card");
+        var fN = card.appendChild(field("Business name", inp(B.name, "e.g. Perth Mobile Mechanics", function (v) { B.name = v; save(); tick(); })));
         fN.dataset.f = "name";
-        body.appendChild(field("What you do", inp(B.what, "What you offer and what makes you different", function (v) { B.what = v; save(); }, true))).dataset.f = "what";
+        var kinds = el("div", "so-kinds");
+        ["Cafe & food", "Trades", "Hair & beauty", "Health", "Fitness", "Retail", "Professional", "Something else"].forEach(function (k) {
+          var b = el("button", "so-kind" + (B.type === k ? " on" : ""), k); b.type = "button";
+          b.addEventListener("click", function () {
+            B.type = B.type === k ? "" : k; save();
+            [].forEach.call(kinds.children, function (c) { c.classList.toggle("on", c.textContent === B.type); });
+          });
+          kinds.appendChild(b);
+        });
+        var fK = el("div", "so-f"); fK.appendChild(el("span", "so-l", "What kind of business")); fK.appendChild(kinds);
+        card.appendChild(fK);
+        var fW = card.appendChild(field("What you do", inp(B.what, "What you offer, who it's for, and what makes you different", function (v) { B.what = v; save(); tick(); }, true)));
+        fW.dataset.f = "what";
+        var wCount = el("small", "so-count"); fW.appendChild(wCount);
         var g = el("div", "so-two");
-        g.appendChild(field("Phone", inp(B.phone, "04xx xxx xxx", function (v) { B.phone = v; save(); }))).dataset.f = "phone";
-        g.appendChild(field("Email", inp(B.email, "hello@yourbusiness.com.au", function (v) { B.email = v; save(); }))).dataset.f = "email";
-        setTimeout(function () { var e = [].filter.call(body.querySelectorAll(".so-in"), function (x) { return !x.value; })[0]; if (e && step === 0) e.focus({ preventScroll: true }); }, 380);
-        body.appendChild(g);
+        g.appendChild(field("Phone", inp(B.phone, "04xx xxx xxx", function (v) { B.phone = v; save(); tick(); }))).dataset.f = "phone";
+        g.appendChild(field("Email", inp(B.email, "hello@yourbusiness.com.au", function (v) { B.email = v; save(); tick(); }))).dataset.f = "email";
+        setTimeout(function () { var e = [].filter.call(card.querySelectorAll(".so-in"), function (x) { return !x.value; })[0]; if (e && step === 0) e.focus({ preventScroll: true }); }, 380);
+        card.appendChild(g);
+        body.appendChild(card);
+        function tick() {
+          var okEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(B.email || ""), okPhone = String(B.phone || "").replace(/\D/g, "").length >= 8;
+          var st = { name: !!(B.name && B.name.trim()), what: !!(B.what && B.what.trim().length >= 10), phone: okPhone, email: okEmail };
+          Object.keys(st).forEach(function (k) { var f = card.querySelector("[data-f=" + k + "]"); if (f) f.classList.toggle("ok", st[k]); });
+          var n = (B.what || "").trim().length;
+          wCount.textContent = n < 10 ? "A sentence or two is plenty" : n < 60 ? "Good start. A little more helps us write your pages." : "Great, that's plenty to work with";
+        }
+        tick();
         var more = el("details", "so-more");
         if (d.moreOpen) more.open = true;
         more.addEventListener("toggle", function () { d.moreOpen = more.open; save(); });

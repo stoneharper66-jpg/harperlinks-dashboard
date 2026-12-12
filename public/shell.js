@@ -193,9 +193,7 @@
       }
       if (HL.changePassword) menu.appendChild(item("Change password", I.key, HL.changePassword));
       menu.appendChild(HL.el("hr", "pf-hr"));
-      menu.appendChild(item("Help", I.help, function () {
-        if (HL.openAssistant) HL.openAssistant("I need help with ");
-      }));
+      menu.appendChild(item("Help", I.help, function () { HL.openHelp(); }));
       menu.appendChild(item("Sign out", I.out, function () {
         HL.post("/api/auth/logout").then(function () { location.href = "/login.html"; });
       }));
@@ -314,5 +312,137 @@
     HL.api("/api/account/activation").then(function (r) {
       if (r && r.needsActivation && u.planStatus === "active") HL.showActivate(u);
     }).catch(function () {});
+  };
+})();
+
+/* ---------- Help (Dec 12) ----------
+   A real help popup: contact the team, ask the AI, take the tour, or read the
+   answers to the questions people actually ask. Was: the AI chat opening. */
+(function () {
+  var HL = window.HL;
+  if (!HL || HL.openHelp) return;
+  var FAQ = [
+    ["How do credits work?", "Every plan comes with credits each month. Writing a post or a reply costs a little, a video costs more (the price is shown before you make it). You only pay for what is actually made. Top up any time in Billing and plan."],
+    ["How do I post to my social accounts?", "Connect Instagram, Facebook, TikTok or YouTube in Connections. Until an account is connected, posts are practice runs only and nothing goes out."],
+    ["Does anything post without me?", "Only if you choose Auto on the Social page. On Ask me, nothing goes out until you approve it."],
+    ["Can my team use HarperLinks?", "Yes. Invite them in Settings, then Team. Owners control everything, Staff can do the work, View only can look but not change anything."],
+    ["Is phone answering available?", "Not yet. Harper answering your calls is coming soon, and you will not be charged for it until it is ready."],
+    ["How do I cancel?", "Cancel in Billing and plan. During the free trial it costs nothing. Paid plans have a minimum term, shown on the pricing page and in the Terms."],
+    ["How do I get a website?", "Open Website, tell us about your business and order it. We build it and put it live within 7 days."],
+  ];
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var ICON = {
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>',
+    ai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
+    tour: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/></svg>',
+    bug: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 16.5h.01"/><path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  };
+
+  HL.openHelp = function (start) {
+    var old = document.querySelector(".hp-wrap");
+    if (old) old.remove();
+    var wrap = el("div", "hp-wrap");
+    var box = el("div", "hp");
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "Help");
+    wrap.appendChild(box);
+    function close() { wrap.classList.add("out"); setTimeout(function () { wrap.remove(); }, 180); document.removeEventListener("keydown", esc); }
+    function esc(e) { if (e.key === "Escape") close(); }
+    document.addEventListener("keydown", esc);
+    wrap.addEventListener("mousedown", function (e) { if (e.target === wrap) close(); });
+
+    var head = el("div", "hp-head");
+    var back = el("button", "hp-back", "\u2039 Back"); back.type = "button"; back.hidden = true;
+    head.appendChild(back);
+    head.appendChild(el("h2", null, "How can we help?"));
+    var x = el("button", "hp-x", "\u00d7"); x.type = "button"; x.setAttribute("aria-label", "Close");
+    x.addEventListener("click", close);
+    head.appendChild(x);
+    box.appendChild(head);
+    var body = el("div", "hp-body");
+    box.appendChild(body);
+
+    function home() {
+      back.hidden = true;
+      head.querySelector("h2").textContent = "How can we help?";
+      body.innerHTML = "";
+      var grid = el("div", "hp-grid");
+      [
+        ["mail", "Contact us", "Message the HarperLinks team. We reply by email.", function () { contact("question"); }],
+        ["ai", "Ask the AI", "Quick answers and help doing something, right now.", function () { close(); if (HL.openAssistant) HL.openAssistant(""); }],
+        ["tour", "Take the tour", "A two-minute walk through the dashboard.", function () { close(); if (HL.startTutorial) HL.startTutorial(); }],
+        ["bug", "Report a problem", "Something broken or not working? Tell us.", function () { contact("problem"); }],
+      ].forEach(function (o) {
+        var c = el("button", "hp-opt"); c.type = "button";
+        var ic = el("span", "hp-ic"); ic.innerHTML = ICON[o[0]];
+        c.appendChild(ic);
+        var t = el("span", "hp-opt-t");
+        t.appendChild(el("b", null, o[1]));
+        t.appendChild(el("span", null, o[2]));
+        c.appendChild(t);
+        c.addEventListener("click", o[3]);
+        grid.appendChild(c);
+      });
+      body.appendChild(grid);
+      body.appendChild(el("h3", "hp-sub", "Common questions"));
+      var list = el("div", "hp-faq");
+      FAQ.forEach(function (q) {
+        var d = el("details");
+        d.appendChild(el("summary", null, q[0]));
+        d.appendChild(el("p", null, q[1]));
+        list.appendChild(d);
+      });
+      body.appendChild(list);
+      var foot = el("p", "hp-foot");
+      foot.appendChild(document.createTextNode("Prefer email? "));
+      var m = el("a", null, "harperlinksteam@gmail.com"); m.href = "mailto:harperlinksteam@gmail.com";
+      foot.appendChild(m);
+      body.appendChild(foot);
+    }
+
+    function contact(kind) {
+      back.hidden = false;
+      head.querySelector("h2").textContent = kind === "problem" ? "Report a problem" : "Contact us";
+      body.innerHTML = "";
+      var f = el("form", "hp-form");
+      var kinds = el("div", "hp-kinds");
+      var pick = kind;
+      [["question", "A question"], ["problem", "Something's broken"], ["billing", "Billing"], ["idea", "An idea"]].forEach(function (k) {
+        var b = el("button", "hp-kind" + (k[0] === pick ? " on" : ""), k[1]); b.type = "button";
+        b.addEventListener("click", function () { pick = k[0]; kinds.querySelectorAll(".hp-kind").forEach(function (n) { n.classList.toggle("on", n === b); }); });
+        kinds.appendChild(b);
+      });
+      f.appendChild(kinds);
+      var ta = el("textarea"); ta.rows = 6; ta.maxLength = 4000;
+      ta.placeholder = kind === "problem" ? "What happened, and what did you expect? The page you were on is sent with it." : "How can we help?";
+      f.appendChild(ta);
+      var row = el("div", "hp-row");
+      var who = HL.user && HL.user.email ? "We'll reply to " + HL.user.email : "We'll reply by email";
+      row.appendChild(el("span", "hp-note", who));
+      var send = el("button", "hp-send", "Send"); send.type = "submit";
+      row.appendChild(send);
+      f.appendChild(row);
+      f.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (ta.value.trim().length < 5) { ta.focus(); return; }
+        send.disabled = true; send.textContent = "Sending\u2026";
+        HL.post("/api/help/contact", { kind: pick, message: ta.value, page: location.hash }).then(function () {
+          body.innerHTML = "";
+          var ok = el("div", "hp-done");
+          ok.appendChild(el("span", "hp-tick", "\u2713"));
+          ok.appendChild(el("h3", null, "Sent. Thanks."));
+          ok.appendChild(el("p", null, "The HarperLinks team has your message and will reply by email, usually within a day."));
+          var d = el("button", "hp-send", "Done"); d.type = "button"; d.addEventListener("click", close);
+          ok.appendChild(d);
+          body.appendChild(ok);
+        }).catch(function (err) { send.disabled = false; send.textContent = "Send"; HL.toast(err.message, true); });
+      });
+      body.appendChild(f);
+      setTimeout(function () { ta.focus(); }, 60);
+    }
+    back.addEventListener("click", home);
+    document.body.appendChild(wrap);
+    requestAnimationFrame(function () { wrap.classList.add("in"); });
+    if (start === "contact") contact("question"); else home();
   };
 })();

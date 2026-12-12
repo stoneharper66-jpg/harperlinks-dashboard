@@ -3182,6 +3182,42 @@
           return out;
         }
 
+        /* Dec 12: an animated preview of what an automation does. The trigger
+           lands, then each step lights up in turn with the teammate doing it,
+           and it ends on a tick. Plays again every time it is opened. */
+        function preview(trigger, actions) {
+          var pv = HL.el("div", "au2-pv");
+          var t = HL.el("div", "au2-pv-step trig");
+          t.innerHTML = auIcon((AU_TRIG[trigger] || {}).i) + "<span>" + HL.esc(trigT(trigger)) + "</span>";
+          pv.appendChild(t);
+          actions.forEach(function (a) {
+            pv.appendChild(HL.el("i", "au2-pv-line"));
+            var e = empById[staff[a.type]];
+            var st = HL.el("div", "au2-pv-step");
+            st.innerHTML = '<span class="au2-pv-face">' + (HL.botFace ? HL.botFace(e ? e.id : undefined) : "") + "</span><span>" +
+              (e ? "<b>" + HL.esc(e.name) + "</b> " : "") + HL.esc(short(a.type)) + "</span>";
+            pv.appendChild(st);
+          });
+          pv.appendChild(HL.el("i", "au2-pv-line"));
+          var done = HL.el("div", "au2-pv-step done");
+          done.innerHTML = '<span class="au2-pv-tick">\u2713</span><span>Done, on its own</span>';
+          pv.appendChild(done);
+          [].forEach.call(pv.children, function (c, i) { c.style.animationDelay = (i * 0.32) + "s"; });
+          return pv;
+        }
+        function previewBtn(host, trigger, actions) {
+          var b = HL.el("button", "au2-pv-btn", "Preview");
+          b.type = "button";
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var open = host.nextSibling && host.nextSibling.classList && host.nextSibling.classList.contains("au2-pv");
+            if (open) { host.parentNode.removeChild(host.nextSibling); b.textContent = "Preview"; return; }
+            host.parentNode.insertBefore(preview(trigger, actions), host.nextSibling);
+            b.textContent = "Hide";
+          });
+          return b;
+        }
+
         var root = HL.el("div", "au2");
 
         var head = HL.el("div", "au2-head");
@@ -3229,6 +3265,7 @@
             var it = HL.el("div", "au2-row");
             it.innerHTML = auIcon((AU_TRIG[r.trigger] || {}).i) +
               '<div class="au2-txt"><b>' + HL.esc(r.name) + "</b><span>" + HL.esc(sentence(r.trigger, acts)) + "</span></div>";
+            it.appendChild(previewBtn(it, r.trigger, acts));
             var add = HL.el("button", "au2-add", "Add");
             add.addEventListener("click", function () {
               add.disabled = true;
@@ -3253,6 +3290,7 @@
               : runs.length ? '<em>Ran ' + runs.length + "× · last " + HL.esc(HL.fmtWhen(runs[runs.length - 1].at)) + "</em>" : "") +
             "</div>";
           var tools = HL.el("div", "au2-tools");
+          tools.appendChild(previewBtn(it, wf.trigger, wf.actions));
           var more = HL.el("button", "au2-more");
           more.type = "button"; more.setAttribute("aria-label", "More");
           more.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
@@ -4757,9 +4795,31 @@
         var statsWrap = HL.el("div");
         root.appendChild(statsWrap);
 
+        /* Dec 12, minimal: the next 7 days as one strip. Each day shows how
+           many bookings it has; tap a day to open it. Replaces three big
+           number boxes that said much the same thing. */
         function paintStats() {
           statsWrap.innerHTML = "";
           if (!appts.length) return;
+          var strip = HL.el("div", "appt-week");
+          for (var i = 0; i < 7; i++) {
+            (function (d) {
+              var n = onDay(d).filter(function (a) { return a.status !== "cancelled"; }).length;
+              var b = HL.el("button", "appt-wd" + (i === 0 ? " today" : "") + (n ? " has" : ""));
+              b.type = "button";
+              b.appendChild(HL.el("span", "w", i === 0 ? "Today" : DOW[d.getDay()].slice(0, 3)));
+              b.appendChild(HL.el("b", null, String(d.getDate())));
+              var dots = HL.el("span", "dots");
+              for (var k = 0; k < Math.min(n, 4); k++) dots.appendChild(HL.el("i"));
+              b.appendChild(dots);
+              b.title = n ? n + (n === 1 ? " booking" : " bookings") : "Nothing booked";
+              b.addEventListener("click", function () { dayModal(d); });
+              strip.appendChild(b);
+            })(new Date(today0.getTime() + i * 864e5));
+          }
+          statsWrap.appendChild(strip);
+          statsWrap.appendChild(HL.el("p", "appt-sum", todayCount + (todayCount === 1 ? " booking" : " bookings") + " today \u00b7 " + weekCount + " this week \u00b7 " + upcoming.length + " coming up"));
+          return;
           var grid = HL.el("div", "appt-stats");
           [
             { n: todayCount, l: todayCount === 1 ? "booking today" : "bookings today",
@@ -4791,9 +4851,7 @@
           if (!missing.length) return;
           var note = HL.el("div", "appt-note");
           var txt = HL.el("span");
-          txt.innerHTML = "No <b>" + missing.join(", ").replace(/, ([^,]*)$/, "</b> or <b>$1") +
-            "</b> set up yet, so availability isn't enforced — a clash is the only thing checked. " +
-            "Bookings you add here still work.";
+          txt.textContent = "Add your " + missing.join(", ").replace(/, ([^,]*)$/, " and $1") + " so Harper only books when you're free.";
           note.appendChild(txt);
           var link = HL.el("a", null, "Set them up");
           link.href = "#/settings?s=knowledge";
@@ -7879,6 +7937,18 @@
   HL.pages.phone = {
     title: "Phone",
     render: function () {
+      /* Dec 12: phone answering is not working yet (no phone provider), so the
+         page is locked for every plan until it is. */
+      if (HL.PHONE_LOCKED !== false) {
+        var lk = HL.el("div", "ph-locked");
+        var ic = HL.el("div", "ph-lock-ic");
+        ic.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+        lk.appendChild(ic);
+        lk.appendChild(HL.el("h2", null, "Phone answering is coming soon"));
+        lk.appendChild(HL.el("p", null, "Harper will answer your business calls, book appointments and take messages. We are finishing it now, and nothing is charged for it until it is ready."));
+        lk.appendChild(HL.el("span", "ph-lock-pill", "Coming soon"));
+        return Promise.resolve(lk);
+      }
       return HL.api("/api/phone").then(function (d) {
         var root = HL.el("div", "ph");
         var line = d && d.line, calls = (d && d.calls) || [];

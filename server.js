@@ -2357,6 +2357,25 @@ app.get("/api/nudges", (req, res) => {
     res.json({ ok: true, fresh: [], unread: [] });
   }
 });
+// Help (Dec 12): "Contact us" from the Help popup emails the HarperLinks team.
+const helpSent = new Map();
+app.post("/api/help/contact", async (req, res) => {
+  const b = req.body || {};
+  const kind = ["question", "problem", "idea", "billing"].includes(b.kind) ? b.kind : "question";
+  const message = String(b.message || "").trim().slice(0, 4000);
+  if (message.length < 5) return res.status(400).json({ error: "Tell us a little more, so we can help." });
+  const who = (req.user && req.user.email) || "unknown";
+  const last = helpSent.get(who) || 0;
+  if (Date.now() - last < 30 * 1000) return res.status(429).json({ error: "Got it already. Give us a moment before sending another." });
+  helpSent.set(who, Date.now());
+  const name = (req.user && req.user.name) || who;
+  const text = [`From: ${name} <${who}>`, `Account: ${tenant.current() || "?"}`, `Type: ${kind}`, `Page: ${String(b.page || "").slice(0, 80)}`, "", message].join("\n");
+  try { await notify.sendToTeam(`Help request (${kind}) from ${name}`, text); }
+  catch (e) { console.warn("[help] email failed:", e.message); }
+  try { store.logActivity("help", `${name} asked for help (${kind})`); } catch { /* fine */ }
+  res.json({ ok: true });
+});
+
 app.post("/api/nudges/read", (req, res) => {
   nudges.markRead(String((req.body || {}).employee || "") || null);
   res.json({ ok: true, unread: nudges.unread() });
@@ -2968,6 +2987,12 @@ app.patch("/api/leads/:id", (req, res) => {
   ["name", "phone", "email", "interest", "source"].forEach((k) => { if (b[k] !== undefined) lead[k] = b[k]; });
   if (typeof b.score === "number") lead.score = Math.max(0, Math.min(100, b.score));
   if (Array.isArray(b.tags)) lead.tags = b.tags;
+  // Dec 12: archive hides a contact (junk, tests) without deleting it
+  if (typeof b.archived === "boolean" && b.archived !== !!lead.archived) {
+    lead.archived = b.archived;
+    lead.archivedAt = b.archived ? new Date().toISOString() : null;
+    store.logActivity("lead", `${lead.name} ${b.archived ? "archived" : "restored"}`, lead.id);
+  }
   if (typeof b.company === "string") lead.company = b.company.trim();
   if (typeof b.assignedTo === "string") lead.assignedTo = b.assignedTo.trim();
   if ("value" in b) {

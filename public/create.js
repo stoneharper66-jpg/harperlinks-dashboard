@@ -1623,14 +1623,23 @@
         row.appendChild(th);
         var mid = el("div", "cr-r-mid");
         mid.appendChild(el("p", "cr-r-t", (p.studio && p.studio.title) || (p.content || "").slice(0, 70)));
-        mid.appendChild(el("p", "cr-r-s", platName(p.platform) + " · " + r[2]));
+        var x = p.studio || {};
+        var busyRow = x.planning || x.rendering;
+        var stLine = el("p", "cr-r-s" + (busyRow ? " busy" : ""));
+        if (busyRow) stLine.appendChild(el("i", "cr-r-dot"));
+        var making = x.rendering && x.progress && x.progress.stage === "rendering";
+        var pc = making ? " \u00b7 " + (x.progress.pct || 0) + "%" : "";
+        stLine.appendChild(document.createTextNode(p.studio ? r[1] + pc + " \u00b7 " + r[2] : platName(p.platform) + " \u00b7 " + r[2]));
+        mid.appendChild(stLine);
+        if (making) { var bar = el("div", "cr-r-bar"); var fill = el("i"); fill.style.width = Math.max(4, x.progress.pct || 0) + "%"; bar.appendChild(fill); mid.appendChild(bar); }
         row.appendChild(mid);
-        row.appendChild(el("span", "cr-badge " + r[1].toLowerCase(), r[1]));
+        if (!p.studio) row.appendChild(el("span", "cr-badge " + r[1].toLowerCase(), r[1]));
+        if (p.studio && p.id === st.studioId) row.classList.add("on");
         var acts = el("div", "cr-r-acts");
         if (p.studio && (p.status === "draft" || p.status === "scheduled")) {
           var open = el("button", "cr-mini", "Open");
           open.type = "button";
-          open.addEventListener("click", function () { st.post = p; st.extra = []; st.picked = []; go(1); window.scrollTo({ top: 0, behavior: "smooth" }); });
+          open.addEventListener("click", function () { if (p.status === "draft") return openStudio(p.id); st.post = p; st.extra = []; st.picked = []; go(1); window.scrollTo({ top: 0, behavior: "smooth" }); });
           acts.appendChild(open);
         }
         if (p.status === "scheduled") {
@@ -1652,7 +1661,12 @@
         ul.appendChild(row);
       });
       list.appendChild(ul);
+      // while anything is being planned or made, keep its % fresh
+      clearTimeout(listTimer);
+      if (posts.some(function (q) { return q.studio && (q.studio.rendering || q.studio.planning); }) && document.body.contains(list))
+        listTimer = setTimeout(refreshList, 3000);
     }
+    var listTimer = null;
 
     // ---- resume where you were -------------------------------------------
     var saved = load();

@@ -946,7 +946,13 @@
 
     var ownerNow;            // undefined, not null: an unowned page IS null,
                              // and starting at null skipped the first dress
+    var faceLater = false;
     function faceForPage() {
+      /* Dec 12: whoever you are talking to stays put. Moving to another page
+         used to swap them for that page's teammate mid-job, so the one you
+         asked looked like they had vanished. Swap once the chat is closed. */
+      if (busy || panel.classList.contains("open")) { faceLater = true; return; }
+      faceLater = false;
       var page = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0] || "overview";
       var who = PAGE_OWNER[page] || null;
       if (who === ownerNow) return;
@@ -1023,6 +1029,7 @@
       panel.classList.remove("open");
       fab.classList.remove("active");
       hlist.hidden = true;
+      if (faceLater) setTimeout(faceForPage, 0);
     }
     function toggle() {
       var opening = !panel.classList.contains("open");
@@ -1207,7 +1214,7 @@
       steps = (steps || []).filter(function (x) { return x && x.label; });
       HL.endTour();
       if (!steps.length) return;
-      hidePanel();                       // out of the way — not a "close", so no reset
+      // Dec 12: the chat stays open beside the walkthrough (it used to vanish)
       var ring = HL.el("div", "hl-tour-ring");
       var tip = HL.el("div", "hl-tour-tip" + (opts.who ? " has-who" : ""));
       tip.innerHTML = (opts.who ? '<div class="tour-who">' + opts.who.face + "<b>" + HL.esc(opts.who.name) + "</b></div>" : "") +
@@ -1418,7 +1425,6 @@
           var pts = nav.points || [];
           var here = (location.hash || "#/overview").replace(/^#\//, "").split("?")[0];
           if (pts.length && here === nav.page) { HL.tour(pts); return; }
-          if (pts.length) hidePanel();
           HL.buddy.goToPage(nav.page, nav.why);
           if (pts.length) setTimeout(function () { HL.tour(pts); }, 1500);
           return;

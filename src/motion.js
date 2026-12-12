@@ -374,7 +374,7 @@ async function render(scenes, opts) {
 
   // The camera: every scene slowly pushes in and drifts up, so it feels
   // filmed rather than flat. cam(sc, lt) -> { k, dy }.
-  const cam = (sc, lt) => { const q = clampN(lt / sc.len); return { k: 1 + 0.05 * (0.5 - 0.5 * Math.cos(Math.PI * q)), dy: -16 * ctx.u * q }; };
+  const cam = (sc, lt) => { const q = clampN(lt / sc.len); return { k: 1 + 0.08 * (0.5 - 0.5 * Math.cos(Math.PI * q)), dy: -16 * ctx.u * q }; };
   const camBox = (sc, lt) => {
     const b = sc.box, c = cam(sc, lt);
     return { cx: W / 2 + (b.cx - W / 2) * c.k, cy: H / 2 + (b.cy - H / 2) * c.k + c.dy, w: b.w * c.k, h: b.h * c.k, r: b.r * c.k };
@@ -391,7 +391,13 @@ async function render(scenes, opts) {
     else if (sc.exit === "look" && look.name !== "editorial") {
       const out = cubicIn(prog(lt, sc.len - 0.38, 0.38));
       op = 1 - out;
-      if (look.name === "playful") k2 = 1 - 0.16 * out; else { k2 = 1 - 0.04 * out; blur = out * 8; }
+      // Dec 12, the reference style: zoom through to the next scene
+      if (look.name === "playful") k2 = 1 - 0.16 * out; else { k2 = 1 + 0.22 * out; blur = out * 7; }
+    }
+    if (sc.enter === "look" && look.name !== "editorial" && look.name !== "playful") {
+      const zin = prog(lt, 0, 0.42);
+      k2 *= 0.88 + 0.12 * (1 - Math.pow(1 - zin, 3));
+      op *= Math.min(1, zin * 2.2);
     }
     if (sc.enter === "grow" || sc.enter === "move") op *= prog(lt, 0.02, 0.14);
     if (op <= 0) return "";

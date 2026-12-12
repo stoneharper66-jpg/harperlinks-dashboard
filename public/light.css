@@ -64,7 +64,7 @@ html:not(.dark) .bill-now{background:rgba(0,0,0,0.018)!important}
 html:not(.dark) .ana-sub b.up{color:#1D1D1F!important}
 html:not(.dark) .emp-state.on{color:#1D1D1F!important}
 html:not(.dark) .m-ico.violet{color:#6E6E73!important}
-html:not(.dark) .btn:not(.ghost):not(.danger):hover,html:not(.dark) .conn-btn:not(.ghost):hover{background:#1D1D1F!important;color:#FFFFFF!important}
+html:not(.dark) .btn:not(.ghost):not(.danger):hover,html:not(.dark) .conn-btn:not(.ghost):hover{filter:brightness(.93);}
 html:not(.dark) .wsite .wchip.live{background:#F2F2F4!important}
 html:not(.dark) .wsite .wchip.draft{background:#F2F2F4!important}
 html:not(.dark) .wsite .wchip.ext{background:#F2F2F4!important}
@@ -90,13 +90,13 @@ html:not(.dark) .pbar-eff-thumb{background:#F2F2F4!important}
 html:not(.dark) .pbar-eff.is-boost .pbar-eff-fill::after{background:#F2F2F4!important}
 html:not(.dark) .pbar-effort[data-top]{color:#6E6E73!important}
 html:not(.dark) .pbar-att-x{background:#1D1D1F!important;color:#FFFFFF!important}
-html:not(.dark) .btn:not(.ghost):not(.danger):hover{background:#1D1D1F!important;color:#FFFFFF!important}
-html:not(.dark) .btn:not(.ghost):not(.danger):active{background:#1D1D1F!important;color:#FFFFFF!important}
-html:not(.dark) .pbar-send[data-armed]:hover{background:#1D1D1F!important;color:#FFFFFF!important}
-html:not(.dark) .wask-form .btn:hover{background:#1D1D1F!important;color:#FFFFFF!important}
+html:not(.dark) .btn:not(.ghost):not(.danger):hover{filter:brightness(.93);}
+html:not(.dark) .btn:not(.ghost):not(.danger):active{filter:brightness(.93);}
+html:not(.dark) .pbar-send[data-armed]:hover{filter:brightness(.93);}
+html:not(.dark) .wask-form .btn:hover{filter:brightness(.93);}
 html:not(.dark) .set-nav-i.on:hover{background:#1D1D1F!important;color:#FFFFFF!important;color:#FFFFFF!important}
 html:not(.dark) .wm-sec.hero .wm-l{background:#F2F2F4!important}
-html:not(.dark) .btn:hover{background:#1D1D1F!important;color:#FFFFFF!important}
+html:not(.dark) .btn:hover{filter:brightness(.93);}
 html:not(.dark) .hl-apanel{background:#F2F2F4!important;border:1px solid #D2D2D7!important}
 @supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){html:not(.dark) .hl-apanel{background:#F2F2F4!important}}
 html:not(.dark) .hl-apanel .ap-head{background:#F2F2F4!important}
@@ -176,7 +176,7 @@ html:not(.dark) .au2-more:hover{background:#F2F2F4!important;color:#1D1D1F!impor
 html:not(.dark) .au2-menu{background:#F2F2F4!important;border:1px solid var(--border,#D2D2D7)!important}
 html:not(.dark) .au2-menu button:hover{background:#F2F2F4!important}
 html:not(.dark) .au2-add{background:#F2F2F4!important;border:1px solid var(--border,#D2D2D7)!important}
-html:not(.dark) .au2-add:hover{background:#1D1D1F!important;color:#FFFFFF!important}
+html:not(.dark) .au2-add:hover{filter:brightness(.93);}
 html:not(.dark) .au2-b-l{color:#6E6E73!important}
 html:not(.dark) .au2-opt{background:#F2F2F4!important}
 html:not(.dark) .au2-opt + .au2-opt{border-top:1px solid #D2D2D7!important}
@@ -559,7 +559,7 @@ html:not(.dark) .home3 .h3-chat .pbar-tool{width:32px!important;height:32px!impo
 html:not(.dark) .home3 .h3-chat .pbar-tool:hover{background:#EBEBEE!important;color:#1D1D1F!important}
 html:not(.dark) .home3 .h3-chat .pbar-pick{height:28px!important;padding:0 10px!important;border-radius:8px!important;border:1px solid #D2D2D7!important;background:none!important;color:#6E6E73!important;font-size:12.5px!important}
 html:not(.dark) .pbar .pbar-send{width:34px!important;height:34px!important;border-radius:50%!important;border:0!important;background:#1D1D1F!important;box-shadow:none!important;transition:background .15s,transform .15s!important}
-html:not(.dark) .pbar .pbar-send:hover{background:#1D1D1F!important;transform:scale(1.04)}
+html:not(.dark) .pbar .pbar-send:hover{filter:brightness(.93);transform:scale(1.04)}
 html:not(.dark) .pbar .pbar-send svg,html:not(.dark) .pbar .pbar-send svg *{color:#FFFFFF!important;stroke:#FFFFFF!important}
 html:not(.dark) .pbar .pbar-send:disabled,html:not(.dark) .pbar .pbar-send[disabled]{background:#EBEBEE!important;transform:none}
 html:not(.dark) .pbar .pbar-send:disabled svg *,html:not(.dark) .pbar .pbar-send[disabled] svg *{stroke:#8E8E93!important;color:#8E8E93!important}
@@ -579,7 +579,7 @@ html:not(.dark) .pbar-eff[data-level="0"] .pbar-eff-ticks span:nth-child(1),html
 html:not(.dark) .pbar-menu[data-kind="effort"]{background:#FFFFFF!important;border:1px solid #D2D2D7!important;border-radius:12px!important}
 html:not(.dark) .home3 .h3-chat .pbar{box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:0!important}
 html:not(.dark) .pbar .pbar-send{width:36px!important;height:36px!important;background:#1D1D1F!important;box-shadow:0 1px 2px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.08)!important}
-html:not(.dark) .pbar .pbar-send:hover{background:#1D1D1F!important;transform:translateY(-1px)}
+html:not(.dark) .pbar .pbar-send:hover{filter:brightness(.93);transform:translateY(-1px)}
 html:not(.dark) .pbar .pbar-send:active{transform:scale(.95)}
 html:not(.dark) .pbar .pbar-send svg{width:17px!important;height:17px!important}
 html:not(.dark) .pbar .pbar-send svg,html:not(.dark) .pbar .pbar-send svg *{stroke:#FFFFFF!important;color:#FFFFFF!important;stroke-width:2.4!important}
@@ -592,7 +592,7 @@ html:not(.dark) .home3 .h3-chat .pbar-input{min-height:36px!important;padding-to
 html:not(.dark) .h3-btn{color:#3A3A3C!important;border:1px solid #D2D2D7!important;background:#FFFFFF!important}
 html:not(.dark) .h3-btn:hover{border-color:#D2D2D7!important;color:#1D1D1F!important}
 html:not(.dark) .h3-btn.primary{background:#1D1D1F!important;color:#FFFFFF!important;border-color:#1D1D1F!important}
-html:not(.dark) .h3-btn.primary:hover{background:#1D1D1F!important}
+html:not(.dark) .h3-btn.primary:hover{filter:brightness(.93);}
 html:not(.dark) .h3-addmenu{background:#FFFFFF!important;border:1px solid #D2D2D7!important}
 html:not(.dark) .h3-addrow{color:#3A3A3C!important}
 html:not(.dark) .h3-addrow:hover{background:#EBEBEE!important;color:#1D1D1F!important}
@@ -679,7 +679,7 @@ html:not(.dark) .hl-apanel .ap-box:focus-within{border-color:#D2D2D7!important}
 html:not(.dark) .hl-apanel .ap-form input{flex:1;min-width:0;background:transparent!important;border:0!important;box-shadow:none!important;padding:8px 6px!important;font-size:14.5px!important;color:#1D1D1F!important}
 html:not(.dark) .hl-apanel .ap-form input:focus{box-shadow:none!important;border:0!important}
 html:not(.dark) .hl-apanel .ap-form button[type="submit"]{width:34px!important;height:34px!important;border-radius:50%!important;background:#1D1D1F!important;color:#FFFFFF!important;transition:transform .15s,opacity .15s}
-html:not(.dark) .hl-apanel .ap-form button[type="submit"]:hover{background:#1D1D1F!important;transform:scale(1.05)}
+html:not(.dark) .hl-apanel .ap-form button[type="submit"]:hover{filter:brightness(.93);transform:scale(1.05)}
 html:not(.dark) .hl-apanel .ap-form button[type="submit"]::after{display:none!important}
 html:not(.dark) .hl-apanel .ap-form .ai-clip,html:not(.dark) .tw-compose .ai-clip{color:#6E6E73!important}
 html:not(.dark) .hl-apanel .ap-form .ai-clip:hover,html:not(.dark) .tw-compose .ai-clip:hover{background:#EBEBEE!important;color:#1D1D1F!important}
@@ -777,3 +777,6 @@ html:not(.dark) .cr-pl-btn:hover{background:#EBEBEE!important}
 html:not(.dark) .cr-pl-time{color:#6E6E73!important}
 html:not(.dark) .cr-mpic.v i{background:#1D1D1F!important}
 html:not(.dark) .cr-mpic em,html:not(.dark) .cr-mpic u,html:not(.dark) .cr-cnt-k{color:#6E6E73!important}
+
+/* Dec 12: buttons no longer turn black on hover. Filled ones darken a touch, plain ones get a light grey. */
+html:not(.dark) .btn.ghost:hover,html:not(.dark) .conn-btn.ghost:hover{background:#F2F2F4!important;color:#1D1D1F!important;filter:none}

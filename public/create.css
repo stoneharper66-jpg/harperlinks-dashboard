@@ -527,3 +527,21 @@ html .cr-card.sv-card{padding:0;overflow:hidden;min-height:0}
 .sv-scene-t{font-size:12.5px;-webkit-line-clamp:5}
 .sv-scenes{gap:12px;max-width:560px}
 .sv-frame{height:min(100%,52vh)}
+
+/* Projects list (Dec 12): a steady highlight on hover (nothing moves), the
+   status on its own line with the % while a video is being made. */
+.cr-projects .cr-rows{max-height:none;overflow:visible}
+.cr-projects .cr-r{position:relative;padding:10px 12px;border-radius:12px;transition:background-color .12s ease}
+html .cr-projects .cr-r:hover{background:#F2F5FC!important}
+html .cr-projects .cr-r.on{background:#EAF0FD!important}
+.cr-projects .cr-r+.cr-r{border-top:0!important}
+.cr-projects .cr-rows{border:0!important;background:none!important;display:flex;flex-direction:column;gap:2px}
+.cr-projects .cr-r-t{font-size:13.5px}
+.cr-projects .cr-r-s{font-size:12px;color:#6E6E73;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr-projects .cr-r-s.busy{color:#2F6BFF}
+.cr-r-dot{width:6px;height:6px;border-radius:50%;background:#2F6BFF;flex:none;animation:crDot 1.2s ease-in-out infinite}
+@keyframes crDot{50%{opacity:.3}}
+.cr-r-bar{height:3px;border-radius:3px;background:#E5E9F2;margin-top:6px;overflow:hidden}
+.cr-r-bar i{display:block;height:100%;background:#2F6BFF;border-radius:3px;transition:width .6s ease}
+.cr-cols .cr-projects .cr-r-acts{display:flex!important;position:absolute;right:8px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;transition:opacity .12s;background:linear-gradient(90deg,transparent,#F2F5FC 18%);padding-left:18px}
+.cr-cols .cr-projects .cr-r:hover .cr-r-acts{opacity:1;pointer-events:auto}

@@ -407,6 +407,7 @@ async function makeClassic(id) {
       x.studio.needsCredits = !!e.needsCredits;
       x.studio.progress = { stage: "failed", pct: 0, at: new Date().toISOString() };
     });
+    console.warn(`[studio] video ${id} failed: ${e.stack || e.message}`);
     store.logActivity("error", `Sage couldn't finish a video: ${e.message}`, id);
   }
 }
@@ -436,9 +437,14 @@ function shellPost(idea, format, extra) {
    it and it can't be re-queued) or that has run far too long is called off
    with a plain error, so the page stops waiting and offers Try again. */
 const STUCK_MS = 12 * 60 * 1000;
+// Right after a restart the half-made videos are put back on the queue (5 s
+// in); until then nothing looks busy, so give it a minute before calling a
+// video interrupted. (Dec 12: a deploy mid-render showed "interrupted".)
+const BOOTED = Date.now();
 function unstick(post, posts) {
   const st = post && post.studio;
   if (!st || !st.rendering) return false;
+  if (Date.now() - BOOTED < 60 * 1000) return false;
   const since = Date.parse(st.renderStartedAt || post.createdAt || 0) || 0;
   const lastSeen = Math.max(since, Date.parse((st.progress && st.progress.at) || 0) || 0);
   const lost = isSig(post) ? !engine.has(post.id) && Date.now() - since > 90 * 1000
@@ -478,7 +484,7 @@ if (!process.env.NODE_TEST_CONTEXT) {
       tenant.run(id, () => {
         try {
           const posts = store.getPosts();
-          posts.filter((p) => p.studio && !isSig(p) && p.studio.rendering).forEach((p) => enqueueClassic(id, p.id));
+          posts.filter((p) => p.studio && !isSig(p) && p.studio.rendering).forEach((p) => { console.log(`[studio] back on the queue after a restart: ${p.id}`); setProgress && tenant.run(id, () => setProgress(p.id, { stage: "queued", pct: 0 })); enqueueClassic(id, p.id); });
           const half = posts.filter((p) => isSig(p) && p.studio.rendering && p.studio.spec);
           if (half.length && !engine.available()) {
             // Signature can't run here (any more): hand each to the classic fallback
