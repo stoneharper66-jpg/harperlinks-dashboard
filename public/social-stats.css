@@ -973,3 +973,4 @@ body:has(> .so-dock) .hl-fab{bottom:110px!important}
   .ao-demo{margin-top:8px}
   .ao-foot{margin-top:10px;padding-top:10px}
 }
+.v-cur{will-change:translate,scale,opacity;backface-visibility:hidden}

@@ -171,10 +171,15 @@
     var timers = [], alive = true, i = 0, raf = 0;
     var d = DEV[dev];
     var pos = { x: d.w * 0.62, y: d.h * 0.78 };
+    // every timing runs through T(): 0.72 = about 30% quicker than the first cut
+    function T(ms) { return Math.round(ms * 0.72); }
     var scale = fitFrame(stage, frame, dev);
     function refit() { scale = fitFrame(stage, frame, dev); }
     window.addEventListener("resize", refit);
-    function setCur(p) { cur.style.transform = "translate(" + p.x + "px," + p.y + "px)"; }
+    // Position lives on "translate", not "transform": the click shrink uses
+    // "scale", which the browser applies around the position when both are on
+    // transform-style properties, so a press used to yank the hand to the top-left.
+    function setCur(p) { cur.style.translate = p.x + "px " + p.y + "px"; }
     setCur(pos);
     function later(fn, ms) { timers.push(setTimeout(function () { if (alive) fn(); }, ms)); }
     function wait(ms) { return new Promise(function (r) { later(r, ms); }); }
@@ -184,31 +189,7 @@
       return { x: (r.left - s.left) / scale, y: (r.top - s.top) / scale, w: r.width / scale, h: r.height / scale };
     }
     function layer() { return screen.lastElementChild || screen; }
-    function snapshot() {
-      var o = {};
-      layer().querySelectorAll("[data-k]").forEach(function (e) {
-        var cs = getComputedStyle(e);
-        o[e.dataset.k] = { r: local(e.getBoundingClientRect()), br: cs.borderRadius, bg: cs.backgroundColor };
-      });
-      return o;
-    }
-    // fade in what's new, but leave anything that holds a morphing piece alone
-    function fadeIn(el, k) {
-      var n = 0;
-      [].forEach.call(el.children, function (c) {
-        if (c.hasAttribute("data-k") || c.matches(".v-tabs,.v-url,.v-bar,.v-nav2")) return;
-        if (c.querySelector("[data-k]")) { n += fadeIn(c, k + n); return; }
-        if (c.classList.contains("v-notif")) {
-          c.animate([{ transform: "translateY(-120%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 650, delay: 350, easing: EASE, fill: "backwards" });
-          return;
-        }
-        c.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 40 + (k + n) * 30, easing: EASE, fill: "backwards" });
-        n++;
-      });
-      return n;
-    }
     function show(s, idx, first) {
-      var old = snapshot();
       var prev = screen.lastElementChild;
       var next = document.createElement("div");
       next.className = "v-scroll";
@@ -216,61 +197,64 @@
       screen.appendChild(next);
       if (prev) {
         // the old screen cross-fades away underneath; morphing pieces leave it at once
-        prev.querySelectorAll("[data-k]").forEach(function (e) { e.style.visibility = "hidden"; });
-        if (reduce) prev.remove();
-        else { var fa = prev.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-out", fill: "forwards" }); fa.finished.then(function () { prev.remove(); }, function () { prev.remove(); }); }
+                if (reduce) prev.remove();
+        else { var fa = prev.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px)" }], { duration: T(340), easing: "ease-out", fill: "forwards" }); fa.finished.then(function () { prev.remove(); }, function () { prev.remove(); }); }
       }
       if (capEl) {
         capEl.textContent = s.cap;
-        if (!reduce) capEl.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: EASE });
+        if (!reduce) capEl.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: T(420), easing: EASE });
       }
       if (dotsEl) [].forEach.call(dotsEl.children, function (dot, k) { dot.classList.toggle("on", k === idx); });
       if (reduce || first) return;
-      next.querySelectorAll("[data-k]").forEach(function (e) {
-        var o = old[e.dataset.k], n = local(e.getBoundingClientRect());
-        var cs = getComputedStyle(e);
-        if (o && n.w && n.h) {
-          e.animate([
-            { transformOrigin: "0 0", transform: "translate(" + (o.r.x - n.x) + "px," + (o.r.y - n.y) + "px) scale(" + (o.r.w / n.w) + "," + (o.r.h / n.h) + ")", borderRadius: o.br, backgroundColor: o.bg },
-            { transformOrigin: "0 0", transform: "none", borderRadius: cs.borderRadius, backgroundColor: cs.backgroundColor },
-          ], { duration: 680, easing: EASE });
-          [].forEach.call(e.children, function (c) { c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 260, easing: "ease-out", fill: "backwards" }); });
-        } else {
-          e.animate([{ opacity: 0, transform: "translateY(14px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 560, delay: 120, easing: EASE, fill: "backwards" });
-        }
+      // one clean cross-fade: the new screen drifts up a touch as it fades in
+      next.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: T(460), easing: EASE, fill: "backwards" });
+      [].forEach.call(next.querySelectorAll(".v-notif"), function (c) {
+        c.animate([{ transform: "translateY(-120%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: T(560), delay: T(260), easing: EASE, fill: "backwards" });
       });
-      fadeIn(next, 0);
     }
-    // the hand moves frame by frame from exactly where it is, in an eased arc
+    // The hand glides on the browser's compositor (Web Animations), so it stays
+    // smooth even while the screen behind it is busy morphing. Each move
+    // starts from where the hand actually is on screen, so it never jumps.
+    var anim = null;
     function ease(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+    function here() {
+      var tr = getComputedStyle(cur).translate;
+      if (!tr || tr === "none") return { x: pos.x, y: pos.y };
+      var v = tr.split(" ").map(parseFloat);
+      return { x: v[0] || 0, y: v[1] || 0 };
+    }
+    function settle(p) { pos = p; setCur(p); if (anim) { anim.cancel(); anim = null; } }
     function glide(sel) {
       var t = sel && layer().querySelector(sel);
       if (!t) return Promise.resolve(null);
       var r = local(t.getBoundingClientRect());
       var to = { x: r.x + r.w * (dev === "mac" ? 0.45 : 0.5), y: r.y + r.h * 0.55 };
-      var from = { x: pos.x, y: pos.y };
+      var from = here();
+      settle(from);
       var dist = Math.hypot(to.x - from.x, to.y - from.y);
       var bend = Math.min(0.18, 40 / Math.max(dist, 1));
       var mid = { x: (from.x + to.x) / 2 + (to.y - from.y) * bend, y: (from.y + to.y) / 2 - (to.x - from.x) * bend };
-      var dur = reduce ? 0 : Math.min(950, 380 + dist * 0.6);
+      var dur = reduce ? 0 : T(Math.min(950, 380 + dist * 0.6));
       cur.classList.add("on");
-      cancelAnimationFrame(raf);
+      if (!dur || dist < 1) { settle(to); return new Promise(function (res) { later(function () { res(t); }, 60); }); }
+      var frames = [];
+      for (var k = 0; k <= 40; k++) {
+        var e = ease(k / 40), a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, c = e * e;
+        frames.push({ translate: (a * from.x + b * mid.x + c * to.x).toFixed(2) + "px " + (a * from.y + b * mid.y + c * to.y).toFixed(2) + "px" });
+      }
       return new Promise(function (res) {
-        var t0 = performance.now();
-        (function step(now) {
-          if (!alive) return;
-          var u = dur ? Math.min(1, (now - t0) / dur) : 1, e = ease(u), a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, c = e * e;
-          pos = { x: a * from.x + b * mid.x + c * to.x, y: a * from.y + b * mid.y + c * to.y };
-          setCur(pos);
-          if (u < 1) raf = requestAnimationFrame(step);
-          else later(function () { res(t); }, 60);
-        })(t0);
+        var me = anim = cur.animate(frames, { duration: dur, easing: "linear", fill: "forwards" });
+        me.finished.then(function () {
+          if (!alive || anim !== me) return;
+          settle(to);
+          later(function () { res(t); }, 40);
+        }, function () {});
       });
     }
     function press(t) {
       cur.classList.add("down");
-      later(function () { cur.classList.remove("down"); }, 200);
-      if (t && !reduce) t.animate([{ transform: "scale(1)", filter: "brightness(1)" }, { transform: "scale(.96)", filter: "brightness(.9)", offset: .35 }, { transform: "scale(1.01)", filter: "brightness(1)", offset: .75 }, { transform: "scale(1)", filter: "brightness(1)" }], { duration: 380, easing: "ease-out" });
+      later(function () { cur.classList.remove("down"); }, T(200));
+      if (t && !reduce) t.animate([{ transform: "scale(1)", filter: "brightness(1)" }, { transform: "scale(.96)", filter: "brightness(.9)", offset: .35 }, { transform: "scale(1.01)", filter: "brightness(1)", offset: .75 }, { transform: "scale(1)", filter: "brightness(1)" }], { duration: T(380), easing: "ease-out" });
     }
     function typeInto(sel, text) {
       var t = layer().querySelector(sel);
@@ -282,8 +266,8 @@
           if (!alive) return;
           n++;
           t.textContent = chars.slice(0, n).join("");
-          if (n < chars.length) later(tick, 45 + Math.random() * 55);
-          else later(function () { t.classList.remove("typing"); res(); }, 350);
+          if (n < chars.length) later(tick, T(45 + Math.random() * 55));
+          else later(function () { t.classList.remove("typing"); res(); }, T(350));
         })();
       });
     }
@@ -292,30 +276,30 @@
       var site = layer().querySelector(".v-site");
       var sc = site ? site.children : [layer()];
       if (!sc.length || reduce) return;
-      [].forEach.call(sc, function (el) { el.animate([{ transform: "none" }, { transform: "translateY(" + -px + "px)" }], { duration: 1500, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" }); });
+      [].forEach.call(sc, function (el) { el.animate([{ transform: "none" }, { transform: "translateY(" + -px + "px)" }], { duration: T(1500), easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" }); });
     }
 
     function run(first) {
       if (!alive) return;
       var idx = i % list.length, s = list[idx];
       show(s, idx, first);
-      var p = wait(first ? firstDelay : 700);
-      if (s.type) p = p.then(function () { return glide(s.type.sel); }).then(function (t) { if (t) press(null); return wait(220); }).then(function () { return typeInto(s.type.sel, s.type.text); });
-      if (s.scroll) p = p.then(function () { cur.classList.remove("on"); scrollBy(s.scroll); return wait(1500); });
-      if (s.tap) p = p.then(function () { return glide(s.tap); }).then(function (t) { return wait(120).then(function () { press(t); return wait(420); }); });
-      else p = p.then(function () { cur.classList.remove("on"); return wait(s.hold || 2200); });
+      var p = wait(first ? firstDelay : T(700));
+      if (s.type) p = p.then(function () { return glide(s.type.sel); }).then(function (t) { if (t) press(null); return wait(T(220)); }).then(function () { return typeInto(s.type.sel, s.type.text); });
+      if (s.scroll) p = p.then(function () { cur.classList.remove("on"); scrollBy(s.scroll); return wait(T(1500)); });
+      if (s.tap) p = p.then(function () { return glide(s.tap); }).then(function (t) { return wait(T(120)).then(function () { press(t); return wait(T(420)); }); });
+      else p = p.then(function () { cur.classList.remove("on"); return wait(T(s.hold || 2200)); });
       p.then(function () {
         i++;
         if (i % list.length === 0 && !reduce) {
           // loop: a soft fade like a recording restarting
           cur.classList.remove("on");
-          var fo = screen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: "forwards" });
-          later(function () { screen.innerHTML = ""; fo.cancel(); run(true); }, 420);
+          var fo = screen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T(380), fill: "forwards" });
+          later(function () { screen.innerHTML = ""; fo.cancel(); run(true); }, T(420));
         } else run(false);
       });
     }
     run(true);
-    return function stop() { alive = false; timers.forEach(clearTimeout); cancelAnimationFrame(raf); window.removeEventListener("resize", refit); };
+    return function stop() { alive = false; timers.forEach(clearTimeout); cancelAnimationFrame(raf); if (anim) anim.cancel(); window.removeEventListener("resize", refit); };
   }
 
   /* ---------- the panel: grows out of the card that was tapped ---------- */
