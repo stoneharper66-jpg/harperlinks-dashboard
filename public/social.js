@@ -1485,6 +1485,23 @@
           root.appendChild(buildBrand(profile, knowledge));
           return root;
         }
+        // Dec 12: the drafts on their own ("Review" on Sage's card used to land
+        // on a page with no drafts on it).
+        if (only === "queue") {
+          var qb = HL.el("a", "cr-link", "\u2190 Back to Social");
+          qb.href = "#/social";
+          root.appendChild(qb);
+          var qh = HL.el("div", "soc-head");
+          qh.appendChild(HL.el("h2", null, "Drafts"));
+          root.appendChild(qh);
+          var qpane = HL.el("div");
+          root.appendChild(qpane);
+          var qpaint = function () {
+            return HL.api("/api/posts").then(function (posts) { postsCache = posts; qpane.innerHTML = ""; qpane.appendChild(buildQueue(qpaint)); });
+          };
+          qpane.appendChild(buildQueue(qpaint));
+          return root;
+        }
 
         var head = HL.el("div", "soc-head");
         var ht = HL.el("div");

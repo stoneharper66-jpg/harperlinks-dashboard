@@ -32,7 +32,7 @@
 
 .hl-apanel .ap-form{margin:0!important;padding:8px 12px 12px!important;border-top:0!important}
 .hl-apanel{margin-bottom:14px!important}
-body:has(.hl-apanel.open) .hl-fab{opacity:0;pointer-events:none;transition:opacity .15s}
+/* Dec 12: the helper stays visible while its chat is open (Stone: "the AIs just disappear") */
 
 /* ---------- dark mode for the new parts ---------- */
 

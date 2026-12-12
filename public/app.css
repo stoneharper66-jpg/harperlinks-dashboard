@@ -8595,3 +8595,20 @@ html:not(.dark) .cu-search input,html:not(.dark) .cu-search input:focus{backgrou
 @media (prefers-reduced-motion:reduce){#modalBackdrop:not([hidden]) #modal,.hp-wrap.in .hp,.toast,.work-done{animation:none}}
 .work-done{animation:hlPillInC .38s cubic-bezier(.2,.9,.3,1.3) both}
 @keyframes hlPillInC{0%{transform:translateX(-50%) scale(.4);opacity:0}100%{transform:translateX(-50%);opacity:1}}
+
+/* Motion everywhere (Dec 12, from Stone's reference video): things arrive by
+   zooming in and morphing from a rounded shape into place. One animation per
+   element, transform/opacity/clip only, so page switches stay jitter-free. */
+@keyframes hlZoomIn{from{opacity:0;transform:scale(.965);clip-path:inset(3% 3% 3% 3% round 28px)}to{opacity:1;transform:none;clip-path:inset(0 0 0 0 round 0)}}
+.view.view-in{animation:hlZoomIn .32s cubic-bezier(.2,.9,.25,1) both!important;transform-origin:50% 0}
+/* the sidebar's selected row grows out of a pill */
+.side-nav a[data-active]{animation:hlNavMorph .34s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes hlNavMorph{from{border-radius:999px;transform:scaleX(.82);background-color:transparent}to{transform:none}}
+/* the helper's chat grows out of the robot: a circle that opens into the card */
+.hl-apanel.open{animation:hlPanelMorph .4s cubic-bezier(.2,.9,.25,1) both}
+@keyframes hlPanelMorph{0%{clip-path:circle(6% at 12% 100%);transform:scale(.9)}100%{clip-path:circle(150% at 12% 100%);transform:none}}
+/* menus and pop-overs morph open the same way */
+.pf-menu{animation:hlMorphIn .3s cubic-bezier(.2,.9,.25,1) both}
+/* buttons give a little when pressed */
+.btn:active,button.btn-primary:active,.cu-ghost:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.view.view-in,.side-nav a[data-active],.hl-apanel.open,.pf-menu{animation:none!important}}

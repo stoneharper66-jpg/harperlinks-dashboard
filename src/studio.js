@@ -376,7 +376,8 @@ async function makeClassic(id) {
     const startedAt = Date.now();
     setProgress(id, { stage: "rendering", pct: 0, scene: 1, scenes: p.studio.scenes.length, startedAt: new Date(startedAt).toISOString() });
     let last = 0, preview = null;
-    const vid = await render({ scenes: p.studio.scenes, theme: p.studio.theme }, p.studio.format, Object.assign({}, songs, SPEED, {
+    console.log(`[studio] rendering ${id}: ${p.studio.scenes.length} scenes, ${p.studio.theme}`);
+    const draw = (extra) => render({ scenes: p.studio.scenes, theme: p.studio.theme }, p.studio.format, Object.assign({}, songs, SPEED, extra, {
       onProgress(info) {
         if (info.preview) preview = info.preview;
         if (info.pct < 1 && Date.now() - last < 800) return;
@@ -384,6 +385,17 @@ async function makeClassic(id) {
         setProgress(id, { stage: "rendering", pct: Math.min(99, Math.round(info.pct * 100)), scene: info.scene, scenes: info.scenes, preview });
       },
     }));
+    let vid;
+    try { vid = await draw({}); }
+    catch (e) {
+      // Dec 12: ffmpeg was killed mid-video on the live server. Try once more,
+      // lighter (two frames at a time, smaller frames scaled up), before failing.
+      if (!/ffmpeg/i.test(e.message)) throw e;
+      console.warn(`[studio] ${id} render stopped (${e.message}); trying again, lighter`);
+      setProgress(id, { stage: "rendering", pct: 0, scene: 1 });
+      vid = await draw({ ahead: 2, renderScale: 0.6, fast: true });
+    }
+    console.log(`[studio] ${id} done in ${Math.round((Date.now() - startedAt) / 1000)}s`);
     const done = patchPost(id, (x) => {
       applyVideo(x, vid);
       x.studio.rendering = false;

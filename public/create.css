@@ -545,3 +545,4 @@ html .cr-projects .cr-r.on{background:#EAF0FD!important}
 .cr-r-bar i{display:block;height:100%;background:#2F6BFF;border-radius:3px;transition:width .6s ease}
 .cr-cols .cr-projects .cr-r-acts{display:flex!important;position:absolute;right:8px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;transition:opacity .12s;background:linear-gradient(90deg,transparent,#F2F5FC 18%);padding-left:18px}
 .cr-cols .cr-projects .cr-r:hover .cr-r-acts{opacity:1;pointer-events:auto}
+.cr-draftlink{display:block;margin:-6px 0 12px;color:#2F6BFF}

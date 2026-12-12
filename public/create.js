@@ -404,6 +404,10 @@
         HL._socialOnly = "brand";
         return HL.pages.socialClassic.render();
       }
+      if (/tab=queue/.test(location.hash) && HL.pages.socialClassic) {
+        HL._socialOnly = "queue";
+        return HL.pages.socialClassic.render();
+      }
       return Promise.all([
         HL.api("/api/studio/settings"),
         HL.api("/api/posts"),
@@ -1581,6 +1585,13 @@
       var brand = el("a", "cr-brandlink", "Brand profile");
       brand.href = "#/social?tab=brand";
       list.appendChild(brand);
+      // Dec 12: written posts waiting for an OK (not videos) had nowhere to be seen
+      var textDrafts = posts.filter(function (p) { return !p.studio && p.status === "draft"; }).length;
+      if (textDrafts) {
+        var dl = el("a", "cr-brandlink cr-draftlink", textDrafts + " written post" + (textDrafts > 1 ? "s" : "") + " to review");
+        dl.href = "#/social?tab=queue";
+        list.appendChild(dl);
+      }
 
       var now = Date.now();
       var drafts = posts.filter(function (p) { return p.studio && p.status === "draft"; })

@@ -21,6 +21,17 @@ const path = require("path");
 const { spawn } = require("child_process");
 const sharp = require("sharp");
 const ffmpegPath = require("ffmpeg-static");
+/* Memory this process may still use, in MB: the container's limit when there
+   is one (cgroup v2, then v1), else what the machine has free. */
+function memBudgetMB() {
+  for (const f of ["/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"]) {
+    try {
+      const v = Number(fs.readFileSync(f, "utf8").trim());
+      if (v > 0 && v < 1e15) return Math.max(256, v / 1048576 - process.memoryUsage().rss / 1048576);
+    } catch { /* not this one */ }
+  }
+  return require("os").freemem() / 1048576;
+}
 const opentype = require("opentype.js");
 
 /* ---------------- fonts ---------------- */
@@ -476,16 +487,34 @@ async function render(scenes, opts) {
   done.catch(() => {});
   let pipeErr = null;
   ff.stdin.on("error", (e) => { pipeErr = e; });
+  // Dec 12: if ffmpeg dies mid-video (live: killed for memory) "drain" never
+  // comes, and the render used to hang at 23% until it was called interrupted.
+  // Now its exit fails the write straight away, with ffmpeg's own words.
+  let ffGone = null;
+  ff.on("close", (code) => { ffGone = new Error(`ffmpeg stopped (code ${code}): ${errTail.slice(-300)}`); });
   const write = (buf) => new Promise((resolve, reject) => {
     if (pipeErr) return reject(pipeErr);
-    if (ff.stdin.write(buf)) resolve();
-    else ff.stdin.once("drain", resolve);
+    if (ffGone) return reject(ffGone);
+    if (ff.stdin.write(buf)) return resolve();
+    const onDrain = () => { ff.removeListener("close", onClose); resolve(); };
+    const onClose = () => { ff.stdin.removeListener("drain", onDrain); reject(ffGone || new Error("ffmpeg stopped")); };
+    ff.stdin.once("drain", onDrain);
+    ff.once("close", onClose);
   });
 
   // Frames are built in order (cheap), but turning each one into pixels is
   // the slow part, so several are drawn at once on sharp's thread pool and
   // still written to ffmpeg strictly in order.
-  const AHEAD = opts.ahead || Math.max(2, Math.min(12, require("os").cpus().length));
+  // On a small server (Railway) twelve frames in flight ran it out of memory,
+  // so the number in flight follows the memory the box really has.
+  const AHEAD = opts.ahead || Math.max(2, Math.min(12, require("os").cpus().length, Math.floor(memBudgetMB() / 220)));
+  // A watchdog: no frame for 90 s means something is stuck. Stop ffmpeg so
+  // the render fails with a reason instead of waiting forever.
+  let lastFrameAt = Date.now();
+  const watchdog = setInterval(() => {
+    if (Date.now() - lastFrameAt > 90 * 1000) { errTail += " | no frame for 90s"; try { ff.kill("SIGKILL"); } catch { /* gone */ } }
+  }, 10 * 1000);
+  if (watchdog.unref) watchdog.unref();
   const pending = [];
   // Real progress: how many frames are in the file, which scene that is, and
   // now and then a small picture of the frame just made, for the live preview.
@@ -494,6 +523,7 @@ async function render(scenes, opts) {
   const emit = async (buf) => {
     await write(buf);
     wrote++;
+    lastFrameAt = Date.now();
     if (!opts.onProgress || (wrote % 6 && wrote !== frames)) return;
     const t = (wrote - 1) / FPS_;
     const si = timeline.findIndex((sc) => t >= sc.start && t <= sc.start + sc.len);
@@ -550,6 +580,7 @@ async function render(scenes, opts) {
     }
     while (pending.length) await emit(await pending.shift());
   } finally {
+    clearInterval(watchdog);
     pending.forEach((p) => p.catch(() => {}));
     ff.stdin.end();
   }

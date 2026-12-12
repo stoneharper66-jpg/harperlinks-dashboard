@@ -37,7 +37,7 @@
     if (e.id === "social" && t.drafts) out.push({
       title: t.drafts + " post" + (t.drafts > 1 ? "s" : "") + " ready to go",
       note: "Written in your voice. Nothing goes out until you say so.",
-      go: { label: "Review", href: "#/social" }, alt: { label: "Later" },
+      go: { label: "Review", href: "#/social?tab=queue" }, alt: { label: "Later" },
     });
     if (e.id === "sales" && t.leadsNew) out.push({
       title: t.leadsNew + " customer" + (t.leadsNew > 1 ? "s" : "") + " not contacted yet",
@@ -83,6 +83,10 @@
       var mode = a.message.match(/operating mode set to (\w+)/);
       if (mode) return "Now working " + ({ supervised: "with your OK on everything", assisted: "with your OK on big things", autonomous: "on their own" }[mode[1]] || mode[1]);
       var line = a.message.replace(new RegExp("^" + e.name + "( \\([^)]*\\))? "), "");
+      // Dec 12: previews read like a person, not a log line \u2014 no raw links,
+      // no leftover brackets ("Links (https://www.adventurerider\u2026")
+      line = line.replace(/https?:\/\/\S+/g, "").replace(/\(\s*\)?|\)/g, "").replace(/[*_#`]/g, "").replace(/\s+/g, " ").trim();
+      if (line.split(" ").length < 2) return e.description;
       return line.charAt(0).toUpperCase() + line.slice(1);
     }
 
