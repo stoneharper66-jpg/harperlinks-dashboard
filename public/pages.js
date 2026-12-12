@@ -472,9 +472,7 @@
     var max = Math.max.apply(null, pts.concat([1]));
     var n = Math.max(pts.length - 1, 1);
     function yOf(v) { return bot - (v / max) * (bot - top); }
-    var line = pts.map(function (v, i) {
-      return (i ? "L" : "M") + ((i / n) * w).toFixed(1) + " " + yOf(v).toFixed(1);
-    }).join("");
+    var line = HL.smoothD(pts.map(function (v, i) { return [(i / n) * w, yOf(v)]; }));
     var wrap = HL.el("div", "h3-chart"), gid = "h3g" + (strChart.n = (strChart.n || 0) + 1);
     wrap.style.height = h + "px";
     wrap.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
@@ -6014,20 +6012,18 @@
           HL.api("/api/insights").then(function (out) {
             var ins = out.insights, comps = out.competitors || [];
             if (ins.hasData) {
-              var grid = HL.el("div", "ins-grid");
-              [["Best post types", ins.byKind], ["Best platforms", ins.byPlatform], ["Best times", ins.byHour]].forEach(function (pair) {
-                var col = HL.el("div", "ins-col");
-                col.appendChild(HL.el("div", "ins-h", pair[0]));
-                pair[1].slice(0, 3).forEach(function (r, i) {
-                  var row = HL.el("div", "ins-row" + (i === 0 ? " win" : ""));
-                  row.innerHTML = "<span>" + HL.esc(r.key) + "</span><b>" + r.avg + "</b>";
-                  col.appendChild(row);
-                });
-                grid.appendChild(col);
+              var wins = HL.el("div", "ins-wins");
+              [["Best type", ins.byKind], ["Best platform", ins.byPlatform], ["Best time", ins.byHour]].forEach(function (pair) {
+                var top = (pair[1] || [])[0];
+                if (!top) return;
+                var w = HL.el("div", "ins-win");
+                w.appendChild(HL.el("span", null, pair[0]));
+                w.appendChild(HL.el("b", null, String(top.key)));
+                wins.appendChild(w);
               });
-              ip.appendChild(grid);
+              ip.appendChild(wins);
             }
-            (ins.recommendations || []).forEach(function (t) {
+            (ins.recommendations || []).slice(0, 3).forEach(function (t) {
               var r = HL.el("div", "ins-reco");
               r.innerHTML = "<span class='ins-spark'>•</span>" + HL.esc(t);
               ip.appendChild(r);
@@ -6038,7 +6034,13 @@
                link to their site, strengths, risks to you, your edge and what
                to do. Anything not compared yet says so and can be refreshed. -- */
             var cp = HL.el("div", "comp3");
-            var chd = strSection("Competition", "From their real websites");
+            var fold = HL.el("details", "comp3-fold");
+            var sum = HL.el("summary", "h3-sec comp3-sum");
+            sum.appendChild(HL.el("h2", null, "Competition"));
+            sum.appendChild(HL.el("span", null, comps.length ? comps.length + " studied · from their real websites" : "None yet"));
+            sum.appendChild(HL.el("i", "comp3-chev", "›"));
+            fold.appendChild(sum);
+            var chd = HL.el("div", "comp3-tools");
             var addRow = HL.el("form", "comp3-add");
             var cu = HL.input("Add one: competitor-website.com.au");
             var cb = HL.el("button", "ss-btn", "Study");
@@ -6062,7 +6064,13 @@
                 .catch(function (e2) { HL.toast(e2.message, true); cb.disabled = false; cb.textContent = "Study"; });
             });
             chd.appendChild(addRow);
-            cp.appendChild(chd);
+            var compRoot = cp;
+            cp.appendChild(fold);
+            var foldBody = HL.el("div", "comp3-body");
+            fold.appendChild(foldBody);
+            foldBody.appendChild(chd);
+            cp = foldBody;
+            root.appendChild(compRoot);
             if (!comps.length) {
               var none = HL.el("section", "h3-panel comp3-card");
               none.appendChild(HL.el("p", "ss-empty", "No competitors yet. Add one's website above, or tap Find them for me."));
@@ -6130,7 +6138,6 @@
               }
               cp.appendChild(card);
             });
-            root.appendChild(cp);
           }).catch(function () {});
           root.appendChild(ip);
 

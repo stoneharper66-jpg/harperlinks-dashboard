@@ -974,3 +974,49 @@ body:has(> .so-dock) .hl-fab{bottom:110px!important}
   .ao-foot{margin-top:10px;padding-top:10px}
 }
 .v-cur{will-change:translate,scale,opacity;backface-visibility:hidden}
+
+/* ---- Dec 12 redesign: big number + tiny trend, smooth sparklines ---- */
+.ss .ss-totals { gap: 14px; }
+.ss .ss-total { padding: 18px 20px 14px; border-radius: 18px; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.ss .ss-total .ss-k { font-size: 13px; color: #86868B; font-weight: 500; display: block; }
+.ss .ss-vr { display: flex; align-items: baseline; gap: 8px; }
+.ss .ss-total .ss-v { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+.ss .ss-chg { font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
+.ss .ss-chg.up { color: #1F9D55; background: rgba(52,199,89,.12); }
+.ss .ss-chg.down { color: #D93025; background: rgba(255,59,48,.1); }
+.ss .ss-total .ss-spark { margin-top: 4px; }
+.ss .ss-plats { gap: 14px; }
+.ss .ss-plat { padding: 20px 20px 16px; border-radius: 18px; }
+.ss .ss-pbig { margin-top: 14px; }
+.ss .ss-pbig b { font-size: 32px; letter-spacing: -.03em; }
+.ss .ss-pbig .ss-chg { margin-left: auto; }
+.ss .ss-plat .ss-spark { margin-top: 12px; }
+.ss .ss-pnums { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(0,0,0,.06); }
+.ss .ss-pnums b { font-size: 14px; }
+.ss .ss-pnums span { font-size: 11.5px; }
+.ss-spark svg { overflow: visible; }
+.ss-spark .ln { fill: none; stroke: #4C6FE7; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ss-spark .g0 { stop-color: #4C6FE7; stop-opacity: .18; }
+.ss-spark .g1 { stop-color: #4C6FE7; stop-opacity: 0; }
+html.dark .ss .ss-pnums { border-top-color: rgba(255,255,255,.08); }
+html.dark .ss-spark .ln { stroke: #5B8DEF; }
+html.dark .ss-spark .g0 { stop-color: #5B8DEF; }
+
+/* ---- Analytics bottom, compact ---- */
+.ins-wins { display: flex; gap: 10px; flex-wrap: wrap; padding: 14px 16px 6px; }
+.ins-win { flex: 1 1 140px; padding: 10px 14px; border-radius: 12px; background: rgba(0,0,0,.03); }
+.ins-win span { display: block; font-size: 12px; color: #86868B; }
+.ins-win b { font-size: 15px; font-weight: 600; text-transform: capitalize; }
+html.dark .ins-win { background: rgba(255,255,255,.05); }
+.comp3-fold { margin-top: 28px; }
+.comp3-sum { cursor: pointer; list-style: none; user-select: none; }
+.comp3-sum::-webkit-details-marker { display: none; }
+.comp3-chev { margin-left: auto; font-style: normal; font-size: 20px; color: #86868B; transition: transform .25s cubic-bezier(.16,1,.3,1); }
+.comp3-fold[open] .comp3-chev { transform: rotate(90deg); }
+.comp3-tools { display: flex; margin: 10px 0 14px; }
+.comp3-tools .comp3-add { margin-left: 0; }
+.comp3 { margin-top: 0; }
+
+/* ---- line charts everywhere: smoother, softer ---- */
+.h3-chart .ln { stroke-width: 2 !important; stroke-linecap: round; }
+.h3-chart .base { stroke-dasharray: 2 4; opacity: .6; }

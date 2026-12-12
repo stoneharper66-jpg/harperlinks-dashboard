@@ -742,6 +742,32 @@
      lines floating in space with no scale and no dates. It now carries the
      peak value, a zero line, and the first and last day, which is the
      minimum needed to answer "how many, and when". */
+  /* A smooth line through [x, y] points (monotone cubic). It never swings
+     past a neighbouring value, so a quiet day can't dip below zero and a
+     single busy day reads as a soft rise rather than a spike. */
+  HL.smoothD = function (p) {
+    var n = p.length;
+    if (!n) return "";
+    if (n < 3) return p.map(function (q, i) { return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join("");
+    var d = [], m = [], i;
+    for (i = 0; i < n - 1; i++) d.push((p[i + 1][1] - p[i][1]) / ((p[i + 1][0] - p[i][0]) || 1));
+    m[0] = d[0]; m[n - 1] = d[n - 2];
+    for (i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+    for (i = 0; i < n - 1; i++) {
+      if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+      var a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+      if (h > 9) { var t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    var out = "M" + p[0][0].toFixed(1) + " " + p[0][1].toFixed(1);
+    for (i = 0; i < n - 1; i++) {
+      var dx = (p[i + 1][0] - p[i][0]) / 3;
+      out += "C" + (p[i][0] + dx).toFixed(1) + " " + (p[i][1] + m[i] * dx).toFixed(1) + " " +
+        (p[i + 1][0] - dx).toFixed(1) + " " + (p[i + 1][1] - m[i + 1] * dx).toFixed(1) + " " +
+        p[i + 1][0].toFixed(1) + " " + p[i + 1][1].toFixed(1);
+    }
+    return out;
+  };
+
   HL.lineChart = function (series, keys, colors, height) {
     var W = 720, H = height || 190;
     var L = 30, R = 10, T = 12, B = 22;        // room for the labels
@@ -770,12 +796,11 @@
     });
 
     keys.forEach(function (k, ki) {
-      var pts = series.map(function (d, i) {
-        return (L + i * stepX).toFixed(1) + "," + yOf(Number(d[k]) || 0).toFixed(1);
-      });
-      if (ki === 0) {
-        svg += '<polygon points="' + L + "," + yOf(0) + " " + pts.join(" ") + " "
-          + (W - R) + "," + yOf(0) + '" fill="' + colors[ki] + '" opacity="0.08"/>';
+      var xy = series.map(function (d, i) { return [L + i * stepX, yOf(Number(d[k]) || 0)]; });
+      var curve = HL.smoothD(xy);
+      if (ki === 0 && xy.length) {
+        svg += '<path d="' + curve + "L" + xy[xy.length - 1][0].toFixed(1) + " " + yOf(0).toFixed(1) + "L" + L + " " + yOf(0).toFixed(1)
+          + 'Z" fill="' + colors[ki] + '" opacity="0.08"/>';
       }
       /* Depth alone isn't enough to tell four lines apart when they're all
          one hue — "appointments, leads, published, scheduled" came out as
@@ -783,7 +808,7 @@
          they separate even where they overlap, and for anyone who can't
          distinguish the shades at all. */
       var DASH = ["", "7 5", "2 4", "11 4 2 4"];
-      svg += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + colors[ki]
+      svg += '<path d="' + curve + '" fill="none" stroke="' + colors[ki]
         + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'
         + (DASH[ki % 4] ? ' stroke-dasharray="' + DASH[ki % 4] + '"' : "") + "/>";
     });

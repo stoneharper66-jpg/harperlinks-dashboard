@@ -376,3 +376,17 @@ html:not(.dark) .cr-load .cr-bar span::after{display:none!important}
 .cr-lsteps{min-width:0}
 .cr-lsteps li{height:22px}
 @media (max-width:560px){.cr-lrow{flex-direction:column;gap:20px}.cr-lside{width:min(260px,100%)}}
+
+/* ---- Dec 12: Social in two columns ---- */
+.cr-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
+.cr-main { min-width: 0; }
+.cr-cols .cr-aside { margin-top: 0; position: sticky; top: 16px; }
+.cr-cols .cr-aside .cr-rows { max-height: calc(100vh - 140px); overflow: auto; }
+.cr-cols .cr-aside .cr-r-acts { display: none; }
+.cr-cols .cr-aside .cr-r:hover .cr-r-acts { display: flex; }
+.cr-cols .cr-card { padding: 26px; }
+@media (max-width: 1000px) {
+  .cr-cols { grid-template-columns: minmax(0, 1fr); }
+  .cr-cols .cr-aside { position: static; }
+  .cr-cols .cr-aside .cr-rows { max-height: none; }
+}

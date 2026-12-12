@@ -476,14 +476,19 @@
     var makeSec = el("div", "h3-sec cr-sec");
     makeSec.appendChild(el("h2", null, "Make a video"));
     makeSec.appendChild(stepper);
-    root.appendChild(makeSec);
+    // two columns: making on the left, what's coming up on the right
+    var cols = el("div", "cr-cols");
+    var mainCol = el("div", "cr-main");
+    cols.appendChild(mainCol);
+    root.appendChild(cols);
+    mainCol.appendChild(makeSec);
 
     var card = el("section", "cr-card");
-    root.appendChild(card);
+    mainCol.appendChild(card);
 
     // ---- coming up --------------------------------------------------------
-    var list = el("section", "cr-list");
-    root.appendChild(list);
+    var list = el("section", "cr-list cr-aside");
+    cols.appendChild(list);
 
     function maxStep() { return st.post ? 3 : 0; }
     function go(i) { st.step = i; save(st); paint(); }

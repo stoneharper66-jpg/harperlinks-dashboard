@@ -37,14 +37,30 @@
     var s = el("span", "ss-chg " + (v > 0 ? "up" : "down"), (v > 0 ? "+" : "") + (Math.abs(v) >= 10 ? Math.round(v) : v.toFixed(1)) + "%");
     return s;
   }
-  function spark(series) {
-    var w = 220, h = 44, v = (series || []).map(Number);
+  var sparkN = 0;
+  function spark(series, h) {
+    h = h || 44;
+    var w = 220, v = (series || []).map(function (x) { return Number(x && typeof x === "object" ? x.value : x) || 0; });
     var box = el("div", "ss-spark");
+    box.style.height = h + "px";
     if (v.length < 2) return box;
-    var max = Math.max.apply(null, v.concat([1])), step = w / (v.length - 1);
-    var pts = v.map(function (y, i) { return (i * step).toFixed(1) + "," + (h - 3 - (y / max) * (h - 6)).toFixed(1); }).join(" ");
-    box.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none"><line class="base" x1="0" y1="' + (h - 1) + '" x2="' + w + '" y2="' + (h - 1) + '"/><polyline class="ln" points="' + pts + '"/></svg>';
+    var max = Math.max.apply(null, v.concat([1])), step = w / (v.length - 1), bot = h - 2;
+    var xy = v.map(function (y, i) { return [i * step, bot - (y / max) * (h - 8)]; });
+    var line = HL.smoothD ? HL.smoothD(xy) : "M" + xy.map(function (q) { return q[0] + " " + q[1]; }).join("L");
+    var id = "ssg" + (++sparkN);
+    box.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
+      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient></defs>' +
+      '<path class="ar" fill="url(#' + id + ')" d="' + line + "L" + w + " " + bot + "L0 " + bot + 'Z"/>' +
+      '<path class="ln" d="' + line + '"/></svg>';
     return box;
+  }
+  // day-by-day sum across platforms, for a total that has no series of its own
+  function sumSeries(list) {
+    var out = [];
+    (list || []).forEach(function (sr) {
+      (sr || []).forEach(function (x, i) { out[i] = (out[i] || 0) + (Number(x && typeof x === "object" ? x.value : x) || 0); });
+    });
+    return out;
   }
   function sec(title, note) {
     var h = el("div", "h3-sec ss-sec");
@@ -124,13 +140,18 @@
       // totals
       var t = d.totals || {};
       var tot = el("div", "ss-totals");
-      [["Followers", t.followers, null], ["Views", t.views, d.change && d.change.views], ["Likes", t.likes, null], ["Comments", t.comments, null], ["Posts", t.posts != null ? t.posts : null, d.change && d.change.posts]]
+      var ser = d.series || {}, ch0 = d.change || {};
+      var folSer = sumSeries((d.platforms || []).map(function (p) { return p.series && p.series.followers; }));
+      [["Followers", t.followers, ch0.followers, folSer], ["Views", t.views, ch0.views, ser.views], ["Likes", t.likes, ch0.likes, ser.likes],
+        ["Comments", t.comments, ch0.comments, ser.comments], ["Posts", t.posts != null ? t.posts : null, ch0.posts, null]]
         .forEach(function (k) {
           var c = el("section", "h3-panel ss-total");
-          var top = el("div", "ss-k"); top.appendChild(el("span", null, k[0]));
-          var ch = change(k[2]); if (ch) top.appendChild(ch);
-          c.appendChild(top);
-          c.appendChild(el("b", "ss-v", fmt(k[1])));
+          c.appendChild(el("span", "ss-k", k[0]));
+          var vr = el("div", "ss-vr");
+          vr.appendChild(el("b", "ss-v", fmt(k[1])));
+          var ch = change(k[2]); if (ch) vr.appendChild(ch);
+          c.appendChild(vr);
+          c.appendChild(spark(k[3], 30));
           tot.appendChild(c);
         });
       root.appendChild(tot);
@@ -170,13 +191,14 @@
       var big = el("div", "ss-pbig");
       big.appendChild(el("b", null, fmt(p.followers)));
       big.appendChild(el("span", null, "followers"));
+      var vc = change(p.viewsChange); if (vc) big.appendChild(vc);
       c.appendChild(big);
       var row = el("div", "ss-pnums");
       [["Views", p.views], ["Likes", p.likes], ["Comments", p.comments], ["Posts", p.posts]].forEach(function (k) {
         var x = el("div"); x.appendChild(el("b", null, fmt(k[1]))); x.appendChild(el("span", null, k[0])); row.appendChild(x);
       });
+      c.appendChild(spark(p.series && p.series.views, 52));
       c.appendChild(row);
-      c.appendChild(spark(p.series && p.series.views));
       return c;
     }
     function table(rows, kind) {
