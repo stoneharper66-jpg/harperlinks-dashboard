@@ -141,5 +141,5 @@ body[data-page="call"] .hl-fab,body[data-page="call"] .hl-apanel,body[data-page=
 .cl-n2{grid-template-rows:minmax(0,62%);align-content:center!important}
 .cl-live .cl-body-wrap{bottom:44px}
 .cl-live .cl-body-wrap svg.cl-char{width:auto;height:52%;max-height:170px;max-width:60%}
-html.dark #view .cl-type input{background:transparent!important;border:0!important;padding:0!important}
+
 .cl-me-dot svg{width:38px;height:38px;fill:none;stroke:#9B9B9B;stroke-width:1.6;stroke-linecap:round}

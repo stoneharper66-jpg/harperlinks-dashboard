@@ -6813,35 +6813,10 @@
         tp.appendChild(tb);
         root.appendChild(tp);
 
-        /* ---- appearance: dark or light, this device only ----
-           Colours only. Nothing else in Settings reads or changes this. */
-        var ap = HL.panel("Appearance", "How the dashboard looks on this device");
+        /* ---- appearance: the font choice lives here (settings-art.js adds it) ---- */
+        var ap = HL.panel("Appearance", "How text looks on this device");
         ap.dataset.sec = "appearance";
         var apb = HL.el("div", "panel-body");
-        var seg = HL.el("div", "seg");
-        seg.setAttribute("role", "radiogroup");
-        seg.setAttribute("aria-label", "Theme");
-        [["dark", "Dark"], ["light", "Light"]].forEach(function (o) {
-          var b = HL.el("button", "seg-btn" + (HL.themeMode() === o[0] ? " on" : ""), o[1]);
-          b.type = "button";
-          b.setAttribute("role", "radio");
-          b.setAttribute("aria-checked", HL.themeMode() === o[0] ? "true" : "false");
-          b.addEventListener("click", function () {
-            HL.setTheme(o[0]);
-            [].forEach.call(seg.children, function (x) {
-              var on = x === b;
-              x.classList.toggle("on", on);
-              x.setAttribute("aria-checked", on ? "true" : "false");
-            });
-          });
-          seg.appendChild(b);
-        });
-        // built like every other settings field, so Settings lays it out the same way
-        var apf = HL.el("div", "field");
-        apf.appendChild(HL.el("label", null, "Theme"));
-        apf.appendChild(seg);
-        apf.appendChild(HL.el("div", "fine", "Saved on this browser. It only changes colours, never where anything is."));
-        apb.appendChild(apf);
         ap.appendChild(apb);
         root.appendChild(ap);
 

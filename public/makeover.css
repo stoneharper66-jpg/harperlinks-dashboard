@@ -141,18 +141,6 @@ body.mk-open{overflow:hidden}
 @keyframes mkPop{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
 @keyframes mkShine{to{transform:translateX(100%)}}
 
-html.dark .mk-box{background:#141414;color:#EDEDED;border-color:#2A2A2A}
-html.dark .mk-head{border-color:#242424}
-html.dark .mk-x,html.dark .mk-stepper button{background:#222;color:#EDEDED}
-html.dark .mk-change,html.dark .mk-plan{border-color:#2A2A2A}
-html.dark .mk-change p,html.dark .mk-step,html.dark .mk-learn-top{color:#AAA}
-html.dark .mk-val{background:#1D1F27;color:#EDEDED}
-html.dark .mk-goal input,html.dark .mk-dir,html.dark .mk-stepper,html.dark .mk-chip{background:#1A1A1A;border-color:#2E2E2E;color:#EDEDED}
-html.dark .mk-chip.on{background:var(--mkblue);border-color:var(--mkblue);color:#fff}
-html.dark .mk-stepper b,html.dark .mk-learn-top b,html.dark .mk-kind{color:#EDEDED}
-html.dark .mk-phone.ghost{background:#1A1C24;border-color:#2F3A66}
-html.dark .mk-bar{background:#22263A}
-
 @media (max-width:720px){
   .mk-shade{padding:0}
   .mk-box{border-radius:0;min-height:100%}
@@ -169,7 +157,6 @@ html.dark .mk-bar{background:#22263A}
 .mk-btn:hover{filter:brightness(1.06)}
 .mk-btn:disabled{opacity:.6;cursor:default}
 .mk-btn.ghost{background:transparent;color:#111;border-color:#DADADA}
-html.dark .mk-btn.ghost{color:#EDEDED;border-color:#333}
 
 /* ---- v2: tidier list, real tabs, centred stats ---- */
 .mk-tabs{display:grid;grid-template-columns:repeat(3,1fr);padding:0;margin-top:10px;border-bottom:1px solid #262626}
@@ -209,10 +196,7 @@ html.dark .mk-btn.ghost{color:#EDEDED;border-color:#333}
 .mk-ch-mid span{font-size:13px;color:#6B6B6B;line-height:1.45}
 .mk-change .mk-btn{flex:none;padding:7px 14px;font-size:13px}
 .mk-goal input{background:#fff}
-html.dark .mk-changes{border-color:#2A2A2A}
-html.dark .mk-change{border-color:#222}
-html.dark .mk-ch-mid span,html.dark .mk-summary{color:#9A9A9A}
-html.dark .mk-goal input{background:#1A1A1A}
+
 @media (max-width:720px){ .mk-change{flex-wrap:wrap} .mk-change .mk-btn{margin-left:36px} }
 
 /* Dec 12: Sage is looking */

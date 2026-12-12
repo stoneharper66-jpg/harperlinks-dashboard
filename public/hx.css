@@ -3,7 +3,7 @@
 .hx{--c:#fff;--line:#E5E5EA;--soft:#F5F5F7;--ink:#1D1D1F;--dim:#6E6E73;--faint:#8E8E93;--blue:#3E7BEA;
   --new:#3E7BEA;--contacted:#F59E0B;--approved:#8B5CF6;--onboarded:#22C55E;--declined:#8E8E93;--removed:#C7C7CC;
   max-width:1180px;margin:0 auto;color:var(--ink);font-size:14px}
-html.dark .hx{--c:#161616;--line:#2A2A2A;--soft:#1F1F1F;--ink:#EDEDED;--dim:#A1A1A6;--faint:#7C7C80}
+
 .hx *{box-sizing:border-box}
 :is(.hx-hq,.hx-center) .hx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .hx-seg{display:inline-flex;padding:3px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
@@ -142,7 +142,7 @@ html.dark .hx{--c:#161616;--line:#2A2A2A;--soft:#1F1F1F;--ink:#EDEDED;--dim:#A1A
 .hx-chealth i{width:8px;height:8px;border-radius:50%;background:var(--dot)}
 .hx-chealth span{font-weight:600;font-size:13.5px;white-space:nowrap}
 .hx-chealth small{grid-column:2;font-size:12.5px;color:#C2410C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html.dark .hx-chealth small{color:#FDBA74}
+
 .hx-ccred{display:flex;flex-direction:column;gap:6px}
 .hx-ccred b{font-weight:600;font-variant-numeric:tabular-nums}
 .hx-cnum{font-weight:600;font-variant-numeric:tabular-nums}
@@ -160,7 +160,7 @@ html.dark .hx-chealth small{color:#FDBA74}
   position:relative;width:min(760px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;
   background:var(--c);color:var(--ink);border-radius:22px;box-shadow:0 30px 80px -20px rgba(0,0,0,.45);
   font-size:14px;opacity:0;transform:translateY(12px) scale(.98);transition:opacity .18s,transform .18s}
-html.dark .hx-center{--c:#161616;--line:#2A2A2A;--soft:#1F1F1F;--ink:#EDEDED;--dim:#A1A1A6;--faint:#7C7C80}
+
 .hq-shade.in .hx-center{opacity:1;transform:none}
 .hx-center *{box-sizing:border-box}
 .hx-mhead{display:flex;align-items:center;gap:14px;padding:22px 24px 18px;border-bottom:1px solid var(--line)}
@@ -174,8 +174,7 @@ html.dark .hx-center{--c:#161616;--line:#2A2A2A;--soft:#1F1F1F;--ink:#EDEDED;--d
 .hx-qa{display:flex;gap:8px;flex-wrap:wrap}
 .hx-attn{border-radius:14px;padding:14px 16px;background:#FFF7ED;border:1px solid #FED7AA}
 .hx-attn.ok{background:#F0FDF4;border-color:#BBF7D0}
-html.dark .hx-attn{background:#2A1E10;border-color:#5A3A12}
-html.dark .hx-attn.ok{background:#0F2418;border-color:#1E4A2E}
+
 .hx-attn-h{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#C2410C;margin-bottom:6px}
 .hx-attn.ok .hx-attn-h{color:#15803D}
 .hx-attn-i{font-size:14.5px;line-height:1.5}
@@ -217,8 +216,7 @@ html.dark .hx-attn.ok{background:#0F2418;border-color:#1E4A2E}
 .hx-mbody>*{flex-shrink:0}
 .hx-cnum.neg,.hx-profit.neg>b{color:#E5484D}
 .hx-profit>b{color:#15803D}
-html.dark .hx-profit>b{color:#4ADE80}
-html.dark .hx-cnum.neg,html.dark .hx-profit.neg>b{color:#FF6B6B}
+
 .hx-sum{display:flex;flex-direction:column;gap:3px;padding:8px 0 4px;border-top:1px solid var(--line);margin-top:2px}
 .hx-sum>div{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
 /* pop-ups opened from the centred window sit on top of it */
@@ -247,8 +245,7 @@ body:has(.hq-shade) .modal-backdrop{z-index:2100}
 /* ===== Setup walkthrough ===== */
 .hx-setup{border:1px solid #C7D7FE;background:#F2F6FF;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .hx-setup.done{border-color:#BBF7D0;background:#F0FDF4}
-html.dark .hx-setup{background:#121A2E;border-color:#24345C}
-html.dark .hx-setup.done{background:#0F2418;border-color:#1E4A2E}
+
 .hx-setup-top{display:flex;align-items:center;gap:14px}
 .hx-setup-top>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .hx-setup-top b{font-size:15.5px;font-weight:650}
@@ -266,7 +263,7 @@ html.dark .hx-setup.done{background:#0F2418;border-color:#1E4A2E}
 .hx-sdot.done.on{border-color:#15803D;color:#fff}
 .hx-scard{border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px}
 .hx-scard.done{border-color:#BBF7D0}
-html.dark .hx-scard.done{border-color:#1E4A2E}
+
 .hx-scard h3{margin:0;font-size:21px;font-weight:650;letter-spacing:-.01em;line-height:1.25}
 .hx-scard p{margin:0;font-size:15px;line-height:1.6;color:var(--dim)}
 .hx-step-do{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px;padding-top:14px;border-top:1px solid var(--line)}
@@ -274,8 +271,7 @@ html.dark .hx-scard.done{border-color:#1E4A2E}
 .hx-step-line{width:100%;font-size:13.5px;color:var(--dim)}
 .hx-step-line.good{color:#15803D;font-weight:600}
 .hx-step-line.warn{color:#C2410C;font-weight:600}
-html.dark .hx-step-line.good{color:#4ADE80}
-html.dark .hx-step-line.warn{color:#FDBA74}
+
 .hx-step-form{display:flex;gap:8px;flex-wrap:wrap;width:100%}
 .hx-step-form input{flex:1;min-width:120px}
 .hx-wfoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -308,7 +304,6 @@ a.hx-btn{text-decoration:none}
    This block is last on purpose: it wins over everything above.
    ===================================================================== */
 .hx,.hx-center{--hlblue:#4C6FE7;--hlblue-soft:#EEF2FD;--hlblue-line:#CFD9FA}
-html.dark .hx,html.dark .hx-center{--hlblue-soft:#161D33;--hlblue-line:#2A3866}
 
 /* status dots: blue = fine, black = needs you, ring = quiet */
 .h-thriving,.h-good,.s-new,.s-contacted,.s-approved,.s-onboarded{--dot:var(--hlblue)}
@@ -316,7 +311,7 @@ html.dark .hx,html.dark .hx-center{--hlblue-soft:#161D33;--hlblue-line:#2A3866}
 .h-unused,.s-declined,.s-removed{--dot:transparent}
 .h-unused i,.s-declined i,.s-removed i,.hx-chealth.h-unused i{border:1.5px solid var(--faint)!important;background:transparent!important;box-sizing:border-box}
 .hx-chip.on.h-unused i{border-color:var(--c)!important}
-.hx-chealth small,html.dark .hx-chealth small{color:var(--ink)!important;font-weight:500}
+.hx-chealth small{color:var(--ink)!important;font-weight:500}
 .hx-chealth small.plain{color:var(--dim)!important;font-weight:400}
 
 /* bars, tracks, chart: all blue */
@@ -324,12 +319,10 @@ html.dark .hx,html.dark .hx-center{--hlblue-soft:#161D33;--hlblue-line:#2A3866}
 .hx-center .hx-track i,.hx-center .hq-track i{background:var(--hlblue)!important}
 
 /* money is black, whether it's up or down */
-.hx-cnum.neg,.hx-profit>b,.hx-profit.neg>b,html.dark .hx-cnum.neg,html.dark .hx-profit>b,html.dark .hx-profit.neg>b,
-.hx-center .hq-kpi .hq-kpi-v,.hx-center .pos,.hx-center .neg,.hx .pos,.hx .neg{color:var(--ink)!important}
+.hx-cnum.neg,.hx-profit>b,.hx-profit.neg>b,.hx-center .hq-kpi .hq-kpi-v,.hx-center .pos,.hx-center .neg,.hx .pos,.hx .neg{color:var(--ink)!important}
 
 /* the boxes that used to be orange / green */
-.hx-attn,.hx-attn.ok,html.dark .hx-attn,html.dark .hx-attn.ok,
-.hx-setup,.hx-setup.done,html.dark .hx-setup,html.dark .hx-setup.done{background:var(--hlblue-soft)!important;border-color:var(--hlblue-line)!important}
+.hx-attn,.hx-attn.ok,.hx-setup,.hx-setup.done{background:var(--hlblue-soft)!important;border-color:var(--hlblue-line)!important}
 .hx-attn-h,.hx-attn.ok .hx-attn-h{color:var(--hlblue)!important}
 .hx-attn:not(.ok) .hx-attn-i::before{color:var(--hlblue)}
 .hx-setup .hx-track i,.hx-setup.done .hx-track i{background:var(--hlblue)!important}
@@ -337,8 +330,8 @@ html.dark .hx,html.dark .hx-center{--hlblue-soft:#161D33;--hlblue-line:#2A3866}
 .hx-sdot.done{background:var(--hlblue)!important;color:#fff}
 .hx-sdot.on{border-color:var(--ink)!important}
 .hx-sdot.done.on{border-color:var(--ink)!important}
-.hx-scard.done,html.dark .hx-scard.done{border-color:var(--hlblue-line)!important}
-.hx-step-line.good,.hx-step-line.warn,html.dark .hx-step-line.good,html.dark .hx-step-line.warn{color:var(--ink)!important}
+.hx-scard.done{border-color:var(--hlblue-line)!important}
+.hx-step-line.good,.hx-step-line.warn{color:var(--ink)!important}
 .hx-step-line.good::before{content:"✓ ";color:var(--hlblue)}
 .hx-gcol:hover i{background:var(--ink)!important}
 .hx-gstat .hx-ks.up{color:var(--hlblue)}

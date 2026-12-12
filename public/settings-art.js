@@ -19,17 +19,30 @@
   }
   var SIX = ["receptionist", "social", "sales", "support", "web", "manager"];
 
+  function F(id, cls, style) {
+    return '<span class="ha-face ' + (cls || "") + '"' + (style ? ' style="' + style + '"' : "") + ">" + (HL.botFace ? HL.botFace(id) : "") + "</span>";
+  }
+  var TICK = '<svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg>';
   var ART = {
-    profile: '<div class="ha-card"><i class="ha-av"></i><i class="ha-l l1"></i><i class="ha-l l2"></i><i class="ha-l l3"></i><b class="ha-tick">✓</b></div>',
-    knowledge: '<div class="ha-doc"><i></i><i></i><i></i><i></i></div><div class="ha-path"><i></i><i></i><i></i></div><div class="ha-faces">' + faces(["social", "sales", "support"]) + "</div>",
-    trade: '<div class="ha-hub">Your trade</div><span class="ha-tag t1">Services</span><span class="ha-tag t2">Prices</span><span class="ha-tag t3">Area</span><span class="ha-tag t4">Hours</span>',
-    appearance: '<div class="ha-win"><div class="ha-half lt"><b>Aa</b></div><div class="ha-half dk"><b>Aa</b></div><i class="ha-wipe"></i></div>',
-    brand: '<div class="ha-sw"><i style="--c:#0071E3;--i:0"></i><i style="--c:#1D1D1F;--i:1"></i><i style="--c:#34C759;--i:2"></i><i style="--c:#FF9F0A;--i:3"></i></div><div class="ha-brandline"></div>',
-    memory: '<div class="ha-note">“We never discount”</div><div class="ha-faces six">' + faces(SIX) + "</div>",
-    people: '<div class="ha-ppl"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><b>+</b></div>',
-    "hq-email": '<div class="ha-mail"><i class="ha-flap"></i></div><div class="ha-trail"><i></i><i></i><i></i></div><div class="ha-inbox"></div>',
-    "hq-spend": '<div class="ha-meter"><i></i></div><div class="ha-coins"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i></div>',
-    referrals: '<div class="ha-ref"><span class="ha-face me">' + (HL.botFace ? HL.botFace("receptionist") : "") + '</span><span class="ha-link">harperlinks.com/r/you</span><span class="ha-gift">A$</span><span class="ha-face fr">' + (HL.botFace ? HL.botFace("sales") : "") + "</span></div>",
+    profile: '<div class="hs"><div class="p-card"><div class="p-av">H</div><i class="p-l l1"></i><i class="p-l l2"></i><i class="p-l l3"></i><span class="p-ok">' + TICK + "</span></div></div>",
+    knowledge: '<div class="hs"><div class="k-doc"><i></i><i></i><i></i><i></i><i></i><b class="k-scan"></b></div>' +
+      '<span class="k-chip c1">Prices</span><span class="k-chip c2">Hours</span><span class="k-chip c3">FAQs</span>' +
+      '<div class="k-team">' + F("social", "f1") + F("sales", "f2") + F("support", "f3") + "</div></div>",
+    trade: '<div class="hs"><svg class="t-lines" viewBox="0 0 360 120"><path d="M180 60L70 24"/><path d="M180 60L290 24"/><path d="M180 60L80 98"/><path d="M180 60L282 98"/></svg>' +
+      '<div class="t-hub">Your trade</div><span class="t-tag g1">Services</span><span class="t-tag g2">Prices</span><span class="t-tag g3">Service area</span><span class="t-tag g4">Hours</span></div>',
+    appearance: '<div class="hs"><div class="a-win"><div class="a-top"><i></i><i></i><i></i><span class="a-sw"><b></b></span></div><div class="a-side"><i></i><i></i><i></i></div>' +
+      '<div class="a-main"><i class="w1"></i><i class="w2"></i><i class="w3"></i><span class="a-aa"><b class="sans">Aa</b><b class="serif">Aa</b></span></div></div></div>',
+    brand: '<div class="hs"><div class="b-sw"><i style="--c:#0071E3"></i><i style="--c:#1D1D1F"></i><i style="--c:#34C759"></i><i style="--c:#FF9F0A"></i><b class="b-ring"></b></div>' +
+      '<div class="b-post"><div class="b-head"></div><i></i><i></i><span class="b-btn"></span></div></div>',
+    memory: '<div class="hs"><div class="m-note">\u201cWe never discount\u201d</div>' +
+      [0, 1, 2, 3, 4, 5].map(function (i) { return '<i class="m-dot" style="--i:' + i + ";--dx:" + (i * 42 - 105) + 'px"></i>'; }).join("") +
+      '<div class="m-team">' + SIX.map(function (id, i) { return F(id, "", "--i:" + i); }).join("") + "</div></div>",
+    people: '<div class="hs"><div class="pp-row"><i style="--i:0">S</i><i style="--i:1">T</i><i style="--i:2">J</i><b>+</b></div><div class="pp-pop">Invite sent ' + TICK + "</div></div>",
+    "hq-email": '<div class="hs"><div class="e-env"><i class="e-letter"></i><i class="e-flap"></i></div><i class="e-trail t1"></i><i class="e-trail t2"></i><i class="e-trail t3"></i>' +
+      '<div class="e-box"><svg viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/></svg><b>1</b></div></div>',
+    "hq-spend": '<div class="hs"><div class="s-cap"><span>Cap</span></div><div class="s-bars"><i style="--h:38%;--i:0"></i><i style="--h:56%;--i:1"></i><i style="--h:44%;--i:2"></i><i style="--h:70%;--i:3"></i><i style="--h:62%;--i:4"></i><i style="--h:82%;--i:5"></i></div></div>',
+    referrals: '<div class="hs"><svg class="r-path" viewBox="0 0 360 120"><path d="M72 52C140 4 220 4 288 52"/><path d="M288 72C220 118 140 118 72 72"/></svg>' +
+      F("receptionist", "r-me") + F("sales", "r-fr") + '<span class="r-link">Your link</span><span class="r-ok">' + TICK + '</span><span class="r-coin">A$</span><i class="r-spark"></i></div>',
   };
   HL.settingsArt = function (key) {
     if (!ART[key]) return null;

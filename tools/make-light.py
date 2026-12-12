@@ -16,7 +16,7 @@ import re, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Dark mode's own rules first: mirrored whole (sizes, spacing, fonts kept
 # exactly; only greys flipped), so light and dark share one layout.
-MIRROR = ["dark.css", "dark-fix.css"]
+MIRROR = []  # dark mode removed Dec 12
 SOURCES = ["clean.css", "teamwin.css", "call.css", "hq.css", "apanel.css", "home.css", "aichat.css", "create.css"]
 NEVER = {"filter", "-webkit-filter"}      # e.g. dark's inverted logo
 SCOPE = "html:not(.dark)"

@@ -58,41 +58,10 @@ button.h3-row:hover span{color:#F2F2F2}
 .h3-tr.up{color:#4ADE80}.h3-tr.down{color:#F87171}
 
 /* ask box: plain */
-html.dark .home3 .h3-chat .pbar{background:#161616!important;border:1px solid #2A2A2A!important;border-radius:14px!important;box-shadow:none!important;padding:0!important}
-html.dark .home3 .h3-chat .pbar:focus-within{border-color:#4A4A4A!important}
-html.dark .home3 .h3-chat .pbar-field{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;padding:0!important;background:none!important;border:0!important}
-html.dark .home3 .h3-chat .pbar-input{width:100%!important;min-height:clamp(30px,4vh,44px)!important;padding:13px 16px 2px!important;font-size:15px!important;color:#F2F2F2!important;background:none!important;border:0!important;box-shadow:none!important;resize:none}
-html.dark .home3 .h3-chat .pbar-input::placeholder{color:#666!important}
-html.dark .home3 .h3-chat .pbar-bar{display:flex!important;align-items:center!important;gap:4px!important;padding:6px 8px 8px 10px!important;border:0!important;background:none!important}
-html.dark .home3 .h3-chat .pbar-bar [hidden]{display:none!important}
-html.dark .home3 .h3-chat .pbar-tool{width:32px!important;height:32px!important;border-radius:8px!important;background:none!important;border:0!important;color:#7C7C7C!important}
-html.dark .home3 .h3-chat .pbar-tool:hover{background:#222!important;color:#EDEDED!important}
-html.dark .home3 .h3-chat .pbar-pick{height:28px!important;padding:0 10px!important;border-radius:8px!important;border:1px solid #2A2A2A!important;background:none!important;color:#A8A8A8!important;font-size:12.5px!important}
 
 /* send button (every chat): plain white, grey when empty */
-html.dark .pbar .pbar-send{width:34px!important;height:34px!important;border-radius:50%!important;border:0!important;background:#F2F2F2!important;box-shadow:none!important;transition:background .15s,transform .15s!important}
-html.dark .pbar .pbar-send:hover{background:#FFFFFF!important;transform:scale(1.04)}
-html.dark .pbar .pbar-send svg,html.dark .pbar .pbar-send svg *{color:#111!important;stroke:#111!important}
-html.dark .pbar .pbar-send:disabled,html.dark .pbar .pbar-send[disabled]{background:#2A2A2A!important;transform:none}
-html.dark .pbar .pbar-send:disabled svg *,html.dark .pbar .pbar-send[disabled] svg *{stroke:#777!important;color:#777!important}
 
 /* effort picker (every chat): visible in dark, plain */
-html.dark .pbar-eff{--eff-end:#E5E5E5;--eff-ink:#F2F2F2}
-html.dark .pbar-eff .pbar-eff-level{color:#F2F2F2!important}
-html.dark .pbar-eff-title{color:#8A8A8A!important}
-html.dark .pbar-eff-blurb{color:#9A9A9A!important}
-html.dark .pbar-eff-ends{color:#5E5E5E!important}
-html.dark .pbar .pbar-eff-track{height:8px!important;margin-top:14px!important;background:#262626!important;box-shadow:none!important}
-html.dark .pbar .pbar-eff-fill{background:#D4D4D4!important}
-html.dark .pbar .pbar-eff-fill::after{background:none!important}
-html.dark .pbar .pbar-eff-dot{background:rgba(255,255,255,.2)!important}
-html.dark .pbar .pbar-eff-thumb{background:#FFFFFF!important;width:18px!important;height:18px!important;margin:-9px 0 0 -9px!important;box-shadow:0 1px 4px rgba(0,0,0,.6)!important}
-html.dark .pbar-eff-ticks{margin-top:12px!important}
-html.dark .pbar-eff-ticks span{color:#5A5A5A!important;font-weight:500!important}
-html.dark .pbar-eff[data-level="0"] .pbar-eff-ticks span:nth-child(1),html.dark .pbar-eff[data-level="1"] .pbar-eff-ticks span:nth-child(2),
-html.dark .pbar-eff[data-level="2"] .pbar-eff-ticks span:nth-child(3),html.dark .pbar-eff[data-level="3"] .pbar-eff-ticks span:nth-child(4),
-html.dark .pbar-eff[data-level="4"] .pbar-eff-ticks span:nth-child(5){color:#F2F2F2!important;font-weight:600!important}
-html.dark .pbar-menu[data-kind="effort"]{background:#161616!important;border:1px solid #2A2A2A!important;border-radius:12px!important}
 
 /* engaged: just the conversation */
 .home3.engaged{height:100%!important;display:flex!important;flex-direction:column}
@@ -114,22 +83,12 @@ html.dark .pbar-menu[data-kind="effort"]{background:#161616!important;border:1px
 .view:has(.home3:not(.engaged)){overflow:hidden!important;scrollbar-width:none}
 .view:has(.home3:not(.engaged))::-webkit-scrollbar{display:none}
 .home3 .h3-chat{width:100%;box-sizing:border-box;padding:0 1px}
-html.dark .home3 .h3-chat .pbar{box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:0!important}
+
 .h3-panel{overflow:hidden}
 @media (max-height:700px){.h3-main .h3-axis,.h3-nums .s{display:none}.h3-num b{font-size:20px}}
 
 /* send: a solid white button with a dark arrow, always readable */
-html.dark .pbar .pbar-send{width:36px!important;height:36px!important;background:#FFFFFF!important;
-  box-shadow:0 1px 2px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.08)!important}
-html.dark .pbar .pbar-send:hover{background:#E8E8E8!important;transform:translateY(-1px)}
-html.dark .pbar .pbar-send:active{transform:scale(.95)}
-html.dark .pbar .pbar-send svg{width:17px!important;height:17px!important}
-html.dark .pbar .pbar-send svg,html.dark .pbar .pbar-send svg *{stroke:#0A0A0A!important;color:#0A0A0A!important;stroke-width:2.4!important}
-html.dark .pbar .pbar-send:disabled,html.dark .pbar .pbar-send[disabled]{background:#FFFFFF!important;opacity:.28;box-shadow:none!important}
-html.dark .pbar .pbar-send:disabled svg *,html.dark .pbar .pbar-send[disabled] svg *{stroke:#0A0A0A!important;color:#0A0A0A!important}
-html.dark .home3 .h3-chat .pbar-field{width:100%!important;min-width:0!important;box-sizing:border-box!important}
-html.dark .home3 .h3-chat .pbar-bar{box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:0!important}
-html.dark .home3 .h3-chat .pbar-input{box-sizing:border-box!important;max-width:100%!important}
+
 .pbar-menu:not([data-kind="effort"]) .pbar-eff{display:none!important}
 
 /* Dec 10, round 6: numbers on top, ask box pinned to the bottom, widgets
@@ -142,7 +101,7 @@ html.dark .home3 .h3-chat .pbar-input{box-sizing:border-box!important;max-width:
 .h3-ov{flex:none!important;height:clamp(200px,34vh,300px)}
 .h3-perf{flex:none!important;grid-auto-rows:clamp(130px,19vh,170px)}
 .home3:not(.engaged) .h3-chat{flex:none;margin-top:0}
-html.dark .home3 .h3-chat .pbar-input{min-height:36px!important;padding-top:12px!important}
+
 .home3.engaged .h3-top{display:none}
 
 /* Add / Edit / Done */
@@ -172,7 +131,6 @@ html:has(.home3) .hl-fab:not(.moved):not(.dragging):not(.flying):not(.busy):not(
 
 /* the house robot, brighter everywhere: a soft light rim so the silver body
    separates from the dark page */
-html.dark .hl-fab .px-bot{filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 10px rgba(255,255,255,.14)) drop-shadow(0 6px 10px rgba(0,0,0,.35))!important}
 
 /* ---- chart hover: guide, dot and a readout for the day under the cursor ---- */
 .h3-chart{position:relative;cursor:crosshair}
@@ -266,13 +224,7 @@ html.dark .hl-fab .px-bot{filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop
 .gp-btn-t{font:600 9.5px var(--serif,serif);fill:#FFFFFF}
 .gp-tap{fill:rgba(255,255,255,.18);stroke:rgba(255,255,255,.55);stroke-width:1}
 .gp-tap-c{fill:#FFFFFF}
-html.dark .guide-say{color:#E4E4E4}
-html.dark .guide-num{background:#5B8DEF!important;color:#fff!important}
-html.dark .ga-win{fill:#121212;stroke:#2A2A2A}
-html.dark .ga-side,html.dark .ga-pane{fill:#181818;stroke:#262626}
-html.dark .ga-crumb,html.dark .ga-row{fill:#222}
-html.dark .ga-crumb.hot,html.dark .ga-row.hot{fill:rgba(91,141,239,.16);stroke:#5B8DEF}
-html.dark .ga-t{fill:#9A9A9A}html.dark .ga-t.hot{fill:#8FB0F5}html.dark .ga-arrow{fill:#5B8DEF}
+
 #modal.guide-modal{width:min(720px,calc(100vw - 32px))!important}
 #modal.guide-modal .conn-body,#modal.guide-modal .guide-wrap,#modal.guide-modal .guide-need{max-width:none!important;width:auto}
 #modal.guide-modal .guide-in{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:22px 18px;align-items:start}

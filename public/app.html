@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <title>HarperLinks — Business OS</title>
@@ -14,12 +14,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="description" content="HarperLinks Business OS — AI employees, automations, CRM, calendar and content, one dashboard." />
 <meta name="theme-color" content="#F7F4E8" />
-<script>/* light by default; dark only when chosen in Settings → Appearance. Runs before CSS paints, so there's no flash. */(function(){var t="light";try{t=localStorage.getItem("hl-theme")==="dark"?"dark":"light";}catch(e){}var d=document.documentElement;d.removeAttribute("data-theme");if(t==="light")d.classList.remove("dark");else d.classList.add("dark");})();</script>
+<script>/* light only: dark mode was removed (Dec 12). Clears any old preference. */(function(){try{localStorage.removeItem("hl-theme");}catch(e){}var d=document.documentElement;d.removeAttribute("data-theme");d.classList.remove("dark");})();</script>
 <link rel="preload" href="/assets/fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="/assets/fonts/eb-garamond-400.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="app.css" />
-<link rel="stylesheet" href="dark.css" />
-<link rel="stylesheet" href="dark-fix.css" />
 <link rel="stylesheet" href="teamwin.css" />
 <link rel="stylesheet" href="clean.css" />
 <link rel="stylesheet" href="call.css" />

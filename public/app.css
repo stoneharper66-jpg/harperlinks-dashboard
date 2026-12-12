@@ -940,7 +940,6 @@ button.back-link{background:none;border:none;cursor:pointer;font:inherit}
    scroll. Done with flex rather than a magic offset, so it stays exact
    whatever height the top bar happens to be. */
 
-
 .cc:not(.engaged){min-height:0;height:100%;justify-content:center;padding-top:0;gap:0}
 .cc:not(.engaged) .cc-logo{width:clamp(96px,11vw,132px);margin-bottom:2px}
 .cc:not(.engaged) .cc-kicker{margin:10px 0 6px}
@@ -1520,7 +1519,6 @@ body.imp-mode .os{padding-top:38px}
   transition:transform var(--t-3) cubic-bezier(.34,1.56,.64,1)}
 .emp-card:hover .emp-av.emp-face svg{transform:scale(1.12) rotate(-4deg)}
 .emp-av.emp-face.on{box-shadow:0 0 0 3px rgba(31,95,164,.18)}
-
 
 /* ===================== COMMAND CENTRE ===================== */
 .cmd{max-width:1180px;margin:0 auto;padding:4px 0 40px;display:flex;flex-direction:column;gap:18px}
@@ -2271,7 +2269,6 @@ body{overflow-x:hidden}
 .skel-card { padding: 16px; background: var(--card); border-radius:var(--r-lg); }
 .skel-card .skel-row { margin-bottom: 14px; }
 
-
 /* ---- setup progress panel -------------------------------- */
 .setup-status { background: var(--card); border: 1px solid var(--border); border-radius:var(--r-md);
   padding: 14px 16px; margin: 16px 0;
@@ -3006,7 +3003,6 @@ body { background: var(--bg); }
   font: 700 9px/1 var(--head);
 }
 .conn-sub.live { color: #000000; font-weight: 500; }
-
 
 /* A panel's hint sat at the far right edge, a hand's width from the title it
    belonged to — at 1080px that reads as two unrelated labels. It drops under
@@ -3935,9 +3931,6 @@ body.mc-open{overflow:hidden}
 .fine{margin:11px 0 0;font-size:11.5px;line-height:1.55;color:var(--dim);max-width:78ch}
 .pad-sm{padding:14px 2px;margin:0}
 
-@media (max-width:1180px){
-  /* five across stops being readable before the grid does */
-}
 @media (max-width:1000px){
   .auto-pick{grid-template-columns:1fr}
 }
@@ -7360,7 +7353,6 @@ h1{font-size:clamp(28px,3.4vw,40px)}
 @keyframes apCaret{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.ap-m.typing::after{animation:none}}
 
-
 /* ==================================================================
    THE PANEL, MIRRORED FROM THE SITE
 
@@ -8112,7 +8104,6 @@ body[data-page] .seg-on,body[data-page] .pill.on,body[data-page] .chip.on{backgr
 @keyframes hxFlash{30%{transform:scale(1.03)}}
 .hx-score2-t span b{margin-right:3px}
 
-
 /* ================= AI teammate sheet — simple ================= */
 .mc-sheet.mc2{--rc:#3E7BEA;width:min(460px,100%);max-height:min(86vh,720px);padding:0!important;display:flex;flex-direction:column;overflow-y:auto;border-radius:22px}
 .mc2[data-who="social"]{--rc:#22C55E}.mc2[data-who="sales"]{--rc:#F59E0B}.mc2[data-who="receptionist"]{--rc:#3E7BEA}
@@ -8417,9 +8408,7 @@ body[data-page][data-page] .au-ic,body[data-page][data-page] .m-ico,body[data-pa
 .hl-fab .px-bot,.hl-fab svg{filter:drop-shadow(1.3px 0 0 rgba(0,0,0,.42)) drop-shadow(-1.3px 0 0 rgba(0,0,0,.42))
   drop-shadow(0 1.3px 0 rgba(0,0,0,.42)) drop-shadow(0 -1.3px 0 rgba(0,0,0,.42))
   drop-shadow(0 8px 14px rgba(0,0,0,.22))!important}
-html.dark .hl-fab .px-bot,html.dark .hl-fab svg{filter:drop-shadow(1.3px 0 0 rgba(255,255,255,.55)) drop-shadow(-1.3px 0 0 rgba(255,255,255,.55))
-  drop-shadow(0 1.3px 0 rgba(255,255,255,.55)) drop-shadow(0 -1.3px 0 rgba(255,255,255,.55))
-  drop-shadow(0 8px 16px rgba(0,0,0,.5))!important}
+
 .hl-tour-tip .tour-who{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .hl-tour-tip .tour-who svg{width:26px;height:26px;flex:none}
 .hl-tour-tip .tour-who b{font-size:13.5px;font-weight:600}
@@ -8432,7 +8421,6 @@ html .ibx-picks button,html .ibx-picks button:hover,html .ibx-picks button.on,ht
 .ibx-picks button.on::after{content:"";position:absolute;left:50%;bottom:-3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#0071E3}
 
 /* TikTok, Threads and X logos: black on light, white on dark */
-html.dark .tt-logo path{fill:#F2F2F2}
 
 /* Phone page */
 .ph{display:grid;gap:16px;max-width:760px}

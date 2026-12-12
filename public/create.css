@@ -154,70 +154,6 @@
 @media (max-width:620px){.cr-pv-g{grid-template-columns:1fr}.cr-pv-m video,.cr-pv-m img{max-height:52vh}}
 
 /* ---- colours (dark; light is generated) ---- */
-html.dark .cr-sub,html.dark .cr-inv-hint,html.dark .cr-tags,html.dark .cr-r-s,html.dark .cr-empty,html.dark .cr-tile-t,html.dark .cr-mode span,html.dark .cr-pill span,html.dark .cr-scene-k{color:#8E8E93}
-html.dark .cr-label{color:#6E6E73}
-html.dark .cr-seg{background:#1C1C1E}
-html.dark .cr-seg button{color:#A1A1A6}
-html.dark .cr-seg button:hover{color:#F5F5F7}
-html.dark .cr-seg button.on{color:#F5F5F7}
-html.dark .cr-seg-thumb{background:#48484A}
-html.dark .cr-inv-k{color:#8E8E93}
-html.dark .cr-steps li{color:#6E6E73}
-html.dark .cr-steps li.can:hover{background:#1C1C1E}
-html.dark .cr-steps li.on,html.dark .cr-steps li.done{color:#F5F5F7}
-html.dark .cr-dot{background:#2C2C2E;color:#8E8E93}
-html.dark .cr-steps li.on .cr-dot{background:#3E7BEA;color:#FFFFFF}
-html.dark .cr-steps li.done .cr-dot{background:#F5F5F7;color:#000000}
-html.dark .cr-card{background:#141414;border:1px solid #232323}
-html.dark .cr-q,html.dark .cr-cap,html.dark .cr-r-t,html.dark .cr-list-h h3,html.dark .cr-head h2{color:#F5F5F7}
-html.dark .cr-ta,html.dark .cr-in{background:#1C1C1E;border:1px solid #2C2C2E;color:#F5F5F7}
-html.dark .cr-ta::placeholder,html.dark .cr-in::placeholder{color:#6E6E73}
-html.dark .cr-chip{background:#1C1C1E;color:#D1D1D6}
-html.dark .cr-chip:hover{background:#2C2C2E}
-html.dark .cr-pill{background:transparent;border:1px solid #2C2C2E;color:#D1D1D6}
-html.dark .cr-pill:hover{border-color:#48484A}
-html.dark .cr-pill.on{background:#F5F5F7;border-color:#F5F5F7;color:#000000}
-html.dark .cr-pill.on span{color:#3A3A3C}
-html.dark .cr-btn{background:#0A84FF;color:#FFFFFF}
-html.dark .cr-btn:hover:not(:disabled){background:#409CFF}
-html.dark .cr-btn.ghost{background:#2C2C2E;color:#F5F5F7}
-html.dark .cr-btn.ghost:hover{background:#3A3A3C}
-html.dark .cr-link{color:#6EA0FF}
-html.dark .cr-bar{background:#2C2C2E}
-html.dark .cr-bar span{background:linear-gradient(90deg,#3E7BEA,#22C55E)}
-html.dark html.dark .cr-busy-t{color:#F5F5F7}
-html.dark .cr-err{background:#2A1515;color:#FF8A80}
-html.dark .cr-stage{background:#0B0B0B}
-html.dark .cr-note{background:#14233F;color:#9DBCFF}
-html.dark .cr-change{background:#1C1C1E;border:1px solid #2C2C2E}
-html.dark .cr-send{background:#F5F5F7;color:#000000}
-html.dark .cr-mode{background:transparent;border:1px solid #2C2C2E;color:#F5F5F7}
-html.dark .cr-mode:hover{border-color:#48484A}
-html.dark .cr-mode.on{border-color:#3E7BEA;background:#121C2E}
-html.dark .cr-count{background:#1C1C1E}
-html.dark .cr-count button,html.dark .cr-count span{color:#F5F5F7}
-html.dark .cr-count button:hover{background:#2C2C2E}
-html.dark .cr-tile{border:2px solid #232323;background:#1A1A1A}
-html.dark .cr-tile.on{border-color:#3E7BEA}
-html.dark .cr-tick{background:#3E7BEA;color:#FFFFFF}
-html.dark .cr-done-ring{background:#163322;color:#34C759}
-html.dark .cr-rows{background:#141414;border:1px solid #232323}
-html.dark .cr-r+.cr-r{border-top:1px solid #232323}
-html.dark .cr-r-th{background:#1C1C1E}
-html.dark .cr-badge{background:#1C1C1E;color:#A1A1A6}
-html.dark .cr-badge.scheduled{background:#14233F;color:#9DBCFF}
-html.dark .cr-badge.posted{background:#163322;color:#5FD67F}
-html.dark .cr-badge.failed{background:#2A1515;color:#FF8A80}
-html.dark .cr-mini{color:#A1A1A6}
-html.dark .cr-mini:hover{background:#1C1C1E;color:#F5F5F7}
-html.dark .cr-r:hover{background:#1A1A1A}
-html.dark .mx.cr-pv{background:#141414;border:1px solid #2A2A2A}
-html.dark .cr-pv-m,html.dark .cr-pv-none{background:#0B0B0B;color:#6E6E73}
-html.dark .cr-pv-t,html.dark .cr-pv-when,html.dark .cr-pv-cap{color:#F5F5F7}
-html.dark .cr-pv-plat{background:#1C1C1E;color:#F5F5F7}
-html.dark .cr-pv-plat i,html.dark .cr-pv-fine{color:#8E8E93}
-html.dark .cr-done-ring.practice{background:#2C2C2E;color:#A1A1A6}
-html.dark .cr-badge.preview{background:#2C2C2E;color:#A1A1A6}
 
 /* review player: fits the window (never taller than the screen) */
 .cr-player{display:flex;flex-direction:column;gap:10px;width:max-content;max-width:100%}
@@ -235,9 +171,7 @@ html.dark .cr-badge.preview{background:#2C2C2E;color:#A1A1A6}
 .cr-pl-range{flex:1 1 0;width:0;min-width:40px;-webkit-appearance:none;appearance:none;height:4px;border-radius:4px;cursor:pointer;
   background:linear-gradient(90deg,#0A84FF var(--p,0%),var(--track,#3A3A3C) var(--p,0%))}
 .cr-pl-range::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
-html.dark .cr-pl-btn{color:#F5F5F7}
-html.dark .cr-pl-btn:hover{background:#2C2C2E}
-html.dark .cr-pl-time{color:#8E8E93}
+
 @media (max-width:860px){.cr-player{width:100%}.cr-pl-box .cr-video{margin:0 auto;height:min(70vh,520px)}}
 
 /* step 3: two clearly different choices, each with a little picture */
@@ -257,8 +191,6 @@ html.dark .cr-pl-time{color:#8E8E93}
 
 .cr-cnt{display:flex;align-items:center;gap:12px}
 .cr-cnt-k{font-size:14px;font-weight:500}
-html.dark .cr-mpic.v i{background:#F5F5F7}
-html.dark .cr-mpic em,html.dark .cr-mpic u,html.dark .cr-cnt-k{color:#A1A1A6}
 
 /* Post starters: say what each makes, then what to add */
 .cr-chips-l{margin:12px 0 6px;font-size:12.5px;color:var(--dim,#8E8E93)}
@@ -269,8 +201,7 @@ html.dark .cr-mpic em,html.dark .cr-mpic u,html.dark .cr-cnt-k{color:#A1A1A6}
 /* the brand blue (--accent is ink in this theme) */
 .cr-need{color:#2F6BFF}
 html .cr-chips .cr-chip.on{background:rgba(47,107,255,.12)!important;color:#2F6BFF!important}
-html.dark .cr-chips .cr-chip.on{background:rgba(94,140,255,.18)!important;color:#8FB0FF!important}
-html.dark .cr-need{color:#8FB0FF}
+
 /* estimated wait under the progress bar */
 .cr-eta{margin:-8px 0 0;font-size:12.5px;color:#8E8E93;font-variant-numeric:tabular-nums}
 
@@ -320,14 +251,13 @@ html.dark .cr-need{color:#8FB0FF}
 .cr-empty{font-size:13px;margin:4px 0 0}
 html:not(.dark) .cr-back{color:#6E6E73}
 html:not(.dark) .cr-back:hover{background:#F2F2F4;color:#1D1D1F}
-html.dark .cr-back{color:#8E8E93}
-html.dark .cr-back:hover{background:#1F1F1F;color:#F2F2F2}
+
 html:not(.dark) .cr-head .cr-sub,html:not(.dark) .cr-empty{color:#8E8E93!important}
 html:not(.dark) .cr-ta{background:#F5F5F7!important;border:1px solid #E5E5EA!important}
 html:not(.dark) .cr-ta:focus{border-color:#8E8E93!important;background:#FFFFFF!important}
 html:not(.dark) .cr-rows{border:1px solid #D2D2D7!important;background:#FFFFFF!important}
 html:not(.dark) .cr-err{background:#F5F5F7!important;color:#1D1D1F!important}
-html.dark .cr-err{background:#1C1C1E!important;color:#F2F2F2!important}
+
 @media (max-width:760px){.view:has(> .cr),.view:has(.cr){padding:16px 14px 40px!important}.cr-sec .cr-steps{width:100%}}
 html:not(.dark) .cr-steps li.on{color:#1D1D1F!important}
 html:not(.dark) .cr-steps li.on .cr-dot{background:#0A84FF!important;color:#FFFFFF!important}
@@ -356,12 +286,7 @@ html:not(.dark) .cr-steps li.on .cr-dot{background:#0A84FF!important;color:#FFFF
 .cr-lsteps li.done .cr-st-i::after{content:"";position:absolute;left:5.5px;top:3px;width:4px;height:7px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
 @keyframes crSpin{to{transform:rotate(360deg)}}
 .cr-load .cr-eta{margin:-6px 0 0}
-html.dark .cr-lf{background:#1C1C1E;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-html.dark .cr-lf::before{background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.08) 50%,transparent 70%)}
-html.dark .cr-lf i{background:#3A3A3C}
-html.dark .cr-lsteps li.now{color:#F5F5F7}
-html.dark .cr-load .cr-bar{background:#2C2C2E}
-html.dark .cr-load .cr-bar span{background:#0A84FF}
+
 @media (prefers-reduced-motion:reduce){.cr-lf::before,.cr-lf i,.cr-lsteps li.now .cr-st-i::after{animation:none}}
 html:not(.dark) .cr-load .cr-bar{background:#EBEBEE!important}
 html:not(.dark) .cr-load .cr-bar span{background:#0A84FF!important}
@@ -409,10 +334,7 @@ html:not(.dark) .cr-load .cr-bar span::after{display:none!important}
 .cr-song-x { font-size: 14px; }
 .cr-rights { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,.03); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .cr-rights label { flex: 1 1 260px; }
-html.dark .cr-song { background: #1C1C1E; border-color: rgba(255,255,255,.12); }
-html.dark .cr-song.on { border-color: #F5F5F7; box-shadow: inset 0 0 0 1px #F5F5F7; }
-html.dark .cr-play { background: rgba(255,255,255,.1); color: #F5F5F7; }
-html.dark .cr-opts { border-top-color: rgba(255,255,255,.08); }
+
 @media (max-width: 700px) { .cr-opts { grid-template-columns: 1fr; gap: 16px; } }
 
 /* ---- Dec 12: live progress while Sage works ---- */
@@ -441,17 +363,12 @@ html.dark .cr-opts { border-top-color: rgba(255,255,255,.08); }
 .cr-bi.done .cr-bpc { color: #1F9D55; }
 .cr-bi.failed .cr-bs { color: #D93025; }
 .cr-bi.queued { opacity: .75; }
-html.dark .cr-bi { background: rgba(255,255,255,.04); }
-html.dark .cr-bi.rendering { background: rgba(10,132,255,.1); }
-html.dark .cr-bpv { background: #2C2C2E; }
-html.dark .cr-bbar { background: rgba(255,255,255,.1); }
 
 /* ---- Dec 12: style questions ---- */
 .cr-style { display: flex; flex-direction: column; gap: 16px; margin: 20px 0 0; padding-top: 18px; border-top: 1px solid rgba(0,0,0,.06); }
 .cr-wrap { flex-wrap: wrap; }
 .cr-sty { flex-direction: column; align-items: flex-start; gap: 0; padding: 8px 14px; }
 .cr-sty span { font-size: 11.5px; }
-html.dark .cr-style { border-top-color: rgba(255,255,255,.08); }
 
 /* ---- Dec 12: three-step maker, Apple blue ---- */
 .cr-mini-steps{display:flex;gap:6px;margin:0 0 18px;padding:4px;border-radius:999px;background:rgba(0,0,0,.04);width:max-content;max-width:100%}
@@ -473,6 +390,5 @@ html.dark .cr-style { border-top-color: rgba(255,255,255,.08); }
 .cr-pill.on span,.cr-sty.on span{color:rgba(255,255,255,.8)!important}
 .cr-song.on{border-color:#0071E3!important;box-shadow:inset 0 0 0 1px #0071E3!important}
 .cr-chip.on{background:rgba(0,113,227,.1)!important;color:#0071E3!important}
-html.dark .cr-ms.on{background:#2C2C2E;color:#F5F5F7}
-html.dark .cr-mini-steps{background:rgba(255,255,255,.06)}
+
 .cr-mini-steps{display:none!important}

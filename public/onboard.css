@@ -91,29 +91,9 @@ html.ob-on,html.ob-on body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.ob,.ob-pane,.ob-cue span{transition:none}.ob-done-c,.ob-done-t{animation:none;stroke-dashoffset:0}}
 
 /* ---- dark ---- */
-html.dark .ob{background:#000;color:#F5F5F7}
-html.dark .ob-skipall,html.dark .ob-sub,html.dark .ob-time,html.dark .ob-wait,html.dark .ob-f label,html.dark .ob-opt i,html.dark .ob-meter-h{color:#98989D}
-html.dark .ob-skipall:hover,html.dark .ob-cue span,html.dark .ob-live,html.dark .ob-meter-h b{color:#F5F5F7}
-html.dark .ob-dots i{background:#3A3A3C}
-html.dark .ob-dots i.past{background:#8E8E93}
-html.dark .ob-dots i.on,html.dark .ob-btn.pri,html.dark .ob-rec,html.dark .ob-halo,html.dark .ob-bar i,html.dark .ob-check input:checked{background:#0A84FF;border-color:#0A84FF}
-html.dark .ob-mic.on .ob-rec{background:#FF453A}
-html.dark .ob-btn.ghost,html.dark .ob-link{color:#2997FF}
-html.dark .ob-in{background:#1C1C1E;border-color:#2C2C2E;color:#F5F5F7}
-html.dark .ob-in:focus{border-color:#0A84FF;box-shadow:0 0 0 4px rgba(10,132,255,.2)}
-html.dark .ob-opt:hover{background:#1C1C1E}
-html.dark .ob-opt.on{background:#0B1A2E}
-html.dark .ob-opt.on .ob-radio{border-color:#0A84FF}
-html.dark .ob-radio,html.dark .ob-check input{border-color:#48484A}
-html.dark .ob-plat{border-color:#2C2C2E}
-html.dark .ob-bar,html.dark .ob-spin{background:#2C2C2E}
-html.dark .ob-spin{background:none;border-color:#3A3A3C;border-top-color:#0A84FF}
-html.dark .ob-done-c{fill:#0A84FF}
-html.dark .ob-plat .ob-dot[style*="#111111"]{background:#F5F5F7!important}
 
 /* Settings → Business Profile: "Run setup again" */
 .set-again{margin-left:auto;background:none;border:0;color:#0066CC;font:500 13.5px var(--ui);cursor:pointer;padding:4px 0}
-html.dark .set-again{color:#2997FF}
 
 /* ---- the chat ---- */
 .obc-prog{justify-self:center;width:min(220px,40vw);height:4px;border-radius:2px;background:#E8E8ED;overflow:hidden}
@@ -199,18 +179,6 @@ html.dark .set-again{color:#2997FF}
 }
 @media (prefers-reduced-motion:reduce){.obc-row,.obc-card,.obc-ans,.obc-pages li{animation:none;transition:none}}
 
-html.dark .obc-prog{background:#2C2C2E}
-html.dark .obc-prog i,html.dark .obc-send,html.dark .obc-chip.pri{background:#0A84FF;border-color:#0A84FF}
-html.dark .obc-bub{background:#1C1C1E;color:#F5F5F7}
-html.dark .obc-row.me .obc-bub{background:#0A84FF}
-html.dark .obc-card,html.dark .obc-ans.wide,html.dark .obc-compose,html.dark .obc-chip,html.dark .obc-opt{background:#111113;border-color:#2C2C2E}
-html.dark .obc-chip,html.dark .obc-opt b{color:#2997FF}
-html.dark .obc-chip:hover,html.dark .obc-opt:hover{background:#1C1C1E}
-html.dark .obc-opt:hover{border-color:#0A84FF}
-html.dark .obc-tags span{background:#1C1C1E;color:#D1D1D6}
-html.dark .obc-plats,html.dark .obc-card.failed .obc-scan-h b{color:#D1D1D6}
-html.dark .obc-found-t span,html.dark .obc-opt i,html.dark .obc-pages li{color:#98989D}
-
 /* ---- connect, inside the chat: tiny buttons, one per account ---- */
 .obc-conn{display:flex;flex-wrap:wrap;gap:8px}
 .obc-cbtn{display:inline-flex;align-items:center;gap:7px;border:1px solid #D2D2D7;background:#fff;color:#1D1D1F;border-radius:980px;padding:7px 13px 7px 9px;font:500 14px var(--ui);letter-spacing:-.01em;cursor:pointer;transition:background .2s,border-color .2s,transform .15s}
@@ -223,8 +191,7 @@ html.dark .obc-found-t span,html.dark .obc-opt i,html.dark .obc-pages li{color:#
 .obc-cbtn.on .obc-ctk{display:inline}
 .obc-cbtn.busy{opacity:.6;cursor:progress}
 .obc-cbtn.busy .obc-cnm::after{content:"…"}
-html.dark .obc-cbtn{background:#111113;border-color:#2C2C2E;color:#F5F5F7}
-html.dark .obc-cbtn.on{background:rgba(52,199,89,.12);border-color:#30D158}
+
 @media (max-width:560px){.obc-cbtn{font-size:13.5px;padding:6px 11px 6px 8px}}
 /* the connect flow's own popups (which page? / toasts) sit above setup */
 html.ob-on .modal-backdrop{z-index:9500}
@@ -265,13 +232,7 @@ html.ob-on .toast-wrap{z-index:9600}
 .hlw-btn:active{transform:scale(.97)}
 .hlw-btn.ghost{background:transparent;color:#0066CC}
 .hlw-btn.ghost:hover{background:#F5F5F7}
-html.dark .hlw-card{background:#1C1C1E;color:#F5F5F7;box-shadow:0 40px 100px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08)}
-html.dark .hlw p,html.dark .hlw-jobs span{color:#A1A1A6}
-html.dark .hlw-dots i{background:#3A3A3C}
-html.dark .hlw-dots i.on{background:#F5F5F7}
-html.dark .hlw-btn{background:#0A84FF}
-html.dark .hlw-btn.ghost{background:transparent;color:#2997FF}
-html.dark .hlw-btn.ghost:hover{background:#2C2C2E}
+
 @media (max-width:560px){
   .hlw{align-items:flex-end;padding:10px}
   .hlw-card{padding:28px 22px 20px;border-radius:24px;min-height:auto}

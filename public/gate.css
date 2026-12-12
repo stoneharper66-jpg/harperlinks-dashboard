@@ -53,64 +53,27 @@
    DARK SIGN-IN (Dec 10) — matches the dashboard: near-black, serif,
    blue button, and the six teammates sitting on top of the card.
    ================================================================== */
-html.dark .tilt-wall{opacity:.5}
-html.dark .tw-col img{filter:none;border:1px solid #232323;box-shadow:0 12px 34px rgba(0,0,0,.5)}
-html.dark .tw-veil{background:radial-gradient(620px 500px at 50% 50%,rgba(18,18,18,.94),rgba(18,18,18,.7) 52%,rgba(18,18,18,.35) 100%)}
-html.dark .gate{background:#121212}
-html.dark .gate-card{width:min(420px,100%);background:#1A1A1A!important;border:1px solid #2A2A2A!important;border-radius:22px;
-  padding:56px 32px 30px;box-shadow:0 30px 80px -30px rgba(0,0,0,.8)!important;overflow:visible}
-html.dark .gate-team{position:absolute;left:0;right:0;top:-38px;display:flex;justify-content:center;gap:4px;pointer-events:none}
-html.dark .gate-team span svg{transform-origin:50% 90%;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+
 /* always on: happy faces, and each one moving in its own way (no hover needed) */
-html.dark .gate-team span{pointer-events:none}
-html.dark .gate-team .face-normal{display:none}
-html.dark .gate-team .face-happy{display:inline!important}
-html.dark .gate-team span:nth-child(1) svg{animation:hbWave 1.6s ease-in-out infinite}            /* Riley: waves hello */
-html.dark .gate-team span:nth-child(2) svg{animation:hbBounce 1.1s ease-in-out .2s infinite}      /* Harper: excited bounce */
-html.dark .gate-team span:nth-child(3) svg{animation:hbFlare .9s ease-in-out .1s infinite}        /* Flynn: flares up */
-html.dark .gate-team span:nth-child(4) svg{animation:hbNod 1.4s ease-in-out .4s infinite}         /* Sage: happy nod */
-html.dark .gate-team span:nth-child(5) svg{animation:hbSpin 2.4s cubic-bezier(.5,0,.3,1) infinite} /* Indi: twirls, then rests */
-html.dark .gate-team span:nth-child(6) svg{animation:hbHop 1.5s ease-in-out .3s infinite}         /* Darcy: hops and floats */
+
+            /* Riley: waves hello */
+      /* Harper: excited bounce */
+        /* Flynn: flares up */
+         /* Sage: happy nod */
+ /* Indi: twirls, then rests */
+         /* Darcy: hops and floats */
 @keyframes hbWave{0%,100%{transform:translateY(-6px) rotate(0)}25%{transform:translateY(-8px) rotate(-14deg)}75%{transform:translateY(-8px) rotate(14deg)}}
 @keyframes hbBounce{0%,100%{transform:translateY(0) scale(1.12,.86)}40%{transform:translateY(-16px) scale(.9,1.14)}70%{transform:translateY(-10px) scale(1,1)}}
 @keyframes hbFlare{0%,100%{transform:translateY(-4px) scale(1.08,1.16)}50%{transform:translateY(-6px) scale(1.18,1.04) rotate(3deg)}}
 @keyframes hbNod{0%,100%{transform:translateY(-6px) rotate(0)}30%{transform:translateY(-3px) rotate(8deg)}60%{transform:translateY(-7px) rotate(-4deg)}}
 @keyframes hbSpin{0%,45%{transform:translateY(0) rotate(0)}85%,100%{transform:translateY(-6px) rotate(360deg)}}
 @keyframes hbHop{0%,100%{transform:translateY(0) scale(1.1,.9)}30%{transform:translateY(-18px) scale(.95,1.08)}55%{transform:translateY(-14px) rotate(-6deg)}80%{transform:translateY(-2px) scale(1.04,.96)}}
-@media (prefers-reduced-motion:reduce){html.dark .gate-team span svg{animation:none!important}}
-html.dark .gate-team span{width:50px;height:50px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.45))}
-html.dark .gate-team span svg{width:100%;height:100%;display:block;overflow:visible}
-html.dark .gate-team .face-hurt{display:none}
-html.dark .gate-brand .logo-word{font-size:24px;color:#EDEDED}
-html.dark .gate-sub{color:#8E8E8E!important;font-size:15px}
-html.dark .gate-field label{color:#9B9B9B!important;font-weight:500;font-size:13px}
-html.dark .gate-field input{background:#141414!important;border:1px solid #2E2E2E!important;color:#EDEDED!important;border-radius:12px;padding:13px 14px;font-size:15px}
-html.dark .gate-field input:focus{border-color:#3E7BEA!important;box-shadow:0 0 0 3px rgba(62,123,234,.2)!important}
-html.dark .gate-btn{background:#3E7BEA!important;color:#fff!important;border-radius:12px;font-weight:600;font-size:16px}
-html.dark .gate-btn:hover{background:#5A90F0!important;opacity:1}
-html.dark #forgot{color:#7FA6F2!important}
-html.dark #backToLogin{color:#9B9B9B!important}
-html.dark .gate-note{color:#7A7A7A!important;font-size:13px}
-html.dark .gate-note a{color:#7FA6F2}
-html.dark .gate-err{background:rgba(255,107,107,.08)!important;border-color:rgba(255,107,107,.4)!important;color:#FF8A8A!important}
-html.dark .gate-ok{background:rgba(62,123,234,.1)!important;border-color:rgba(62,123,234,.4)!important;color:#9DBBF5!important}
-@media (max-width:400px){html.dark .gate-team span{width:42px;height:42px}}
 
 /* reset + claim pages */
-html.dark .gate-field input:disabled{background:#1F1F1F!important;color:#8E8E8E!important}
-html.dark .plan-strip{background:rgba(62,123,234,.08)!important;border-color:rgba(62,123,234,.3)!important}
-html.dark .plan-strip .tick{background:#3E7BEA}
-html.dark .plan-strip b{color:#EDEDED!important}
-html.dark .plan-strip span{color:#9B9B9B!important}
-html.dark .gate-foot{color:#8E8E8E!important}
-html.dark .gate-foot a,html.dark .gate-card a{color:#7FA6F2!important}
-html.dark #loading{color:#9B9B9B!important}
 
 /* ---- Dec 10 v2: smoother wall --------------------------------------------
    Same dim look as before; each column gets its own GPU layer and the
    per-tile shadows (redrawn every frame while moving) are dropped. */
-html.dark .tw-col{transform:translateZ(0);backface-visibility:hidden}
-html.dark .tw-col img{box-shadow:none}
 
 /* ---- living faces (Dec 10 v2) ------------------------------------------
    Each teammate cycles happy → normal (with a blink) → wink → wow, every
@@ -120,42 +83,15 @@ html.dark .tw-col img{box-shadow:none}
    The bounce now moves the <span> (an HTML layer with will-change), not the
    SVG inside it, and the drop-shadow filter is gone — a filter on a moving
    element is repainted every frame, which was the lag. */
-html.dark .gate-team span{filter:none;will-change:transform;transform:translateZ(0)}
-html.dark .gate-team span svg{animation:none!important;transition:none}
-html.dark .gate-team span::after{content:"";position:absolute;left:18%;right:18%;bottom:-6px;height:6px;border-radius:50%;
-  background:rgba(0,0,0,.45);animation:hlShadow 1.4s ease-in-out infinite;animation-delay:inherit}
-html.dark .gate-team span{position:relative;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
-html.dark .gate-team span:nth-child(1){animation-name:hbWave;animation-duration:1.6s;transform-origin:50% 90%}
-html.dark .gate-team span:nth-child(2){animation-name:hbBounce;animation-duration:1.1s;animation-delay:.2s;transform-origin:50% 100%}
-html.dark .gate-team span:nth-child(3){animation-name:hbFlare;animation-duration:.9s;animation-delay:.1s;transform-origin:50% 100%}
-html.dark .gate-team span:nth-child(4){animation-name:hbNod;animation-duration:1.4s;animation-delay:.4s;transform-origin:50% 90%}
-html.dark .gate-team span:nth-child(5){animation-name:hbSpin;animation-duration:2.4s;animation-timing-function:cubic-bezier(.5,0,.3,1)}
-html.dark .gate-team span:nth-child(6){animation-name:hbHop;animation-duration:1.5s;animation-delay:.3s;transform-origin:50% 100%}
+
 @keyframes hlShadow{0%,100%{opacity:.8}50%{opacity:.45}}
 
-html.dark .gate-team .face-normal,html.dark .gate-team .face-happy,
-html.dark .gate-team .face-wink,html.dark .gate-team .face-wow{display:inline!important;opacity:0;
-  animation-duration:8s;animation-iteration-count:infinite;animation-timing-function:linear}
-html.dark .gate-team .face-happy{animation-name:fHappy}
-html.dark .gate-team .face-normal{animation-name:fNormal}
-html.dark .gate-team .face-wink{animation-name:fWink}
-html.dark .gate-team .face-wow{animation-name:fWow}
 @keyframes fHappy {0%,22%{opacity:1}25%,97%{opacity:0}100%{opacity:1}}
 @keyframes fNormal{0%,22%{opacity:0}25%,47%{opacity:1}50%,100%{opacity:0}}
 @keyframes fWink  {0%,47%{opacity:0}50%,72%{opacity:1}75%,100%{opacity:0}}
 @keyframes fWow   {0%,72%{opacity:0}75%,97%{opacity:1}100%{opacity:0}}
 /* blink while the normal face is up */
-html.dark .gate-team .face-normal .hlr-eye{transform-box:fill-box;transform-origin:center;animation:fBlink 8s linear infinite}
+
 @keyframes fBlink{0%,33%{transform:scaleY(1)}34.5%{transform:scaleY(.1)}36%,100%{transform:scaleY(1)}}
 /* offset each teammate so faces change one after another */
-html.dark .gate-team span:nth-child(1) g, html.dark .gate-team span:nth-child(1) .hlr-eye{animation-delay:0s}
-html.dark .gate-team span:nth-child(2) g, html.dark .gate-team span:nth-child(2) .hlr-eye{animation-delay:-1.3s}
-html.dark .gate-team span:nth-child(3) g, html.dark .gate-team span:nth-child(3) .hlr-eye{animation-delay:-2.7s}
-html.dark .gate-team span:nth-child(4) g, html.dark .gate-team span:nth-child(4) .hlr-eye{animation-delay:-4s}
-html.dark .gate-team span:nth-child(5) g, html.dark .gate-team span:nth-child(5) .hlr-eye{animation-delay:-5.3s}
-html.dark .gate-team span:nth-child(6) g, html.dark .gate-team span:nth-child(6) .hlr-eye{animation-delay:-6.6s}
-@media (prefers-reduced-motion:reduce){
-  html.dark .gate-team span,html.dark .gate-team span::after{animation:none!important}
-  html.dark .gate-team g,html.dark .gate-team .hlr-eye{animation:none!important}
-  html.dark .gate-team .face-happy{opacity:1}
-}
+

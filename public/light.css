@@ -735,7 +735,7 @@ html:not(.dark) .cr-btn.ghost:hover{background:#E5E5EA!important}
 html:not(.dark) .cr-link{color:#6EA0FF}
 html:not(.dark) .cr-bar{background:#EBEBEE!important}
 html:not(.dark) .cr-bar span{background:linear-gradient(90deg,#3E7BEA,#22C55E)}
-html:not(.dark) html.dark .cr-busy-t{color:#1D1D1F!important}
+
 html:not(.dark) .cr-err{background:#2A1515;color:#FF8A80}
 html:not(.dark) .cr-stage{background:#FFFFFF!important}
 html:not(.dark) .cr-note{background:#14233F;color:#9DBCFF}

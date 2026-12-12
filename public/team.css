@@ -68,15 +68,6 @@
 .hx-team .tw-sub p{margin:0;color:var(--dim,#6B6B6B);font-size:14px}
 .hx-team .hx-dot.on{background:var(--tmblue)!important;border-color:var(--tmblue)!important}
 
-html.dark .tm-card{background:#161616;border-color:#2A2A2A}
-html.dark .tm-card[data-state="paused"],html.dark .tm-card[data-state="setup"]{background:#121212}
-html.dark .tm-seg{background:#1E1E1E;border-color:#2A2A2A}
-html.dark .tm-opt{color:#EDEDED}
-html.dark .tm-opt:hover:not(:disabled){background:rgba(255,255,255,.06)}
-html.dark .tm-desc,html.dark .tm-who b,html.dark .tm-wait{color:#EDEDED}
-html.dark .tm-skills{border-color:#2A2A2A}
-html.dark .tm-card[data-state="setup"] .tm-dot{background:#EDEDED;border-color:#EDEDED}
-
 @media (max-width:680px){
   .tm-card{padding:16px;border-radius:18px}
   .tm-opt{font-size:12px;padding:8px 4px}
